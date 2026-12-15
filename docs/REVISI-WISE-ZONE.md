@@ -199,6 +199,11 @@ dokumen. Menggantikan `ENT-26-00001`.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.
 
+## Revisi tampilan (dikumpulkan setelah tahap 1)
+1. **Lebar konten**: di layar lebar konten berhenti di 1200 px sehingga ada ruang kosong besar di kanan, sementara
+   topbar memanjang penuh. Konten harus mengisi lebar yang sama dengan topbar (rata kiri-kanan); halaman
+   form/daftar memakai grid yang ikut melebar, dan teks panjang tetap dibatasi agar nyaman dibaca.
+
 ## 10. Masih dibutuhkan
 - Data: **mulai dari nol** (tidak ada impor customer lama). **Katalog produk diinput sendiri** di portal.
 - Domain portal (menyusul; hanya untuk alamat portal, link email/undangan/SPH dan pengirim email — bukan untuk dokumen).
