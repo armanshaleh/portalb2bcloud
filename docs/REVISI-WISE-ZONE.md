@@ -85,7 +85,15 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 - **Meterai** hanya pada **bukti lunas** (invoice berstatus LUNAS / kuitansi) **enterprise dengan nilai > Rp5 jt**
   (mengikuti UU 10/2020). Invoice tagihan **tidak** bermeterai. Personal tidak pernah.
   Saat ini **meterai tempel**; integrasi **e-Meterai** menyusul.
-- **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS).
+- **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS) **dan tidak perlu tanda tangan
+  basah/upload**; persetujuan cukup klik "Setuju" di portal (tercatat waktu & akun) — menunggu konfirmasi.
+- **Tagihan langganan terbit tiap tanggal 1** (prabayar). Bulan pertama digabung: contoh aktif 15 Nov → invoice
+  1 Des berisi pro-rata 15–30 Nov + Desember penuh (1–31 Des). Tanggal aktif: Cloud setelah order, Network setelah BAST.
+- **Denda putus kontrak dihitung otomatis** saat layanan diterminasi sebelum masa kontrak habis:
+  50% × biaya bulanan × sisa bulan kontrak → draft invoice denda untuk disetujui.
+- **Suspend**: layanan dimatikan manual oleh NOC (tidak ada integrasi ke perangkat). Portal hanya menandai
+  tunggakan, mengirim pengingat, dan membuat **tugas "perlu suspend"** untuk NOC; status berubah setelah NOC
+  konfirmasi. Batas waktu menunggu konfirmasi.
 - **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari** (bisa diubah).
 - Invoice **dipisah per kategori**; bila customer minta **merge** → logo Wise + tagline, jatuh tempo **7 hari**.
 
@@ -132,12 +140,17 @@ keuangan & teknis, klausul), SPH dengan baris OTC/MRC + 15 syarat & ketentuan, B
 trial, acceptance, masa layanan), PO vendor (Kepada/Attn, Time of delivery, Payment). Kop: VOffice Kelapa
 Gading, Head Office Jl. Patriot Bekasi, NOC Jl. Al-Ikhlas Bekasi.
 
+## 8b. Customer ID
+Format baru (usulan, menunggu konfirmasi): `WZ-ENT-0001` (enterprise) dan `WZ-IND-0001` (personal), urut berjalan,
+tercantum di semua dokumen. Menggantikan `ENT-26-00001`.
+
 ## 9. Urutan pengerjaan
 1. Rebranding Wise Zone + perombakan UI.
 2. Kategori Cloud/Network/Managed, aturan faktur/non-faktur, meterai, jatuh tempo per kategori.
 3. Sales: prospek, SPH (approval, PDF, email), undangan.
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.
-5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor.
+5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
+6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.
 
 ## 10. Masih dibutuhkan
 - Katalog produk awal per kategori + harga + OTC.
