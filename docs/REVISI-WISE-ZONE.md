@@ -21,7 +21,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 ## 3. Procurement (backend)
 - [ ] Kirim **PO ke vendor**: dibuat jadi PDF dan dikirim lewat email.
 - [ ] Barang/jasa yang dibeli: sewa rack, perangkat, bandwidth, dark fiber (dan sejenisnya).
-- [ ] **Approval PO: nilai di atas Rp1.000.000 wajib disetujui direktur atau superuser** sebelum dikirim.
+- [ ] **Approval PO sebelum dikirim:** nilai **≤ Rp1.000.000 disetujui CTO**; **> Rp1.000.000 wajib Direktur**.
 - [ ] Usulan fitur (umum di aplikasi procurement, dikonfirmasi lewat tanya jawab):
   - Data vendor/supplier (kontak, NPWP, rekening, kategori, dokumen)
   - Purchase Request (PR) internal + approval
@@ -61,6 +61,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 2. **Per kategori setelah terverifikasi:**
    - Wise Cloud (**alur pendek dari user**): **SPH → order → PKS**.
      Tagihan mulai **setelah order** (disetujui); PKS di akhir sebagai penguat.
+     Order boleh disetujui **Direktur, CTO, atau Manager**.
    - Wise Network (**alur resmi dari user**, tiap dokumen: PDF otomatis → TTD basah → scan diunggah → diverifikasi):
      1. **SPH** (Surat Penawaran Harga) dibuat sales → disetujui customer, TTD basah.
      2. **FAB** diisi customer → TTD basah + **meterai**.
@@ -85,6 +86,15 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
    PO bisa ditautkan ke layanan customer untuk hitung margin.
+
+## Upgrade / downgrade (usulan, menunggu konfirmasi)
+- FAB hanya sekali saat onboarding (semua kategori). Perubahan layanan **tidak** membuat FAB baru.
+- **Wise Cloud:** bebas lewat katalog di portal → order perubahan → approval → pro-rata otomatis di invoice berikutnya.
+  Tidak perlu dokumen tambahan.
+- **Wise Network:** **BA Perubahan Layanan** otomatis (layanan lama → baru, tanggal efektif, harga baru, biaya
+  tambahan bila ada) → TTD customer → NOC eksekusi (SPK bila perlu kerja lapangan) → tagihan baru berlaku.
+- **Wise Managed:** pekerjaan baru = SPH baru.
+- Bila data perusahaan berubah (alamat, PIC, NPWP) → customer ajukan perubahan data → diverifikasi Admin.
 
 ## Peran backend (tim kecil, fungsi digabung)
 Hak akses berbasis fungsi; satu orang bisa memegang beberapa fungsi.
