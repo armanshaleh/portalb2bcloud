@@ -56,7 +56,15 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
    perusahaan & PIC → otomatis jadi undangan → registrasi + KYC (data sudah terisi) → verifikasi → PKS otomatis.
 2. **Per kategori setelah terverifikasi:**
    - Wise Cloud: order produk katalog → approval → BAA otomatis → layanan aktif → invoice.
-   - Wise Network: isi FAB → PDF ditandatangani & diunggah → survey & instalasi → BAA → layanan aktif → invoice.
+   - Wise Network (**alur resmi dari user**, tiap dokumen: PDF otomatis → TTD basah → scan diunggah → diverifikasi):
+     1. **SPH** (Surat Penawaran Harga) dibuat sales → disetujui customer, TTD basah.
+     2. **FAB** diisi customer → TTD basah + **meterai**.
+     3. **BA** jadwal aktivasi (sepakat tanggal dengan customer) + **SPK** untuk teknisi.
+     4. Teknisi aktivasi di lapangan (tarik kabel, pasang closure, OTB, dll.).
+     5. **BAA**: pekerjaan teknisi selesai sampai layanan aktif.
+     6. **Trial**: bila belum cocok → penyesuaian (bisa berulang).
+     7. **BAST**: layanan terdeliver 100%.
+     8. **PKS** diterbitkan.
    - Wise Managed: quotation/SOW → pengerjaan → BAST otomatis → invoice (sekali bayar / termin).
 3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
