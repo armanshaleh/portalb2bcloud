@@ -61,9 +61,13 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Upgrade/downgrade lewat **BA Perubahan Layanan** (lama → baru, tanggal efektif, harga baru).
 
 **Wise Managed:** SPH → bayar OTC → SPK → BAA → BAST.
-- Termasuk **penjualan perangkat** (usulan, menunggu konfirmasi): barang saja tanpa pemasangan →
-  SPH → bayar → kirim barang → **BAST barang** (tanpa SPK/BAA); barang + pemasangan → alur lengkap di atas.
-  PO ke vendor bisa ditautkan ke SPH Managed untuk melihat margin; nomor seri & garansi dicatat di BAST.
+- Termasuk **penjualan perangkat** (disetujui):
+  - Barang saja → SPH → bayar → PO ke vendor → kirim barang → **BAST barang** (tanpa SPK/BAA).
+  - Barang + pemasangan → alur lengkap (SPH → bayar → SPK → BAA → BAST).
+  - Pembayaran: **lunas di awal**, atau **DP lalu pelunasan saat perangkat dikirim**.
+  - **Tanpa stok gudang**: perangkat selalu dibeli dari vendor setelah ada order customer (PO ditautkan ke SPH,
+    tercatat sebagai HPP, margin per proyek terlihat).
+  - Nomor seri & garansi dicatat di BAST.
 - Pekerjaan baru = **SPH baru**.
 - Setelah BAST: **pengingat follow-up** untuk sales (default 3 bulan) menanyakan proyek baru.
 
@@ -78,7 +82,8 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 - **Personal selalu non-faktur**: Bill To atas nama customer sendiri, tanpa PPN/faktur pajak, pembayaran ke
   **rekening pribadi Direktur** (disimpan di konfigurasi server, bukan di kode).
 - PPN tampil dengan hitungan **DPP**: DPP = 11/12 × subtotal, PPN 12% × DPP.
-- **Meterai** pada invoice: hanya **enterprise dengan DPP > Rp10 jt**; personal tidak pernah.
+- **Meterai** hanya pada **bukti lunas** (invoice berstatus LUNAS / kuitansi) **enterprise dengan nilai > Rp5 jt**
+  (mengikuti UU 10/2020). Invoice tagihan **tidak** bermeterai. Personal tidak pernah.
   Saat ini **meterai tempel**; integrasi **e-Meterai** menyusul.
 - **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS).
 - **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari** (bisa diubah).
