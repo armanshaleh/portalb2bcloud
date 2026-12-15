@@ -1,0 +1,55 @@
+{% extends "layout.html" %}
+{% block content %}
+<form method="post" action="/backend/settings">
+  <div class="grid g2">
+    <section class="card glass">
+      <h2>{{ t("Letterhead") }}</h2>
+      <p class="hint">{{ t("Printed at the top of every document, next to the logo.") }}</p>
+      <div class="field"><label for="phone">{{ t("Phone") }}</label><input id="phone" name="phone" value="{{ s.phone }}" minlength="3" maxlength="100" required></div>
+      <div class="grid g2">
+        <div class="field"><label for="email">{{ t("Email") }}</label><input id="email" name="email" type="email" value="{{ s.email }}" maxlength="120" required></div>
+        <div class="field"><label for="website">{{ t("Website") }}</label><input id="website" name="website" value="{{ s.website }}" minlength="3" maxlength="100" required></div>
+      </div>
+      <div class="field"><label for="npwp">{{ t("Company NPWP") }}</label><input id="npwp" name="npwp" value="{{ s.npwp }}" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"><p class="hint">{{ t("Shown under the payment accounts on enterprise invoices.") }}</p></div>
+    </section>
+    <section class="card glass">
+      <h2>{{ t("Payment terms") }}</h2>
+      <p class="hint">{{ t("Days from the issue date until an invoice is due.") }}</p>
+      <div class="grid g2">
+        <div class="field"><label for="due_cloud">Wise Cloud</label><input id="due_cloud" name="due_cloud" type="number" min="1" max="90" value="{{ s.due_cloud }}" required></div>
+        <div class="field"><label for="due_network">Wise Network</label><input id="due_network" name="due_network" type="number" min="1" max="90" value="{{ s.due_network }}" required></div>
+        <div class="field"><label for="due_managed">Wise Managed</label><input id="due_managed" name="due_managed" type="number" min="1" max="90" value="{{ s.due_managed }}" required></div>
+        <div class="field"><label for="due_merged">{{ t("Merged invoice") }}</label><input id="due_merged" name="due_merged" type="number" min="1" max="90" value="{{ s.due_merged }}" required></div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card glass">
+    <h2>{{ t("Offices") }}</h2>
+    <p class="hint">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave a column empty to hide it.") }}</p>
+    <div class="grid g3">
+      {% for o in offices %}
+      <div>
+        <div class="field"><label for="ol{{ loop.index }}">{{ t("Office name") }}</label><input id="ol{{ loop.index }}" name="office_label" value="{{ o.label }}" maxlength="40"></div>
+        <div class="field"><label for="oa{{ loop.index }}">{{ t("Address") }}</label><textarea id="oa{{ loop.index }}" name="office_address" rows="4" maxlength="300">{{ o.address }}</textarea></div>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="card glass">
+    <h2>{{ t("Payment accounts") }}</h2>
+    <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only superusers can see this page.") }}</p>
+    <div class="grid g2">
+      <div class="field"><label for="payment_info">{{ t("Enterprise (with tax invoice)") }}</label><textarea id="payment_info" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="hint">{{ t("Company accounts.") }}</p></div>
+      <div class="field"><label for="payment_info_personal">{{ t("Personal (without tax invoice)") }}</label><textarea id="payment_info_personal" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="hint">{{ t("The director's personal accounts.") }}</p></div>
+    </div>
+  </section>
+
+  <div class="form-row" style="align-items:center">
+    <button class="btn shrink" type="submit">{{ icon("check") }}{{ t("Save settings") }}</button>
+    {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
+    {% else %}<span class="small muted">{{ t("Not saved yet: showing the values from the server configuration.") }}</span>{% endif %}
+  </div>
+</form>
+{% endblock %}

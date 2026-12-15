@@ -236,6 +236,20 @@ impl FromRequestParts<AppState> for Manager {
     }
 }
 
+/// Superuser (Direktur): company settings.
+pub struct Superuser(pub CurrentUser);
+
+impl FromRequestParts<AppState> for Superuser {
+    type Rejection = AppError;
+    async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
+        let u = Staff::from_request_parts(parts, state).await?.0;
+        if !u.is_superuser {
+            return Err(AppError::flash("/backend/dashboard", "Company settings need a superuser role."));
+        }
+        Ok(Superuser(u))
+    }
+}
+
 /// Signed-in customer account (not staff).
 pub struct Client(pub CurrentUser);
 

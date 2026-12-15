@@ -5,6 +5,7 @@ pub mod client;
 pub mod ops;
 pub mod public;
 pub mod services;
+pub mod settings_page;
 pub mod shared;
 pub mod staff;
 
@@ -153,6 +154,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/announcements/{id}/toggle", post(staff::toggle_announcement))
         .route("/backend/announcements/{id}/delete", post(staff::delete_announcement))
         .route("/backend/audit-logs", get(staff::audit_logs))
+        .route("/backend/settings", get(settings_page::show).post(settings_page::save))
         .route("/backend/billing", get(ops::billing).post(ops::billing_create))
         .route("/backend/billing/new", get(ops::billing_new))
         .route("/backend/billing/recurring", post(ops::run_recurring_now))

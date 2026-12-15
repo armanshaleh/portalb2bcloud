@@ -176,6 +176,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
         return Ok(0);
     }
     let until = first_of_next_month(month);
+    let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let customers: Vec<(Uuid, String, bool)> = sqlx::query_as(
         "SELECT DISTINCT c.id, c.customer_type::text, c.merge_invoices FROM user_services s JOIN customers c ON c.id = s.customer_id
          WHERE s.status = 'ACTIVE' AND s.next_invoice_date < $1 AND c.status = 'VERIFIED' AND c.archived_at IS NULL",
@@ -222,7 +223,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
             let plain: Vec<Line> = lines.iter().map(|(l, _, _)| l.clone()).collect();
             let t = calc::compute_totals(&plain, ctype == "ENT");
             let issue = month.max(today);
-            let due = issue + Duration::days(state.cfg.due_days(line_key.as_deref()));
+            let due = issue + Duration::days(company.due_days(line_key.as_deref()));
             let (doc_id, number): (Uuid, String) = sqlx::query_as(
                 "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, subtotal, dpp, vat, stamp_duty, total, is_recurring, service_line)
                  VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, 0, $8, true, $9::service_line) RETURNING id, doc_number",

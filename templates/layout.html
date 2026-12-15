@@ -18,6 +18,7 @@
   ("/backend/monitors", "Network monitor", "activity", none),
   ("/backend/announcements", "Announcements", "speakerphone", none),
   ("/backend/audit-logs", "Audit logs", "history", "System"),
+  ("/backend/settings", "Settings", "settings", none),
 ] %}
 {% set client_nav = [
   ("/user/dashboard", "Overview", "layout-dashboard", none),
@@ -36,7 +37,7 @@
   </div>
   <nav class="nav">
     {% for href, label, ico, section in nav %}
-      {% if href != "/backend/users" or me.is_manager %}
+      {% if (href != "/backend/users" or me.is_manager) and (href != "/backend/settings" or me.is_superuser) %}
       {% if section %}<div class="section">{{ t(section) }}</div>{% endif %}
       <a href="{{ href }}" title="{{ t(label) }}">{{ icon(ico) }}<span class="lbl">{{ t(label) }}</span></a>
       {% endif %}
@@ -84,7 +85,7 @@
         <details class="dd mobile-menu">
           <summary class="icon-btn" aria-label="{{ t("Menu") }}">{{ icon("menu-2") }}</summary>
           <div class="panel menu">
-            {% for href, label, ico, section in nav %}{% if href != "/backend/users" or me.is_manager %}<a class="menu-item" href="{{ href }}">{{ icon(ico) }}{{ t(label) }}</a>{% endif %}{% endfor %}
+            {% for href, label, ico, section in nav %}{% if (href != "/backend/users" or me.is_manager) and (href != "/backend/settings" or me.is_superuser) %}<a class="menu-item" href="{{ href }}">{{ icon(ico) }}{{ t(label) }}</a>{% endif %}{% endfor %}
           </div>
         </details>
       </div>

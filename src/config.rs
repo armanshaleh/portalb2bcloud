@@ -58,21 +58,10 @@ pub struct Config {
     pub payment_info_personal: String,
 }
 
-impl Config {
-    /// Due-date offset for an invoice of the given service line (`None` = merged / general).
-    pub fn due_days(&self, line: Option<&str>) -> i64 {
-        match line {
-            Some("CLOUD") => self.due_days_cloud,
-            Some("NETWORK") => self.due_days_network,
-            Some("MANAGED") => self.due_days_managed,
-            _ => self.due_days_merged,
-        }
-    }
-}
-
-const DEFAULT_OFFICES: &str = "VOffice|Jl. Gading Kirana Tim. No.A-11/15, RT.001/RW.8, Kel. Kelapa Gading Barat, Kec. Kelapa Gading, Jakarta Utara 14240;;\
-Head Office|Jl. Patriot, RT.001/RW.003, Jakasampurna, Kec. Bekasi Barat, Kota Bekasi, Jawa Barat 17145;;\
-NOC|Jl. Al-Ikhlas No.4, RT.010/RW.005, Jakasampurna, Kec. Bekasi Barat, Kota Bekasi, Jawa Barat 17145";
+/// Offices as printed on the company KOP (line breaks kept).
+const DEFAULT_OFFICES: &str = "VOffice|Jl. Gading Kirana Tim. No.A-11/15\nRT.001/RW.8, Kel. Kelapa Gading\nBarat Kec. Kelapa Gading, Jakarta\nUtara, DKI Jakarta 14240;;\
+Head Office|Jl. Patriot, RT.001/RW.003\nJakasampurna, Kec. Bekasi Barat\nKota Bekasi, Jawa Barat 17145;;\
+NOC|Jl. Al-Ikhlas No.4, RT.010/RW.005\nJakasampurna, Kec. Bekasi Barat\nKota Bekasi, Jawa Barat 17145";
 
 /// `Label|Address;;Label|Address` → pairs (empty parts skipped).
 fn parse_offices(s: &str) -> Vec<(String, String)> {

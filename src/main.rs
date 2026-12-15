@@ -11,6 +11,7 @@ mod mail;
 mod render;
 mod routes;
 mod security;
+mod settings;
 mod state;
 mod storage;
 mod util;

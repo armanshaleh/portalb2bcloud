@@ -24,6 +24,10 @@ const LOGO_CLOUD: &[u8] = include_bytes!("../../assets/pdf/cloud.jpg");
 const LOGO_NETWORK: &[u8] = include_bytes!("../../assets/pdf/network.jpg");
 const LOGO_MANAGED: &[u8] = include_bytes!("../../assets/pdf/managed.jpg");
 const LOGO_COMPANY: &[u8] = include_bytes!("../../assets/pdf/company.jpg");
+const SWOOSH: &[u8] = include_bytes!("../../assets/pdf/swoosh.jpg");
+const ICON_PHONE: &[u8] = include_bytes!("../../assets/pdf/icon-phone.jpg");
+const ICON_MAIL: &[u8] = include_bytes!("../../assets/pdf/icon-mail.jpg");
+const ICON_WEB: &[u8] = include_bytes!("../../assets/pdf/icon-web.jpg");
 
 /// (jpeg bytes, width px, height px) for the logo of a service line; `None` = company logo.
 pub fn logo_for(line: Option<&str>) -> (&'static [u8], usize, usize) {
@@ -31,19 +35,11 @@ pub fn logo_for(line: Option<&str>) -> (&'static [u8], usize, usize) {
         Some("CLOUD") => (LOGO_CLOUD, 900, 274),
         Some("NETWORK") => (LOGO_NETWORK, 900, 274),
         Some("MANAGED") => (LOGO_MANAGED, 900, 274),
-        _ => (LOGO_COMPANY, 900, 284),
+        _ => (LOGO_COMPANY, 1433, 452),
     }
 }
 
-pub struct Letterhead {
-    pub phone: String,
-    pub email: String,
-    pub website: String,
-    pub npwp: String,
-    pub offices: Vec<(String, String)>,
-    pub payment_company: String,
-    pub payment_personal: String,
-}
+pub use crate::settings::CompanySettings as Letterhead;
 
 struct BillTo {
     npwp: Option<String>,
@@ -74,15 +70,7 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
         contact_phone: contact.and_then(|c| c.2),
     };
     let lang = user.language.clone();
-    let head = Letterhead {
-        phone: state.cfg.company_phone.clone(),
-        email: state.cfg.company_email.clone(),
-        website: state.cfg.company_website.clone(),
-        npwp: state.cfg.company_npwp.clone(),
-        offices: state.cfg.company_offices.clone(),
-        payment_company: state.cfg.payment_info.clone(),
-        payment_personal: state.cfg.payment_info_personal.clone(),
-    };
+    let head = Letterhead::load(&state.db, &state.cfg).await?;
     let name: String = doc_number_file(&doc);
     let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head))
         .await
@@ -154,6 +142,8 @@ const MUTED: (f32, f32, f32) = (0.36, 0.40, 0.50);
 const BRAND: (f32, f32, f32) = (0.10, 0.44, 0.75);
 const RULE: f32 = 0.86;
 const TINT: (f32, f32, f32) = (0.94, 0.96, 0.99);
+/// Navy of the company letterhead (contacts, office names, separators).
+const NAVY: (f32, f32, f32) = (0.09, 0.09, 0.34);
 
 struct Pen<'a> {
     layer: PdfLayerReference,
@@ -188,6 +178,10 @@ impl Pen<'_> {
     }
     fn logo(&self, line: Option<&str>, x: f32, y_top: f32, height_mm: f32) {
         let (bytes, w, h) = logo_for(line);
+        self.jpeg(bytes, w, h, x, y_top - height_mm, height_mm);
+    }
+    /// Place a JPEG with its bottom-left corner at (x, y), scaled to `height_mm`.
+    fn jpeg(&self, bytes: &[u8], w: usize, h: usize, x: f32, y: f32, height_mm: f32) {
         let image = Image::from(ImageXObject {
             width: Px(w),
             height: Px(h),
@@ -203,7 +197,7 @@ impl Pen<'_> {
         let dpi = h as f32 * 25.4 / height_mm;
         image.add_to_layer(
             self.layer.clone(),
-            ImageTransform { translate_x: Some(Mm(x)), translate_y: Some(Mm(y_top - height_mm)), dpi: Some(dpi), ..Default::default() },
+            ImageTransform { translate_x: Some(Mm(x)), translate_y: Some(Mm(y)), dpi: Some(dpi), ..Default::default() },
         );
     }
 }
@@ -244,33 +238,46 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let (left, right) = (16.0_f32, 194.0_f32);
     let label = t(doc_label(&doc.doc_type)).to_uppercase();
 
+    // Letterhead footer as on the company KOP: offices in columns with navy separators, swoosh bottom right.
     let footer = |pen: &Pen| {
-        pen.line(left, 24.0, right, 24.0, RULE, 0.4);
-        let col = (right - left) / head.offices.len().max(1) as f32;
-        for (i, (name, addr)) in head.offices.iter().enumerate() {
-            let x = left + col * i as f32;
-            pen.color(BRAND);
-            pen.text(name, 7.0, x, 19.5, true);
+        pen.jpeg(SWOOSH, 878, 624, 149.4, 0.0, 43.1);
+        let (x0, col) = (18.0_f32, 46.0_f32);
+        for (i, o) in head.offices.iter().take(3).enumerate() {
+            let x = x0 + col * i as f32;
+            if i > 0 {
+                pen.layer.set_outline_color(Color::Rgb(Rgb::new(NAVY.0, NAVY.1, NAVY.2, None)));
+                pen.layer.set_outline_thickness(0.5);
+                pen.layer.add_line(Line { points: vec![(Point::new(Mm(x - 2.6), Mm(27.0)), false), (Point::new(Mm(x - 2.6), Mm(7.3)), false)], is_closed: false });
+            }
+            pen.color(NAVY);
+            pen.text(&o.label, 7.0, x, 24.5, true);
             pen.color(MUTED);
-            for (j, l) in wrap_mm(addr, 6.5, col - 4.0).iter().take(3).enumerate() {
-                pen.text(l, 6.5, x, 16.3 - j as f32 * 2.9, false);
+            let rows: Vec<String> = o.address.lines().flat_map(|l| wrap_mm(l, 6.6, 42.0)).collect();
+            for (j, l) in rows.iter().take(4).enumerate() {
+                pen.text(l, 6.6, x, 20.4 - j as f32 * 3.8, false);
             }
         }
         pen.color(MUTED);
-        pen.text(&format!("{} - {}", t("Generated by the Wise Zone portal"), number), 6.0, left, 5.5, false);
+        pen.text(&format!("{} - {}", t("Generated by the Wise Zone portal"), number), 5.5, x0, 3.0, false);
     };
 
-    // ── Header: service-line logo (left), document title and company contacts (right)
-    pen.logo(doc.service_line.as_deref(), left, 284.0, 15.0);
+    // ── Header as on the company KOP: logo (per service line) left, contacts with icons right;
+    //    then the document title and number above a brand rule.
+    pen.logo(doc.service_line.as_deref(), 17.5, 286.5, 16.0);
+    for (i, (icon, txt)) in [(ICON_PHONE, format!("Telp. {}", head.phone)), (ICON_MAIL, head.email.clone()), (ICON_WEB, head.website.clone())].iter().enumerate() {
+        let ty = 282.3 - i as f32 * 4.3;
+        pen.jpeg(icon, 136, 136, right - 3.4, ty - 0.95, 3.4);
+        pen.color(NAVY);
+        pen.right(txt, 7.6, right - 5.0, ty, false);
+    }
     pen.color(INK);
-    pen.right(&label, 21.0, right, 276.5, true);
+    pen.text(&label, 19.0, left, 261.0, true);
     pen.color(MUTED);
-    pen.right(&number, 9.5, right, 270.5, false);
-    pen.right(&format!("{}  |  {}  |  {}", head.phone, head.email, head.website), 7.0, right, 265.5, false);
-    pen.fill(left, 260.0, right - left, 0.9, BRAND);
+    pen.right(&number, 10.0, right, 261.0, true);
+    pen.fill(left, 256.8, right - left, 0.8, BRAND);
 
     // ── Parties: bill to (left), document facts (right)
-    let mut y = 252.0;
+    let mut y = 249.5;
     pen.color(MUTED);
     pen.text(&t("Bill to"), 7.5, left, y, true);
     pen.color(INK);
@@ -358,7 +365,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     }
 
     // ── Totals (new page when there is no room for totals, payment and signature)
-    if y < 105.0 {
+    if y < 125.0 {
         footer(&pen);
         let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
         pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
@@ -397,13 +404,13 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
 
     // ── Payment & notes (left), signature (right)
     let mut ly = totals_bottom - 4.0;
-    let payment = if ent { &head.payment_company } else { &head.payment_personal };
-    if doc.doc_type != "PO" && !payment.trim().is_empty() {
+    let payment = head.payment_lines(ent);
+    if doc.doc_type != "PO" && !payment.is_empty() {
         pen.color(MUTED);
         pen.text(&t("Payment"), 7.5, left, ly, true);
         ly -= 4.6;
         pen.color(INK);
-        let mut lines: Vec<String> = payment.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).flat_map(|l| wrap_mm(l, 8.3, 98.0)).collect();
+        let mut lines: Vec<String> = payment.iter().flat_map(|l| wrap_mm(l, 8.3, 98.0)).collect();
         if ent && !head.npwp.is_empty() {
             lines.push(format!("NPWP {} {}", BRAND_LEGAL, head.npwp));
         }
@@ -421,6 +428,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         ly -= 4.6;
         pen.color(INK);
         for l in wrap_mm(n, 8.3, 98.0).into_iter().take(6) {
+            if ly < 34.0 {
+                break;
+            }
             pen.text(&l, 8.3, left, ly, false);
             ly -= 4.0;
         }

@@ -8,6 +8,7 @@ use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::render::page;
 use crate::security;
+use crate::settings::CompanySettings;
 use crate::state::AppState;
 use crate::util::{audit, len_between, parse_date, parse_money};
 use axum::extract::{Path, Query, State};
@@ -194,7 +195,7 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     let issue = local_today(&state);
     // Invoices default to the service line's payment term (Cloud 7, Network 14, Managed 21, merged 7 days).
     let due = match (due, f.doc_type.as_str()) {
-        (None, "INV") => Some(issue + chrono::Duration::days(state.cfg.due_days(service_line.as_deref()))),
+        (None, "INV") => Some(issue + chrono::Duration::days(CompanySettings::load(&state.db, &state.cfg).await?.due_days(service_line.as_deref()))),
         (d, _) => d,
     };
     let (id, number): (Uuid, String) = sqlx::query_as(
@@ -343,7 +344,7 @@ pub async fn billing_update(
     let service_line = parse_service_line(&f.service_line, &back)?;
     let (lines, due, notes) = parse_doc_lines(&doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, &back)?;
     let due = match (due, doc_type.as_str()) {
-        (None, "INV") => Some(local_today(&state) + chrono::Duration::days(state.cfg.due_days(service_line.as_deref()))),
+        (None, "INV") => Some(local_today(&state) + chrono::Duration::days(CompanySettings::load(&state.db, &state.cfg).await?.due_days(service_line.as_deref()))),
         (d, _) => d,
     };
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();

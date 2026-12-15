@@ -198,6 +198,9 @@ dokumen. Menggantikan `ENT-26-00001`.
    (pro-rata sisa bulan + bulan berjalan), dipisah per kategori atau digabung per customer; jatuh tempo bawaan
    Cloud 7 / Network 14 / Managed 21 / gabungan 7 hari; meterai hanya di bukti lunas enterprise > Rp5 jt; PDF baru
    dengan logo per kategori, DPP/PPN untuk enterprise, rekening pribadi untuk personal; ID pelanggan ENT-0001.
+   Tambahan: kop dokumen mengikuti KOP Surat asli (logo kiri, kontak + ikon kanan, 3 kantor bergaris pemisah,
+   ornamen kanan bawah); kontak, NPWP, kantor, rekening dan jatuh tempo diatur superuser di menu **Pengaturan**
+   (env hanya nilai awal).
 3. Sales: prospek, SPH (approval, PDF, email), undangan.
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
