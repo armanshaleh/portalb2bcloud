@@ -80,6 +80,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 - PPN tampil dengan hitungan **DPP**: DPP = 11/12 × subtotal, PPN 12% × DPP.
 - **Meterai** pada invoice: hanya **enterprise dengan DPP > Rp10 jt**; personal tidak pernah.
   Saat ini **meterai tempel**; integrasi **e-Meterai** menyusul.
+- **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS).
 - **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari** (bisa diubah).
 - Invoice **dipisah per kategori**; bila customer minta **merge** → logo Wise + tagline, jatuh tempo **7 hari**.
 
@@ -102,6 +103,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
   reset bulanan.
 - Dokumen dibuat **otomatis dari data customer terverifikasi**; PDF → TTD basah customer/vendor → scan diunggah →
   diverifikasi; langkah berikutnya terbuka setelah verifikasi.
+- Dokumen selalu di kertas putih → hanya logo versi terang yang dipakai di PDF; logo gelap hanya untuk portal (Wise Zone).
 - **Logo:** dokumen customer sesuai kategori (Wise Cloud / Wise Network / Wise Managed); **PO vendor** & invoice
   merge pakai **Wise + tagline**.
 - **Tanda tangan internal memakai template** (gambar TTD diunggah sekali, privat), tercetak hanya setelah
@@ -134,7 +136,5 @@ Gading, Head Office Jl. Patriot Bekasi, NOC Jl. Al-Ikhlas Bekasi.
 
 ## 10. Masih dibutuhkan
 - Katalog produk awal per kategori + harga + OTC.
-- Meterai pada FAB/PKS untuk customer personal: ya/tidak.
-- Logo versi gelap untuk Cloud/Network/Managed (bila tidak ada, dibuat dari versi terang).
 - Data customer/layanan lama yang perlu dipindah (bila ada), data vendor awal (opsional).
-- Domain portal (menyusul).
+- Domain portal (menyusul; hanya untuk alamat portal, link email/undangan/SPH dan pengirim email — bukan untuk dokumen).
