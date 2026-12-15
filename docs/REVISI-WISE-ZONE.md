@@ -51,8 +51,9 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
   - **Enterprise:** nama PT + email.
   - **Personal:** nama lengkap + email pribadi.
 - [ ] Setelah SPH disetujui → otomatis **link undangan** untuk mengisi semua data (registrasi + KYC).
-- [ ] **FAB (Formulir Aplikasi Berlangganan)** untuk Wise Network: diisi online → export PDF → ditandatangani
-      customer → diunggah ulang ke portal → diverifikasi.
+- [ ] **FAB (Formulir Aplikasi Berlangganan)** = data perusahaan yang dilengkapi customer saat registrasi
+      (lewat undangan) **+ produk dari SPH yang disetujui** di bagian bawah → export PDF → TTD basah + meterai →
+      diunggah ulang → diverifikasi. Tidak ada form FAB terpisah.
 
 ## Alur yang diusulkan (menunggu konfirmasi)
 1. **Sales:** prospek (nama PT/nama lengkap + email) → SPH (PDF + email, setujui online) → disetujui →
@@ -84,6 +85,22 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
    PO bisa ditautkan ke layanan customer untuk hitung margin.
+
+## Peran backend (tim kecil, fungsi digabung)
+Hak akses berbasis fungsi; satu orang bisa memegang beberapa fungsi.
+
+| Fungsi | Direktur | CTO | Manager | Admin | Teknisi |
+|---|---|---|---|---|---|
+| Sales (prospek, SPH) | ✓ | ✓ | ✓ | | |
+| Finance (invoice, verifikasi bayar) | ✓ | ✓ | | ✓ | |
+| Procurement (vendor, PO) | ✓ | ✓ | | | |
+| NOC (BA, BAA, BAST, layanan) | ✓ | ✓ | ✓ | | |
+| Teknisi (SPK, foto pekerjaan) | ✓ | | ✓ | | ✓ |
+| Legal (PKS, kontrak) | ✓ | | | ✓ | |
+| Admin (undangan, verifikasi KYC) | ✓ | | | ✓ | |
+| Pengaturan & user | ✓ | | | | |
+
+Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 
 ## Keputusan
 - Domain menyusul.
