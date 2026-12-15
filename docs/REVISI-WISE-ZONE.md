@@ -10,7 +10,8 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
   - **Wise Cloud** dibagi dua:
     - **Enterprise** (di Wise Zone): colocation, dedicated server. Produk katalog → customer order sendiri.
     - **Retail** (di **WHMCS**, sistem terpisah): hosting, VPS, VPN, layanan kecil; tagihan ikut tanggal beli
-      (tanpa pro-rata). Wise Zone tidak mengelola retail; integrasi dibahas terpisah.
+      (tanpa pro-rata). **Sama sekali terpisah** dari Wise Zone (tanpa tautan/integrasi). Masih wacana, bukan fokus.
+    - Customer retail yang naik ke dedicated/colocation diproses sebagai **prospek baru** di Wise Zone.
   - **Wise Network**: internet fiber optik, bandwidth, IP transit, content. Wajib **FAB**.
   - **Wise Managed**: jasa (setup jaringan kantor, setup router provider, dll.). Berbasis lingkup pekerjaan.
 
