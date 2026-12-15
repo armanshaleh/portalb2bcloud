@@ -130,6 +130,8 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
   reset bulanan.
 - Dokumen dibuat **otomatis dari data customer terverifikasi**; PDF → TTD basah customer/vendor → scan diunggah →
   diverifikasi; langkah berikutnya terbuka setelah verifikasi.
+- Scan dokumen bertanda tangan bisa diunggah **oleh customer sendiri atau dibantu staff (sales, admin, NOC)** atas
+  nama customer; portal mencatat siapa yang mengunggah dan kapan.
 - Dokumen selalu di kertas putih → hanya logo versi terang yang dipakai di PDF; logo gelap hanya untuk portal (Wise Zone).
 - **Logo:** dokumen customer sesuai kategori (Wise Cloud / Wise Network / Wise Managed); **PO vendor** & invoice
   merge pakai **Wise + tagline**.
