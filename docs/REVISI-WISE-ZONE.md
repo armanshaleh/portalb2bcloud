@@ -127,7 +127,7 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 - Domain menyusul.
 - **Penomoran:** SPH memakai pola **QUO/ATT** (mengikuti penomoran yang sudah ada); dokumen lain mengikuti pola
   yang sama `<KODE>/ATT/<tahun>/<bulan romawi>/<urut>` kecuali ditentukan lain.
-- **SPH:** nilai **< Rp10 jt disetujui & ditandatangani CTO**, **≥ Rp10 jt oleh Direktur**.
+- **SPH:** nilai **< Rp10 jt disetujui CTO**, **≥ Rp10 jt disetujui Direktur**; dokumen SPH ditandatangani **Admin** + customer.
 - **PKS:** ditandatangani **Direktur**.
 - **Faktur vs non-faktur:**
   - Berfaktur: atas nama PT Arta Teletama Teknologi, dengan NPWP + PPN, rekening perusahaan.
@@ -142,7 +142,7 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 ## Penandatangan (versi ringkas, satu penandatangan internal per dokumen)
 | Dokumen | Pihak Wise Zone | Pihak lain |
 |---|---|---|
-| SPH | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
+| SPH / quotation | **Admin** (approval internal di portal tetap CTO < Rp10 jt / Direktur ≥ Rp10 jt) | Customer |
 | FAB | CTO | Customer + meterai |
 | BA jadwal aktivasi & OTC | CTO | Customer |
 | SPK | Manager | Teknisi / vendor (terima tugas di portal) |
@@ -151,7 +151,10 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 | BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
-| Invoice | Tanpa tanda tangan (dokumen sistem) | — |
+| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan nilai > Rp10 jt wajib e-Meterai** | — |
 
 Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
 Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
+
+Perubahan kode yang dibutuhkan: saat ini e-Meterai Rp10.000 dikenakan bila DPP > Rp10 jt **untuk semua tipe customer**
+(`src/calc.rs`); harus diubah agar **hanya untuk enterprise**.
