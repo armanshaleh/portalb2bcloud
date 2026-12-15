@@ -125,7 +125,8 @@ Contoh asli tidak disimpan di repo (berisi data customer & rekening); hanya form
 Penomoran memakai pola portal: `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`.
 
 **Logo di dokumen mengikuti kategori:** Wise Cloud, Wise Network, Wise Managed (file di `docs/brand/`).
-Dokumen lintas kategori/umum (portal, PO vendor, dokumen campuran) memakai logo Wise Zone — menunggu konfirmasi.
+**PO ke vendor** memakai logo perusahaan **Wise "Leading the Future"** (dengan tagline, `wise-tagline-light.png`).
+Dokumen campuran lintas kategori: menunggu konfirmasi (usul: invoice dipisah per kategori).
 
 **PPN** ditampilkan dengan hitungan DPP: DPP = 11/12 × subtotal, PPN 12% × DPP (sesuai Coretax).
 
