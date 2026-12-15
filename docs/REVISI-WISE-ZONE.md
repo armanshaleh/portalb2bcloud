@@ -125,7 +125,8 @@ Contoh asli tidak disimpan di repo (berisi data customer & rekening); hanya form
 - **Invoice**: nomor `INV-26-12-0753` (urut berjalan), tanggal, periode, jatuh tempo **7 hari**; blok Bill To;
   tabel SKU/Deskripsi multi-baris/Qty/Harga/Diskon/Total; Sub Total, Diskon, **PPN 11%**, Grand Total;
   4 syarat & ketentuan; "Approved By … Finance"; info transfer.
-  - Enterprise: rekening perusahaan + NPWP. Personal: label "General Receipt", PPN "-", rekening pribadi Direktur.
+  - Enterprise: rekening perusahaan + NPWP. Personal: **Bill To atas nama customer itu sendiri** (nama lengkap,
+    alamat, telepon, email), PPN "-", rekening pribadi Direktur. Label "General Receipt" di contoh tidak dipakai.
 - **SPH/Quotation**: nomor `SO/63-BORNEO/ATT-26` (urut-kodecustomer/ATT-tahun), Subject, Valid Until (7 hari),
   baris bertipe **OTC/MRC**, Time/Place of delivery + koordinat, 15 syarat & ketentuan (PPN, biaya gedung,
   instalasi 1–60 hari kerja, prabayar tenggang tgl 20, kontrak min. 1 tahun, media fiber, rasio 1:1, SLA 99%,
