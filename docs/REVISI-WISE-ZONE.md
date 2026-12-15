@@ -56,6 +56,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
    perusahaan & PIC → otomatis jadi undangan → registrasi + KYC (data sudah terisi) → verifikasi → PKS otomatis.
 2. **Per kategori setelah terverifikasi:**
    - Wise Cloud (**alur pendek dari user**): **SPH → order → PKS**.
+     Tagihan mulai **setelah order** (disetujui); PKS di akhir sebagai penguat.
    - Wise Network (**alur resmi dari user**, tiap dokumen: PDF otomatis → TTD basah → scan diunggah → diverifikasi):
      1. **SPH** (Surat Penawaran Harga) dibuat sales → disetujui customer, TTD basah.
      2. **FAB** diisi customer → TTD basah + **meterai**.
@@ -66,14 +67,17 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
      7. **BAST**: layanan terdeliver 100%.
      8. **PKS** diterbitkan.
    - Aturan tagihan Wise Network:
-     - **OTC** (biaya sekali/instalasi) ditagih **setelah BA** jadwal aktivasi.
+     - **OTC** (biaya sekali/instalasi) ditagih **setelah BA**; BA memuat persetujuan aktivasi dan tanggal bayar OTC.
+     - OTC **bisa dibayar termin**.
+     - **SPK baru terbit setelah OTC lunas.**
      - Tagihan langganan mulai **setelah BAST**.
      - **Trial 7 hari**; setelah lewat, BAST wajib ditandatangani agar bisa ditutup (tidak menggantung).
    - Teknisi:
      - Teknisi **internal** login ke portal: menerima SPK, upload foto pekerjaan.
      - Bila dikerjakan **vendor**, NOC yang mencatat dan upload buktinya.
    - Contoh dokumen (SPH, FAB, BA, SPK, BAA, BAST, PKS) akan dikirim user; format PDF mengikuti contoh itu.
-   - Wise Managed (**alur pendek dari user**): **SPH → BAA → SPK → BAST**.
+   - Wise Managed: **SPH → BA → SPK → (teknisi kerja) → BAA → BAST**.
+     BA = persetujuan aktivasi + tanggal bayar OTC; SPK dibawa teknisi; BAA terbit setelah pekerjaan teknisi selesai.
 3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
    PO bisa ditautkan ke layanan customer untuk hitung margin.
