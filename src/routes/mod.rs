@@ -132,6 +132,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/customers/{id}/notes", post(staff::customer_note))
         .route("/backend/customers/{id}/documents/{doc}/review", post(staff::review_document))
         .route("/backend/customers/{id}/archive", post(staff::archive_customer))
+        .route("/backend/customers/{id}/merge-invoices", post(staff::merge_invoices))
         .route("/backend/users", get(staff::users))
         .route("/backend/users/staff", post(staff::create_staff))
         .route("/backend/users/{id}/password", post(staff::set_password))

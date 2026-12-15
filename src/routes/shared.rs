@@ -72,11 +72,14 @@ pub struct BillingDoc {
     pub customer_code: String,
     pub customer_type: String,
     pub customer_name: String,
+    pub service_line: Option<String>,
+    pub paid_at: Option<DateTime<Utc>>,
 }
 
 pub const DOC_SELECT: &str = "SELECT d.id, d.doc_type::text AS doc_type, d.doc_number, d.status::text AS status, d.issue_date, d.due_date,
         d.subtotal, d.dpp, d.vat, d.stamp_duty, d.total, d.notes, d.revision_note, d.is_recurring, d.created_at,
-        c.id AS customer_id, c.customer_code, c.customer_type::text AS customer_type, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name
+        c.id AS customer_id, c.customer_code, c.customer_type::text AS customer_type, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name,
+        d.service_line::text AS service_line, d.paid_at
      FROM billing_documents d JOIN customers c ON c.id = d.customer_id";
 
 pub fn doc_label(t: &str) -> &'static str {
@@ -95,6 +98,7 @@ pub struct BillingItem {
     pub quantity: rust_decimal::Decimal,
     pub unit_price: i64,
     pub amount: i64,
+    pub line_kind: String,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -110,7 +114,7 @@ pub struct Attachment {
 }
 
 pub async fn doc_items(db: &PgPool, id: Uuid) -> AppResult<Vec<BillingItem>> {
-    Ok(sqlx::query_as("SELECT description, quantity, unit_price, amount FROM billing_items WHERE document_id = $1 ORDER BY sort_order").bind(id).fetch_all(db).await?)
+    Ok(sqlx::query_as("SELECT description, quantity, unit_price, amount, line_kind::text AS line_kind FROM billing_items WHERE document_id = $1 ORDER BY sort_order").bind(id).fetch_all(db).await?)
 }
 
 pub async fn doc_attachments(db: &PgPool, id: Uuid) -> AppResult<Vec<Attachment>> {

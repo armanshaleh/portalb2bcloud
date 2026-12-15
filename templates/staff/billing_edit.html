@@ -1,29 +1,33 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing/{{ doc.id }}">{{ icon("arrow-left") }}{{ doc.doc_number }}</a><span class="small muted">{{ t("Saving recomputes the totals and sends the document back for superuser approval. The number stays the same.") }}</span></div>
 {% if doc.status == "REJECTED" and doc.revision_note %}<div class="banner danger small"><span class="title">{{ t("Revision requested:") }}</span> {{ doc.revision_note }}</div>{% endif %}
 <script type="application/json" id="customer-types">{ "{{ doc.customer_id }}": "{{ doc.customer_type }}" }</script>
 <form method="post" action="/backend/billing/{{ doc.id }}/edit" class="card glass">
-  <div class="grid g3">
-    <div class="field"><label>{{ t("Type") }}</label><input type="text" value="{{ label }}" readonly></div>
+  <div class="grid g4">
+    <div class="field"><label>{{ t("Type") }}</label><input type="text" value="{{ t(label) }}" readonly></div>
     <div class="field"><label>{{ t("Customer") }}</label><select id="customer" disabled><option value="{{ doc.customer_id }}" selected>{{ doc.customer_code }} · {{ doc.customer_name }}</option></select></div>
-    <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date" value="{{ doc.due_date or '' }}">{% if doc.doc_type == "INV" %}<div class="hint">{{ t("Required for invoices.") }}</div>{% endif %}</div>
+    <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", doc.service_line, merged=true) }}</div>
+    <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date" value="{{ doc.due_date or '' }}">{% if doc.doc_type == "INV" %}<div class="hint">{{ t("Empty: the service line's payment term.") }}</div>{% endif %}</div>
   </div>
   <label>{{ t("Line items") }}</label>
   <div id="lines">
     {% for i in items %}
     <div class="line form-row" style="margin-bottom:8px">
-      <div style="flex:4"><input name="desc" value="{{ i.description }}" maxlength="300"></div>
-      <div><input name="qty" value="{{ i.quantity|num }}" inputmode="decimal"></div>
-      <div style="flex:2"><input name="price" value="{{ i.unit_price }}" inputmode="numeric"></div>
-      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
+      <div style="flex:1.4;min-width:150px">{{ ui.kind_select(i.line_kind) }}</div>
+      <div style="flex:4"><input name="desc" value="{{ i.description }}" maxlength="300" aria-label="{{ t("Description") }}"></div>
+      <div style="flex:.7;min-width:80px"><input name="qty" value="{{ i.quantity|num }}" inputmode="decimal" aria-label="{{ t("Qty") }}"></div>
+      <div style="flex:2"><input name="price" value="{{ i.unit_price }}" inputmode="numeric" aria-label="{{ t("Unit price (IDR)") }}"></div>
+      <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% else %}
     <div class="line form-row" style="margin-bottom:8px">
-      <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300"></div>
-      <div><input name="qty" value="1" inputmode="decimal"></div>
-      <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}"></div>
-      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
+      <div style="flex:1.4;min-width:150px">{{ ui.kind_select("OTHER") }}</div>
+      <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300" aria-label="{{ t("Description") }}"></div>
+      <div style="flex:.7;min-width:80px"><input name="qty" value="1" inputmode="decimal" placeholder="{{ t("Qty") }}" aria-label="{{ t("Qty") }}"></div>
+      <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}" aria-label="{{ t("Unit price (IDR)") }}"></div>
+      <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% endfor %}
   </div>
@@ -32,7 +36,6 @@
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>
     <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
-    <div id="t-stamp-row" hidden><dt>{{ t("e-Meterai") }}</dt><dd id="t-stamp">{{ t("Rp 0") }}</dd></div>
     <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
   </dl></div>
   <p style="margin-top:14px"><button class="btn" type="submit">{{ t("Save revision & resubmit") }}</button></p>

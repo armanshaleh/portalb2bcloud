@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% macro svc_status(s) -%}
 <span class="badge {% if s == 'ACTIVE' %}success{% elif s == 'SUSPENDED' %}danger{% elif s == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
@@ -11,7 +12,7 @@
   <div class="card glass" style="grid-column: span 2">
     {% for s in shown %}
       <a class="row-item" href="/backend/services/{{ s.id }}">
-        <div><div class="strong"><span class="mono small">{{ s.service_code }}</span> {{ s.service_name }}</div>
+        <div><div class="strong"><span class="mono small">{{ s.service_code }}</span> {{ s.service_name }} {{ ui.line_badge(s.service_line) }}</div>
           <div class="meta">{{ s.customer_code }} · {{ s.customer_name }} · {{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}
           {% if s.rack or s.u_position %} {{ t("· Rack") }} {{ s.rack or "—" }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}
           {% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} {{ t("· VLAN") }} {{ s.vlan }}{% endif %}</div></div>
@@ -25,6 +26,7 @@
     <form method="post" action="/backend/services">
       <div class="field"><label>{{ t("Customer (verified)") }}</label><select name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}" {% if preselect and c.id == preselect %}selected{% endif %}>{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
       <div class="field"><label>{{ t("Product") }}</label><select name="product_id"><option value="">{{ t("— Custom service —") }}</option>{% for p in products %}<option value="{{ p.id }}">{{ p.code }} · {{ p.name }} ({{ p.unit_price|idr }}{{ t("/mo)") }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", "", required=false) }}<div class="hint">{{ t("Empty: follows the chosen product (custom services default to Wise Cloud).") }}</div></div>
       <div class="field"><label>{{ t("Service name") }}</label><input name="service_name" maxlength="160" placeholder="{{ t("Defaults to the product name") }}"></div>
       <div class="grid g2">
         <div class="field"><label>{{ t("Billing cycle") }}</label><select name="billing_cycle"><option value="MONTHLY">{{ t("Monthly") }}</option><option value="QUARTERLY">{{ t("Quarterly") }}</option><option value="ANNUALLY">{{ t("Annually") }}</option></select></div>

@@ -137,7 +137,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
   **Aturan:** suspend bila **3 bulan tagihan belum dibayar** dan tidak ada itikad baik/konfirmasi bayar.
   Contoh: Agustus–Oktober belum bayar → di November ketiganya harus lunas; kalau tidak → tugas "perlu suspend".
   Staff bisa mencatat **janji bayar** (dengan tanggal) yang menunda tugas suspend sampai tanggal itu.
-- **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari** (bisa diubah).
+- **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **14 hari**, Wise Managed **21 hari** (bisa diubah).
 - Invoice **dipisah per kategori**; bila customer minta **merge** → logo Wise + tagline, jatuh tempo **7 hari**.
 
 ## 7. Procurement
@@ -193,7 +193,11 @@ dokumen. Menggantikan `ENT-26-00001`.
 1. ✅ Rebranding Wise Zone + perombakan UI (selesai 16 Des 2026): logo terang/gelap, font Plus Jakarta Sans,
    ikon garis (Tabler) menggantikan emoji, liquid glass terang/gelap (ikut OS bila belum dipilih), menu akun &
    notifikasi di topbar, menu mobile, dialog konfirmasi, label status kalimat biasa.
-2. Kategori Cloud/Network/Managed, aturan faktur/non-faktur, meterai, jatuh tempo per kategori.
+2. ✅ Kategori Cloud/Network/Managed, aturan faktur/non-faktur, meterai, jatuh tempo per kategori (selesai 16 Des 2026):
+   kategori di produk, layanan & tagihan; jenis baris MRC/OTC/Biaya Jasa/Harga Perangkat; invoice terbit tgl 1
+   (pro-rata sisa bulan + bulan berjalan), dipisah per kategori atau digabung per customer; jatuh tempo bawaan
+   Cloud 7 / Network 14 / Managed 21 / gabungan 7 hari; meterai hanya di bukti lunas enterprise > Rp5 jt; PDF baru
+   dengan logo per kategori, DPP/PPN untuk enterprise, rekening pribadi untuk personal; ID pelanggan ENT-0001.
 3. Sales: prospek, SPH (approval, PDF, email), undangan.
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.

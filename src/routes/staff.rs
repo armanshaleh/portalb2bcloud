@@ -89,12 +89,31 @@ struct CustomerDetail {
     verified_at: Option<DateTime<Utc>>,
     archived_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
+    merge_invoices: bool,
+}
+
+#[derive(Deserialize)]
+pub struct MergeForm {
+    merge: Option<String>,
+}
+
+/// Turns invoice merging on/off: merged invoices carry the company logo and a 7-day term.
+pub async fn merge_invoices(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<MergeForm>) -> AppResult<Response> {
+    let back = format!("/backend/customers/{id}");
+    let on = f.merge.is_some();
+    let res = sqlx::query("UPDATE customers SET merge_invoices = $2 WHERE id = $1").bind(id).bind(on).execute(&state.db).await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::NotFound);
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "customer.merge_invoices", "customer", Some(id), Some(serde_json::json!({ "merge": on }))).await?;
+    Ok(redirect_ok(&back, if on { "Invoices will be merged into one." } else { "Invoices will be split per service line." }))
 }
 
 pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let c: CustomerDetail = sqlx::query_as(
         "SELECT id, user_id, customer_code, customer_type::text AS customer_type, status::text AS status, company_name, npwp_number, nib_number,
-                kemenkumham_sk, director_name, director_ktp_number, full_name, ktp_number, verified_email, rejection_reason, verified_at, archived_at, created_at
+                kemenkumham_sk, director_name, director_ktp_number, full_name, ktp_number, verified_email, rejection_reason, verified_at, archived_at, created_at,
+                merge_invoices
          FROM customers WHERE id = $1",
     )
     .bind(id)
@@ -604,6 +623,7 @@ struct ProductRow {
     code: String,
     name: String,
     category: String,
+    service_line: String,
     unit_price: i64,
     setup_fee: i64,
     is_active: bool,
@@ -643,7 +663,7 @@ pub struct ProrataQuery {
 
 pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ProrataQuery>) -> AppResult<Response> {
     let products: Vec<ProductRow> =
-        sqlx::query_as("SELECT id, code, name, category::text AS category, unit_price, setup_fee, is_active FROM products ORDER BY code").fetch_all(&state.db).await?;
+        sqlx::query_as("SELECT id, code, name, category::text AS category, service_line::text AS service_line, unit_price, setup_fee, is_active FROM products ORDER BY service_line, code").fetch_all(&state.db).await?;
     let prices: Vec<PriceRow> = sqlx::query_as(
         "SELECT cp.id, c.customer_code, p.name AS product_name, cp.unit_price, cp.setup_fee
          FROM customer_prices cp JOIN customers c ON c.id = cp.customer_id JOIN products p ON p.id = cp.product_id ORDER BY cp.updated_at DESC",
@@ -670,6 +690,7 @@ pub struct ProductForm {
     code: String,
     name: String,
     category: String,
+    service_line: String,
     unit_price: String,
     setup_fee: String,
 }
@@ -677,19 +698,22 @@ pub struct ProductForm {
 pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<ProductForm>) -> AppResult<Response> {
     let back = "/backend/products";
     let code = f.code.trim().to_uppercase();
-    if !len_between(&code, 1, 10) || !len_between(&f.name, 1, 150) || !matches!(f.category.as_str(), "COLOCATION" | "DEDICATED_INTERNET" | "CLOUD_SERVER" | "OTHER") {
-        return Err(AppError::flash(back, "Code (max 10), name and category are required."));
+    if !len_between(&code, 1, 10) || !len_between(&f.name, 1, 150) || !matches!(f.category.as_str(), "COLOCATION" | "DEDICATED_INTERNET" | "CLOUD_SERVER" | "OTHER")
+        || !matches!(f.service_line.as_str(), "CLOUD" | "NETWORK" | "MANAGED")
+    {
+        return Err(AppError::flash(back, "Code (max 10), name, service line and category are required."));
     }
     let price = parse_money(&f.unit_price).unwrap_or(0);
     let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(back, "Invalid setup fee."))? };
     let res = sqlx::query_scalar::<_, Uuid>(
-        "INSERT INTO products (code, name, category, unit_price, setup_fee) VALUES ($1, $2, $3::product_category, $4, $5) RETURNING id",
+        "INSERT INTO products (code, name, category, unit_price, setup_fee, service_line) VALUES ($1, $2, $3::product_category, $4, $5, $6::service_line) RETURNING id",
     )
     .bind(&code)
     .bind(f.name.trim())
     .bind(&f.category)
     .bind(price)
     .bind(setup)
+    .bind(&f.service_line)
     .fetch_one(&state.db)
     .await;
     match res {
@@ -872,8 +896,9 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
             let lines = calc::preorder_lines(&po.product_name, po.unit_price, po.setup_fee, po.quantity as i64, &po.billing_cycle);
             let t = calc::compute_totals(&lines, po.customer_type == "ENT");
             let (doc_id, doc_number): (Uuid, String) = sqlx::query_as(
-                "INSERT INTO billing_documents (doc_type, customer_id, notes, created_by, subtotal, dpp, vat, stamp_duty, total)
-                 VALUES ('QUO', $1, $2, $3, $4, $5, $6, $7, $8) RETURNING id, doc_number",
+                "INSERT INTO billing_documents (doc_type, customer_id, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line)
+                 VALUES ('QUO', $1, $2, $3, $4, $5, $6, $7, $8,
+                         (SELECT p.service_line FROM pre_orders o JOIN products p ON p.id = o.product_id WHERE o.id = $9)) RETURNING id, doc_number",
             )
             .bind(po.customer_id)
             .bind(format!("From pre-order. {}", po.notes.unwrap_or_default()).trim().to_string())
@@ -883,16 +908,18 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
             .bind(t.vat)
             .bind(t.stamp_duty)
             .bind(t.total)
+            .bind(id)
             .fetch_one(&mut *tx)
             .await?;
             for (i, l) in lines.iter().enumerate() {
-                sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order) VALUES ($1,$2,$3,$4,$5,$6)")
+                sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order, line_kind) VALUES ($1,$2,$3,$4,$5,$6,$7::line_kind)")
                     .bind(doc_id)
                     .bind(&l.description)
                     .bind(l.quantity)
                     .bind(l.unit_price)
                     .bind(l.amount())
                     .bind(i as i32)
+                    .bind(if i == 0 { "MRC" } else { "OTC" })
                     .execute(&mut *tx)
                     .await?;
             }

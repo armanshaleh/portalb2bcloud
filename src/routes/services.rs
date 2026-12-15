@@ -44,12 +44,14 @@ pub struct ServiceRow {
     pub customer_code: String,
     pub customer_name: String,
     pub customer_status: String,
+    pub service_line: String,
 }
 
 pub const SERVICE_SELECT: &str = "SELECT s.id, s.service_code, s.service_name, s.status::text AS status, s.billing_cycle::text AS billing_cycle,
         s.unit_price, s.setup_fee, s.rack, s.u_position, s.ip_addresses, s.vlan, s.notes, s.activated_at, s.suspended_at, s.terminated_at, s.created_at,
         s.next_invoice_date, s.setup_billed, s.product_id, p.code AS product_code,
-        c.id AS customer_id, c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, c.status::text AS customer_status
+        c.id AS customer_id, c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, c.status::text AS customer_status,
+        s.service_line::text AS service_line
      FROM user_services s JOIN customers c ON c.id = s.customer_id LEFT JOIN products p ON p.id = s.product_id";
 
 #[derive(Deserialize)]
@@ -130,6 +132,16 @@ pub struct ServiceForm {
     activate: Option<String>,
     next_invoice_date: Option<String>,
     setup_billed: Option<String>,
+    service_line: Option<String>,
+}
+
+/// Service line from the form, else the product's, else Wise Cloud.
+fn pick_line(form: &Option<String>, product_line: Option<String>, back: &str) -> AppResult<String> {
+    match form.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(l @ ("CLOUD" | "NETWORK" | "MANAGED")) => Ok(l.to_string()),
+        Some(_) => Err(AppError::flash(back, "Choose Wise Cloud, Wise Network or Wise Managed.")),
+        None => Ok(product_line.unwrap_or_else(|| "CLOUD".into())),
+    }
 }
 
 fn opt_text(v: &Option<String>, max: usize) -> Option<String> {
@@ -144,17 +156,17 @@ fn parse_product(v: &Option<String>, back: &str) -> AppResult<Option<Uuid>> {
 }
 
 /// Price left empty → the customer's private price, else the catalogue price.
-async fn default_price(state: &AppState, customer: Uuid, product: Option<Uuid>) -> AppResult<(i64, i64, Option<String>)> {
-    let Some(pid) = product else { return Ok((0, 0, None)) };
-    let row: Option<(i64, i64, String)> = sqlx::query_as(
-        "SELECT COALESCE(cp.unit_price, p.unit_price), COALESCE(cp.setup_fee, p.setup_fee), p.name
+async fn default_price(state: &AppState, customer: Uuid, product: Option<Uuid>) -> AppResult<(i64, i64, Option<String>, Option<String>)> {
+    let Some(pid) = product else { return Ok((0, 0, None, None)) };
+    let row: Option<(i64, i64, String, String)> = sqlx::query_as(
+        "SELECT COALESCE(cp.unit_price, p.unit_price), COALESCE(cp.setup_fee, p.setup_fee), p.name, p.service_line::text
          FROM products p LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $2 WHERE p.id = $1",
     )
     .bind(pid)
     .bind(customer)
     .fetch_optional(&state.db)
     .await?;
-    Ok(row.map(|(u, s, n)| (u, s, Some(n))).unwrap_or((0, 0, None)))
+    Ok(row.map(|(u, s, n, l)| (u, s, Some(n), Some(l))).unwrap_or((0, 0, None, None)))
 }
 
 fn validate_cycle(c: &str, back: &str) -> AppResult<()> {
@@ -178,7 +190,8 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, Form(f): 
     }
     validate_cycle(&f.billing_cycle, back)?;
     let product = parse_product(&f.product_id, back)?;
-    let (def_price, def_setup, product_name) = default_price(&state, customer_id, product).await?;
+    let (def_price, def_setup, product_name, product_line) = default_price(&state, customer_id, product).await?;
+    let line = pick_line(&f.service_line, product_line, back)?;
     let name = if f.service_name.trim().is_empty() { product_name.unwrap_or_default() } else { f.service_name.trim().to_string() };
     if !len_between(&name, 2, 160) {
         return Err(AppError::flash(back, "Enter a service name (or choose a product)."));
@@ -189,8 +202,8 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, Form(f): 
     let mut tx = state.db.begin().await?;
     let (id, code): (Uuid, String) = sqlx::query_as(
         "INSERT INTO user_services (service_code, customer_id, product_id, service_name, status, billing_cycle, unit_price, setup_fee,
-                                    rack, u_position, ip_addresses, vlan, notes, activated_at, next_invoice_date)
-         VALUES ('AUTO', $1, $2, $3, $4::service_status, $5::billing_cycle, $6, $7, $8, $9, $10, $11, $12, CASE WHEN $13 THEN now() END, CASE WHEN $13 THEN $14::date END)
+                                    rack, u_position, ip_addresses, vlan, notes, activated_at, next_invoice_date, service_line)
+         VALUES ('AUTO', $1, $2, $3, $4::service_status, $5::billing_cycle, $6, $7, $8, $9, $10, $11, $12, CASE WHEN $13 THEN now() END, CASE WHEN $13 THEN $14::date END, $15::service_line)
          RETURNING id, service_code",
     )
     .bind(customer_id)
@@ -207,6 +220,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, Form(f): 
     .bind(opt_text(&f.notes, 2000))
     .bind(activate)
     .bind(local_today(&state))
+    .bind(&line)
     .fetch_one(&mut *tx)
     .await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "service.created", "service", Some(id), Some(serde_json::json!({ "code": code, "price": price, "active": activate }))).await?;
@@ -235,6 +249,7 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
     }
     validate_cycle(&f.billing_cycle, &back)?;
     let product = parse_product(&f.product_id, &back)?;
+    let line = pick_line(&f.service_line, Some(current.service_line.clone()), &back)?;
     if !len_between(&f.service_name, 2, 160) {
         return Err(AppError::flash(back, "Enter a service name."));
     }
@@ -248,7 +263,7 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
         "UPDATE user_services SET product_id = $2, service_name = $3, billing_cycle = $4::billing_cycle, unit_price = $5, setup_fee = $6,
                 rack = $7, u_position = $8, ip_addresses = $9, vlan = $10, notes = $11,
                 next_invoice_date = CASE WHEN $14 THEN $12 ELSE next_invoice_date END,
-                setup_billed = CASE WHEN $14 THEN $13 ELSE setup_billed END WHERE id = $1",
+                setup_billed = CASE WHEN $14 THEN $13 ELSE setup_billed END, service_line = $15::service_line WHERE id = $1",
     )
     .bind(id)
     .bind(product)
@@ -265,6 +280,7 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
     .bind(f.setup_billed.is_some())
     // Billing fields only change when the form sent them (older clients/API calls leave them alone).
     .bind(f.next_invoice_date.is_some())
+    .bind(&line)
     .execute(&state.db)
     .await?;
     audit(

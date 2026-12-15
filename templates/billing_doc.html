@@ -12,9 +12,9 @@
 <div class="doc">
   <div class="doc-head">
     <div>
-      <div class="strong" style="font-size:16px">{{ brand_name }}</div>
+      <div class="strong" style="font-size:16px">{{ ui.line_name(doc.service_line) if doc.service_line else brand_name }}</div>
       <div class="small muted">{{ brand_legal }}</div>
-      <div class="small" style="color:var(--primary);font-style:italic">{{ brand_tagline }}</div>
+      <div style="margin-top:6px">{{ ui.line_badge(doc.service_line) }} <span class="badge outline">{{ t("With tax invoice (PPN)") if doc.customer_type == "ENT" else t("Without tax invoice") }}</span></div>
     </div>
     <div class="right">
       <div class="doc-type">{{ t(label) }}</div>
@@ -27,9 +27,9 @@
     <div class="right"><div class="small muted">{{ t("Issue date · Due date") }}</div><div>{{ doc.issue_date|date }} · {{ doc.due_date|date }}</div></div>
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>{{ t("Description") }}</th><th class="num">{{ t("Qty") }}</th><th class="num">{{ t("Unit price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
+    <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num">{{ t("Qty") }}</th><th class="num">{{ t("Unit price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
     <tbody>
-    {% for i in items %}<tr><td>{{ i.description }}</td><td class="num">{{ i.quantity|num }}</td><td class="num">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}
+    {% for i in items %}<tr><td class="nowrap small muted">{{ ui.kind_label(i.line_kind) }}</td><td>{{ i.description }}</td><td class="num">{{ i.quantity|num }}</td><td class="num">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
   <dl>
@@ -38,7 +38,6 @@
     <div><dt>{{ t("DPP (11/12)") }}</dt><dd>{{ doc.dpp|idr }}</dd></div>
     <div><dt>{{ t("PPN 12%") }}</dt><dd>{{ doc.vat|idr }}</dd></div>
     {% endif %}
-    {% if doc.stamp_duty > 0 %}<div><dt>{{ t("e-Meterai") }}</dt><dd>{{ doc.stamp_duty|idr }}</dd></div>{% endif %}
     <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ doc.total|idr }}</dd></div>
   </dl>
   {% if doc.notes %}<p class="small muted" style="margin-top:12px;white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}

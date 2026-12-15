@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass">
   <a class="btn ghost sm" href="/backend/services">{{ icon("arrow-left") }}{{ t("Services") }}</a>
@@ -45,6 +46,7 @@
     {% else %}
     <form method="post" action="/backend/services/{{ s.id }}">
       <div class="field"><label>{{ t("Product") }}</label><select name="product_id"><option value="">{{ t("— Custom service —") }}</option>{% for p in products %}<option value="{{ p.id }}" {% if s.product_id and p.id == s.product_id %}selected{% endif %}>{{ p.code }} · {{ p.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", s.service_line) }}</div>
       <div class="field"><label>{{ t("Service name") }}</label><input name="service_name" value="{{ s.service_name }}" maxlength="160" required></div>
       <div class="grid g2">
         <div class="field"><label>{{ t("Billing cycle") }}</label><select name="billing_cycle">{% for c in ["MONTHLY","QUARTERLY","ANNUALLY"] %}<option value="{{ c }}" {% if s.billing_cycle == c %}selected{% endif %}>{{ c|lower|capitalize }}</option>{% endfor %}</select></div>

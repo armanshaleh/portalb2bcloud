@@ -1,17 +1,19 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="card glass">
   <h2>{{ t("Catalogue") }}</h2>
   <form method="post" action="/backend/products" class="form-row" style="margin-bottom:12px">
     <div><label>{{ t("Code") }}</label><input name="code" placeholder="{{ t("CLC") }}" maxlength="10" required></div>
     <div style="flex:2"><label>{{ t("Name") }}</label><input name="name" maxlength="150" required></div>
+    <div><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", "CLOUD") }}</div>
     <div><label>{{ t("Category") }}</label><select name="category"><option value="COLOCATION">{{ t("COLOCATION") }}</option><option value="DEDICATED_INTERNET">{{ t("DEDICATED INTERNET") }}</option><option value="CLOUD_SERVER">{{ t("CLOUD SERVER") }}</option><option value="OTHER" selected>{{ t("OTHER") }}</option></select></div>
     <div><label>{{ t("Monthly price (IDR)") }}</label><input name="unit_price" inputmode="numeric" placeholder="1.500.000"></div>
     <div><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric" placeholder="0"></div>
     <div class="shrink"><button class="btn" type="submit">{{ icon("plus") }}{{ t("Add product") }}</button></div>
   </form>
   {% for p in products %}
-    <div class="row-item"><div><span class="mono strong">{{ p.code }}</span> · {{ p.name }} <span class="meta">({{ p.category|label }})</span></div>
+    <div class="row-item"><div><span class="mono strong">{{ p.code }}</span> · {{ p.name }} {{ ui.line_badge(p.service_line) }} <span class="meta">{{ p.category|label }}</span></div>
       <div class="end"><span class="small">{{ p.unit_price|idr }} {{ t("/ mo · setup") }} {{ p.setup_fee|idr }}</span>
         <form method="post" action="/backend/products/{{ p.id }}/toggle" class="inline-form"><button class="badge {{ 'success' if p.is_active else 'outline' }}" style="cursor:pointer" type="submit" title="{{ t("Toggle") }}">{{ ("Active" if p.is_active else "Inactive")|t }}</button></form></div></div>
   {% else %}<p class="small muted">{{ t("No products yet.") }}</p>{% endfor %}

@@ -112,11 +112,22 @@ fn month_label(d: NaiveDate) -> String {
     format!("{} {}", M[d.month0() as usize], d.year())
 }
 
+/// The first day of the month an invoice run targets: invoices are issued on the 1st (prepaid).
+/// On the 1st itself that is today; otherwise the coming 1st.
+pub fn invoice_month(today: NaiveDate) -> NaiveDate {
+    if today.day() == 1 {
+        today
+    } else {
+        first_of_next_month(today)
+    }
+}
+
 /// One billing period for a service starting at `start`: (description, unit price, next start).
-/// Monthly services that start mid-month get a pro-rata line up to the end of that month first.
+/// A service that starts mid-month first gets a pro-rata line up to the end of that month, so every
+/// later period is aligned to the 1st.
 pub fn period_line(name: &str, price: i64, cycle: &str, start: NaiveDate) -> (String, i64, NaiveDate) {
     let months = calc::cycle_months(cycle);
-    if cycle == "MONTHLY" && start.day() != 1 {
+    if start.day() != 1 {
         let next = first_of_next_month(start);
         let last = next.pred_opt().unwrap();
         return (
@@ -130,6 +141,18 @@ pub fn period_line(name: &str, price: i64, cycle: &str, start: NaiveDate) -> (St
     (format!("{name} — {label}"), price * months, next)
 }
 
+/// Every period of a service that starts before `until` (exclusive), e.g. activated 15 Nov and invoiced
+/// on 1 Dec: the pro-rata 15–30 Nov line plus the whole of December.
+pub fn periods_until(name: &str, price: i64, cycle: &str, mut start: NaiveDate, until: NaiveDate) -> (Vec<(String, i64)>, NaiveDate) {
+    let mut out = Vec::new();
+    while start < until && out.len() < 24 {
+        let (desc, amount, next) = period_line(name, price, cycle, start);
+        out.push((desc, amount));
+        start = next;
+    }
+    (out, start)
+}
+
 #[derive(sqlx::FromRow)]
 struct DueService {
     id: Uuid,
@@ -139,66 +162,87 @@ struct DueService {
     setup_fee: i64,
     setup_billed: bool,
     next_invoice_date: NaiveDate,
+    service_line: String,
 }
 
-/// Creates one invoice per customer covering every active service whose next period starts within the
-/// lead window. Invoices start PENDING_APPROVAL (superuser approval, like every other document).
+/// Drafts the invoices due on the coming 1st (from `RECURRING_LEAD_DAYS` before it). One invoice per customer
+/// per service line (Wise Cloud / Network / Managed), or a single merged invoice when the customer asked for it.
+/// Each covers every uncovered period that starts before the end of that month. Invoices start
+/// PENDING_APPROVAL (superuser approval, like every other document).
 pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
     let today = local_today(state);
-    let horizon = today + Duration::days(state.cfg.recurring_lead_days);
-    let customers: Vec<(Uuid, String)> = sqlx::query_as(
-        "SELECT DISTINCT c.id, c.customer_type::text FROM user_services s JOIN customers c ON c.id = s.customer_id
-         WHERE s.status = 'ACTIVE' AND s.next_invoice_date <= $1 AND c.status = 'VERIFIED' AND c.archived_at IS NULL",
+    let month = invoice_month(today);
+    if (month - today).num_days() > state.cfg.recurring_lead_days {
+        return Ok(0);
+    }
+    let until = first_of_next_month(month);
+    let customers: Vec<(Uuid, String, bool)> = sqlx::query_as(
+        "SELECT DISTINCT c.id, c.customer_type::text, c.merge_invoices FROM user_services s JOIN customers c ON c.id = s.customer_id
+         WHERE s.status = 'ACTIVE' AND s.next_invoice_date < $1 AND c.status = 'VERIFIED' AND c.archived_at IS NULL",
     )
-    .bind(horizon)
+    .bind(until)
     .fetch_all(&state.db)
     .await?;
     let mut created = 0;
-    for (customer_id, ctype) in customers {
+    for (customer_id, ctype, merge) in customers {
         let mut tx = state.db.begin().await?;
         let services: Vec<DueService> = sqlx::query_as(
-            "SELECT id, service_name, billing_cycle::text AS billing_cycle, unit_price, setup_fee, setup_billed, next_invoice_date
-             FROM user_services WHERE customer_id = $1 AND status = 'ACTIVE' AND next_invoice_date <= $2
-             ORDER BY created_at FOR UPDATE SKIP LOCKED",
+            "SELECT id, service_name, billing_cycle::text AS billing_cycle, unit_price, setup_fee, setup_billed, next_invoice_date,
+                    service_line::text AS service_line
+             FROM user_services WHERE customer_id = $1 AND status = 'ACTIVE' AND next_invoice_date < $2
+             ORDER BY service_line, created_at FOR UPDATE SKIP LOCKED",
         )
         .bind(customer_id)
-        .bind(horizon)
+        .bind(until)
         .fetch_all(&mut *tx)
         .await?;
-        if services.is_empty() {
-            continue;
-        }
-        let mut lines: Vec<(Line, Uuid)> = Vec::new();
-        let mut earliest = services[0].next_invoice_date;
+        let mut groups: Vec<(Option<String>, Vec<&DueService>)> = Vec::new();
         for s in &services {
-            earliest = earliest.min(s.next_invoice_date);
-            let (desc, amount, next) = period_line(&s.service_name, s.unit_price, &s.billing_cycle, s.next_invoice_date);
-            lines.push((Line { description: desc, quantity: Decimal::ONE, unit_price: amount }, s.id));
-            if !s.setup_billed && s.setup_fee > 0 {
-                lines.push((Line { description: format!("{} — one-time setup fee", s.service_name), quantity: Decimal::ONE, unit_price: s.setup_fee }, s.id));
+            let key = (!merge).then(|| s.service_line.clone());
+            match groups.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, v)) => v.push(s),
+                None => groups.push((key, vec![s])),
             }
-            sqlx::query("UPDATE user_services SET next_invoice_date = $2, setup_billed = true WHERE id = $1").bind(s.id).bind(next).execute(&mut *tx).await?;
         }
-        let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
-        let t = calc::compute_totals(&plain, ctype == "ENT");
-        let due = earliest.max(today) + Duration::days(state.cfg.invoice_due_days);
-        let (doc_id, number): (Uuid, String) = sqlx::query_as(
-            "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, subtotal, dpp, vat, stamp_duty, total, is_recurring)
-             VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, $9, true) RETURNING id, doc_number",
-        )
-        .bind(customer_id)
-        .bind(today)
-        .bind(due)
-        .bind(format!("Recurring invoice for services starting {}.", earliest.format("%d %b %Y")))
-        .bind(t.subtotal)
-        .bind(t.dpp)
-        .bind(t.vat)
-        .bind(t.stamp_duty)
-        .bind(t.total)
-        .fetch_one(&mut *tx)
-        .await?;
-        for (i, (l, sid)) in lines.iter().enumerate() {
-            sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order, service_id) VALUES ($1,$2,$3,$4,$5,$6,$7)")
+        for (line_key, group) in groups {
+            let mut lines: Vec<(Line, Uuid, &str)> = Vec::new();
+            for s in &group {
+                let (periods, next) = periods_until(&s.service_name, s.unit_price, &s.billing_cycle, s.next_invoice_date, until);
+                for (desc, amount) in periods {
+                    lines.push((Line { description: desc, quantity: Decimal::ONE, unit_price: amount }, s.id, "MRC"));
+                }
+                if !s.setup_billed && s.setup_fee > 0 {
+                    lines.push((Line { description: format!("{} — one-time setup fee", s.service_name), quantity: Decimal::ONE, unit_price: s.setup_fee }, s.id, "OTC"));
+                }
+                sqlx::query("UPDATE user_services SET next_invoice_date = $2, setup_billed = true WHERE id = $1").bind(s.id).bind(next).execute(&mut *tx).await?;
+            }
+            if lines.is_empty() {
+                continue;
+            }
+            let plain: Vec<Line> = lines.iter().map(|(l, _, _)| l.clone()).collect();
+            let t = calc::compute_totals(&plain, ctype == "ENT");
+            let issue = month.max(today);
+            let due = issue + Duration::days(state.cfg.due_days(line_key.as_deref()));
+            let (doc_id, number): (Uuid, String) = sqlx::query_as(
+                "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, subtotal, dpp, vat, stamp_duty, total, is_recurring, service_line)
+                 VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, 0, $8, true, $9::service_line) RETURNING id, doc_number",
+            )
+            .bind(customer_id)
+            .bind(issue)
+            .bind(due)
+            .bind(format!("Recurring invoice for {}.", month_label(month)))
+            .bind(t.subtotal)
+            .bind(t.dpp)
+            .bind(t.vat)
+            .bind(t.total)
+            .bind(line_key.as_deref())
+            .fetch_one(&mut *tx)
+            .await?;
+            for (i, (l, sid, kind)) in lines.iter().enumerate() {
+                sqlx::query(
+                    "INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order, service_id, line_kind)
+                     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::line_kind)",
+                )
                 .bind(doc_id)
                 .bind(&l.description)
                 .bind(l.quantity)
@@ -206,22 +250,32 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
                 .bind(l.amount())
                 .bind(i as i32)
                 .bind(sid)
+                .bind(kind)
                 .execute(&mut *tx)
                 .await?;
+            }
+            sqlx::query(
+                "INSERT INTO notifications (user_id, title, body, link)
+                 SELECT DISTINCT r.user_id, 'Recurring invoice awaiting approval', $1, '/backend/billing/' || $2::text
+                 FROM user_roles r WHERE r.role = 'superuser' AND account_enabled(r.user_id)",
+            )
+            .bind(&number)
+            .bind(doc_id)
+            .execute(&mut *tx)
+            .await?;
+            audit(
+                &mut *tx,
+                None,
+                Some("system"),
+                "billing.recurring",
+                "billing_document",
+                Some(doc_id),
+                Some(serde_json::json!({ "doc_number": number, "lines": lines.len(), "total": t.total, "service_line": line_key })),
+            )
+            .await?;
+            created += 1;
         }
-        // Superusers approve it like any other document.
-        sqlx::query(
-            "INSERT INTO notifications (user_id, title, body, link)
-             SELECT DISTINCT r.user_id, 'Recurring invoice awaiting approval', $1, '/backend/billing/' || $2::text
-             FROM user_roles r WHERE r.role = 'superuser' AND account_enabled(r.user_id)",
-        )
-        .bind(&number)
-        .bind(doc_id)
-        .execute(&mut *tx)
-        .await?;
-        audit(&mut *tx, None, Some("system"), "billing.recurring", "billing_document", Some(doc_id), Some(serde_json::json!({ "doc_number": number, "lines": lines.len(), "total": t.total }))).await?;
         tx.commit().await?;
-        created += 1;
     }
     Ok(created)
 }
@@ -231,6 +285,20 @@ mod tests {
     use super::*;
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()
+    }
+    #[test]
+    fn first_invoice_combines_pro_rata_and_current_month() {
+        // Active from 15 Nov, invoiced on 1 Dec: 15–30 Nov pro-rata + December.
+        let (p, next) = periods_until("Colo", 3_000_000, "MONTHLY", d("2026-11-15"), d("2027-01-01"));
+        assert_eq!(p.len(), 2);
+        assert!(p[0].0.contains("pro-rata"));
+        assert_eq!(p[1], ("Colo — Dec 2026".to_string(), 3_000_000));
+        assert_eq!(next, d("2027-01-01"));
+        assert_eq!(invoice_month(d("2026-11-25")), d("2026-12-01"));
+        assert_eq!(invoice_month(d("2026-12-01")), d("2026-12-01"));
+        // Quarterly services are aligned to the 1st as well.
+        let (p, next) = periods_until("IP", 100, "QUARTERLY", d("2026-11-16"), d("2027-01-01"));
+        assert_eq!((p.len(), next), (2, d("2027-03-01")));
     }
     #[test]
     fn monthly_mid_month_is_pro_rata_then_full() {
@@ -247,8 +315,8 @@ mod tests {
         let (desc, amt, next) = period_line("IP", 100, "QUARTERLY", d("2026-12-01"));
         assert_eq!((amt, next), (300, d("2027-03-01")));
         assert_eq!(desc, "IP — Dec 2026 – Feb 2027");
-        let (_, amt, next) = period_line("IP", 100, "ANNUALLY", d("2026-01-31"));
-        assert_eq!((amt, next), (1200, d("2027-01-31")));
+        let (_, amt, next) = period_line("IP", 100, "ANNUALLY", d("2026-01-01"));
+        assert_eq!((amt, next), (1200, d("2027-01-01")));
         assert_eq!(add_months(d("2026-01-31"), 1), d("2026-02-28"));
     }
 }

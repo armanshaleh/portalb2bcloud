@@ -1,16 +1,56 @@
-//! Server-side PDF for billing documents (letterhead, items, Coretax totals, e-Meterai box, PAID stamp).
+//! Server-side PDF for billing documents: logo of the service line (Wise Cloud / Network / Managed, or the
+//! company logo for merged documents), letterhead with the three offices, line kinds (MRC/OTC/Biaya Jasa/
+//! Harga Perangkat), Coretax totals, payment block (berfaktur → company accounts, non-faktur → personal
+//! accounts), PAID mark and a stamp box on paid enterprise receipts above Rp 5 juta.
 
 use super::shared::{doc_items, doc_label, my_customer, BillingDoc, BillingItem, DOC_SELECT};
 use crate::auth::CurrentUser;
+use crate::calc;
 use crate::error::{AppError, AppResult};
 use crate::i18n;
-use crate::render::{format_idr, BRAND_LEGAL, BRAND_NAME, BRAND_TAGLINE};
+use crate::render::{format_idr, BRAND_LEGAL, BRAND_TAGLINE};
 use crate::state::AppState;
 use axum::extract::{Path, State};
 use axum::http::header;
 use axum::response::{IntoResponse, Response};
-use printpdf::{BuiltinFont, Color, IndirectFontRef, Line, Mm, PdfDocument, PdfLayerReference, Point, Rgb};
+use printpdf::path::PaintMode;
+use printpdf::{
+    BuiltinFont, Color, ColorBits, ColorSpace, Image, ImageFilter, ImageTransform, ImageXObject, IndirectFontRef, Line, Mm, PdfDocument,
+    PdfLayerReference, Point, Px, Rect, Rgb,
+};
 use uuid::Uuid;
+
+const LOGO_CLOUD: &[u8] = include_bytes!("../../assets/pdf/cloud.jpg");
+const LOGO_NETWORK: &[u8] = include_bytes!("../../assets/pdf/network.jpg");
+const LOGO_MANAGED: &[u8] = include_bytes!("../../assets/pdf/managed.jpg");
+const LOGO_COMPANY: &[u8] = include_bytes!("../../assets/pdf/company.jpg");
+
+/// (jpeg bytes, width px, height px) for the logo of a service line; `None` = company logo.
+pub fn logo_for(line: Option<&str>) -> (&'static [u8], usize, usize) {
+    match line {
+        Some("CLOUD") => (LOGO_CLOUD, 900, 274),
+        Some("NETWORK") => (LOGO_NETWORK, 900, 274),
+        Some("MANAGED") => (LOGO_MANAGED, 900, 274),
+        _ => (LOGO_COMPANY, 900, 284),
+    }
+}
+
+pub struct Letterhead {
+    pub phone: String,
+    pub email: String,
+    pub website: String,
+    pub npwp: String,
+    pub offices: Vec<(String, String)>,
+    pub payment_company: String,
+    pub payment_personal: String,
+}
+
+struct BillTo {
+    npwp: Option<String>,
+    contact_name: Option<String>,
+    contact_email: Option<String>,
+    contact_phone: Option<String>,
+}
 
 pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
@@ -22,12 +62,29 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
     }
     let items = doc_items(&state.db, id).await?;
     let npwp: Option<String> = sqlx::query_scalar("SELECT npwp_number FROM customers WHERE id = $1").bind(doc.customer_id).fetch_one(&state.db).await?;
-    let billing_email: Option<String> =
-        sqlx::query_scalar("SELECT email FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'").bind(doc.customer_id).fetch_optional(&state.db).await?;
+    let contact: Option<(String, String, Option<String>)> =
+        sqlx::query_as("SELECT name, email, phone FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'")
+            .bind(doc.customer_id)
+            .fetch_optional(&state.db)
+            .await?;
+    let bill_to = BillTo {
+        npwp,
+        contact_name: contact.as_ref().map(|c| c.0.clone()),
+        contact_email: contact.as_ref().map(|c| c.1.clone()),
+        contact_phone: contact.and_then(|c| c.2),
+    };
     let lang = user.language.clone();
-    let cfg = (state.cfg.company_address.clone(), state.cfg.company_npwp.clone(), state.cfg.payment_info.clone());
+    let head = Letterhead {
+        phone: state.cfg.company_phone.clone(),
+        email: state.cfg.company_email.clone(),
+        website: state.cfg.company_website.clone(),
+        npwp: state.cfg.company_npwp.clone(),
+        offices: state.cfg.company_offices.clone(),
+        payment_company: state.cfg.payment_info.clone(),
+        payment_personal: state.cfg.payment_info_personal.clone(),
+    };
     let name: String = doc_number_file(&doc);
-    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, npwp, billing_email, &lang, cfg))
+    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head))
         .await
         .map_err(|e| anyhow::anyhow!(e))?
         .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
@@ -60,7 +117,7 @@ fn ascii(s: &str) -> String {
         .collect()
 }
 
-/// Approximate Helvetica advance width (em) for right alignment.
+/// Approximate Helvetica advance width (em) for right alignment and wrapping.
 fn width_mm(s: &str, size_pt: f32, bold: bool) -> f32 {
     let em: f32 = s
         .chars()
@@ -77,21 +134,26 @@ fn width_mm(s: &str, size_pt: f32, bold: bool) -> f32 {
     em * size_pt * 0.3528 * if bold { 1.06 } else { 1.0 }
 }
 
-fn wrap(s: &str, max_chars: usize) -> Vec<String> {
+/// Word wrap to a width in millimetres.
+fn wrap_mm(s: &str, size: f32, max_mm: f32) -> Vec<String> {
     let mut lines = vec![String::new()];
-    for word in s.split_whitespace() {
+    for word in ascii(s).split_whitespace() {
         let cur = lines.last_mut().unwrap();
-        if !cur.is_empty() && cur.len() + 1 + word.len() > max_chars {
+        let candidate = if cur.is_empty() { word.to_string() } else { format!("{cur} {word}") };
+        if !cur.is_empty() && width_mm(&candidate, size, false) > max_mm {
             lines.push(word.to_string());
         } else {
-            if !cur.is_empty() {
-                cur.push(' ');
-            }
-            cur.push_str(word);
+            *cur = candidate;
         }
     }
     lines
 }
+
+const INK: (f32, f32, f32) = (0.06, 0.09, 0.22);
+const MUTED: (f32, f32, f32) = (0.36, 0.40, 0.50);
+const BRAND: (f32, f32, f32) = (0.10, 0.44, 0.75);
+const RULE: f32 = 0.86;
+const TINT: (f32, f32, f32) = (0.94, 0.96, 0.99);
 
 struct Pen<'a> {
     layer: PdfLayerReference,
@@ -100,6 +162,9 @@ struct Pen<'a> {
 }
 
 impl Pen<'_> {
+    fn color(&self, (r, g, b): (f32, f32, f32)) {
+        self.layer.set_fill_color(Color::Rgb(Rgb::new(r, g, b, None)));
+    }
     fn text(&self, s: &str, size: f32, x: f32, y: f32, bold: bool) {
         self.layer.use_text(ascii(s), size, Mm(x), Mm(y), if bold { self.bold } else { self.regular });
     }
@@ -112,181 +177,273 @@ impl Pen<'_> {
         self.layer.set_outline_thickness(thick);
         self.layer.add_line(Line { points: vec![(Point::new(Mm(x1), Mm(y1)), false), (Point::new(Mm(x2), Mm(y2)), false)], is_closed: false });
     }
-    fn rect(&self, x: f32, y: f32, w: f32, h: f32, gray: f32) {
-        self.layer.set_outline_color(Color::Rgb(Rgb::new(gray, gray, gray, None)));
-        self.layer.set_outline_thickness(0.8);
-        self.layer.add_line(Line {
-            points: vec![
-                (Point::new(Mm(x), Mm(y)), false),
-                (Point::new(Mm(x + w), Mm(y)), false),
-                (Point::new(Mm(x + w), Mm(y + h)), false),
-                (Point::new(Mm(x), Mm(y + h)), false),
-            ],
-            is_closed: true,
-        });
+    fn fill(&self, x: f32, y: f32, w: f32, h: f32, rgb: (f32, f32, f32)) {
+        self.color(rgb);
+        self.layer.add_rect(Rect::new(Mm(x), Mm(y), Mm(x + w), Mm(y + h)).with_mode(PaintMode::Fill));
     }
-    fn color(&self, r: f32, g: f32, b: f32) {
-        self.layer.set_fill_color(Color::Rgb(Rgb::new(r, g, b, None)));
+    fn frame(&self, x: f32, y: f32, w: f32, h: f32, gray: f32) {
+        self.layer.set_outline_color(Color::Rgb(Rgb::new(gray, gray, gray, None)));
+        self.layer.set_outline_thickness(0.6);
+        self.layer.add_rect(Rect::new(Mm(x), Mm(y), Mm(x + w), Mm(y + h)).with_mode(PaintMode::Stroke));
+    }
+    fn logo(&self, line: Option<&str>, x: f32, y_top: f32, height_mm: f32) {
+        let (bytes, w, h) = logo_for(line);
+        let image = Image::from(ImageXObject {
+            width: Px(w),
+            height: Px(h),
+            color_space: ColorSpace::Rgb,
+            bits_per_component: ColorBits::Bit8,
+            interpolate: true,
+            image_data: bytes.to_vec(),
+            image_filter: Some(ImageFilter::DCT),
+            smask: None,
+            clipping_bbox: None,
+        });
+        // At `dpi`, w px = w / dpi * 25.4 mm; pick the dpi that yields the requested height.
+        let dpi = h as f32 * 25.4 / height_mm;
+        image.add_to_layer(
+            self.layer.clone(),
+            ImageTransform { translate_x: Some(Mm(x)), translate_y: Some(Mm(y_top - height_mm)), dpi: Some(dpi), ..Default::default() },
+        );
     }
 }
 
-fn render(
-    doc: &BillingDoc,
-    items: &[BillingItem],
-    npwp: Option<String>,
-    billing_email: Option<String>,
-    lang: &str,
-    (address, company_npwp, payment_info): (String, String, String),
-) -> Result<Vec<u8>, printpdf::Error> {
+fn kind_label(kind: &str) -> &'static str {
+    match kind {
+        "MRC" => "MRC",
+        "OTC" => "OTC",
+        "JASA" => "Service fee",
+        "PERANGKAT" => "Device price",
+        _ => "",
+    }
+}
+
+fn line_name(line: Option<&str>) -> &'static str {
+    match line {
+        Some("CLOUD") => "Wise Cloud",
+        Some("NETWORK") => "Wise Network",
+        Some("MANAGED") => "Wise Managed",
+        _ => "Wise Zone",
+    }
+}
+
+const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, head: &Letterhead) -> Result<Vec<u8>, printpdf::Error> {
     let t = |s: &str| i18n::tr_in(lang, s);
-    let (pdf, p1, l1) = PdfDocument::new(doc.doc_number.clone().unwrap_or_default(), Mm(210.0), Mm(297.0), "page");
+    let fmt = |d: chrono::NaiveDate| {
+        let m = i18n::tr_in(lang, MONTHS[chrono::Datelike::month0(&d) as usize]);
+        format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d))
+    };
+    let ent = doc.customer_type == "ENT";
+    let number = doc.doc_number.clone().unwrap_or_default();
+    let (pdf, p1, l1) = PdfDocument::new(number.clone(), Mm(210.0), Mm(297.0), "page");
     let regular = pdf.add_builtin_font(BuiltinFont::Helvetica)?;
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
-    let (left, right) = (18.0_f32, 192.0_f32);
+    let (left, right) = (16.0_f32, 194.0_f32);
+    let label = t(doc_label(&doc.doc_type)).to_uppercase();
 
-    // Letterhead
-    pen.color(0.12, 0.43, 0.70);
-    pen.text(BRAND_NAME, 18.0, left, 278.0, true);
-    pen.color(0.15, 0.2, 0.3);
-    pen.text(BRAND_LEGAL, 9.5, left, 272.5, true);
-    pen.text(BRAND_TAGLINE, 8.0, left, 268.5, false);
-    let mut y = 264.5;
-    for l in wrap(&address, 70) {
-        if !l.is_empty() {
-            pen.text(&l, 8.0, left, y, false);
-            y -= 3.8;
+    let footer = |pen: &Pen| {
+        pen.line(left, 24.0, right, 24.0, RULE, 0.4);
+        let col = (right - left) / head.offices.len().max(1) as f32;
+        for (i, (name, addr)) in head.offices.iter().enumerate() {
+            let x = left + col * i as f32;
+            pen.color(BRAND);
+            pen.text(name, 7.0, x, 19.5, true);
+            pen.color(MUTED);
+            for (j, l) in wrap_mm(addr, 6.5, col - 4.0).iter().take(3).enumerate() {
+                pen.text(l, 6.5, x, 16.3 - j as f32 * 2.9, false);
+            }
+        }
+        pen.color(MUTED);
+        pen.text(&format!("{} - {}", t("Generated by the Wise Zone portal"), number), 6.0, left, 5.5, false);
+    };
+
+    // ── Header: service-line logo (left), document title and company contacts (right)
+    pen.logo(doc.service_line.as_deref(), left, 284.0, 15.0);
+    pen.color(INK);
+    pen.right(&label, 21.0, right, 276.5, true);
+    pen.color(MUTED);
+    pen.right(&number, 9.5, right, 270.5, false);
+    pen.right(&format!("{}  |  {}  |  {}", head.phone, head.email, head.website), 7.0, right, 265.5, false);
+    pen.fill(left, 260.0, right - left, 0.9, BRAND);
+
+    // ── Parties: bill to (left), document facts (right)
+    let mut y = 252.0;
+    pen.color(MUTED);
+    pen.text(&t("Bill to"), 7.5, left, y, true);
+    pen.color(INK);
+    pen.text(&doc.customer_name, 11.5, left, y - 5.5, true);
+    let mut by = y - 10.5;
+    let mut info = |s: String| {
+        pen.text(&s, 8.5, left, by, false);
+        by -= 4.2;
+    };
+    info(format!("{} {}", t("Customer ID"), doc.customer_code));
+    if ent {
+        if let Some(n) = bill.npwp.as_deref().filter(|n| !n.is_empty()) {
+            info(format!("NPWP {n}"));
         }
     }
-    if !company_npwp.is_empty() {
-        pen.text(&format!("NPWP {company_npwp}"), 8.0, left, y, false);
+    if let Some(n) = bill.contact_name.as_deref() {
+        info(format!("{} {n}", t("Attn.")));
     }
-    let label = doc_label(&doc.doc_type).to_uppercase();
-    pen.right(&label, 20.0, right, 277.0, true);
-    pen.right(doc.doc_number.as_deref().unwrap_or(""), 10.0, right, 270.5, false);
-    pen.right(&format!("{}: {}", t("Status"), t(&doc.status.replace('_', " "))), 8.5, right, 265.5, false);
-    pen.line(left, 256.0, right, 256.0, 0.75, 0.8);
+    let contact: Vec<&str> = [bill.contact_email.as_deref(), bill.contact_phone.as_deref()].into_iter().flatten().collect();
+    if !contact.is_empty() {
+        info(contact.join("  |  "));
+    }
+    let facts: Vec<(String, String)> = [
+        Some((t("Issue date"), fmt(doc.issue_date))),
+        doc.due_date.filter(|_| doc.doc_type == "INV").map(|d| (t("Due date"), fmt(d))),
+        doc.due_date.filter(|_| doc.doc_type == "QUO").map(|d| (t("Valid until"), fmt(d))),
+        Some((t("Service"), line_name(doc.service_line.as_deref()).to_string())),
+        Some((t("Tax"), if ent { t("With tax invoice (PPN)") } else { t("Without tax invoice") })),
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let fx = 128.0;
+    for (i, (k, v)) in facts.iter().enumerate() {
+        let fy = y - i as f32 * 5.2;
+        pen.color(MUTED);
+        pen.text(k, 8.0, fx, fy, false);
+        pen.color(INK);
+        pen.right(v, 8.5, right, fy, true);
+    }
+    y = by.min(y - facts.len() as f32 * 5.2) - 6.0;
 
-    // Bill to & dates
-    pen.text(&t("Bill to"), 8.0, left, 249.0, false);
-    pen.text(&doc.customer_name, 11.0, left, 243.5, true);
-    pen.text(&doc.customer_code, 8.5, left, 239.0, false);
-    let mut by = 235.0;
-    if let Some(n) = npwp.filter(|n| !n.is_empty()) {
-        pen.text(&format!("NPWP {n}"), 8.5, left, by, false);
-        by -= 4.0;
-    }
-    if let Some(e) = billing_email {
-        pen.text(&e, 8.5, left, by, false);
-    }
-    let fmt = |d: chrono::NaiveDate| format!("{:02} {} {}", chrono::Datelike::day(&d), MONTHS[chrono::Datelike::month0(&d) as usize], chrono::Datelike::year(&d));
-    pen.right(&t("Issue date"), 8.0, right, 249.0, false);
-    pen.right(&fmt(doc.issue_date), 10.0, right, 244.0, true);
-    pen.right(&t("Due date"), 8.0, right, 238.5, false);
-    pen.right(&doc.due_date.map(fmt).unwrap_or_else(|| "-".into()), 10.0, right, 233.5, true);
-
-    // Items table
-    let (c_qty, c_unit, c_amt) = (128.0, 160.0, right);
-    let header = |pen: &Pen, y: f32| {
-        pen.line(left, y + 5.0, right, y + 5.0, 0.8, 0.5);
-        pen.text(&t("Description"), 8.5, left + 1.0, y, true);
-        pen.right(&t("Qty"), 8.5, c_qty, y, true);
-        pen.right(&t("Unit price"), 8.5, c_unit, y, true);
-        pen.right(&t("Amount"), 8.5, c_amt, y, true);
-        pen.line(left, y - 2.5, right, y - 2.5, 0.8, 0.5);
+    // ── Items
+    let (c_no, c_kind, c_desc, c_qty, c_unit, c_amt) = (left + 2.0, left + 9.0, left + 33.0, 136.0, 164.0, right - 2.0);
+    let desc_w = c_qty - 12.0 - c_desc;
+    let table_head = |pen: &Pen, y: f32| {
+        pen.fill(left, y - 2.6, right - left, 7.6, TINT);
+        pen.color(MUTED);
+        pen.text("#", 7.5, c_no, y, true);
+        pen.text(&t("Type"), 7.5, c_kind, y, true);
+        pen.text(&t("Description"), 7.5, c_desc, y, true);
+        pen.right(&t("Qty"), 7.5, c_qty, y, true);
+        pen.right(&t("Unit price"), 7.5, c_unit, y, true);
+        pen.right(&t("Amount"), 7.5, c_amt, y, true);
     };
-    let mut y = 222.0;
-    header(&pen, y);
-    y -= 8.0;
-    for item in items {
-        let desc = wrap(&ascii(&item.description), 62);
-        if y - (desc.len() as f32 - 1.0) * 4.2 < 30.0 {
+    table_head(&pen, y);
+    y -= 9.0;
+    for (n, item) in items.iter().enumerate() {
+        let desc = wrap_mm(&item.description, 8.8, desc_w);
+        let h = desc.len() as f32 * 4.1;
+        if y - h < 70.0 {
+            footer(&pen);
             let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
             pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
-            pen.color(0.15, 0.2, 0.3);
-            pen.text(&format!("{} - {}", label, doc.doc_number.as_deref().unwrap_or("")), 9.0, left, 282.0, true);
-            y = 270.0;
-            header(&pen, y);
-            y -= 8.0;
+            pen.color(INK);
+            pen.text(&format!("{label} {number}"), 9.0, left, 284.0, true);
+            y = 274.0;
+            table_head(&pen, y);
+            y -= 9.0;
         }
+        pen.color(MUTED);
+        pen.text(&(n + 1).to_string(), 8.5, c_no, y, false);
+        pen.text(&t(kind_label(&item.line_kind)), 7.5, c_kind, y, true);
+        pen.color(INK);
         for (i, l) in desc.iter().enumerate() {
-            pen.text(l, 9.0, left + 1.0, y - i as f32 * 4.2, false);
+            pen.text(l, 8.8, c_desc, y - i as f32 * 4.1, false);
         }
-        let qty = item.quantity.normalize().to_string();
-        pen.right(&qty, 9.0, c_qty, y, false);
-        pen.right(&format_idr(item.unit_price), 9.0, c_unit, y, false);
-        pen.right(&format_idr(item.amount), 9.0, c_amt, y, false);
-        y -= desc.len() as f32 * 4.2 + 2.6;
-        pen.line(left, y + 1.6, right, y + 1.6, 0.92, 0.3);
+        pen.right(&item.quantity.normalize().to_string(), 8.8, c_qty, y, false);
+        pen.right(&format_idr(item.unit_price), 8.8, c_unit, y, false);
+        pen.right(&format_idr(item.amount), 8.8, c_amt, y, true);
+        // Separator just below the row's last baseline; the next row starts one line further down.
+        let sep = y - (desc.len() as f32 - 1.0) * 4.1 - 2.2;
+        pen.line(left, sep, right, sep, RULE, 0.3);
+        y = sep - 4.8;
     }
 
-    // Totals (move to a new page when there is no room for totals + signature)
-    if y < 95.0 {
+    // ── Totals (new page when there is no room for totals, payment and signature)
+    if y < 105.0 {
+        footer(&pen);
         let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
         pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
-        pen.color(0.15, 0.2, 0.3);
+        pen.color(INK);
+        pen.text(&format!("{label} {number}"), 9.0, left, 284.0, true);
         y = 270.0;
     }
     y -= 4.0;
     let tl = 128.0;
-    let row = |pen: &Pen, k: &str, v: i64, strong: bool, y: &mut f32| {
-        pen.text(k, if strong { 10.5 } else { 9.0 }, tl, *y, strong);
-        pen.right(&format_idr(v), if strong { 10.5 } else { 9.0 }, right, *y, strong);
-        *y -= if strong { 6.5 } else { 5.0 };
-    };
-    row(&pen, &t("Subtotal"), doc.subtotal, false, &mut y);
-    if doc.customer_type == "ENT" {
-        row(&pen, &t("DPP (11/12)"), doc.dpp, false, &mut y);
-        row(&pen, &t("PPN 12%"), doc.vat, false, &mut y);
+    let mut rows: Vec<(String, i64)> = vec![(t("Subtotal"), doc.subtotal)];
+    if ent {
+        rows.push((t("DPP (11/12)"), doc.dpp));
+        rows.push((t("PPN 12%"), doc.vat));
     }
-    if doc.stamp_duty > 0 {
-        row(&pen, &t("e-Meterai"), doc.stamp_duty, false, &mut y);
+    for (k, v) in &rows {
+        pen.color(MUTED);
+        pen.text(k, 8.8, tl, y, false);
+        pen.color(INK);
+        pen.right(&format_idr(*v), 8.8, right - 2.0, y, false);
+        y -= 5.2;
     }
-    pen.line(tl, y + 3.2, right, y + 3.2, 0.6, 0.6);
-    y -= 1.5;
-    row(&pen, &t("Total"), doc.total, true, &mut y);
-    let totals_bottom = y;
+    y -= 2.6;
+    pen.fill(tl - 3.0, y - 3.2, right - tl + 3.0, 8.6, TINT);
+    pen.color(INK);
+    pen.text(&t("Total"), 10.5, tl, y, true);
+    pen.right(&format_idr(doc.total), 11.0, right - 2.0, y, true);
+    let totals_bottom = y - 6.0;
 
     if doc.status == "PAID" {
-        pen.color(0.16, 0.6, 0.33);
-        pen.text(&t("PAID"), 30.0, left + 4.0, totals_bottom + 14.0, true);
-        pen.color(0.15, 0.2, 0.3);
+        pen.color((0.07, 0.50, 0.36));
+        pen.text(&t("PAID"), 26.0, left, totals_bottom + 12.0, true);
+        if let Some(paid) = doc.paid_at {
+            pen.text(&format!("{} {}", t("Paid on"), fmt(paid.date_naive())), 8.0, left, totals_bottom + 6.0, false);
+        }
     }
 
-    // Payment info & notes (left), signature & e-Meterai (right)
-    let mut ly = totals_bottom - 6.0;
-    if !payment_info.is_empty() {
-        pen.text(&t("Payment"), 8.5, left, ly, true);
-        ly -= 4.5;
-        for l in wrap(&payment_info, 60) {
-            pen.text(&l, 8.5, left, ly, false);
+    // ── Payment & notes (left), signature (right)
+    let mut ly = totals_bottom - 4.0;
+    let payment = if ent { &head.payment_company } else { &head.payment_personal };
+    if doc.doc_type != "PO" && !payment.trim().is_empty() {
+        pen.color(MUTED);
+        pen.text(&t("Payment"), 7.5, left, ly, true);
+        ly -= 4.6;
+        pen.color(INK);
+        let mut lines: Vec<String> = payment.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).flat_map(|l| wrap_mm(l, 8.3, 98.0)).collect();
+        if ent && !head.npwp.is_empty() {
+            lines.push(format!("NPWP {} {}", BRAND_LEGAL, head.npwp));
+        }
+        for l in lines.iter().take(8) {
+            pen.text(l, 8.3, left, ly, false);
             ly -= 4.0;
         }
-        ly -= 2.0;
+        pen.color(MUTED);
+        pen.text(&t("Please include the document number in the transfer note."), 7.3, left, ly - 0.5, false);
+        ly -= 7.0;
     }
     if let Some(n) = doc.notes.as_deref().filter(|n| !n.trim().is_empty()) {
-        pen.text(&t("Notes"), 8.5, left, ly, true);
-        ly -= 4.5;
-        for l in wrap(&ascii(n), 60).into_iter().take(8) {
-            pen.text(&l, 8.5, left, ly, false);
+        pen.color(MUTED);
+        pen.text(&t("Notes"), 7.5, left, ly, true);
+        ly -= 4.6;
+        pen.color(INK);
+        for l in wrap_mm(n, 8.3, 98.0).into_iter().take(6) {
+            pen.text(&l, 8.3, left, ly, false);
             ly -= 4.0;
         }
     }
-    let sx = 132.0;
-    let sy = totals_bottom - 8.0;
-    pen.text(&t("Sincerely,"), 9.0, sx, sy, false);
-    pen.text(BRAND_LEGAL, 9.0, sx, sy - 4.5, true);
-    if doc.stamp_duty > 0 {
-        pen.rect(sx, sy - 33.0, 30.0, 22.0, 0.55);
-        pen.text("e-Meterai", 8.0, sx + 6.5, sy - 20.5, true);
-        pen.text("Rp10.000", 7.5, sx + 7.5, sy - 25.0, false);
-    }
-    pen.line(sx, sy - 40.0, right, sy - 40.0, 0.4, 0.5);
-    pen.text(&t("Authorized signature"), 8.0, sx, sy - 44.5, false);
 
-    pen.color(0.45, 0.5, 0.6);
-    pen.text(&ascii(&format!("{} - {}", t("Generated by the Wise Zone portal"), doc.doc_number.as_deref().unwrap_or(""))), 7.0, left, 12.0, false);
+    let sx = 138.0;
+    let sy = totals_bottom - 4.0;
+    pen.color(MUTED);
+    pen.text(&t("Sincerely,"), 8.3, sx, sy, false);
+    pen.color(INK);
+    pen.text(BRAND_LEGAL, 8.5, sx, sy - 4.5, true);
+    if calc::receipt_needs_stamp(ent, doc.status == "PAID", doc.total) {
+        pen.frame(sx, sy - 31.0, 26.0, 20.0, 0.62);
+        pen.color(MUTED);
+        pen.text(&t("Stamp duty"), 6.8, sx + 3.0, sy - 20.0, false);
+        pen.text(&format_idr(calc::STAMP_DUTY), 6.8, sx + 3.0, sy - 23.5, false);
+    }
+    pen.line(sx, sy - 36.0, right, sy - 36.0, 0.55, 0.5);
+    pen.color(INK);
+    pen.text(&t("Finance"), 8.3, sx, sy - 40.5, true);
+    pen.color(MUTED);
+    pen.text(BRAND_TAGLINE, 7.0, sx, sy - 44.5, false);
+
+    footer(&pen);
     pdf.save_to_bytes()
 }
-
-const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];

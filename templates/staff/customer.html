@@ -58,8 +58,12 @@
 </div>
 <div class="card glass">
   <div class="card-head"><h2>{{ t("Services") }}</h2>{% if c.status == "VERIFIED" and not c.archived_at %}<a class="btn sm" href="/backend/services?customer={{ c.id }}">{{ icon("plus") }}{{ t("Add service") }}</a>{% endif %}</div>
+  <form method="post" action="/backend/customers/{{ c.id }}/merge-invoices" class="banner info small" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+    <div><span class="title">{{ t("Invoices:") }}</span> {% if c.merge_invoices %}{{ t("merged into one invoice (company logo, due in 7 days).") }}{% else %}{{ t("one invoice per service line (Wise Cloud / Network / Managed).") }}{% endif %}</div>
+    {% if c.merge_invoices %}<button class="btn outline sm" type="submit">{{ t("Split per service line") }}</button>{% else %}<input type="hidden" name="merge" value="1"><button class="btn outline sm" type="submit">{{ t("Merge invoices") }}</button>{% endif %}
+  </form>
   {% for s in services %}
-    <a class="row-item" href="/backend/services/{{ s.id }}"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span>
+    <a class="row-item" href="/backend/services/{{ s.id }}"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span> {{ ui.line_badge(s.service_line) }}
       <div class="meta">{{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}{% if s.rack %} {{ t("· Rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}</div></div>
       <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label }}</span></a>
   {% else %}<p class="small muted">{{ t("No services yet.") }}</p>{% endfor %}

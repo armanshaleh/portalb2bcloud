@@ -197,19 +197,18 @@
       var ent = types[$("#customer").value] === "ENT";
       var dpp = ent ? Math.round(sub * 11 / 12) : sub;
       var vat = ent ? Math.round(dpp * 0.12) : 0;
-      var stamp = dpp > 10000000 ? 10000 : 0;
       $("#t-sub").textContent = fmt(sub);
       $("#t-vat").textContent = fmt(vat);
       $("#t-vat-row").hidden = !ent;
-      $("#t-stamp").textContent = fmt(stamp);
-      $("#t-stamp-row").hidden = !stamp;
-      $("#t-total").textContent = fmt(sub + vat + stamp);
+      $("#t-total").textContent = fmt(sub + vat);
     };
     var tpl = $(".line", lines).cloneNode(true);
     $("#add-line").addEventListener("click", function () {
       var n = tpl.cloneNode(true);
       $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : ""; });
-      lines.appendChild(n); recalc();
+      lines.appendChild(n);
+      if (window.wzSelect) $$("select", n).forEach(window.wzSelect);
+      recalc();
     });
     lines.addEventListener("click", function (e) {
       if (e.target.closest("[data-remove]") && $$(".line", lines).length > 1) { e.target.closest(".line").remove(); recalc(); }
@@ -389,6 +388,7 @@
       btn.addEventListener("click", function () { if (openState && openState.btn === btn) closeList(true); else open(); });
       btn.addEventListener("keydown", keys);
     };
+    window.wzSelect = enhance;
     $$("select").forEach(enhance);
   })();
 

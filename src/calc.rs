@@ -5,8 +5,9 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::prelude::*;
 
 pub const VAT_PERCENT: i64 = 12;
+/// Bea meterai (UU 10/2020): a receipt acknowledging payment above Rp 5.000.000 carries a Rp 10.000 stamp.
 pub const STAMP_DUTY: i64 = 10_000;
-pub const STAMP_THRESHOLD: i64 = 10_000_000;
+pub const STAMP_RECEIPT_THRESHOLD: i64 = 5_000_000;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Line {
@@ -38,14 +39,18 @@ fn div_round(n: i64, d: i64) -> i64 {
     (n + d / 2) / d
 }
 
-/// ENT (PKP): DPP = 11/12 × subtotal, PPN 12% of DPP. IND (non-PKP): no VAT, DPP = subtotal.
-/// e-Meterai Rp 10.000 when DPP > Rp 10.000.000.
+/// ENT (PKP, berfaktur): DPP = 11/12 × subtotal, PPN 12% of DPP. IND (non-faktur): no VAT, DPP = subtotal.
+/// Stamp duty is never added to the bill: a physical stamp goes on the paid receipt (see `receipt_needs_stamp`).
 pub fn compute_totals(items: &[Line], is_ent: bool) -> Totals {
     let subtotal: i64 = items.iter().map(Line::amount).sum();
     let dpp = if is_ent { div_round(subtotal * 11, 12) } else { subtotal };
     let vat = if is_ent { div_round(dpp * VAT_PERCENT, 100) } else { 0 };
-    let stamp_duty = if dpp > STAMP_THRESHOLD { STAMP_DUTY } else { 0 };
-    Totals { subtotal, dpp, vat, stamp_duty, total: subtotal + vat + stamp_duty }
+    Totals { subtotal, dpp, vat, stamp_duty: 0, total: subtotal + vat }
+}
+
+/// Paid receipts of enterprise customers above Rp 5.000.000 get a stamp box; personal customers never do.
+pub fn receipt_needs_stamp(is_ent: bool, paid: bool, total: i64) -> bool {
+    is_ent && paid && total > STAMP_RECEIPT_THRESHOLD
 }
 
 pub fn cycle_months(cycle: &str) -> i64 {
@@ -161,12 +166,15 @@ mod tests {
         let t = compute_totals(&[line(1, 12_000_000)], true);
         assert_eq!(t.dpp, 11_000_000);
         assert_eq!(t.vat, 1_320_000);
-        assert_eq!(t.stamp_duty, 10_000);
-        assert_eq!(t.total, 12_000_000 + 1_320_000 + 10_000);
+        assert_eq!(t.stamp_duty, 0);
+        assert_eq!(t.total, 12_000_000 + 1_320_000);
     }
     #[test]
-    fn no_stamp_at_exact_threshold() {
-        assert_eq!(compute_totals(&[line(1, 10_000_000)], false).stamp_duty, 0);
+    fn stamp_only_on_paid_enterprise_receipts_above_5_juta() {
+        assert!(receipt_needs_stamp(true, true, 5_000_001));
+        assert!(!receipt_needs_stamp(true, true, 5_000_000));
+        assert!(!receipt_needs_stamp(true, false, 50_000_000));
+        assert!(!receipt_needs_stamp(false, true, 50_000_000));
     }
     #[test]
     fn ind_has_no_vat() {

@@ -411,7 +411,7 @@ legend { font-weight: 650; padding: 0 6px; font-size: 13px; }
 .badge {
   display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px;
   font-size: 11.5px; font-weight: 600; white-space: nowrap; border: 1px solid transparent; vertical-align: middle;
-  background: var(--surface-sunken); color: var(--ink-2);
+  background: var(--surface-sunken); color: var(--ink-2); font-family: var(--font); letter-spacing: normal;
 }
 .badge.success { background: var(--success-soft); color: var(--success); }
 .badge.warning { background: var(--warning-soft); color: var(--warning); }
@@ -419,6 +419,13 @@ legend { font-weight: 650; padding: 0 6px; font-size: 13px; }
 .badge.info { background: var(--primary-soft); color: var(--primary-text); }
 .badge.outline { background: transparent; border-color: var(--line-strong); color: var(--ink-2); }
 .badge.secondary { background: var(--surface-sunken); color: var(--ink-2); }
+.badge.line-cloud { background: rgb(57 181 230 / 0.14); color: #0f6f99; }
+.badge.line-network { background: rgb(26 111 191 / 0.13); color: #1a5ea3; }
+.badge.line-managed { background: rgb(143 227 223 / 0.28); color: #0d6b66; }
+.badge.line-merged { background: var(--surface-sunken); color: var(--ink-2); }
+.dark .badge.line-cloud { color: #7fd3f5; }
+.dark .badge.line-network { color: #8dbbf0; }
+.dark .badge.line-managed { color: #8fe3df; }
 
 /* ───── Toast & dialog ───── */
 .toast {

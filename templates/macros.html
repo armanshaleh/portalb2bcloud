@@ -81,3 +81,28 @@
   </div>
 </div>
 {%- endmacro %}
+
+{% macro line_name(l) -%}
+{%- if l == "CLOUD" %}Wise Cloud{% elif l == "NETWORK" %}Wise Network{% elif l == "MANAGED" %}Wise Managed{% else %}{{ t("Merged") }}{% endif -%}
+{%- endmacro %}
+
+{% macro line_badge(l) -%}
+<span class="badge line-{{ (l or 'merged')|lower }}">{{ line_name(l) }}</span>
+{%- endmacro %}
+
+{% macro line_select(name, current, merged=false, required=true) -%}
+<select name="{{ name }}"{% if required and not merged %} required{% endif %}>
+  {% if merged %}<option value="" {% if not current %}selected{% endif %}>{{ t("Merged (company logo)") }}</option>{% elif not required %}<option value="">{{ t("Follow the product") }}</option>{% endif %}
+  {% for v, l in [("CLOUD","Wise Cloud"),("NETWORK","Wise Network"),("MANAGED","Wise Managed")] %}<option value="{{ v }}" {% if current == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro kind_select(current) -%}
+<select name="kind" aria-label="{{ t("Line type") }}">
+  {% for v, l in [("MRC","MRC (monthly)"),("OTC","OTC (installation)"),("JASA","Service fee"),("PERANGKAT","Device price"),("OTHER","Other")] %}<option value="{{ v }}" {% if current == v %}selected{% endif %}>{{ t(l) }}</option>{% endfor %}
+</select>
+{%- endmacro %}
+
+{% macro kind_label(k) -%}
+{%- if k == "MRC" %}MRC{% elif k == "OTC" %}OTC{% elif k == "JASA" %}{{ t("Service fee") }}{% elif k == "PERANGKAT" %}{{ t("Device price") }}{% else %}—{% endif -%}
+{%- endmacro %}

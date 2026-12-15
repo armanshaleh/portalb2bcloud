@@ -76,15 +76,18 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     let types: Vec<CType> = sqlx::query_as("SELECT id, customer_type::text AS customer_type FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL")
         .fetch_all(&state.db)
         .await?;
-    page(&state, &headers, Some(&user), "staff/billing_new.html", context! { title => "New billing document", subtitle => "Starts as PENDING APPROVAL", customers, types }).await
+    page(&state, &headers, Some(&user), "staff/billing_new.html", context! { title => "New billing document", subtitle => "Starts as pending approval", customers, types }).await
 }
 
 #[derive(Deserialize)]
 pub struct NewDocForm {
     doc_type: String,
     customer_id: Uuid,
+    service_line: Option<String>,
     due_date: Option<String>,
     notes: Option<String>,
+    #[serde(default)]
+    kind: Vec<String>,
     #[serde(default)]
     desc: Vec<String>,
     #[serde(default)]
@@ -94,15 +97,39 @@ pub struct NewDocForm {
 }
 
 /// Validates line items, due date and notes shared by "new" and "revise".
+/// `""` = merged / general document; otherwise one of the three Wise service lines.
+fn parse_service_line(v: &Option<String>, back: &str) -> AppResult<Option<String>> {
+    match v.as_deref().map(str::trim).unwrap_or("") {
+        "" => Ok(None),
+        l @ ("CLOUD" | "NETWORK" | "MANAGED") => Ok(Some(l.to_string())),
+        _ => Err(AppError::flash(back, "Choose a service line.")),
+    }
+}
+
+fn line_kind(v: Option<&String>) -> &'static str {
+    match v.map(|s| s.trim()) {
+        Some("MRC") => "MRC",
+        Some("OTC") => "OTC",
+        Some("JASA") => "JASA",
+        Some("PERANGKAT") => "PERANGKAT",
+        _ => "OTHER",
+    }
+}
+
+/// Parsed document lines (with their line kind), due date and notes.
+type ParsedDoc = (Vec<(Line, &'static str)>, Option<NaiveDate>, Option<String>);
+
+#[allow(clippy::too_many_arguments)]
 fn parse_doc_lines(
     doc_type: &str,
+    kind: &[String],
     desc: &[String],
     qty: &[String],
     price: &[String],
     due_date: Option<&str>,
     notes: Option<String>,
     back: &str,
-) -> AppResult<(Vec<Line>, Option<NaiveDate>, Option<String>)> {
+) -> AppResult<ParsedDoc> {
     let mut lines = Vec::new();
     for (i, d) in desc.iter().enumerate() {
         let d = d.trim();
@@ -114,7 +141,9 @@ fn parse_doc_lines(
         let quantity = Decimal::from_str(&q.replace(',', ".")).ok().filter(|v| *v > Decimal::ZERO && *v <= Decimal::from(100_000));
         let unit_price = if p.is_empty() { Some(0) } else { parse_money(p) };
         match (len_between(d, 1, 300), quantity, unit_price) {
-            (true, Some(quantity), Some(unit_price)) => lines.push(Line { description: d.to_string(), quantity: quantity.round_dp(2), unit_price }),
+            (true, Some(quantity), Some(unit_price)) => {
+                lines.push((Line { description: d.to_string(), quantity: quantity.round_dp(2), unit_price }, line_kind(kind.get(i))))
+            }
             _ => return Err(AppError::flash(back, format!("Line {}: needs a description, a quantity above 0 and a valid price.", i + 1))),
         }
     }
@@ -125,12 +154,25 @@ fn parse_doc_lines(
         Some(s) => Some(parse_date(s).ok_or_else(|| AppError::flash(back, "Invalid due date."))?),
         None => None,
     };
-    if doc_type == "INV" && due.is_none() {
-        // Without a due date the reminder/suspension lifecycle can never run.
-        return Err(AppError::flash(back, "Invoices need a due date."));
-    }
+    let _ = doc_type;
     let notes = notes.map(|n| n.trim().chars().take(2000).collect::<String>()).filter(|n| !n.is_empty());
     Ok((lines, due, notes))
+}
+
+async fn insert_items(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid, lines: &[(Line, &str)]) -> AppResult<()> {
+    for (i, (l, kind)) in lines.iter().enumerate() {
+        sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order, line_kind) VALUES ($1,$2,$3,$4,$5,$6,$7::line_kind)")
+            .bind(id)
+            .bind(&l.description)
+            .bind(l.quantity)
+            .bind(l.unit_price)
+            .bind(l.amount())
+            .bind(i as i32)
+            .bind(kind)
+            .execute(&mut **tx)
+            .await?;
+    }
+    Ok(())
 }
 
 /// Staff create a document; it always starts PENDING_APPROVAL and totals are computed server-side.
@@ -144,13 +186,20 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
         .fetch_optional(&state.db)
         .await?
         .ok_or_else(|| AppError::flash(back, "Choose a verified customer."))?;
-    let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
-    let t = calc::compute_totals(&lines, ctype == "ENT");
+    let service_line = parse_service_line(&f.service_line, back)?;
+    let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
+    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
+    let t = calc::compute_totals(&plain, ctype == "ENT");
     let mut tx = state.db.begin().await?;
     let issue = local_today(&state);
+    // Invoices default to the service line's payment term (Cloud 7, Network 14, Managed 21, merged 7 days).
+    let due = match (due, f.doc_type.as_str()) {
+        (None, "INV") => Some(issue + chrono::Duration::days(state.cfg.due_days(service_line.as_deref()))),
+        (d, _) => d,
+    };
     let (id, number): (Uuid, String) = sqlx::query_as(
-        "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total)
-         VALUES ($1::billing_doc_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, doc_number",
+        "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line)
+         VALUES ($1::billing_doc_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::service_line) RETURNING id, doc_number",
     )
     .bind(&f.doc_type)
     .bind(f.customer_id)
@@ -163,19 +212,10 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     .bind(t.vat)
     .bind(t.stamp_duty)
     .bind(t.total)
+    .bind(service_line.as_deref())
     .fetch_one(&mut *tx)
     .await?;
-    for (i, l) in lines.iter().enumerate() {
-        sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order) VALUES ($1,$2,$3,$4,$5,$6)")
-            .bind(id)
-            .bind(&l.description)
-            .bind(l.quantity)
-            .bind(l.unit_price)
-            .bind(l.amount())
-            .bind(i as i32)
-            .execute(&mut *tx)
-            .await?;
-    }
+    insert_items(&mut tx, id, &lines).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.create", "billing_document", Some(id), Some(serde_json::json!({ "doc_number": number, "total": t.total }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created · awaiting approval")))
@@ -267,8 +307,11 @@ pub async fn billing_edit(State(state): State<AppState>, headers: HeaderMap, Sta
 
 #[derive(Deserialize)]
 pub struct EditDocForm {
+    service_line: Option<String>,
     due_date: Option<String>,
     notes: Option<String>,
+    #[serde(default)]
+    kind: Vec<String>,
     #[serde(default)]
     desc: Vec<String>,
     #[serde(default)]
@@ -297,23 +340,19 @@ pub async fn billing_update(
     if status != "PENDING_APPROVAL" && status != "REJECTED" {
         return Err(AppError::flash(format!("/backend/billing/{id}"), "Document changed; only documents awaiting approval or rejected can be revised."));
     }
-    let (lines, due, notes) = parse_doc_lines(&doc_type, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, &back)?;
-    let t = calc::compute_totals(&lines, ctype == "ENT");
+    let service_line = parse_service_line(&f.service_line, &back)?;
+    let (lines, due, notes) = parse_doc_lines(&doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, &back)?;
+    let due = match (due, doc_type.as_str()) {
+        (None, "INV") => Some(local_today(&state) + chrono::Duration::days(state.cfg.due_days(service_line.as_deref()))),
+        (d, _) => d,
+    };
+    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
+    let t = calc::compute_totals(&plain, ctype == "ENT");
     sqlx::query("DELETE FROM billing_items WHERE document_id = $1").bind(id).execute(&mut *tx).await?;
-    for (i, l) in lines.iter().enumerate() {
-        sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order) VALUES ($1,$2,$3,$4,$5,$6)")
-            .bind(id)
-            .bind(&l.description)
-            .bind(l.quantity)
-            .bind(l.unit_price)
-            .bind(l.amount())
-            .bind(i as i32)
-            .execute(&mut *tx)
-            .await?;
-    }
+    insert_items(&mut tx, id, &lines).await?;
     sqlx::query(
         "UPDATE billing_documents SET due_date = $2, notes = $3, subtotal = $4, dpp = $5, vat = $6, stamp_duty = $7, total = $8,
-                status = 'PENDING_APPROVAL', revision_note = NULL, approved_by = NULL, approved_at = NULL WHERE id = $1",
+                status = 'PENDING_APPROVAL', revision_note = NULL, approved_by = NULL, approved_at = NULL, service_line = $9::service_line WHERE id = $1",
     )
     .bind(id)
     .bind(due)
@@ -323,6 +362,7 @@ pub async fn billing_update(
     .bind(t.vat)
     .bind(t.stamp_duty)
     .bind(t.total)
+    .bind(service_line.as_deref())
     .execute(&mut *tx)
     .await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.revise", "billing_document", Some(id), Some(serde_json::json!({ "from": status, "old_total": old_total, "new_total": t.total }))).await?;
