@@ -151,10 +151,14 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 | BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
-| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan DPP > Rp10 jt wajib e-Meterai**; personal tidak pernah bermeterai | — |
+| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan DPP > Rp10 jt wajib meterai**; personal tidak pernah bermeterai | — |
 
 Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
 Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
+
+**Meterai:** untuk sekarang **meterai tempel (fisik)** — PDF menyediakan kotak "tempat meterai"; dokumen dicetak,
+ditempel meterai, ditandatangani, lalu scan diunggah. **Integrasi e-Meterai** (Peruri/distributor resmi) menyusul;
+sistem disiapkan agar bisa beralih tanpa ubah alur.
 
 Perubahan kode yang dibutuhkan: saat ini e-Meterai Rp10.000 dikenakan bila DPP > Rp10 jt **untuk semua tipe customer**
 (`src/calc.rs`); harus diubah agar **hanya untuk enterprise**.
