@@ -139,16 +139,19 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 - **Pola nomor lama** (dipertahankan): `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`, urutan terpisah
   per jenis dokumen dan tipe customer, reset tiap bulan. Contoh `INV-IND/ATT/2026/XII/0001`.
 
-## Penandatangan (usulan, menunggu konfirmasi)
+## Penandatangan (versi ringkas, satu penandatangan internal per dokumen)
 | Dokumen | Pihak Wise Zone | Pihak lain |
 |---|---|---|
 | SPH | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
-| FAB | Manager (sales) | Customer + meterai |
-| BA jadwal aktivasi & OTC | Manager | Customer |
-| SPK | Manager (pemberi tugas) | Teknisi / vendor pelaksana |
-| BAA | Teknisi pelaksana + Manager (mengetahui) | Customer |
-| BAST | Manager | Customer |
+| FAB | CTO | Customer + meterai |
+| BA jadwal aktivasi & OTC | CTO | Customer |
+| SPK | Manager | Teknisi / vendor (terima tugas di portal) |
+| BAA | Manager | Customer |
+| BAST | CTO | Customer |
 | BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
-| Invoice | Admin (finance) | — |
+| Invoice | Tanpa tanda tangan (dokumen sistem) | — |
+
+Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
+Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
