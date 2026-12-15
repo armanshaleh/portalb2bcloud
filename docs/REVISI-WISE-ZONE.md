@@ -126,6 +126,9 @@ Penomoran memakai pola portal: `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<ur
 
 **Logo di dokumen mengikuti kategori:** Wise Cloud, Wise Network, Wise Managed (file di `docs/brand/`).
 **PO ke vendor** memakai logo perusahaan **Wise "Leading the Future"** (dengan tagline, `wise-tagline-light.png`).
+**Jatuh tempo invoice per kategori:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari**
+(menggantikan `INVOICE_DUE_DAYS` tunggal; bisa diubah di pengaturan).
+
 **Invoice dipisah per kategori** (default). Bila customer minta digabung (**merge**), invoice gabungan memakai logo
 **Wise + tagline**.
 
