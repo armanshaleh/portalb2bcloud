@@ -91,14 +91,14 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
    PO bisa ditautkan ke layanan customer untuk hitung margin.
 
-## Upgrade / downgrade (usulan, menunggu konfirmasi)
+## Upgrade / downgrade (disetujui)
 - FAB hanya sekali saat onboarding (semua kategori). Perubahan layanan **tidak** membuat FAB baru.
 - **Wise Cloud:** bebas lewat katalog di portal → order perubahan → approval → pro-rata otomatis di invoice berikutnya.
   Tidak perlu dokumen tambahan.
 - **Wise Network:** **BA Perubahan Layanan** otomatis (layanan lama → baru, tanggal efektif, harga baru, biaya
   tambahan bila ada) → TTD customer → NOC eksekusi (SPK bila perlu kerja lapangan) → tagihan baru berlaku.
 - **Wise Managed:** pekerjaan baru = SPH baru (**dikonfirmasi**). Order biasanya sekali; repeat order didorong sales.
-- Usulan: setelah BAST Managed, **pengingat follow-up** untuk sales (mis. 3 bulan) agar menanyakan proyek baru.
+- **Disetujui:** setelah BAST Managed, **pengingat follow-up** untuk sales (default 3 bulan) agar menanyakan proyek baru.
 - Bila data perusahaan berubah (alamat, PIC, NPWP) → customer ajukan perubahan data → diverifikasi Admin.
 
 ## Peran backend (tim kecil, fungsi digabung)
@@ -116,6 +116,15 @@ Hak akses berbasis fungsi; satu orang bisa memegang beberapa fungsi.
 | Pengaturan & user | ✓ | | | | |
 
 Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
+
+## Masih dibutuhkan dari user
+- Contoh dokumen: SPH, FAB, BA, SPK, BAA, BAST, PKS, PO vendor (format, kop, posisi TTD & meterai).
+- Format penomoran tiap dokumen.
+- Penandatangan tiap dokumen (nama + jabatan).
+- Faktur vs non-faktur: entitas, NPWP, rekening dan penomoran invoice (sama atau beda).
+- Katalog produk awal per kategori + harga + OTC.
+- Data vendor awal (opsional).
+- Data customer/layanan lama yang perlu dipindah (bila ada).
 
 ## Keputusan
 - Domain menyusul.
