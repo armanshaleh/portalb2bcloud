@@ -37,6 +37,35 @@ Logo: `docs/brand/`. Contoh dokumen asli tidak disimpan di repo (berisi data cus
 
 Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 
+## 3b. Struktur menu
+### Backend (staff)
+| Menu | Isi | Akses |
+|---|---|---|
+| Ringkasan | Tugas saya: approval, verifikasi dokumen, SPK, tugas suspend, follow-up, angka utama | Semua |
+| Sales | Prospek, SPH (buat, approval, kirim), follow-up Managed | Direktur, CTO, Manager |
+| Customer | Daftar & detail (profil, PIC, layanan, timeline dokumen, tagihan, janji bayar, catatan), undangan, verifikasi KYC/FAB, perubahan data, arsip | Direktur, Admin (lihat: CTO, Manager) |
+| Layanan | Semua layanan per kategori, approval order Cloud, trial berjalan, tugas NOC (suspend / aktif kembali), BA perubahan | Direktur, CTO, Manager |
+| Pekerjaan | SPK, jadwal teknisi, laporan & foto | Direktur, Manager, Teknisi (hanya SPK miliknya) |
+| Legal | Semua dokumen (FAB, BA, BAA, BAST, BA perubahan, PKS, kontrak lain), verifikasi unggahan | Direktur, Admin |
+| Finance | Invoice per kategori & merge, verifikasi bukti bayar, termin, janji bayar, denda | Direktur, CTO, Admin |
+| Procurement | Vendor, PO + approval, penerimaan, tagihan vendor | Direktur, CTO |
+| Laporan | Pendapatan, tunggakan, CAPEX/OPEX/HPP, margin per layanan, Coretax, Excel | Direktur, CTO (finance: Admin) |
+| Produk & harga | Katalog per kategori (MRC/OTC/Biaya Jasa/Harga Perangkat), harga khusus | Direktur, CTO |
+| Operasional | Tiket & E-Pass, monitor jaringan, pengumuman | Direktur, CTO, Manager |
+| Pengaturan | Pengguna & fungsi, data perusahaan (kop, NPWP, rekening), jatuh tempo, syarat & ketentuan SPH, audit log | Direktur |
+| Akun | Profil, tanda tangan template, 2FA, bahasa | Semua |
+
+### Portal customer
+| Menu | Isi |
+|---|---|
+| Ringkasan | Progres alur (SPH → … → PKS), tagihan jatuh tempo, layanan aktif |
+| Layanan | Layanan per kategori, detail rack/U/IP/VLAN, order & upgrade Cloud dari katalog |
+| Dokumen | SPH, FAB, BA, BAA, BAST, PKS: unduh, unggah TTD (enterprise) / klik Setuju (personal) |
+| Tagihan | Invoice, unduh PDF, unggah bukti bayar, riwayat |
+| Bantuan | Tiket support, kunjungan DC + E-Pass |
+| Info | Status jaringan, pengumuman |
+| Akun | Profil perusahaan, PIC, ajukan perubahan data, 2FA, bahasa, notifikasi email |
+
 ## 4. Sales & onboarding (semua kategori)
 1. Sales buat **prospek**: enterprise = nama PT + email; personal = nama lengkap + email pribadi.
 2. Sales buat **SPH** (quotation). Approval internal: **< Rp10 jt CTO**, **≥ Rp10 jt Direktur**.
