@@ -151,10 +151,12 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 | BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
-| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan DPP > Rp10 jt wajib meterai**; personal tidak pernah bermeterai | — |
+| Invoice | **Admin, tanda tangan template** (gambar TTD diunggah sekali, otomatis di semua invoice); **enterprise dengan DPP > Rp10 jt wajib meterai**; personal tidak pernah bermeterai | — |
 
 Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
 Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
+Gambar tanda tangan template disimpan privat (bukan di folder publik/GitHub), hanya dipakai saat membuat PDF, dan
+hanya bisa diganti oleh pemiliknya / Direktur.
 
 **Meterai:** untuk sekarang **meterai tempel (fisik)** — PDF menyediakan kotak "tempat meterai"; dokumen dicetak,
 ditempel meterai, ditandatangani, lalu scan diunggah. **Integrasi e-Meterai** (Peruri/distributor resmi) menyusul;
