@@ -120,6 +120,10 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 ## Temuan dari contoh dokumen (16 Des 2026)
 Contoh asli tidak disimpan di repo (berisi data customer & rekening); hanya formatnya yang dicatat.
 
+**Keputusan:** tata letak dan penomoran dokumen **dibuat ulang** (desain baru yang seragam untuk semua dokumen),
+**tidak mengikuti** format asli. Contoh asli hanya jadi acuan **isi** (field, klausul, syarat & ketentuan).
+Penomoran memakai pola portal: `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`.
+
 - **Kop surat Wise** (wise.net.id): logo kiri atas, kontak kanan atas (telepon, info@wise.net.id, wise.net.id),
   footer tiga kolom alamat **VOffice** (Kelapa Gading), **Head Office** (Jl. Patriot, Bekasi), **NOC** (Jl. Al-Ikhlas, Bekasi).
 - **Invoice**: nomor `INV-26-12-0753` (urut berjalan), tanggal, periode, jatuh tempo **7 hari**; blok Bill To;
