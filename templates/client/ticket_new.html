@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/user/tickets">{{ t("← Back") }}</a></div>
+<div class="toolbar glass"><a class="btn ghost sm" href="/user/tickets">{{ icon("arrow-left") }}{{ t("Back") }}</a></div>
 <div class="card glass" style="max-width:720px">
   {% if not verified %}<div class="banner warning small">{{ t("Until your account is verified you can open General, Billing and Re-activation tickets.") }}</div>{% endif %}
   <form method="post" action="/user/tickets" enctype="multipart/form-data">

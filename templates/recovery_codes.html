@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="card glass" style="max-width:620px">
-  <h2>{{ t("✅ Two-factor authentication is on") }}</h2>
+  <h2>{{ t("Two-factor authentication is on") }}</h2>
   <p class="muted">{{ t("Save these recovery codes somewhere safe (password manager or printed). Each code works once if you lose your phone. They are shown only now.") }}</p>
   <pre id="codes" style="font-size:16px;letter-spacing:.06em">{% for c in codes %}{{ c }}
 {% endfor %}</pre>

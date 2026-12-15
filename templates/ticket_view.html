@@ -2,7 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass">
-  <a class="btn ghost sm" href="{{ back }}">{{ t("← Back") }}</a>
+  <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
   <div class="group"><span class="badge outline">{{ t(category) }}</span>{{ ui.ticket_status(ticket.status) }}<span class="small muted">{{ ticket.created_at|datetime }}</span></div>
 </div>
 <div class="grid g3">
@@ -11,19 +11,19 @@
       {% if staff %}<p class="small muted"><a href="/backend/customers/{{ ticket.customer_id }}">{{ ticket.customer_code }} · {{ ticket.customer_name }}</a></p>{% endif %}
       {% if ticket.description %}<p style="white-space:pre-wrap">{{ ticket.description }}</p>{% else %}<p class="muted small">{{ t("No description.") }}</p>{% endif %}
       {% if details %}<div class="kv" style="margin-top:12px">{% for k, v in details %}<span>{{ t(k) }}</span><span>{{ v or "—" }}</span>{% endfor %}</div>{% endif %}
-      {% if ticket.has_attachment %}<p style="margin-top:12px"><a class="btn outline sm" href="/files/ticket/{{ ticket.id }}" target="_blank" rel="noopener">{{ t("📎 View attachment") }}</a></p>{% endif %}
+      {% if ticket.has_attachment %}<p style="margin-top:12px"><a class="btn outline sm" href="/files/ticket/{{ ticket.id }}" target="_blank" rel="noopener">{{ icon("paperclip") }}{{ t("View attachment") }}</a></p>{% endif %}
     </div>
     <div class="card glass">
       <h2>{{ t("Conversation") }}</h2>
       <div class="thread">
         {% for m in messages %}
-          <div class="msg {{ 'staff' if m.is_staff else 'cust' }}"><div class="who">{{ ("Wise Cloud NOC" if m.is_staff else "Customer")|t }} · {{ m.created_at|datetime }}</div><div class="body">{{ m.body }}</div></div>
+          <div class="msg {{ 'staff' if m.is_staff else 'cust' }}"><div class="who">{{ ("Wise Zone NOC" if m.is_staff else "Customer")|t }} · {{ m.created_at|datetime }}</div><div class="body">{{ m.body }}</div></div>
         {% else %}<p class="small muted">{{ t("No replies yet.") }}</p>{% endfor %}
       </div>
       {% if ticket.status != "CLOSED" %}
       <form method="post" action="{{ '/backend' if staff else '/user' }}/tickets/{{ ticket.id }}/reply">
         <div class="field"><textarea name="body" rows="3" maxlength="4000" placeholder="{{ t("Write a reply…") }}" required></textarea></div>
-        <button class="btn" type="submit">{{ t("➤ Send reply") }}</button>
+        <button class="btn" type="submit">{{ icon("send") }}{{ t("Send reply") }}</button>
       </form>
       {% else %}<p class="small muted">{{ t("This ticket is closed.") }}</p>{% endif %}
     </div>

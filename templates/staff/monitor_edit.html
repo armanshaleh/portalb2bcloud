@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/monitors">{{ t("← Monitors") }}</a>
-  <form method="post" action="/backend/monitors/{{ m.id }}/delete" class="inline-form" data-confirm="Delete monitor “{{ m.name }}”? Its history and customer access are removed."><button class="btn ghost sm" type="submit">{{ t("🗑 Delete monitor") }}</button></form></div>
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/monitors">{{ icon("arrow-left") }}{{ t("Monitors") }}</a>
+  <form method="post" action="/backend/monitors/{{ m.id }}/delete" class="inline-form" data-confirm="Delete monitor “{{ m.name }}”? Its history and customer access are removed."><button class="btn ghost sm" type="submit">{{ icon("trash") }}{{ t("Delete monitor") }}</button></form></div>
 <div class="grid g2">
   <div class="card glass">
     <h2>{{ t("Settings") }}</h2>

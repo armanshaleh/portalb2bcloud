@@ -45,9 +45,12 @@ pub async fn static_file(Path(path): Path<String>) -> Response {
         Some("png") => "image/png",
         Some("jpg") | Some("jpeg") => "image/jpeg",
         Some("ico") => "image/x-icon",
+        Some("webp") => "image/webp",
+        Some("woff2") => "font/woff2",
+        Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     };
-    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=3600")], *bytes).into_response()
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=86400")], *bytes).into_response()
 }
 
 pub async fn captcha(State(state): State<AppState>) -> Response {
@@ -116,7 +119,7 @@ pub async fn login(State(state): State<AppState>, headers: HeaderMap, Form(f): F
     }
     let id = id.expect("verified user has id");
     if !enabled {
-        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Cloud support."));
+        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Zone support."));
     }
     if hash.as_deref().map(security::needs_rehash).unwrap_or(false) {
         // Transparent upgrade of migrated bcrypt hashes to Argon2id.
@@ -187,7 +190,7 @@ pub async fn twofa(State(state): State<AppState>, headers: HeaderMap, Form(f): F
             .await?
             .ok_or_else(|| AppError::flash("/auth", "Sign in again to continue."))?;
     if !enabled {
-        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Cloud support."));
+        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Zone support."));
     }
     let code = f.code.trim();
     let ok = if code.chars().filter(|c| c.is_ascii_digit()).count() == 6 && code.len() <= 7 {
@@ -248,9 +251,9 @@ pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
         .await?;
     let link = format!("{}/reset-password?token={token}", state.cfg.app_url);
     let body = format!(
-        "Hello,\n\nA password reset was requested for your Wise Cloud portal account.\n\nSet a new password (valid for 1 hour):\n{link}\n\nIf you did not ask for this, ignore this email.\n\n— Wise Cloud · PT Arta Teletama Teknologi"
+        "Hello,\n\nA password reset was requested for your Wise Zone portal account.\n\nSet a new password (valid for 1 hour):\n{link}\n\nIf you did not ask for this, ignore this email.\n\n— Wise Zone · PT Arta Teletama Teknologi"
     );
-    match crate::mail::send(state.cfg.smtp.as_ref(), email, "Reset your Wise Cloud password", body).await {
+    match crate::mail::send(state.cfg.smtp.as_ref(), email, "Reset your Wise Zone password", body).await {
         Ok(sent) => {
             if !sent {
                 tracing::warn!(%email, "password reset link (SMTP disabled): {link}");
@@ -350,7 +353,7 @@ struct Invite {
 
 async fn find_invite(state: &AppState, token: &str) -> AppResult<Result<Invite, &'static str>> {
     if token.len() != 64 || !token.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')) {
-        return Ok(Err("Access to the Wise Cloud portal is by invitation only."));
+        return Ok(Err("Access to the Wise Zone portal is by invitation only."));
     }
     let inv: Option<Invite> = sqlx::query_as(
         "SELECT id, email, customer_type::text AS customer_type, display_name,

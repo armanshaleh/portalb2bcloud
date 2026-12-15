@@ -2,11 +2,11 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass no-print">
-  <a class="btn ghost sm" href="{{ back }}">{{ t("← Back") }}</a>
+  <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
   <div class="group">
     {% if staff and doc.status == "REJECTED" and doc.revision_note %}<span class="badge danger">{{ t("Revision:") }} {{ doc.revision_note }}</span>{% endif %}
-    <a class="btn outline sm" href="/files/billing/{{ doc.id }}/pdf" target="_blank" rel="noopener">{{ t("⬇ PDF") }}</a>
-    <button class="btn ghost sm" type="button" data-print>{{ t("🖨 Print") }}</button>
+    <a class="btn outline sm" href="/files/billing/{{ doc.id }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}PDF</a>
+    <button class="btn ghost sm" type="button" data-print>{{ icon("printer") }}{{ t("Print") }}</button>
   </div>
 </div>
 <div class="doc">
@@ -49,7 +49,7 @@
   {% set kinds = {"PROOF_OF_TRANSFER": "Proof of transfer", "PPH23_CERTIFICATE": "PPh 23 certificate", "SIGNED_DOCUMENT": "Signed & stamped scan"} %}
   {% for a in attachments %}
     <div class="row-item" style="flex-wrap:wrap">
-      <a href="/files/attachment/{{ a.id }}" target="_blank" rel="noopener" style="color:inherit"><div>📄 {{ t(kinds[a.kind]) }} · {{ a.original_name }}</div><div class="meta">{{ a.file_size|filesize }} {{ t("· uploaded") }} {{ a.created_at|datetime }}</div></a>
+      <a href="/files/attachment/{{ a.id }}" target="_blank" rel="noopener" style="color:inherit"><div>{{ icon("file-text") }} {{ t(kinds[a.kind]) }} · {{ a.original_name }}</div><div class="meta">{{ a.file_size|filesize }} {{ t("· uploaded") }} {{ a.created_at|datetime }}</div></a>
       <div class="end">
         <span class="badge {{ 'success' if a.status == 'VERIFIED' else ('danger' if a.status == 'REJECTED' else 'warning') }}">{{ ("accepted" if a.status == "VERIFIED" else ("rejected" if a.status == "REJECTED" else "awaiting review"))|t }}</span>
       </div>
@@ -58,7 +58,7 @@
       <div class="form-row" style="flex-basis:100%;margin-top:8px">
         <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" class="form-row" style="flex:2">
           <input type="hidden" name="action" value="verify">
-          <div class="shrink"><button class="btn sm" type="submit">{{ t("✔ Accept") }}</button></div>
+          <div class="shrink"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Accept") }}</button></div>
           {% if a.kind == "PROOF_OF_TRANSFER" and doc.status in ["APPROVED", "SENT"] %}<div class="shrink"><label class="check small" style="margin:0"><input type="checkbox" name="mark_paid" value="1" checked> {{ t("and mark") }} {{ label|lower }} {{ t("as paid") }}</label></div>{% endif %}
         </form>
         <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" class="form-row" style="flex:3">
@@ -74,7 +74,7 @@
   <form method="post" action="/user/billing/{{ doc.id }}/attachments" enctype="multipart/form-data" class="form-row" style="margin-top:12px">
     <div><label>{{ t("Type") }}</label><select name="kind"><option value="PROOF_OF_TRANSFER">{{ t("Proof of transfer") }}</option><option value="PPH23_CERTIFICATE">{{ t("PPh 23 certificate") }}</option><option value="SIGNED_DOCUMENT">{{ t("Signed & stamped scan") }}</option></select></div>
     <div><label>{{ t("File (JPG, PNG, PDF · max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
-    <div class="shrink"><button class="btn" type="submit">{{ t("⬆ Upload") }}</button></div>
+    <div class="shrink"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button></div>
   </form>
   {% endif %}
 </div>
@@ -84,7 +84,7 @@
   <h2>{{ t("Actions") }}</h2>
   {% if me.is_superuser and doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
     <div class="form-row">
-      <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ t("✔ Approve") }}</button></form>
+      <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve") }}</button></form>
       {% if doc.status == "PENDING_APPROVAL" %}
       <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="form-row" style="flex:3">
         <input type="hidden" name="action" value="reject">
@@ -97,7 +97,7 @@
     <p class="small muted">{{ t("Waiting for superuser approval — cannot be sent yet.") }}</p>
   {% endif %}
   {% if doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
-    <p style="margin-top:10px"><a class="btn {{ '' if doc.status == 'REJECTED' else 'outline' }} sm" href="/backend/billing/{{ doc.id }}/edit">✎ {{ ("Revise per note" if doc.status == "REJECTED" else "Edit before approval")|t }}</a></p>
+    <p style="margin-top:10px"><a class="btn {{ '' if doc.status == 'REJECTED' else 'outline' }} sm" href="/backend/billing/{{ doc.id }}/edit">{{ icon("pencil") }}{{ ("Revise per note" if doc.status == "REJECTED" else "Edit before approval")|t }}</a></p>
   {% endif %}
   <div class="form-row" style="margin-top:10px">
     {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="send"><button class="btn" type="submit">{{ t("Mark as sent") }}</button></form>{% endif %}

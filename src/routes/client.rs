@@ -101,7 +101,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             let technical = contacts.iter().find(|x| x.contact_type == "TECHNICAL");
             context! {
                 title => "Overview",
-                subtitle => format!("{} · Wise Cloud", c.customer_code),
+                subtitle => format!("{} · Wise Zone", c.customer_code),
                 customer => c, contacts => &contacts, billing, technical, banks, documents, services, ov,
             }
         }
@@ -535,5 +535,5 @@ pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Cl
     )
     .fetch_all(&state.db)
     .await?;
-    page(&state, &headers, Some(&user), "client/announcements.html", context! { title => "Announcements", subtitle => "Official updates from Wise Cloud", rows }).await
+    page(&state, &headers, Some(&user), "client/announcements.html", context! { title => "Announcements", subtitle => "Official updates from Wise Zone", rows }).await
 }

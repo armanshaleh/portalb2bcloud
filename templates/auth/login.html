@@ -1,12 +1,12 @@
 {% extends "auth/base.html" %}
 {% block content %}
-<h1 style="font-size:24px">{{ t("Sign in") }}</h1>
-<p class="muted">{{ brand_legal }} {{ t("· Enterprise Portal") }}</p>
+<h1>{{ t("Sign in") }}</h1>
+<p class="lead">{{ t("Welcome back. Sign in to your Wise Zone account.") }}</p>
 {% if bootstrap_needed %}
 <div class="banner warning small" style="margin-top:16px"><div class="title">{{ t("No superuser yet") }}</div>
 {{ t("Run") }} <code>{{ t("wisecloud-portal create-superuser --email you@company.com") }}</code> {{ t("on the server to create the first account.") }}</div>
 {% endif %}
-<form method="post" action="/auth" style="margin-top:24px">
+<form method="post" action="/auth">
   <div class="field"><label for="email">{{ t("Email") }}</label><input id="email" name="email" type="email" autocomplete="username" placeholder="{{ t("you@company.com") }}" required></div>
   <div class="field">
     <div style="display:flex;justify-content:space-between"><label for="password">{{ t("Password") }}</label><a class="small" href="/forgot-password">{{ t("Forgot password?") }}</a></div>
@@ -15,7 +15,7 @@
   <div class="field"><label class="check"><input type="checkbox" name="remember" value="1" checked> {{ t("Remember me for 30 days") }}</label>
     <div class="hint">{{ t("Unchecked: you are signed out after 4 hours without activity.") }}</div></div>
   {% include "auth/captcha.html" %}
-  <button class="btn block" type="submit">{{ t("🔒 Sign in securely") }}</button>
+  <button class="btn block lg" type="submit">{{ icon("lock") }}{{ t("Sign in") }}</button>
 </form>
-<p class="small muted center" style="margin-top:28px">{{ t("Portal access is by invitation only. Contact your Wise Cloud account manager.") }}</p>
+<p class="small muted center" style="margin-top:20px">{{ t("Portal access is by invitation only. Contact your Wise Zone account manager.") }}</p>
 {% endblock %}

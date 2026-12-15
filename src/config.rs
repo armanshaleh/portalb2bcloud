@@ -83,7 +83,7 @@ impl Config {
                 from: {
                     let from = opt("SMTP_FROM").context("SMTP_FROM is required when SMTP_HOST is set")?;
                     crate::mail::parse_mailbox(&from).map_err(|e| {
-                        anyhow::anyhow!("SMTP_FROM: {e}; use e.g. Wise Cloud <noreply@example.com>")
+                        anyhow::anyhow!("SMTP_FROM: {e}; use e.g. Wise Zone <noreply@example.com>")
                     })?;
                     from
                 },
@@ -124,11 +124,11 @@ mod tests {
 
     #[test]
     fn strips_one_pair_of_outer_quotes() {
-        assert_eq!(unquote("\"Wise Cloud <a@b.id>\""), "Wise Cloud <a@b.id>");
+        assert_eq!(unquote("\"Wise Zone <a@b.id>\""), "Wise Zone <a@b.id>");
         assert_eq!(unquote("'x'"), "x");
         assert_eq!(unquote("Artawise@2023"), "Artawise@2023");
         assert_eq!(unquote("\""), "\"");
-        assert!("Wise Cloud <a@b.id>".parse::<lettre::message::Mailbox>().is_ok());
-        assert!("\"Wise Cloud <a@b.id>\"".parse::<lettre::message::Mailbox>().is_err());
+        assert!("Wise Zone <a@b.id>".parse::<lettre::message::Mailbox>().is_ok());
+        assert!("\"Wise Zone <a@b.id>\"".parse::<lettre::message::Mailbox>().is_err());
     }
 }

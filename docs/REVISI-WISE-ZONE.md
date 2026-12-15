@@ -190,7 +190,9 @@ Gading, Head Office Jl. Patriot Bekasi, NOC Jl. Al-Ikhlas Bekasi.
 dokumen. Menggantikan `ENT-26-00001`.
 
 ## 9. Urutan pengerjaan
-1. Rebranding Wise Zone + perombakan UI.
+1. ✅ Rebranding Wise Zone + perombakan UI (selesai 16 Des 2026): logo terang/gelap, font Plus Jakarta Sans,
+   ikon garis (Tabler) menggantikan emoji, liquid glass terang/gelap (ikut OS bila belum dipilih), menu akun &
+   notifikasi di topbar, menu mobile, dialog konfirmasi, label status kalimat biasa.
 2. Kategori Cloud/Network/Managed, aturan faktur/non-faktur, meterai, jatuh tempo per kategori.
 3. Sales: prospek, SPH (approval, PDF, email), undangan.
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.

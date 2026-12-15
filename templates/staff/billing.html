@@ -6,7 +6,7 @@
     <div class="tabs"><a href="?tab=all" class="{{ 'on' if tab == 'all' }}">{{ t("All") }}</a><a href="?tab=pending" class="{{ 'on' if tab == 'pending' }}">{{ t("Pending approval (") }}{{ pending_count }})</a><a href="?tab=rejected" class="{{ 'on' if tab == 'rejected' }}">{{ t("Needs revision (") }}{{ rejected_count }})</a><a href="?tab=proofs" class="{{ 'on' if tab == 'proofs' }}">{{ t("Proofs to verify (") }}{{ proofs_count }})</a></div>
     <form method="get" class="inline-form"><input type="hidden" name="tab" value="{{ tab }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Number, customer…") }}" style="width:220px"></form>
   </div>
-  <div class="group">{% if me.is_superuser %}<form method="post" action="/backend/billing/recurring" class="inline-form" data-confirm="{{ t("Create recurring invoices for services that are due now?") }}"><button class="btn outline sm" type="submit">{{ t("↻ Run recurring billing") }}</button></form>{% endif %}<a class="btn outline sm" href="/backend/billing/export/coretax.csv">{{ t("⬇ Export Coretax CSV") }}</a><a class="btn sm" href="/backend/billing/new">{{ t("＋ New document") }}</a></div>
+  <div class="group">{% if me.is_superuser %}<form method="post" action="/backend/billing/recurring" class="inline-form" data-confirm="{{ t("Create recurring invoices for services that are due now?") }}"><button class="btn outline sm" type="submit">{{ t("Run recurring billing") }}</button></form>{% endif %}<a class="btn outline sm" href="/backend/billing/export/coretax.csv">{{ icon("download") }}{{ t("Export Coretax CSV") }}</a><a class="btn sm" href="/backend/billing/new">{{ icon("plus") }}{{ t("New document") }}</a></div>
 </div>
 <div class="card glass">
   {% for d in shown %}

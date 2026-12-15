@@ -15,7 +15,7 @@
 {%- endmacro %}
 
 {% macro order_status(s) -%}
-<span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label|lower }}</span>
+<span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 
 {% macro announcement_badge(c) -%}
@@ -60,7 +60,7 @@
 <div class="grid g3" style="margin-bottom:16px">
   <div class="card glass" style="grid-column: span 2; margin:0">
     <div class="card-head"><div><h2>{% if staff %}{{ t("Invoiced vs paid") }}{% else %}{{ t("Your spending") }}{% endif %}</h2><div class="small muted">{{ t("Last 6 months · IDR") }}</div></div>
-      <div class="legend"><span><i style="background:color-mix(in oklab, var(--primary) 45%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--success)"></i>{{ t("Paid") }}</span></div></div>
+      <div class="legend"><span><i style="background:color-mix(in srgb, var(--primary) 35%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--primary)"></i>{{ t("Paid") }}</span></div></div>
     <div class="bars">
       {% for b in ov.months %}
       <div class="col"><div class="pair">

@@ -7,7 +7,7 @@ use lettre::transport::smtp::authentication::Credentials;
 use lettre::message::Mailbox;
 use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
 
-/// Parses an address such as `Wise Cloud <noreply@example.com>` or `noreply@example.com`.
+/// Parses an address such as `Wise Zone <noreply@example.com>` or `noreply@example.com`.
 /// Lenient about the display name (commas, parentheses, quotes, stray spaces), strict about the address.
 pub fn parse_mailbox(raw: &str) -> anyhow::Result<Mailbox> {
     let raw = raw.trim();
@@ -61,17 +61,17 @@ mod tests {
     #[test]
     fn lenient_from_addresses() {
         for (raw, want) in [
-            ("Wise Cloud <noreply@wise.net.id>", "noreply@wise.net.id"),
-            ("\"Wise Cloud <noreply@wise.net.id>\"", "noreply@wise.net.id"),
-            ("Wise Cloud, Artawise <a@b.id>", "a@b.id"),
-            ("Wise Cloud (Artawise) <a@b.id>", "a@b.id"),
-            ("Wise Cloud < a@b.id >", "a@b.id"),
+            ("Wise Zone <noreply@wise.net.id>", "noreply@wise.net.id"),
+            ("\"Wise Zone <noreply@wise.net.id>\"", "noreply@wise.net.id"),
+            ("Wise Zone, Artawise <a@b.id>", "a@b.id"),
+            ("Wise Zone (Artawise) <a@b.id>", "a@b.id"),
+            ("Wise Zone < a@b.id >", "a@b.id"),
             ("noreply@wise.net.id", "noreply@wise.net.id"),
         ] {
             let m = parse_mailbox(raw).unwrap_or_else(|e| panic!("{raw}: {e}"));
             assert_eq!(m.email.to_string(), want, "{raw}");
         }
-        assert!(parse_mailbox("Wise Cloud").is_err());
-        assert!(parse_mailbox("Wise Cloud <not-an-email>").is_err());
+        assert!(parse_mailbox("Wise Zone").is_err());
+        assert!(parse_mailbox("Wise Zone <not-an-email>").is_err());
     }
 }

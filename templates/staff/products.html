@@ -8,7 +8,7 @@
     <div><label>{{ t("Category") }}</label><select name="category"><option value="COLOCATION">{{ t("COLOCATION") }}</option><option value="DEDICATED_INTERNET">{{ t("DEDICATED INTERNET") }}</option><option value="CLOUD_SERVER">{{ t("CLOUD SERVER") }}</option><option value="OTHER" selected>{{ t("OTHER") }}</option></select></div>
     <div><label>{{ t("Monthly price (IDR)") }}</label><input name="unit_price" inputmode="numeric" placeholder="1.500.000"></div>
     <div><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric" placeholder="0"></div>
-    <div class="shrink"><button class="btn" type="submit">{{ t("＋ Add product") }}</button></div>
+    <div class="shrink"><button class="btn" type="submit">{{ icon("plus") }}{{ t("Add product") }}</button></div>
   </form>
   {% for p in products %}
     <div class="row-item"><div><span class="mono strong">{{ p.code }}</span> · {{ p.name }} <span class="meta">({{ p.category|label }})</span></div>
@@ -28,7 +28,7 @@
     </form>
     {% for p in prices %}
       <div class="row-item"><span>{{ p.customer_code }} · {{ p.product_name }}</span><span class="end"><span class="small">{{ p.unit_price|idr }} {{ t("· setup") }} {{ p.setup_fee|idr }}</span>
-        <form method="post" action="/backend/prices/{{ p.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this private price?") }}"><button class="btn ghost sm" type="submit">🗑</button></form></span></div>
+        <form method="post" action="/backend/prices/{{ p.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this private price?") }}"><button class="btn ghost sm" type="submit">{{ icon("trash") }}</button></form></span></div>
     {% else %}<p class="small muted">{{ t("No private prices.") }}</p>{% endfor %}
   </div>
   <div class="card glass">

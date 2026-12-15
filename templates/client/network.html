@@ -2,7 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 {% if not monitors %}
-<div class="card glass empty"><p class="strong">{{ t("📈 No network monitors are assigned to your account yet.") }}</p><p class="small">{{ t("Our NOC team enables the facilities and endpoints relevant to your services.") }}</p></div>
+<div class="card glass empty"><p class="strong">{{ t("No network monitors are assigned to your account yet.") }}</p><p class="small">{{ t("Our NOC team enables the facilities and endpoints relevant to your services.") }}</p></div>
 {% else %}
 <div class="banner {{ 'danger' if down else 'success' }}"><span class="title">{% if down %}{{ down }} {{ t("monitor") }}{{ "s" if down > 1 }} {{ t("reporting an outage") }}{% else %}{{ t("All assigned systems operational") }}{% endif %}</span></div>
 <div class="grid g2">{% for m in monitors %}{{ ui.monitor_card(m) }}{% endfor %}</div>

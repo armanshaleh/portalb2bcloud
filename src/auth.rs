@@ -213,7 +213,7 @@ impl FromRequestParts<AppState> for Staff {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let u = CurrentUser::from_request_parts(parts, state).await?;
         if !u.is_staff {
-            return Err(AppError::flash("/user/dashboard", "That page is for Wise Cloud staff only."));
+            return Err(AppError::flash("/user/dashboard", "That page is for Wise Zone staff only."));
         }
         if state.cfg.require_staff_2fa && !u.totp_enabled {
             return Err(AppError::flash("/account", "Enable two-factor authentication to use the backend."));

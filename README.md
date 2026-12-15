@@ -1,6 +1,6 @@
-# Wise Cloud Portal (Rust + PostgreSQL)
+# Wise Zone Portal (Rust + PostgreSQL)
 
-Portal B2B PT Arta Teletama Teknologi — *Wise Cloud, Built with Trust.*
+Portal B2B PT Arta Teletama Teknologi — *Wise Zone, Built with Trust.*
 Penulisan ulang dari aplikasi lama (TanStack Start + Supabase/Lovable Cloud) menjadi **satu binary Rust**
 (axum) dengan **PostgreSQL** biasa. Tidak ada lagi ketergantungan ke Supabase Auth, Data API, Storage, atau Lovable.
 

@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="toolbar glass">
-  <a class="btn ghost sm" href="{{ back }}">{{ t("← Back") }}</a>
+  <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
   <div class="group"><span class="badge secondary">{{ contract.contract_type }}</span><span class="small muted">{{ contract.start_date|date }} – {{ contract.end_date|date }}</span></div>
 </div>
-<div class="banner warning small">{{ t("🔒 This document is watermarked with your identity. Please do not share it.") }}</div>
+<div class="banner warning small">{{ t("This document is watermarked with your identity. Please do not share it.") }}</div>
 <div class="viewer">
   {% if contract.mime_type == "application/pdf" %}
   <iframe title="{{ contract.title }}" src="/files/contract/{{ contract.id }}#toolbar=0&navpanes=0"></iframe>

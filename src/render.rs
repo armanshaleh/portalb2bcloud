@@ -16,9 +16,65 @@ mod embedded {
 }
 pub use embedded::STATIC;
 
-pub const BRAND_NAME: &str = "Wise Cloud";
+pub const BRAND_NAME: &str = "Wise Zone";
 pub const BRAND_LEGAL: &str = "PT Arta Teletama Teknologi";
-pub const BRAND_TAGLINE: &str = "Built with Trust.";
+pub const BRAND_TAGLINE: &str = "Leading the Future";
+
+/// Short fingerprint of the embedded static files, appended to asset URLs so browsers
+/// pick up a new stylesheet or script right after a deploy.
+pub fn asset_version() -> &'static str {
+    use std::sync::OnceLock;
+    static V: OnceLock<String> = OnceLock::new();
+    V.get_or_init(|| {
+        let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+        for (name, bytes) in STATIC.iter() {
+            for b in name.as_bytes().iter().chain(bytes.iter()) {
+                h ^= u64::from(*b);
+                h = h.wrapping_mul(0x0100_0000_01b3);
+            }
+        }
+        format!("{:08x}", h as u32)
+    })
+}
+
+/// Inline SVG icon from the sprite (`static/icons.svg`); decorative, hidden from screen readers.
+pub fn icon_markup(name: &str) -> String {
+    let safe: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-').collect();
+    format!(r#"<svg class="i" aria-hidden="true" focusable="false"><use href="/static/icons.svg?v={}#{safe}"></use></svg>"#, asset_version())
+}
+
+/// Status codes such as `PENDING_APPROVAL` read better as "Pending approval" in badges and tables.
+/// Short all-caps words (acronyms like PPN, IP, DC) are left alone.
+pub fn sentence_case(s: &str) -> String {
+    let letters: Vec<char> = s.chars().filter(|c| c.is_alphabetic()).collect();
+    if letters.len() <= 4 || letters.iter().any(|c| c.is_lowercase()) {
+        return s.to_string();
+    }
+    const ACRONYMS: &[&str] = &[
+        "KTP", "NPWP", "NIB", "PIC", "SK", "IP", "DC", "PPN", "DPP", "PPH", "PO", "QUO", "INV", "FMO", "REC", "ENT", "IND", "OTC",
+        "MRC", "BA", "BAA", "BAST", "SPK", "SPH", "FAB", "PKS", "VLAN", "SLA", "NDA", "MSA", "NOC", "PDF", "CSV", "PKP", "AHU",
+    ];
+    let mut out = String::with_capacity(s.len());
+    for (i, word) in s.split(' ').enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        let bare: String = word.chars().filter(|c| c.is_alphanumeric()).collect();
+        if ACRONYMS.contains(&bare.as_str()) {
+            out.push_str(word);
+        } else if i == 0 {
+            let lower = word.to_lowercase();
+            let mut c = lower.chars();
+            if let Some(f) = c.next() {
+                out.extend(f.to_uppercase());
+                out.push_str(c.as_str());
+            }
+        } else {
+            out.push_str(&word.to_lowercase());
+        }
+    }
+    out
+}
 
 pub fn format_idr(n: i64) -> String {
     let neg = n < 0;
@@ -85,7 +141,7 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
             format!("{:.1} MB", b as f64 / 1_048_576.0)
         }
     });
-    env.add_filter("label", |s: String| -> String { crate::i18n::tr(&s.replace('_', " ")) });
+    env.add_filter("label", |s: String| -> String { sentence_case(&crate::i18n::tr(&s.replace('_', " "))) });
     env.add_filter("short", |s: String| -> String { s.chars().take(8).collect() });
     env.add_filter("num", |v: Value| -> String {
         match v.as_str() {
@@ -108,10 +164,27 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
     env.add_filter("pretty_json", |v: Value| -> String {
         serde_json::to_string_pretty(&v).unwrap_or_default()
     });
+    env.add_function("icon", |name: String| -> Value { Value::from_safe_string(icon_markup(&name)) });
+    env.add_global("asset_v", asset_version());
     env.add_global("brand_name", BRAND_NAME);
     env.add_global("brand_legal", BRAND_LEGAL);
     env.add_global("brand_tagline", BRAND_TAGLINE);
     env
+}
+
+#[cfg(test)]
+mod label_tests {
+    use super::sentence_case;
+
+    #[test]
+    fn status_codes_become_sentence_case() {
+        assert_eq!(sentence_case("PENDING APPROVAL"), "Pending approval");
+        assert_eq!(sentence_case("MENUNGGU PERSETUJUAN"), "Menunggu persetujuan");
+        assert_eq!(sentence_case("PPN"), "PPN");
+        assert_eq!(sentence_case("Lunas"), "Lunas");
+        assert_eq!(sentence_case("KTP DIRECTOR"), "KTP director");
+        assert_eq!(sentence_case("AKTA"), "AKTA");
+    }
 }
 
 #[derive(Serialize, sqlx::FromRow)]

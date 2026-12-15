@@ -1,5 +1,5 @@
 [Unit]
-Description=Wise Cloud B2B portal
+Description=Wise Zone B2B portal
 After=network-online.target postgresql.service
 Wants=network-online.target
 

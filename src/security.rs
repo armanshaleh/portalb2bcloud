@@ -332,7 +332,7 @@ pub fn totp_check(secret_b32: &str, code: &str, now_step: u64) -> Option<u64> {
 
 pub fn otpauth_uri(secret: &str, email: &str) -> String {
     let enc = |s: &str| s.bytes().map(|b| if b.is_ascii_alphanumeric() || b"-._~@".contains(&b) { (b as char).to_string() } else { format!("%{b:02X}") }).collect::<String>();
-    format!("otpauth://totp/{}:{}?secret={secret}&issuer={}&algorithm=SHA1&digits=6&period=30", enc("Wise Cloud"), enc(email), enc("Wise Cloud"))
+    format!("otpauth://totp/{}:{}?secret={secret}&issuer={}&algorithm=SHA1&digits=6&period=30", enc("Wise Zone"), enc(email), enc("Wise Zone"))
 }
 
 pub fn qr_svg(data: &str) -> String {

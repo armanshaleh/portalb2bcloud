@@ -3,14 +3,14 @@
 {% block content %}
 {% if me.is_superuser %}
 <div class="card glass">
-  <h2>{{ t("🔑 Uptime Kuma connection") }}</h2>
+  <h2>{{ t("Uptime Kuma connection") }}</h2>
   <p class="small muted">{{ t("In Uptime Kuma add a") }} <b>{{ t("Webhook") }}</b> {{ t("notification (body") }} <i>{{ t("application/json") }}</i>{{ t(") with the URL below, and under") }} <i>{{ t("Additional Headers") }}</i> {{ t("paste") }} <code>{{ t("{\"Authorization\": \"Bearer <token>\"}") }}</code>{{ t(". Attach it to each monitor and enter that monitor's Kuma ID here.") }}</p>
   <div class="form-row"><div><label>{{ t("Webhook URL") }}</label><input id="wh-url" type="text" value="{{ webhook_url }}" readonly></div><div class="shrink"><button class="btn outline" type="button" data-copy="wh-url">{{ t("Copy") }}</button></div></div>
   <div class="form-row" style="margin-top:8px"><div><label>{{ t("Token") }}</label><input id="wh-token" type="password" value="{{ token or 'not configured — set UPTIME_KUMA_WEBHOOK_SECRET' }}" readonly></div>
     <div class="shrink"><button class="btn outline" type="button" data-reveal="wh-token">{{ t("Show") }}</button></div>{% if token %}<div class="shrink"><button class="btn outline" type="button" data-copy="wh-token">{{ t("Copy") }}</button></div>{% endif %}</div>
 </div>
 {% endif %}
-<details class="card glass"><summary class="btn sm">{{ t("＋ Add monitor") }}</summary>
+<details class="card glass"><summary class="btn sm">{{ icon("plus") }}{{ t("Add monitor") }}</summary>
   <form method="post" action="/backend/monitors" class="grid g2" style="margin-top:12px">
     <div><label>{{ t("Name") }}</label><input name="name" placeholder="{{ t("Core Switch DC-1") }}" maxlength="120" required></div>
     <div><label>{{ t("Location") }}</label><input name="location" placeholder="{{ t("DC-1 Jakarta") }}" maxlength="120"></div>

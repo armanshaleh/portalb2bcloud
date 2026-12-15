@@ -61,7 +61,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Staff(
         Some(&user),
         "staff/dashboard.html",
         context! {
-            title => "Customers", subtitle => crate::render::BRAND_LEGAL,
+            title => "Overview", subtitle => crate::render::BRAND_LEGAL,
             ov, pending, filtered, search, tab => q.tab.unwrap_or_else(|| "queue".into()),
             n_pending => pending.len(), n_verified => count("VERIFIED"), n_suspended => count("SUSPENDED"), n_total => customers.len(),
         },
@@ -552,17 +552,17 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
     let (email_sent, email_error) = if state.cfg.smtp.is_some() {
         let body = format!(
             "Halo {name},\n\n\
-             Anda diundang untuk membuat akun di portal pelanggan Wise Cloud (PT Arta Teletama Teknologi).\n\
+             Anda diundang untuk membuat akun di portal pelanggan Wise Zone (PT Arta Teletama Teknologi).\n\
              Buka link berikut untuk mendaftar dan melengkapi data perusahaan/identitas Anda:\n\n{link}\n\n\
              Link ini hanya bisa dipakai sekali dan berlaku 14 hari.\n\
              Jika Anda tidak merasa meminta undangan ini, abaikan email ini.\n\n\
              ---\n\
              Hello {name},\n\n\
-             You have been invited to create an account on the Wise Cloud customer portal.\n\
+             You have been invited to create an account on the Wise Zone customer portal.\n\
              Open the link above to register. It can be used once and expires in 14 days.\n\n\
-             Wise Cloud — PT Arta Teletama Teknologi\n"
+             Wise Zone — PT Arta Teletama Teknologi\n"
         );
-        match crate::mail::send(state.cfg.smtp.as_ref(), &email, "Undangan portal Wise Cloud / Wise Cloud portal invitation", body).await {
+        match crate::mail::send(state.cfg.smtp.as_ref(), &email, "Undangan portal Wise Zone / Wise Zone portal invitation", body).await {
             Ok(sent) => (sent, None),
             Err(e) => {
                 tracing::error!(error = %e, %email, "could not send invitation email");

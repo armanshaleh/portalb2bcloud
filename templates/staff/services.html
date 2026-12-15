@@ -1,10 +1,10 @@
 {% extends "layout.html" %}
 {% macro svc_status(s) -%}
-<span class="badge {% if s == 'ACTIVE' %}success{% elif s == 'SUSPENDED' %}danger{% elif s == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s|label|lower }}</span>
+<span class="badge {% if s == 'ACTIVE' %}success{% elif s == 'SUSPENDED' %}danger{% elif s == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 {% block content %}
 <div class="toolbar glass">
-  <div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}{% if search %}&q={{ search }}{% endif %}" class="{{ 'on' if filter == f }}">{{ f|label|lower|capitalize }} ({{ n }})</a>{% endfor %}</div>
+  <div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}{% if search %}&q={{ search }}{% endif %}" class="{{ 'on' if filter == f }}">{{ f|label|capitalize }} ({{ n }})</a>{% endfor %}</div>
   <form method="get" class="inline-form"><input type="hidden" name="status" value="{{ filter }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Code, customer, rack, IP, VLAN…") }}" style="width:260px"></form>
 </div>
 <div class="grid g3">

@@ -68,14 +68,14 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         let title = i18n::tr_in(lang, &n.title);
         let url = format!("{}{}", state.cfg.app_url, n.link.as_deref().filter(|l| l.starts_with('/')).unwrap_or("/"));
         let body = format!(
-            "{}\n\n{}\n{}\n\n{}: {url}\n\n— Wise Cloud · PT Arta Teletama Teknologi\n{}",
+            "{}\n\n{}\n{}\n\n{}: {url}\n\n— Wise Zone · PT Arta Teletama Teknologi\n{}",
             i18n::tr_in(lang, "Hello,"),
             title,
             n.body.as_deref().unwrap_or(""),
             i18n::tr_in(lang, "Open in the portal"),
             i18n::tr_in(lang, "You receive this because email notifications are on in your account settings."),
         );
-        let subject = format!("[Wise Cloud] {title}");
+        let subject = format!("[Wise Zone] {title}");
         let mut ok = true;
         for rcpt in &to {
             if let Err(e) = crate::mail::send(Some(smtp), rcpt, &subject, body.clone()).await {

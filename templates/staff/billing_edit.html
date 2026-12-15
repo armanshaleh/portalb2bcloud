@@ -1,6 +1,6 @@
 {% extends "layout.html" %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing/{{ doc.id }}">← {{ doc.doc_number }}</a><span class="small muted">{{ t("Saving recomputes the totals and sends the document back for superuser approval. The number stays the same.") }}</span></div>
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing/{{ doc.id }}">{{ icon("arrow-left") }}{{ doc.doc_number }}</a><span class="small muted">{{ t("Saving recomputes the totals and sends the document back for superuser approval. The number stays the same.") }}</span></div>
 {% if doc.status == "REJECTED" and doc.revision_note %}<div class="banner danger small"><span class="title">{{ t("Revision requested:") }}</span> {{ doc.revision_note }}</div>{% endif %}
 <script type="application/json" id="customer-types">{ "{{ doc.customer_id }}": "{{ doc.customer_type }}" }</script>
 <form method="post" action="/backend/billing/{{ doc.id }}/edit" class="card glass">
@@ -16,18 +16,18 @@
       <div style="flex:4"><input name="desc" value="{{ i.description }}" maxlength="300"></div>
       <div><input name="qty" value="{{ i.quantity|num }}" inputmode="decimal"></div>
       <div style="flex:2"><input name="price" value="{{ i.unit_price }}" inputmode="numeric"></div>
-      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}">🗑</button></div>
+      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% else %}
     <div class="line form-row" style="margin-bottom:8px">
       <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300"></div>
       <div><input name="qty" value="1" inputmode="decimal"></div>
       <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}"></div>
-      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}">🗑</button></div>
+      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% endfor %}
   </div>
-  <button class="btn outline sm" type="button" id="add-line">{{ t("＋ Add line") }}</button>
+  <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add line") }}</button>
   <div class="field" style="margin-top:12px"><label>{{ t("Notes (optional)") }}</label><textarea name="notes" maxlength="2000">{{ doc.notes or "" }}</textarea></div>
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>

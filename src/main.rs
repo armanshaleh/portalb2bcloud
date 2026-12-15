@@ -1,4 +1,4 @@
-//! Wise Cloud B2B portal — PT Arta Teletama Teknologi.
+//! Wise Zone B2B portal — PT Arta Teletama Teknologi.
 //! Rust (axum) + PostgreSQL rewrite of the former TanStack Start + Supabase app.
 
 mod auth;
@@ -23,7 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
-#[command(name = "wisecloud-portal", version, about = "Wise Cloud B2B portal")]
+#[command(name = "wisecloud-portal", version, about = "Wise Zone B2B portal")]
 struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
@@ -153,7 +153,7 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
 
     let app = routes::router(state);
     let listener = tokio::net::TcpListener::bind(&bind).await.with_context(|| format!("cannot bind {bind}"))?;
-    tracing::info!("Wise Cloud portal listening on http://{bind}");
+    tracing::info!("Wise Zone portal listening on http://{bind}");
     axum::serve(listener, app.into_make_service_with_connect_info::<std::net::SocketAddr>()).with_graceful_shutdown(shutdown()).await?;
     Ok(())
 }

@@ -2,27 +2,29 @@
 <html lang="{{ lang }}">
 <head>
 {% include "head.html" %}
-<title>{% block title %}{{ t("Sign in") }}{% endblock %} · {{ brand_name }} {{ t("Portal") }}</title>
+<title>{% block title %}{{ t("Sign in") }}{% endblock %} · {{ brand_name }}</title>
 </head>
 <body>
 <div class="auth">
   <div class="form-side"><div class="inner">
-    <div style="display:flex;align-items:center;gap:12px;margin-bottom:28px">
-      <div class="logo">W</div>
-      <div><div class="strong" style="font-size:17px">{{ brand_name }}</div><div class="small muted">{{ brand_tagline }}</div></div>
-    </div>
+    <a href="/auth" aria-label="{{ brand_name }}">{% with cls = "auth-logo" %}{% include "brand_logo.html" %}{% endwith %}</a>
     {% block content %}{% endblock %}
-    <p class="small center" style="margin-top:24px"><a href="/lang/{{ 'en' if lang == 'id' else 'id' }}">🌐 {{ "English" if lang == "id" else "Bahasa Indonesia" }}</a></p>
+    <div class="foot">
+      <a href="/lang/{{ 'en' if lang == 'id' else 'id' }}">{{ icon("language") }}{{ "English" if lang == "id" else "Bahasa Indonesia" }}</a>
+      <button type="button" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / dark") }}</button>
+    </div>
   </div></div>
-  <div class="hero"><div class="grid-bg"></div>
+  <div class="hero" aria-hidden="true"><div class="grid-bg"></div>
+    <img class="mark" src="/static/brand/mark.png?v={{ asset_v }}" alt="" width="128" height="128">
     <div class="txt">
-      <h2>{{ brand_name }} {{ t("Portal") }}</h2>
-      <p>{{ t("Colocation, dedicated internet and cloud services — billing, tickets and data center operations in one secure portal.") }}</p>
-      <p class="tiny" style="letter-spacing:.15em;text-transform:uppercase;margin-top:20px">{{ brand_legal }} · {{ brand_tagline }}</p>
+      <h2>{{ t("One portal for your enterprise connectivity.") }}</h2>
+      <p>{{ t("Orders, documents, billing and support for every Wise service, in one secure place.") }}</p>
+      <div class="cats"><span>Wise Cloud</span><span>Wise Network</span><span>Wise Managed</span></div>
+      <p class="legal">{{ brand_legal }} · {{ brand_tagline }}</p>
     </div>
   </div>
 </div>
-{% if flash %}<div class="toast {{ flash.kind }}" role="status"><button type="button" aria-label="{{ t("Close") }}">×</button>{{ flash.msg }}</div>{% endif %}
-<script src="/static/app.js"></script>
+{% if flash %}<div class="toast {{ flash.kind }}" role="status"><span class="msg-text">{{ flash.msg }}</span><button type="button" aria-label="{{ t("Close") }}">×</button></div>{% endif %}
+<script src="/static/app.js?v={{ asset_v }}"></script>
 </body>
 </html>

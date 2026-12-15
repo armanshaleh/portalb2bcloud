@@ -12,8 +12,8 @@
     {{ ui.order_status(o.status) }}</div>
   {% if me.is_superuser and o.status == "PENDING_APPROVAL" %}
   <div class="form-row">
-    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ t("✔ Approve → quotation") }}</button></form>
-    <form method="post" action="/backend/orders/{{ o.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("Reason for rejection (shown to customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("✕ Reject") }}</button></div></form>
+    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Approve → quotation") }}</button></form>
+    <form method="post" action="/backend/orders/{{ o.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("Reason for rejection (shown to customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ icon("x") }}{{ t("Reject") }}</button></div></form>
   </div>
   {% endif %}
 </div>

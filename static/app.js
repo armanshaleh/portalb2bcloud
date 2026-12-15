@@ -1,4 +1,4 @@
-// Wise Cloud portal — progressive enhancement only; every page works without JavaScript.
+// Wise Zone portal — progressive enhancement only; every page works without JavaScript.
 (function () {
   "use strict";
   var $ = function (s, r) { return (r || document).querySelector(s); };
@@ -10,7 +10,7 @@
 
   // Active navigation item.
   var path = location.pathname;
-  $$(".nav a[href], .mobile-nav a[href]").forEach(function (a) {
+  $$(".nav a[href], .mobile-menu a.menu-item[href]").forEach(function (a) {
     var href = a.getAttribute("href");
     if (href !== "/" && (path === href || path.indexOf(href + "/") === 0)) a.classList.add("active");
   });
@@ -33,9 +33,18 @@
     });
   });
 
-  // Close the notifications dropdown on outside click.
+  // Dropdowns: one open at a time; close on outside click or Escape.
   document.addEventListener("click", function (e) {
-    $$("details.bell[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+    $$("details.dd[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
+  $$("details.dd").forEach(function (d) {
+    d.addEventListener("toggle", function () {
+      if (d.open) $$("details.dd[open]").forEach(function (o) { if (o !== d) o.removeAttribute("open"); });
+    });
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    $$("details.dd[open]").forEach(function (d) { d.removeAttribute("open"); var s = $("summary", d); if (s) s.focus(); });
   });
 
   // Toasts.
@@ -45,10 +54,38 @@
     setTimeout(close, t.classList.contains("error") ? 9000 : 5000);
   });
 
-  // Confirmation for destructive actions.
+  // Confirmation for destructive actions: an accessible <dialog> (Escape / Cancel keep the form unsent).
+  var en = document.documentElement.lang === "en";
+  var confirmDialog = function (message, danger, onOk) {
+    if (typeof HTMLDialogElement !== "function") { if (window.confirm(message)) onOk(); return; }
+    var d = document.createElement("dialog");
+    d.className = "confirm";
+    d.setAttribute("aria-labelledby", "confirm-title");
+    d.innerHTML = '<h2 id="confirm-title"></h2><p></p><div class="form-actions"><button type="button" class="btn outline" data-no></button><button type="button" class="btn" data-yes></button></div>';
+    $("h2", d).textContent = en ? "Are you sure?" : "Anda yakin?";
+    $("p", d).textContent = message;
+    $("[data-no]", d).textContent = en ? "Cancel" : "Batal";
+    var yes = $("[data-yes]", d);
+    yes.textContent = en ? "Continue" : "Lanjutkan";
+    if (danger) yes.classList.add("danger");
+    document.body.appendChild(d);
+    var done = function () { d.close(); d.remove(); };
+    $("[data-no]", d).addEventListener("click", done);
+    d.addEventListener("cancel", function (e) { e.preventDefault(); done(); });
+    yes.addEventListener("click", function () { done(); onOk(); });
+    d.showModal();
+    $("[data-no]", d).focus();
+  };
   $$("form[data-confirm]").forEach(function (f) {
     f.addEventListener("submit", function (e) {
-      if (!window.confirm(f.getAttribute("data-confirm"))) e.preventDefault();
+      if (f.dataset.confirmed) { delete f.dataset.confirmed; return; }
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      var danger = !!$("button.danger, button.danger-outline", f) || /delete|hapus|terminate|remove|archive|arsip/i.test(f.getAttribute("action") || "");
+      confirmDialog(f.getAttribute("data-confirm"), danger, function () {
+        f.dataset.confirmed = "1";
+        if (f.requestSubmit) f.requestSubmit(e.submitter || undefined); else f.submit();
+      });
     });
   });
 
@@ -115,8 +152,8 @@
       var src = document.getElementById(b.getAttribute("data-copy"));
       if (!src) return;
       var text = src.value || src.textContent;
-      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = "Copied"; });
-      else { src.select && src.select(); document.execCommand("copy"); b.textContent = "Copied"; }
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = en ? "Copied" : "Tersalin"; });
+      else { src.select && src.select(); document.execCommand("copy"); b.textContent = en ? "Copied" : "Tersalin"; }
     });
   });
   $$("[data-reveal]").forEach(function (b) {

@@ -1,14 +1,14 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="toolbar glass">
-  <a class="btn ghost sm" href="/backend/services">{{ t("← Services") }}</a>
+  <a class="btn ghost sm" href="/backend/services">{{ icon("arrow-left") }}{{ t("Services") }}</a>
   <div class="group">
     <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label }}</span>
     <a class="small" href="/backend/customers/{{ s.customer_id }}">{{ s.customer_code }} · {{ s.customer_name }}</a>
   </div>
 </div>
 {% if s.customer_status != "VERIFIED" and s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}
-<div class="banner warning small">{{ t("The customer account is") }} <b>{{ s.customer_status|label|lower }}</b>{{ t(". Re-activate the customer (and clear overdue invoices) before activating this service.") }}</div>
+<div class="banner warning small">{{ t("The customer account is") }} <b>{{ s.customer_status|label }}</b>{{ t(". Re-activate the customer (and clear overdue invoices) before activating this service.") }}</div>
 {% endif %}
 <div class="grid g2">
   <div class="card glass">

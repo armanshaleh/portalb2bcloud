@@ -56,7 +56,7 @@ pub fn guard_to_flash(err: AppError, to: &str) -> AppError {
 fn error_page(status: StatusCode, title: &str, body: &str) -> Response {
     let html = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-<title>{title} · Wise Cloud</title><link rel=\"stylesheet\" href=\"/static/app.css\"></head>\
+<title>{title} · Wise Zone</title><link rel=\"stylesheet\" href=\"/static/app.css\"></head>\
 <body class=\"center-page\"><div class=\"card narrow\"><h1>{title}</h1><p class=\"muted\">{body}</p>\
 <p><a class=\"btn\" href=\"/\">Back to portal</a></p></div></body></html>"
     );
