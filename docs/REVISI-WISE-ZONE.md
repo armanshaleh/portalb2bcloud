@@ -6,7 +6,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 ## 1. Rebranding
 - [ ] Nama aplikasi menjadi **Wise Zone** (judul, login, email, PDF, notifikasi, README).
 - [ ] Pakai logo Wise Zone versi terang/gelap sesuai mode.
-- [ ] Wise Zone **seluruhnya enterprise**. Tiga kategori layanan **Wise Zone Enterprise** (tiap order/layanan bisa **berfaktur** atau **non-faktur**, dipilih user):
+- [ ] Wise Zone **seluruhnya enterprise**. Tiga kategori layanan **Wise Zone Enterprise** (berfaktur/non-faktur mengikuti tipe customer: ENT berfaktur, IND non-faktur):
   - **Wise Cloud** dibagi dua:
     - **Enterprise** (di Wise Zone): colocation, dedicated server. Produk katalog → customer order sendiri.
     - **Retail** (di **WHMCS**, sistem terpisah): hosting, VPS, VPN, layanan kecil; tagihan ikut tanggal beli
@@ -133,7 +133,9 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
   - Berfaktur: atas nama PT Arta Teletama Teknologi, dengan NPWP + PPN, rekening perusahaan.
   - **Non-faktur:** entitas perorangan (KTP), **tanpa PPN/faktur pajak**, pembayaran ke **rekening pribadi Direktur**.
     Info rekening disimpan di konfigurasi server (bukan di kode).
-  - **Non-faktur hanya untuk customer personal.**
+  - **Customer personal selalu non-faktur** (tidak bisa memilih berfaktur), pembayaran selalu ke rekening pribadi
+    Direktur. Customer enterprise selalu berfaktur. Jadi faktur/non-faktur **ditentukan oleh tipe customer**,
+    bukan dipilih per order; urutan `INV-IND/ATT/...` otomatis = non-faktur, tanpa kode tambahan.
 - **Pola nomor lama** (dipertahankan): `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`, urutan terpisah
   per jenis dokumen dan tipe customer, reset tiap bulan. Contoh `INV-IND/ATT/2026/XII/0001`.
 
