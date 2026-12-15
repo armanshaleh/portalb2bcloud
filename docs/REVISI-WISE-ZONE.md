@@ -151,7 +151,7 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 | BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
-| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan nilai > Rp10 jt wajib e-Meterai** | — |
+| Invoice | Tanpa tanda tangan (dokumen sistem); **enterprise dengan DPP > Rp10 jt wajib e-Meterai**; personal tidak pernah bermeterai | — |
 
 Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
 Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
