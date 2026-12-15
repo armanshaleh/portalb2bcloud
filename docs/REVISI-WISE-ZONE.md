@@ -119,12 +119,18 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 
 ## Masih dibutuhkan dari user
 - Contoh dokumen: SPH, FAB, BA, SPK, BAA, BAST, PKS, PO vendor (format, kop, posisi TTD & meterai).
-- Format penomoran tiap dokumen.
-- Penandatangan tiap dokumen (nama + jabatan).
-- Faktur vs non-faktur: entitas, NPWP, rekening dan penomoran invoice (sama atau beda).
+- Penandatangan dokumen selain SPH & PKS (BA, SPK, BAA, BAST, PO), nama + jabatan.
 - Katalog produk awal per kategori + harga + OTC.
 - Data vendor awal (opsional).
 - Data customer/layanan lama yang perlu dipindah (bila ada).
 
 ## Keputusan
 - Domain menyusul.
+- **Penomoran:** SPH memakai pola **QUO/ATT** (mengikuti penomoran yang sudah ada); dokumen lain mengikuti pola
+  yang sama `<KODE>/ATT/<tahun>/<bulan romawi>/<urut>` kecuali ditentukan lain.
+- **SPH:** nilai **< Rp10 jt disetujui & ditandatangani CTO**, **≥ Rp10 jt oleh Direktur**.
+- **PKS:** ditandatangani **Direktur**.
+- **Faktur vs non-faktur:**
+  - Berfaktur: atas nama PT Arta Teletama Teknologi, dengan NPWP + PPN, rekening perusahaan.
+  - **Non-faktur:** entitas perorangan (KTP), **tanpa PPN/faktur pajak**, pembayaran ke **rekening pribadi Direktur**.
+    Info rekening disimpan di konfigurasi server (bukan di kode).
