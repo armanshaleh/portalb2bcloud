@@ -117,6 +117,32 @@ Hak akses berbasis fungsi; satu orang bisa memegang beberapa fungsi.
 
 Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 
+## Temuan dari contoh dokumen (16 Des 2026)
+Contoh asli tidak disimpan di repo (berisi data customer & rekening); hanya formatnya yang dicatat.
+
+- **Kop surat Wise** (wise.net.id): logo kiri atas, kontak kanan atas (telepon, info@wise.net.id, wise.net.id),
+  footer tiga kolom alamat **VOffice** (Kelapa Gading), **Head Office** (Jl. Patriot, Bekasi), **NOC** (Jl. Al-Ikhlas, Bekasi).
+- **Invoice**: nomor `INV-26-12-0753` (urut berjalan), tanggal, periode, jatuh tempo **7 hari**; blok Bill To;
+  tabel SKU/Deskripsi multi-baris/Qty/Harga/Diskon/Total; Sub Total, Diskon, **PPN 11%**, Grand Total;
+  4 syarat & ketentuan; "Approved By … Finance"; info transfer.
+  - Enterprise: rekening perusahaan + NPWP. Personal: label "General Receipt", PPN "-", rekening pribadi Direktur.
+- **SPH/Quotation**: nomor `SO/63-BORNEO/ATT-26` (urut-kodecustomer/ATT-tahun), Subject, Valid Until (7 hari),
+  baris bertipe **OTC/MRC**, Time/Place of delivery + koordinat, 15 syarat & ketentuan (PPN, biaya gedung,
+  instalasi 1–60 hari kerja, prabayar tenggang tgl 20, kontrak min. 1 tahun, media fiber, rasio 1:1, SLA 99%,
+  monitoring, perangkat milik ISP, berhenti lapor 1 bulan, denda 50% × biaya bulanan × sisa masa), TTD
+  Prepared By / Customer / Approved By.
+- **Berita Acara Teknis (BAT)** = BAA: nomor `0001/BAT-PROJECT/ATT-24`, merujuk nomor SPH, Customer ID `C2411933`,
+  produk, site asal/tujuan, tipe layanan (NEW LINK), interface, media, **tanggal trial**, **tanggal acceptance**,
+  **masa layanan**; TTD kedua pihak + cap perusahaan.
+- **PO vendor**: kop Wise, nomor `109/PO/DF/2026` (urut/PO/kode kategori/tahun), Kepada + Attn, tabel
+  NO/Deskripsi/Qty/Harga/PPN 11%/Total, Time of delivery, Payment, Ordered by / Agreed and confirmed by.
+- **FAB = Formulir Berlangganan** (bilingual): No. Form, data penanggung jawab (nama, tgl lahir, gender, jabatan,
+  KTP/SIM/paspor, alamat KTP, kota, kode pos, telepon, faks, HP, email), data perusahaan (nama, alamat, kota,
+  telepon, NPWP, **jenis usaha**, grup perusahaan, kantor pusat/cabang, website), PIC keuangan (+ alamat
+  penagihan) dan PIC teknis; halaman 2 diisi ATT: **New/Upgrade/Downgrade**, layanan, deskripsi, biaya bulanan,
+  biaya instalasi, pernyataan/klausul; TTD ATT + customer (**meterai & cap**).
+  → Form registrasi portal perlu field tambahan agar FAB terisi lengkap.
+
 ## Masih dibutuhkan dari user
 - Contoh dokumen: SPH, FAB, BA, SPK, BAA, BAST, PKS, PO vendor (format, kop, posisi TTD & meterai).
 - Katalog produk awal per kategori + harga + OTC.
