@@ -68,16 +68,16 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
      8. **PKS** diterbitkan.
    - Aturan tagihan Wise Network:
      - **OTC** (biaya sekali/instalasi) ditagih **setelah BA**; BA memuat persetujuan aktivasi dan tanggal bayar OTC.
-     - OTC **bisa dibayar termin**.
-     - **SPK baru terbit setelah OTC lunas.**
+     - OTC **bisa dibayar penuh atau 3 termin**: **50% DP**, **30% setelah BAA**, **20% setelah BAST**.
+     - **SPK baru terbit setelah OTC lunas**, atau setelah **DP 50%** bila memakai termin.
      - Tagihan langganan mulai **setelah BAST**.
      - **Trial 7 hari**; setelah lewat, BAST wajib ditandatangani agar bisa ditutup (tidak menggantung).
    - Teknisi:
      - Teknisi **internal** login ke portal: menerima SPK, upload foto pekerjaan.
      - Bila dikerjakan **vendor**, NOC yang mencatat dan upload buktinya.
    - Contoh dokumen (SPH, FAB, BA, SPK, BAA, BAST, PKS) akan dikirim user; format PDF mengikuti contoh itu.
-   - Wise Managed: **SPH → BA → SPK → (teknisi kerja) → BAA → BAST**.
-     BA = persetujuan aktivasi + tanggal bayar OTC; SPK dibawa teknisi; BAA terbit setelah pekerjaan teknisi selesai.
+   - Wise Managed: **SPH → (bayar OTC) → SPK → (teknisi kerja) → BAA → BAST**.
+     Setelah SPH disetujui langsung bayar OTC; SPK dibawa teknisi; BAA terbit setelah pekerjaan teknisi selesai.
 3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
    PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
    PO bisa ditautkan ke layanan customer untuk hitung margin.
