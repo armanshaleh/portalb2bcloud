@@ -230,6 +230,168 @@
   var v = $(".viewer");
   if (v) v.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
+
+  // Custom select: the native <select> stays in the form (value, required, no-JS fallback); a button + listbox
+  // replaces the platform popup so it always opens right below the field and looks the same everywhere.
+  (function () {
+    var openState = null;
+    var closeList = function (focusBtn) {
+      if (!openState) return;
+      var st = openState; openState = null;
+      st.list.remove();
+      st.btn.setAttribute("aria-expanded", "false");
+      if (focusBtn) st.btn.focus();
+    };
+    var place = function (st) {
+      var r = st.btn.getBoundingClientRect();
+      var list = st.list;
+      list.style.width = r.width + "px";
+      list.style.left = Math.max(8, Math.min(r.left, window.innerWidth - r.width - 8)) + "px";
+      var below = window.innerHeight - r.bottom - 8, above = r.top - 8;
+      var h = Math.min(list.scrollHeight, 320);
+      if (below < Math.min(h, 220) && above > below) {
+        list.style.top = ""; list.style.bottom = (window.innerHeight - r.top + 4) + "px";
+        list.style.maxHeight = Math.min(320, above - 4) + "px";
+      } else {
+        list.style.bottom = ""; list.style.top = (r.bottom + 4) + "px";
+        list.style.maxHeight = Math.min(320, below - 4) + "px";
+      }
+    };
+    window.addEventListener("resize", function () { closeList(false); });
+    document.addEventListener("scroll", function (e) { if (openState && !openState.list.contains(e.target)) place(openState); }, true);
+    document.addEventListener("mousedown", function (e) {
+      if (openState && !openState.list.contains(e.target) && !openState.btn.contains(e.target)) closeList(false);
+    });
+
+    var uid = 0;
+    var enhance = function (sel) {
+      if (sel.multiple || sel.hasAttribute("data-native") || sel.dataset.enhanced) return;
+      sel.dataset.enhanced = "1";
+      var wrap = document.createElement("div");
+      wrap.className = "sel";
+      sel.parentNode.insertBefore(wrap, sel);
+      wrap.appendChild(sel);
+      sel.tabIndex = -1;
+      sel.setAttribute("aria-hidden", "true");
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "sel-btn";
+      btn.setAttribute("aria-haspopup", "listbox");
+      btn.setAttribute("aria-expanded", "false");
+      var label = sel.id ? $('label[for="' + sel.id + '"]') : null;
+      if (!label) { var f = sel.closest(".field, div"); label = f ? $("label", f) : null; }
+      if (label) btn.setAttribute("aria-label", label.textContent.trim());
+      var txt = document.createElement("span"); txt.className = "sel-text";
+      btn.appendChild(txt);
+      wrap.appendChild(btn);
+      var sync = function () {
+        var o = sel.options[sel.selectedIndex];
+        txt.textContent = o ? o.textContent : "";
+        btn.classList.toggle("placeholder", !!o && o.value === "");
+        btn.disabled = sel.disabled;
+      };
+      sync();
+      sel.addEventListener("change", sync);
+      new MutationObserver(sync).observe(sel, { attributes: true, attributeFilter: ["disabled"] });
+      sel.addEventListener("invalid", function () { btn.classList.add("invalid"); btn.focus(); });
+
+      var open = function () {
+        if (sel.disabled) return;
+        closeList(false);
+        var list = document.createElement("div");
+        list.className = "sel-list";
+        list.setAttribute("role", "listbox");
+        list.id = "sel-list-" + (++uid);
+        if (btn.getAttribute("aria-label")) list.setAttribute("aria-label", btn.getAttribute("aria-label"));
+        var search = null;
+        if (sel.options.length > 8) {
+          search = document.createElement("input");
+          search.type = "search"; search.className = "sel-search";
+          search.placeholder = en ? "Search…" : "Cari…";
+          search.setAttribute("aria-label", search.placeholder);
+          list.appendChild(search);
+        }
+        var opts = [];
+        Array.prototype.forEach.call(sel.options, function (o, i) {
+          var d = document.createElement("div");
+          d.className = "sel-opt"; d.setAttribute("role", "option"); d.id = list.id + "-" + i;
+          d.textContent = o.textContent;
+          if (o.disabled) d.setAttribute("aria-disabled", "true");
+          if (sel.required && o.value === "") d.hidden = true;
+          if (i === sel.selectedIndex) d.setAttribute("aria-selected", "true");
+          d.dataset.index = i;
+          list.appendChild(d); opts.push(d);
+        });
+        document.body.appendChild(list);
+        var st = { btn: btn, list: list, sel: sel, opts: opts, active: Math.max(0, sel.selectedIndex) };
+        openState = st;
+        btn.setAttribute("aria-expanded", "true");
+        btn.setAttribute("aria-controls", list.id);
+        var visible = function () { return opts.filter(function (o) { return !o.hidden && o.getAttribute("aria-disabled") !== "true"; }); };
+        var setActive = function (el) {
+          opts.forEach(function (o) { o.classList.remove("active"); });
+          if (!el) return;
+          el.classList.add("active"); st.active = +el.dataset.index;
+          btn.setAttribute("aria-activedescendant", el.id);
+          var top = el.offsetTop, bottom = top + el.offsetHeight;
+          if (top < list.scrollTop + (search ? search.offsetHeight + 8 : 0)) list.scrollTop = top - (search ? search.offsetHeight + 8 : 4);
+          else if (bottom > list.scrollTop + list.clientHeight) list.scrollTop = bottom - list.clientHeight + 4;
+        };
+        var choose = function (el) {
+          if (!el || el.getAttribute("aria-disabled") === "true") return;
+          var i = +el.dataset.index;
+          if (sel.selectedIndex !== i) { sel.selectedIndex = i; sel.dispatchEvent(new Event("change", { bubbles: true })); }
+          btn.classList.remove("invalid");
+          sync(); closeList(true);
+        };
+        st.move = function (dir) {
+          var v = visible(); if (!v.length) return;
+          var cur = v.indexOf(opts[st.active]);
+          setActive(v[Math.max(0, Math.min(v.length - 1, cur < 0 ? 0 : cur + dir))]);
+        };
+        st.chooseActive = function () { choose(opts[st.active]); };
+        st.setActive = setActive;
+        list.addEventListener("mousemove", function (e) { var o = e.target.closest(".sel-opt"); if (o && !o.classList.contains("active") && o.getAttribute("aria-disabled") !== "true") setActive(o); });
+        list.addEventListener("click", function (e) { var o = e.target.closest(".sel-opt"); if (o) choose(o); });
+        place(st);
+        setActive(opts[st.active]);
+        if (search) {
+          search.addEventListener("input", function () {
+            var q = search.value.toLowerCase();
+            opts.forEach(function (o) { o.hidden = q && o.textContent.toLowerCase().indexOf(q) < 0; });
+            setActive(visible()[0] || null);
+          });
+          search.addEventListener("keydown", function (e) { keys(e); });
+          search.focus();
+        }
+      };
+      var typed = "", typedAt = 0;
+      var keys = function (e) {
+        var st = openState && openState.btn === btn ? openState : null;
+        if (!st) {
+          if (["ArrowDown", "ArrowUp", "Enter", " "].indexOf(e.key) >= 0) { e.preventDefault(); open(); }
+          return;
+        }
+        if (e.key === "ArrowDown") { e.preventDefault(); st.move(1); }
+        else if (e.key === "ArrowUp") { e.preventDefault(); st.move(-1); }
+        else if (e.key === "Home") { e.preventDefault(); st.move(-1e6); }
+        else if (e.key === "End") { e.preventDefault(); st.move(1e6); }
+        else if (e.key === "Enter") { e.preventDefault(); st.chooseActive(); }
+        else if (e.key === "Escape") { e.preventDefault(); closeList(true); }
+        else if (e.key === "Tab") { closeList(false); }
+        else if (e.key === " " && e.target === btn) { e.preventDefault(); st.chooseActive(); }
+        else if (e.key.length === 1 && e.target === btn) {
+          var now = Date.now(); typed = (now - typedAt > 700 ? "" : typed) + e.key.toLowerCase(); typedAt = now;
+          var hit = st.opts.filter(function (o) { return o.textContent.trim().toLowerCase().indexOf(typed) === 0; })[0];
+          if (hit) st.setActive(hit);
+        }
+      };
+      btn.addEventListener("click", function () { if (openState && openState.btn === btn) closeList(true); else open(); });
+      btn.addEventListener("keydown", keys);
+    };
+    $$("select").forEach(enhance);
+  })();
+
   // Print buttons.
   $$("[data-print]").forEach(function (b) { b.addEventListener("click", function () { window.print(); }); });
 })();

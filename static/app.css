@@ -190,7 +190,8 @@ body.collapsed .main { padding-left: 92px; }
 .theme-ico-dark { display: none; }
 .dark .theme-ico-dark { display: inline-block; }
 .dark .theme-ico-light { display: none; }
-.content { padding: 20px 12px 48px 0; max-width: 1200px; }
+.content { padding: 20px 12px 48px 0; }
+.content p, .content .hint { max-width: 80ch; }
 .mobile-menu { display: none; }
 
 @media (max-width: 900px) {
@@ -317,6 +318,46 @@ select { padding-right: 32px; appearance: none; -webkit-appearance: none; cursor
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b86a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6-6'/%3E%3C/svg%3E");
   background-repeat: no-repeat; background-position: right 10px center; background-size: 16px; }
 select[multiple] { height: auto; padding: 6px; background-image: none; }
+
+/* Custom select (static/app.js); the native <select> stays underneath for the form value and validation. */
+.sel { position: relative; width: 100%; }
+.sel > select { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.sel-btn {
+  position: relative; display: flex; align-items: center; width: 100%; height: 38px; padding: 0 34px 0 12px;
+  font: inherit; color: var(--ink); text-align: left; cursor: pointer; background: var(--field);
+  border: 1px solid var(--line-strong); border-radius: var(--r); transition: border-color .15s, box-shadow .15s;
+}
+.sel-btn::after {
+  content: ""; position: absolute; right: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%237b86a3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6l6-6'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+.sel-btn[aria-expanded=true]::after { transform: rotate(180deg); }
+.sel-btn:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
+.sel-btn:focus-visible, .sel-btn[aria-expanded=true] { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px color-mix(in srgb, var(--primary) 18%, transparent); }
+.sel-btn.placeholder .sel-text { color: var(--ink-3); }
+.sel-btn.invalid { border-color: var(--danger); }
+.sel-btn:disabled { background: var(--surface-sunken); color: var(--ink-2); cursor: not-allowed; }
+.sel-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-list {
+  position: fixed; z-index: var(--z-dialog); overflow-y: auto; padding: 4px; overscroll-behavior: contain;
+  background: var(--surface-solid); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-3);
+  animation: sel-in .12s ease-out;
+}
+@keyframes sel-in { from { opacity: 0; transform: translateY(-2px); } to { opacity: 1; transform: none; } }
+.sel-search { position: sticky; top: 0; z-index: 1; height: 34px !important; margin-bottom: 4px; background: var(--surface-solid) !important; }
+.sel-opt {
+  position: relative; display: flex; align-items: center; min-height: 34px; padding: 6px 30px 6px 10px; border-radius: var(--r-sm);
+  color: var(--ink); cursor: pointer; line-height: 1.35;
+}
+.sel-opt.active { background: var(--surface-hover); }
+.sel-opt[aria-selected=true] { color: var(--primary-text); font-weight: 600; }
+.sel-opt[aria-selected=true]::after {
+  content: ""; position: absolute; right: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px;
+  background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10-10'/%3E%3C/svg%3E") center / 16px no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12l5 5l10-10'/%3E%3C/svg%3E") center / 16px no-repeat;
+}
+.sel-opt[aria-disabled=true] { opacity: .45; cursor: default; }
+.sel-opt[hidden] { display: none; }
 textarea { height: auto; min-height: 84px; padding: 9px 12px; resize: vertical; line-height: 1.5; }
 input::placeholder, textarea::placeholder { color: var(--ink-3); }
 input:hover, select:hover, textarea:hover { border-color: color-mix(in srgb, var(--ink) 25%, transparent); }
