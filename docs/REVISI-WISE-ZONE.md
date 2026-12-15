@@ -130,7 +130,7 @@ Penomoran memakai pola portal: `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<ur
 (menggantikan `INVOICE_DUE_DAYS` tunggal; bisa diubah di pengaturan).
 
 **Invoice dipisah per kategori** (default). Bila customer minta digabung (**merge**), invoice gabungan memakai logo
-**Wise + tagline**.
+**Wise + tagline** dan jatuh tempo **7 hari**.
 
 **PPN** ditampilkan dengan hitungan DPP: DPP = 11/12 × subtotal, PPN 12% × DPP (sesuai Coretax).
 
