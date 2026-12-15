@@ -60,7 +60,7 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 6. **Tagihan langganan mulai setelah BAST**; lalu **PKS** terbit.
 - Upgrade/downgrade lewat **BA Perubahan Layanan** (lama → baru, tanggal efektif, harga baru).
 
-**Wise Managed:** SPH → bayar OTC → SPK → BAA → BAST.
+**Wise Managed:** SPH → bayar **Nilai Proyek** (bukan OTC) → SPK → BAA → BAST.
 - Termasuk **penjualan perangkat** (disetujui):
   - Barang saja → SPH → bayar → PO ke vendor → kirim barang → **BAST barang** (tanpa SPK/BAA).
   - Barang + pemasangan → alur lengkap (SPH → bayar → SPK → BAA → BAST).
@@ -71,7 +71,17 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Pekerjaan baru = **SPH baru**.
 - Setelah BAST: **pengingat follow-up** untuk sales (default 3 bulan) menanyakan proyek baru.
 
-**Termin OTC (Network & Managed) hanya opsi:** default **lunas**; bila customer memilih termin → 3 tahap
+**Istilah baris tagihan:**
+| Jenis baris | Label | Dipakai di |
+|---|---|---|
+| Langganan bulanan | **MRC** | Cloud, Network |
+| Biaya pasang langganan | **OTC** | Cloud, Network |
+| Pekerjaan jasa | **Biaya Jasa** | Managed |
+| Penjualan barang | **Harga Perangkat** | Managed |
+
+Total SPH Managed = **Nilai Proyek**; termin dihitung dari Nilai Proyek.
+
+**Termin (OTC Network & Nilai Proyek Managed) hanya opsi:** default **lunas**; bila customer memilih termin → 3 tahap
 **50% DP → 30% setelah BAA → 20% setelah BAST**. Pilihan cara bayar (lunas / termin) **dicantumkan di BA**.
 Invoice termin terbit otomatis saat dokumen terkait disetujui.
 
