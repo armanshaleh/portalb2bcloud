@@ -155,6 +155,8 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 
 Pembagian: dokumen ke customer & komersial → CTO; dokumen lapangan → Manager; nilai besar & kontrak → Direktur.
 Teknisi tidak tanda tangan; bukti kerja berupa foto/laporan di portal.
+**Semua dokumen** (SPH, FAB, BA, SPK, BAA, BAST, BA perubahan, PKS, PO, invoice) memakai **tanda tangan template**
+penandatangan internal sesuai tabel di atas; tanda tangan basah hanya dari pihak customer/vendor.
 Gambar tanda tangan template disimpan privat (bukan di folder publik/GitHub), hanya dipakai saat membuat PDF, dan
 hanya bisa diganti oleh pemiliknya / Direktur.
 
