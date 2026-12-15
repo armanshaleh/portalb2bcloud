@@ -47,13 +47,16 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 ## 5. Marketing & sales
 - [ ] Buat **quotation**, bisa untuk **calon customer yang belum terdaftar** (prospek/lead).
 - [ ] **Kirim quotation lewat email** ke customer terdaftar atau calon customer (PDF terlampir).
-- [ ] Setelah calon customer setuju: isi data perusahaan dulu, lalu undangan registrasi (data sudah terisi).
+- [ ] Data prospek minimal:
+  - **Enterprise:** nama PT + email.
+  - **Personal:** nama lengkap + email pribadi.
+- [ ] Setelah SPH disetujui → otomatis **link undangan** untuk mengisi semua data (registrasi + KYC).
 - [ ] **FAB (Formulir Aplikasi Berlangganan)** untuk Wise Network: diisi online → export PDF → ditandatangani
       customer → diunggah ulang ke portal → diverifikasi.
 
 ## Alur yang diusulkan (menunggu konfirmasi)
-1. **Sales:** prospek → quotation (PDF + email, link setujui/tolak online) → disetujui → calon customer isi data
-   perusahaan & PIC → otomatis jadi undangan → registrasi + KYC (data sudah terisi) → verifikasi → PKS otomatis.
+1. **Sales:** prospek (nama PT/nama lengkap + email) → SPH (PDF + email, setujui online) → disetujui →
+   otomatis link undangan → registrasi + KYC lengkap → verifikasi → lanjut alur per kategori.
 2. **Per kategori setelah terverifikasi:**
    - Wise Cloud (**alur pendek dari user**): **SPH → order → PKS**.
      Tagihan mulai **setelah order** (disetujui); PKS di akhir sebagai penguat.
