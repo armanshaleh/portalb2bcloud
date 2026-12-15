@@ -6,7 +6,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 ## 1. Rebranding
 - [ ] Nama aplikasi menjadi **Wise Zone** (judul, login, email, PDF, notifikasi, README).
 - [ ] Pakai logo Wise Zone versi terang/gelap sesuai mode.
-- [ ] Tiga kategori layanan **Wise Zone Enterprise** (tiap order/layanan bisa **berfaktur** atau **non-faktur**, dipilih user):
+- [ ] Wise Zone **seluruhnya enterprise**. Tiga kategori layanan **Wise Zone Enterprise** (tiap order/layanan bisa **berfaktur** atau **non-faktur**, dipilih user):
   - **Wise Cloud** dibagi dua:
     - **Enterprise** (di Wise Zone): colocation, dedicated server. Produk katalog → customer order sendiri.
     - **Retail** (di **WHMCS**, sistem terpisah): hosting, VPS, VPN, layanan kecil; tagihan ikut tanggal beli
@@ -97,7 +97,8 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
   Tidak perlu dokumen tambahan.
 - **Wise Network:** **BA Perubahan Layanan** otomatis (layanan lama → baru, tanggal efektif, harga baru, biaya
   tambahan bila ada) → TTD customer → NOC eksekusi (SPK bila perlu kerja lapangan) → tagihan baru berlaku.
-- **Wise Managed:** pekerjaan baru = SPH baru.
+- **Wise Managed:** pekerjaan baru = SPH baru (**dikonfirmasi**). Order biasanya sekali; repeat order didorong sales.
+- Usulan: setelah BAST Managed, **pengingat follow-up** untuk sales (mis. 3 bulan) agar menanyakan proyek baru.
 - Bila data perusahaan berubah (alamat, PIC, NPWP) → customer ajukan perubahan data → diverifikasi Admin.
 
 ## Peran backend (tim kecil, fungsi digabung)
