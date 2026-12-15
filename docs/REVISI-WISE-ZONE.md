@@ -145,8 +145,8 @@ trial, acceptance, masa layanan), PO vendor (Kepada/Attn, Time of delivery, Paym
 Gading, Head Office Jl. Patriot Bekasi, NOC Jl. Al-Ikhlas Bekasi.
 
 ## 8b. Customer ID
-Format baru, tercantum di semua dokumen, menggantikan `ENT-26-00001`. Awalan "WZ" ditolak; format final menunggu
-pilihan user.
+**`ENT-0001`** (enterprise) dan **`IND-0001`** (personal), urut berjalan (tidak reset per tahun), tercantum di semua
+dokumen. Menggantikan `ENT-26-00001`.
 
 ## 9. Urutan pengerjaan
 1. Rebranding Wise Zone + perombakan UI.
