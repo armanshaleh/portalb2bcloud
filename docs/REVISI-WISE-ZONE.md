@@ -95,7 +95,7 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 - FAB hanya sekali saat onboarding (semua kategori). Perubahan layanan **tidak** membuat FAB baru.
 - **Wise Cloud:** bebas lewat katalog di portal → order perubahan → approval → pro-rata otomatis di invoice berikutnya.
   Tidak perlu dokumen tambahan.
-- **Wise Network:** **BA Perubahan Layanan** otomatis (layanan lama → baru, tanggal efektif, harga baru, biaya
+- **Wise Network (dikonfirmasi, lewat BA — bukan FAB halaman 2):** **BA Perubahan Layanan** otomatis (layanan lama → baru, tanggal efektif, harga baru, biaya
   tambahan bila ada) → TTD customer → NOC eksekusi (SPK bila perlu kerja lapangan) → tagihan baru berlaku.
 - **Wise Managed:** pekerjaan baru = SPH baru (**dikonfirmasi**). Order biasanya sekali; repeat order didorong sales.
 - **Disetujui:** setelah BAST Managed, **pengingat follow-up** untuk sales (default 3 bulan) agar menanyakan proyek baru.
