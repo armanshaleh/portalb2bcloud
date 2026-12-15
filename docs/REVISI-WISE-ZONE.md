@@ -7,7 +7,10 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 - [ ] Nama aplikasi menjadi **Wise Zone** (judul, login, email, PDF, notifikasi, README).
 - [ ] Pakai logo Wise Zone versi terang/gelap sesuai mode.
 - [ ] Tiga kategori layanan **Wise Zone Enterprise** (tiap order/layanan bisa **berfaktur** atau **non-faktur**, dipilih user):
-  - **Wise Cloud**: colocation, dedicated server. Produk katalog → customer order sendiri.
+  - **Wise Cloud** dibagi dua:
+    - **Enterprise** (di Wise Zone): colocation, dedicated server. Produk katalog → customer order sendiri.
+    - **Retail** (di **WHMCS**, sistem terpisah): hosting, VPS, VPN, layanan kecil; tagihan ikut tanggal beli
+      (tanpa pro-rata). Wise Zone tidak mengelola retail; integrasi dibahas terpisah.
   - **Wise Network**: internet fiber optik, bandwidth, IP transit, content. Wajib **FAB**.
   - **Wise Managed**: jasa (setup jaringan kantor, setup router provider, dll.). Berbasis lingkup pekerjaan.
 
