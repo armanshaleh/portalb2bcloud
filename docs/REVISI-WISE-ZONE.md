@@ -203,6 +203,11 @@ dokumen. Menggantikan `ENT-26-00001`.
 1. **Lebar konten**: di layar lebar konten berhenti di 1200 px sehingga ada ruang kosong besar di kanan, sementara
    topbar memanjang penuh. Konten harus mengisi lebar yang sama dengan topbar (rata kiri-kanan); halaman
    form/daftar memakai grid yang ikut melebar, dan teks panjang tetap dibatasi agar nyaman dibaca.
+2. **Dropdown pilihan (select)**: menu bawaan macOS muncul menumpuk di atas kolom dan posisinya berpindah sesuai
+   pilihan yang aktif, sehingga menutupi isian lain. Ganti dengan dropdown buatan sendiri di **semua** pilihan:
+   selalu terbuka tepat di bawah kolom (atau di atas bila ruang bawah tidak cukup), lebar sama dengan kolom, gaya
+   sama di terang/gelap, bisa dipakai dengan keyboard (panah, Enter, Esc, ketik huruf), dan tetap mengirim nilai
+   lewat `<select>` asli (tanpa JavaScript tetap berfungsi). Pilihan panjang bisa dicari.
 
 ## 10. Masih dibutuhkan
 - Data: **mulai dari nol** (tidak ada impor customer lama). **Katalog produk diinput sendiri** di portal.
