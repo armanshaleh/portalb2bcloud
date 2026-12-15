@@ -157,6 +157,5 @@ dokumen. Menggantikan `ENT-26-00001`.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.
 
 ## 10. Masih dibutuhkan
-- Katalog produk awal per kategori + harga + OTC.
-- Data customer/layanan lama yang perlu dipindah (bila ada), data vendor awal (opsional).
+- Data: **mulai dari nol** (tidak ada impor customer lama). **Katalog produk diinput sendiri** di portal.
 - Domain portal (menyusul; hanya untuk alamat portal, link email/undangan/SPH dan pengirim email — bukan untuk dokumen).
