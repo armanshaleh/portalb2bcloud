@@ -10,7 +10,8 @@ Logo: `docs/brand/`. Contoh dokumen asli tidak disimpan di repo (berisi data cus
 - Wise Zone **seluruhnya enterprise**, tiga kategori:
   - **Wise Cloud**: colocation, dedicated server (produk katalog).
   - **Wise Network**: internet fiber optik, bandwidth, IP transit, content.
-  - **Wise Managed**: jasa (setup jaringan kantor, setup router provider, dll.).
+  - **Wise Managed**: cakupan luas — **jual perangkat** dan semua **pekerjaan fisik** (setup jaringan kantor,
+    setup router provider, instalasi, dll.).
 - **Wise Cloud Retail** (hosting, VPS, VPN; tagihan ikut tanggal beli, tanpa pro-rata) ada di **WHMCS**:
   sama sekali terpisah, tanpa tautan/integrasi, masih wacana. Customer retail yang naik ke dedicated/colocation
   = prospek baru di Wise Zone.
@@ -60,6 +61,9 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Upgrade/downgrade lewat **BA Perubahan Layanan** (lama → baru, tanggal efektif, harga baru).
 
 **Wise Managed:** SPH → bayar OTC → SPK → BAA → BAST.
+- Termasuk **penjualan perangkat** (usulan, menunggu konfirmasi): barang saja tanpa pemasangan →
+  SPH → bayar → kirim barang → **BAST barang** (tanpa SPK/BAA); barang + pemasangan → alur lengkap di atas.
+  PO ke vendor bisa ditautkan ke SPH Managed untuk melihat margin; nomor seri & garansi dicatat di BAST.
 - Pekerjaan baru = **SPH baru**.
 - Setelah BAST: **pengingat follow-up** untuk sales (default 3 bulan) menanyakan proyek baru.
 
