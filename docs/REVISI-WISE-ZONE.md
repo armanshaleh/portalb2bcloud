@@ -86,14 +86,18 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
   (mengikuti UU 10/2020). Invoice tagihan **tidak** bermeterai. Personal tidak pernah.
   Saat ini **meterai tempel**; integrasi **e-Meterai** menyusul.
 - **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS) **dan tidak perlu tanda tangan
-  basah/upload**; persetujuan cukup klik "Setuju" di portal (tercatat waktu & akun) — menunggu konfirmasi.
+  basah/upload**; persetujuan cukup klik **"Setuju"** di portal (disetujui). PDF mencantumkan "Disetujui secara
+  elektronik oleh [nama] pada [tanggal]"; portal mencatat akun & waktu.
 - **Tagihan langganan terbit tiap tanggal 1** (prabayar). Bulan pertama digabung: contoh aktif 15 Nov → invoice
   1 Des berisi pro-rata 15–30 Nov + Desember penuh (1–31 Des). Tanggal aktif: Cloud setelah order, Network setelah BAST.
 - **Denda putus kontrak dihitung otomatis** saat layanan diterminasi sebelum masa kontrak habis:
   50% × biaya bulanan × sisa bulan kontrak → draft invoice denda untuk disetujui.
 - **Suspend**: layanan dimatikan manual oleh NOC (tidak ada integrasi ke perangkat). Portal hanya menandai
   tunggakan, mengirim pengingat, dan membuat **tugas "perlu suspend"** untuk NOC; status berubah setelah NOC
-  konfirmasi. Batas waktu menunggu konfirmasi.
+  konfirmasi.
+  **Aturan:** suspend bila **3 bulan tagihan belum dibayar** dan tidak ada itikad baik/konfirmasi bayar.
+  Contoh: Agustus–Oktober belum bayar → di November ketiganya harus lunas; kalau tidak → tugas "perlu suspend".
+  Staff bisa mencatat **janji bayar** (dengan tanggal) yang menunda tugas suspend sampai tanggal itu.
 - **Jatuh tempo:** Wise Cloud **7 hari**, Wise Network **17 hari**, Wise Managed **21 hari** (bisa diubah).
 - Invoice **dipisah per kategori**; bila customer minta **merge** → logo Wise + tagline, jatuh tempo **7 hari**.
 
@@ -141,8 +145,8 @@ trial, acceptance, masa layanan), PO vendor (Kepada/Attn, Time of delivery, Paym
 Gading, Head Office Jl. Patriot Bekasi, NOC Jl. Al-Ikhlas Bekasi.
 
 ## 8b. Customer ID
-Format baru (usulan, menunggu konfirmasi): `WZ-ENT-0001` (enterprise) dan `WZ-IND-0001` (personal), urut berjalan,
-tercantum di semua dokumen. Menggantikan `ENT-26-00001`.
+Format baru, tercantum di semua dokumen, menggantikan `ENT-26-00001`. Awalan "WZ" ditolak; format final menunggu
+pilihan user.
 
 ## 9. Urutan pengerjaan
 1. Rebranding Wise Zone + perombakan UI.
