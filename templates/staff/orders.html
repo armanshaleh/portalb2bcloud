@@ -1,0 +1,21 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass"><div class="tabs"><a href="?tab=PENDING_APPROVAL" class="{{ 'on' if tab == 'PENDING_APPROVAL' }}">{{ t("Pending") }}</a><a href="?tab=APPROVED" class="{{ 'on' if tab == 'APPROVED' }}">{{ t("Approved") }}</a><a href="?tab=REJECTED" class="{{ 'on' if tab == 'REJECTED' }}">{{ t("Rejected") }}</a></div>
+  {% if not me.is_superuser and tab == "PENDING_APPROVAL" %}<span class="small muted">{{ t("Only a superuser can approve or reject.") }}</span>{% endif %}</div>
+{% for o in rows %}
+<div class="card glass">
+  <div class="card-head"><div><div class="strong">{{ o.product_name }} × {{ o.quantity }} · {{ o.billing_cycle|lower }}</div>
+    <div class="small muted">{{ o.customer_code }} · {{ o.customer_name }} · {{ o.created_at|date }}{% if o.notes %} · {{ o.notes }}{% endif %}</div>
+    {% if o.doc_number %}<div class="small">{{ t("Quotation") }} <a class="mono" href="/backend/billing/{{ o.quotation_id }}">{{ o.doc_number }}</a></div>{% endif %}
+    {% if o.review_note %}<div class="small muted">{{ t("Note:") }} {{ o.review_note }}</div>{% endif %}</div>
+    {{ ui.order_status(o.status) }}</div>
+  {% if me.is_superuser and o.status == "PENDING_APPROVAL" %}
+  <div class="form-row">
+    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ t("✔ Approve → quotation") }}</button></form>
+    <form method="post" action="/backend/orders/{{ o.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("Reason for rejection (shown to customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("✕ Reject") }}</button></div></form>
+  </div>
+  {% endif %}
+</div>
+{% else %}<div class="card glass empty">{{ t("Nothing here.") }}</div>{% endfor %}
+{% endblock %}

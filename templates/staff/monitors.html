@@ -1,0 +1,32 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+{% if me.is_superuser %}
+<div class="card glass">
+  <h2>{{ t("🔑 Uptime Kuma connection") }}</h2>
+  <p class="small muted">{{ t("In Uptime Kuma add a") }} <b>{{ t("Webhook") }}</b> {{ t("notification (body") }} <i>{{ t("application/json") }}</i>{{ t(") with the URL below, and under") }} <i>{{ t("Additional Headers") }}</i> {{ t("paste") }} <code>{{ t("{\"Authorization\": \"Bearer <token>\"}") }}</code>{{ t(". Attach it to each monitor and enter that monitor's Kuma ID here.") }}</p>
+  <div class="form-row"><div><label>{{ t("Webhook URL") }}</label><input id="wh-url" type="text" value="{{ webhook_url }}" readonly></div><div class="shrink"><button class="btn outline" type="button" data-copy="wh-url">{{ t("Copy") }}</button></div></div>
+  <div class="form-row" style="margin-top:8px"><div><label>{{ t("Token") }}</label><input id="wh-token" type="password" value="{{ token or 'not configured — set UPTIME_KUMA_WEBHOOK_SECRET' }}" readonly></div>
+    <div class="shrink"><button class="btn outline" type="button" data-reveal="wh-token">{{ t("Show") }}</button></div>{% if token %}<div class="shrink"><button class="btn outline" type="button" data-copy="wh-token">{{ t("Copy") }}</button></div>{% endif %}</div>
+</div>
+{% endif %}
+<details class="card glass"><summary class="btn sm">{{ t("＋ Add monitor") }}</summary>
+  <form method="post" action="/backend/monitors" class="grid g2" style="margin-top:12px">
+    <div><label>{{ t("Name") }}</label><input name="name" placeholder="{{ t("Core Switch DC-1") }}" maxlength="120" required></div>
+    <div><label>{{ t("Location") }}</label><input name="location" placeholder="{{ t("DC-1 Jakarta") }}" maxlength="120"></div>
+    <div><label>{{ t("Category") }}</label><select name="category"><option value="FACILITY">{{ t("Facility / global") }}</option><option value="DEDICATED">{{ t("Dedicated (client)") }}</option><option value="TRANSIT">{{ t("Transit / peering") }}</option></select></div>
+    <div><label>{{ t("Uptime Kuma monitor ID") }}</label><input name="kuma_id" inputmode="numeric" placeholder="e.g. 12"></div>
+    <div><label class="check"><input type="checkbox" name="is_active" value="1" checked> {{ t("Active") }}</label></div>
+    <div><button class="btn" type="submit">{{ t("Save monitor") }}</button></div>
+  </form>
+</details>
+{% if not monitors %}<div class="card glass empty">{{ t("No monitors yet. Add one (e.g. \"Core Switch DC-1\") and link its Uptime Kuma ID.") }}</div>{% endif %}
+<div class="grid g2">
+{% for m in monitors %}
+  {% call ui.monitor_card(m) %}
+    <div class="row-item" style="margin:10px 0 0"><span class="meta">{{ t("Kuma #") }}{{ m.kuma_monitor_id or "—" }} · {{ m.customer_count }} {{ t("customer") }}{{ ("" if m.customer_count == 1 else "s")|t }}{% if not m.is_active %} · <span class="badge outline">{{ t("inactive") }}</span>{% endif %}</span>
+      <a class="btn outline sm" href="/backend/monitors/{{ m.id }}">{{ t("Settings & access") }}</a></div>
+  {% endcall %}
+{% endfor %}
+</div>
+{% endblock %}

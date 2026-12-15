@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="grid g3">
+  <div class="card glass">
+    <h2>{{ t("Upload contract") }}</h2>
+    <form method="post" action="/backend/contracts" enctype="multipart/form-data">
+      <div class="field"><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="2" maxlength="200" required></div>
+      <div class="field"><label>{{ t("Type") }}</label><select name="contract_type">{% for it in ["MSA","SLA","NDA","ADDENDUM","OTHER"] %}<option>{{ it }}</option>{% endfor %}</select></div>
+      <div class="grid g2"><div class="field"><label>{{ t("Start") }}</label><input type="date" name="start_date"></div><div class="field"><label>{{ t("End") }}</label><input type="date" name="end_date"></div></div>
+      <div class="field"><label>{{ t("File (PDF/JPG/PNG, max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
+      <button class="btn block" type="submit">{{ t("⬆ Upload") }}</button>
+    </form>
+  </div>
+  <div class="card glass" style="grid-column: span 2">
+    <h2>{{ t("Contracts") }}</h2>
+    {% for c in rows %}
+      <div class="row-item"><a href="/backend/contracts/{{ c.id }}" style="color:inherit"><div class="strong">{{ c.title }}</div><div class="meta">{{ c.customer_code }} · {{ c.customer_name }} · {{ c.start_date|date }} – {{ c.end_date|date }}</div></a>
+        <span class="end"><span class="badge secondary">{{ c.contract_type }}</span><form method="post" action="/backend/contracts/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Delete this contract and its file?") }}"><button class="btn ghost sm" type="submit">🗑</button></form></span></div>
+    {% else %}<p class="empty">{{ t("No contracts uploaded yet.") }}</p>{% endfor %}
+  </div>
+</div>
+{% endblock %}

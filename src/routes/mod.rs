@@ -1,0 +1,186 @@
+pub mod api;
+pub mod billing_pdf;
+pub mod jobs;
+pub mod client;
+pub mod ops;
+pub mod public;
+pub mod services;
+pub mod shared;
+pub mod staff;
+
+use crate::state::AppState;
+use axum::extract::{DefaultBodyLimit, Request, State};
+use axum::http::{header, HeaderValue, Method, StatusCode};
+use axum::middleware::{self, Next};
+use axum::response::{IntoResponse, Response};
+use axum::routing::{get, post};
+use axum::Router;
+use tower_http::trace::TraceLayer;
+
+const MB: usize = 1024 * 1024;
+
+/// CSRF defence: state-changing requests must come from our own origin
+/// (Origin, or Referer as fallback). Machine endpoints under /api/public use Bearer secrets instead.
+async fn same_origin(State(state): State<AppState>, req: Request, next: Next) -> Response {
+    let unsafe_method = !matches!(*req.method(), Method::GET | Method::HEAD | Method::OPTIONS);
+    if unsafe_method && !req.uri().path().starts_with("/api/public/") {
+        let h = req.headers();
+        let source = h.get(header::ORIGIN).or_else(|| h.get(header::REFERER)).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let host = h.get(header::HOST).and_then(|v| v.to_str().ok()).unwrap_or("");
+        let app = state.cfg.app_url.as_str();
+        let matches_host = |s: &str| {
+            let rest = s.split_once("://").map(|(_, r)| r).unwrap_or("");
+            let authority = rest.split('/').next().unwrap_or("");
+            !authority.is_empty() && authority == host
+        };
+        let ok = source == app || source.starts_with(&format!("{app}/")) || matches_host(source);
+        if !ok {
+            return (StatusCode::FORBIDDEN, "Cross-site request blocked").into_response();
+        }
+    }
+    next.run(req).await
+}
+
+/// Resolves the client address once (peer, or proxy header when TRUST_PROXY) and exposes it to handlers
+/// in an internal header that clients cannot set themselves.
+async fn client_ip(State(state): State<AppState>, mut req: Request, next: Next) -> Response {
+    let peer = req.extensions().get::<axum::extract::ConnectInfo<std::net::SocketAddr>>().map(|c| c.0.ip());
+    let ip = crate::auth::resolve_client_ip(req.headers(), peer, state.cfg.trust_proxy);
+    req.headers_mut().remove(crate::auth::CLIENT_IP_HEADER);
+    if let Ok(v) = HeaderValue::from_str(&ip) {
+        req.headers_mut().insert(crate::auth::CLIENT_IP_HEADER, v);
+    }
+    next.run(req).await
+}
+
+async fn security_headers(req: Request, next: Next) -> Response {
+    let mut res = next.run(req).await;
+    let h = res.headers_mut();
+    h.insert(header::X_CONTENT_TYPE_OPTIONS, HeaderValue::from_static("nosniff"));
+    h.insert(header::REFERRER_POLICY, HeaderValue::from_static("same-origin"));
+    h.insert("permissions-policy", HeaderValue::from_static("camera=(), microphone=(), geolocation=()"));
+    if !h.contains_key(header::X_FRAME_OPTIONS) {
+        h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
+    }
+    h.insert(
+        header::CONTENT_SECURITY_POLICY,
+        HeaderValue::from_static("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"),
+    );
+    if !h.contains_key(header::CACHE_CONTROL) {
+        h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    }
+    res
+}
+
+pub fn router(state: AppState) -> Router {
+    let uploads = Router::new()
+        .route("/register", get(public::register_page).post(public::register))
+        .layer(DefaultBodyLimit::max(60 * MB))
+        .merge(
+            Router::new()
+                .route("/user/billing/{id}/attachments", post(client::upload_attachment))
+                .route("/user/documents/{id}", post(client::reupload_document))
+                .route("/user/tickets", get(client::tickets).post(client::ticket_create))
+                .route("/backend/contracts", get(staff::contracts).post(staff::upload_contract))
+                .layer(DefaultBodyLimit::max(11 * MB)),
+        );
+
+    Router::new()
+        // Public
+        .route("/", get(public::index))
+        .route("/healthz", get(public::healthz))
+        .route("/static/{*path}", get(public::static_file))
+        .route("/captcha.svg", get(public::captcha))
+        .route("/auth", get(public::login_page).post(public::login))
+        .route("/logout", post(public::logout))
+        .route("/forgot-password", get(public::forgot_page).post(public::forgot))
+        .route("/reset-password", get(public::reset_page).post(public::reset))
+        // Shared signed-in
+        .route("/account", get(shared::account_page))
+        .route("/account/password", post(shared::account_password))
+        .route("/account/preferences", post(shared::account_prefs))
+        .route("/account/2fa/start", post(shared::twofa_start))
+        .route("/account/2fa/confirm", post(shared::twofa_confirm))
+        .route("/account/2fa/disable", post(shared::twofa_disable))
+        .route("/lang/{lang}", get(shared::set_language))
+        .route("/auth/2fa", get(public::twofa_page).post(public::twofa))
+        .route("/notifications", get(shared::notifications_page))
+        .route("/notifications/read-all", post(shared::notifications_read_all))
+        .route("/notifications/{id}", get(shared::notification_open))
+        .route("/files/legal/{id}", get(shared::file_legal))
+        .route("/files/attachment/{id}", get(shared::file_attachment))
+        .route("/files/ticket/{id}", get(shared::file_ticket))
+        .route("/files/contract/{id}", get(shared::file_contract))
+        .route("/files/billing/{id}/pdf", get(billing_pdf::billing_pdf))
+        // Customer
+        .route("/user/dashboard", get(client::dashboard))
+        .route("/user/contacts", post(client::save_contacts))
+        .route("/user/orders", get(client::orders).post(client::create_order))
+        .route("/user/contracts", get(client::contracts))
+        .route("/user/contracts/{id}", get(client::contract_view))
+        .route("/user/billing", get(client::billing))
+        .route("/user/billing/{id}", get(client::billing_doc))
+        .route("/user/tickets/new", get(client::ticket_new))
+        .route("/user/tickets/{id}", get(client::ticket_view))
+        .route("/user/tickets/{id}/reply", post(client::ticket_reply))
+        .route("/user/network", get(client::network))
+        .route("/user/announcements", get(client::announcements))
+        // Staff
+        .route("/backend/dashboard", get(staff::dashboard))
+        .route("/backend/customers/{id}", get(staff::customer_detail))
+        .route("/backend/customers/{id}/status", post(staff::customer_status))
+        .route("/backend/customers/{id}/notes", post(staff::customer_note))
+        .route("/backend/customers/{id}/documents/{doc}/review", post(staff::review_document))
+        .route("/backend/customers/{id}/archive", post(staff::archive_customer))
+        .route("/backend/users", get(staff::users))
+        .route("/backend/users/staff", post(staff::create_staff))
+        .route("/backend/users/{id}/password", post(staff::set_password))
+        .route("/backend/users/{id}/reset-link", post(staff::send_reset_link))
+        .route("/backend/users/{id}/active", post(staff::set_active))
+        .route("/backend/users/{id}/reset-2fa", post(staff::reset_2fa))
+        .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
+        .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
+        .route("/backend/products", get(staff::products).post(staff::create_product))
+        .route("/backend/products/{id}/toggle", post(staff::toggle_product))
+        .route("/backend/prices", post(staff::save_price))
+        .route("/backend/prices/{id}/delete", post(staff::delete_price))
+        .route("/backend/orders", get(staff::orders))
+        .route("/backend/orders/{id}/review", post(staff::review_order))
+        .route("/backend/contracts/{id}", get(staff::contract_view))
+        .route("/backend/contracts/{id}/delete", post(staff::delete_contract))
+        .route("/backend/announcements", get(staff::announcements).post(staff::create_announcement))
+        .route("/backend/announcements/{id}/toggle", post(staff::toggle_announcement))
+        .route("/backend/announcements/{id}/delete", post(staff::delete_announcement))
+        .route("/backend/audit-logs", get(staff::audit_logs))
+        .route("/backend/billing", get(ops::billing).post(ops::billing_create))
+        .route("/backend/billing/new", get(ops::billing_new))
+        .route("/backend/billing/recurring", post(ops::run_recurring_now))
+        .route("/backend/billing/export/coretax.csv", get(ops::coretax_csv))
+        .route("/backend/billing/{id}", get(ops::billing_doc))
+        .route("/backend/billing/{id}/transition", post(ops::billing_transition))
+        .route("/backend/billing/{id}/edit", get(ops::billing_edit).post(ops::billing_update))
+        .route("/backend/billing/{id}/attachments/{aid}/review", post(ops::review_attachment))
+        .route("/backend/services", get(services::list).post(services::create))
+        .route("/backend/services/{id}", get(services::detail).post(services::update))
+        .route("/backend/services/{id}/status", post(services::set_status))
+        .route("/backend/reports", get(ops::reports))
+        .route("/backend/reports/export.xlsx", get(ops::reports_xlsx))
+        .route("/backend/tickets", get(ops::tickets))
+        .route("/backend/tickets/{id}", get(ops::ticket_view))
+        .route("/backend/tickets/{id}/status", post(ops::ticket_status))
+        .route("/backend/tickets/{id}/reply", post(ops::ticket_reply))
+        .route("/backend/monitors", get(ops::monitors).post(ops::save_monitor))
+        .route("/backend/monitors/{id}", get(ops::monitor_edit))
+        .route("/backend/monitors/{id}/access", post(ops::monitor_access))
+        .route("/backend/monitors/{id}/delete", post(ops::delete_monitor))
+        // Machine endpoints
+        .route("/api/public/cron/billing-lifecycle", post(api::cron_lifecycle))
+        .route("/api/public/uptime/webhook", post(api::uptime_webhook))
+        .layer(DefaultBodyLimit::max(MB))
+        .merge(uploads)
+        .layer(middleware::from_fn_with_state(state.clone(), same_origin))
+        .layer(middleware::from_fn_with_state(state.clone(), client_ip))
+        .layer(middleware::from_fn(security_headers))
+        .layer(TraceLayer::new_for_http())
+        .with_state(state)
+}

@@ -1,0 +1,77 @@
+//! Optional SMTP delivery (password reset). Without SMTP the link is logged for the operator
+//! and staff can still set passwords directly from Users.
+
+use crate::config::SmtpConfig;
+use lettre::message::header::ContentType;
+use lettre::transport::smtp::authentication::Credentials;
+use lettre::message::Mailbox;
+use lettre::{Address, AsyncSmtpTransport, AsyncTransport, Message, Tokio1Executor};
+
+/// Parses an address such as `Wise Cloud <noreply@example.com>` or `noreply@example.com`.
+/// Lenient about the display name (commas, parentheses, quotes, stray spaces), strict about the address.
+pub fn parse_mailbox(raw: &str) -> anyhow::Result<Mailbox> {
+    let raw = raw.trim();
+    if let Ok(m) = raw.parse::<Mailbox>() {
+        return Ok(m);
+    }
+    let (name, addr) = match (raw.rfind('<'), raw.rfind('>')) {
+        (Some(l), Some(r)) if l < r => (raw[..l].trim(), raw[l + 1..r].trim()),
+        _ => ("", raw),
+    };
+    let name = name.trim_matches(|c| c == '"' || c == '\'' || c == ' ').trim();
+    let addr: Address = addr
+        .trim_matches(|c| c == '"' || c == '\'')
+        .parse()
+        .map_err(|e| anyhow::anyhow!("{raw:?} is not a valid email address ({e})"))?;
+    Ok(Mailbox::new((!name.is_empty()).then(|| name.to_string()), addr))
+}
+
+pub async fn send(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String) -> anyhow::Result<bool> {
+    let Some(cfg) = smtp else {
+        tracing::warn!(%to, %subject, "SMTP not configured; email not sent");
+        return Ok(false);
+    };
+    let msg = Message::builder()
+        .from(parse_mailbox(&cfg.from).map_err(|e| anyhow::anyhow!("invalid SMTP_FROM: {e}"))?)
+        .to(parse_mailbox(to).map_err(|e| anyhow::anyhow!("invalid recipient: {e}"))?)
+        .subject(subject)
+        .header(ContentType::TEXT_PLAIN)
+        .body(body)?;
+    let builder = match cfg.security.as_str() {
+        "tls" => AsyncSmtpTransport::<Tokio1Executor>::relay(&cfg.host)?,
+        "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&cfg.host),
+        _ => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&cfg.host)?,
+    };
+    let mut builder = builder.port(cfg.port);
+    if !cfg.username.is_empty() {
+        builder = builder.credentials(Credentials::new(cfg.username.clone(), cfg.password.clone()));
+    }
+    builder
+        .build()
+        .send(msg)
+        .await
+        .map_err(|e| anyhow::anyhow!("SMTP {}:{} ({}): {e}", cfg.host, cfg.port, cfg.security))?;
+    Ok(true)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_mailbox;
+
+    #[test]
+    fn lenient_from_addresses() {
+        for (raw, want) in [
+            ("Wise Cloud <noreply@wise.net.id>", "noreply@wise.net.id"),
+            ("\"Wise Cloud <noreply@wise.net.id>\"", "noreply@wise.net.id"),
+            ("Wise Cloud, Artawise <a@b.id>", "a@b.id"),
+            ("Wise Cloud (Artawise) <a@b.id>", "a@b.id"),
+            ("Wise Cloud < a@b.id >", "a@b.id"),
+            ("noreply@wise.net.id", "noreply@wise.net.id"),
+        ] {
+            let m = parse_mailbox(raw).unwrap_or_else(|e| panic!("{raw}: {e}"));
+            assert_eq!(m.email.to_string(), want, "{raw}");
+        }
+        assert!(parse_mailbox("Wise Cloud").is_err());
+        assert!(parse_mailbox("Wise Cloud <not-an-email>").is_err());
+    }
+}

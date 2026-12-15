@@ -1,0 +1,599 @@
+//! Public pages: sign-in, captcha, password reset, invitation-only KYC registration.
+
+use crate::auth::{self, MaybeUser};
+use crate::error::{AppError, AppResult};
+use crate::flash::{redirect, redirect_ok};
+use crate::render::{page, STATIC};
+use crate::security::{self, sha256_hex, valid_email, CAPTCHA_COOKIE};
+use crate::state::AppState;
+use crate::storage::clean_name;
+use crate::util::{audit, read_multipart, FormData};
+use axum::extract::{Multipart, Path, Query, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::Form;
+use minijinja::context;
+use serde::Deserialize;
+use uuid::Uuid;
+
+fn home_for(u: &auth::CurrentUser) -> &'static str {
+    if u.is_staff { "/backend/dashboard" } else { "/user/dashboard" }
+}
+
+pub async fn index(MaybeUser(u): MaybeUser) -> Response {
+    match u {
+        Some(u) => redirect(home_for(&u)),
+        None => redirect("/auth"),
+    }
+}
+
+pub async fn healthz(State(state): State<AppState>) -> Response {
+    match sqlx::query("SELECT 1").execute(&state.db).await {
+        Ok(_) => (StatusCode::OK, "ok").into_response(),
+        Err(_) => (StatusCode::SERVICE_UNAVAILABLE, "db unavailable").into_response(),
+    }
+}
+
+pub async fn static_file(Path(path): Path<String>) -> Response {
+    let Some((_, bytes)) = STATIC.iter().find(|(n, _)| *n == path) else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+    let mime = match path.rsplit('.').next() {
+        Some("css") => "text/css; charset=utf-8",
+        Some("js") => "application/javascript; charset=utf-8",
+        Some("svg") => "image/svg+xml",
+        Some("png") => "image/png",
+        Some("jpg") | Some("jpeg") => "image/jpeg",
+        Some("ico") => "image/x-icon",
+        _ => "application/octet-stream",
+    };
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=3600")], *bytes).into_response()
+}
+
+pub async fn captcha(State(state): State<AppState>) -> Response {
+    let (svg, token, _) = security::new_captcha(&state.cfg.app_secret);
+    let cookie = format!(
+        "{CAPTCHA_COOKIE}={token}; Path=/; Max-Age=600; HttpOnly; SameSite=Strict{}",
+        if state.cfg.cookie_secure { "; Secure" } else { "" }
+    );
+    (
+        [
+            (header::CONTENT_TYPE, "image/svg+xml".to_string()),
+            (header::CACHE_CONTROL, "no-store".to_string()),
+            (header::SET_COOKIE, cookie),
+        ],
+        svg,
+    )
+        .into_response()
+}
+
+async fn captcha_ok(state: &AppState, headers: &HeaderMap, answer: &str) -> bool {
+    security::verify_captcha(&state.db, &state.cfg.app_secret, auth::cookie(headers, CAPTCHA_COOKIE).as_deref(), answer, state.cfg.captcha_disabled).await
+}
+
+fn clear_captcha(res: &mut Response) {
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static("wc_captcha=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict"));
+}
+
+// ───────────── Sign in ─────────────
+
+pub async fn login_page(State(state): State<AppState>, headers: HeaderMap, MaybeUser(u): MaybeUser) -> AppResult<Response> {
+    if let Some(u) = u {
+        return Ok(redirect(home_for(&u)));
+    }
+    let bootstrap_needed: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'superuser')").fetch_one(&state.db).await?;
+    page(&state, &headers, None, "auth/login.html", context! { bootstrap_needed }).await
+}
+
+#[derive(Deserialize)]
+pub struct LoginForm {
+    email: String,
+    password: String,
+    remember: Option<String>,
+    captcha: String,
+}
+
+pub async fn login(State(state): State<AppState>, headers: HeaderMap, Form(f): Form<LoginForm>) -> AppResult<Response> {
+    let email = f.email.trim().to_lowercase();
+    let ip = auth::client_ip(&headers);
+    let window = 15 * 60;
+    let ip_ok = security::rate_limit(&state.db, &format!("login-ip:{ip}"), 30, window).await;
+    let email_ok = security::rate_limit(&state.db, &format!("login-email:{email}"), 8, window).await;
+    if !ip_ok || !email_ok {
+        return Err(AppError::flash("/auth", "Too many sign-in attempts. Wait 15 minutes and try again."));
+    }
+    if !captcha_ok(&state, &headers, &f.captcha).await {
+        return Err(AppError::flash("/auth", "The security code is wrong or expired. Try the new code."));
+    }
+    let row: Option<(Uuid, Option<String>, bool, bool)> =
+        sqlx::query_as("SELECT id, password_hash, account_enabled(id), totp_enabled_at IS NOT NULL FROM users WHERE email = $1").bind(&email).fetch_optional(&state.db).await?;
+    let (id, hash, enabled, totp) = match row {
+        Some((id, hash, enabled, totp)) => (Some(id), hash, enabled, totp),
+        None => (None, None, false, false),
+    };
+    if !security::verify_password(f.password.clone(), hash.clone()).await {
+        return Err(AppError::flash("/auth", "Wrong email or password."));
+    }
+    let id = id.expect("verified user has id");
+    if !enabled {
+        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Cloud support."));
+    }
+    if hash.as_deref().map(security::needs_rehash).unwrap_or(false) {
+        // Transparent upgrade of migrated bcrypt hashes to Argon2id.
+        let new_hash = security::hash_password(f.password).await?;
+        sqlx::query("UPDATE users SET password_hash = $2 WHERE id = $1").bind(id).bind(new_hash).execute(&state.db).await?;
+    }
+    let remember = f.remember.is_some();
+    if totp {
+        // Password is correct; the session is only created after the second factor.
+        let pending = security::sign_token(&state.cfg.app_secret, &format!("2fa|{id}|{}", if remember { 1 } else { 0 }), 300);
+        let mut res = redirect("/auth/2fa");
+        res.headers_mut().append(
+            header::SET_COOKIE,
+            HeaderValue::from_str(&format!("{TWOFA_COOKIE}={pending}; Path=/auth; Max-Age=300; HttpOnly; SameSite=Strict{}", if state.cfg.cookie_secure { "; Secure" } else { "" })).unwrap(),
+        );
+        clear_captcha(&mut res);
+        return Ok(res);
+    }
+    security::rate_reset(&state.db, &format!("login-email:{email}")).await;
+    let mut res = finish_login(&state, &headers, id, remember).await?;
+    clear_captcha(&mut res);
+    Ok(res)
+}
+
+const TWOFA_COOKIE: &str = "wc_2fa";
+
+async fn finish_login(state: &AppState, headers: &HeaderMap, id: Uuid, remember: bool) -> AppResult<Response> {
+    let token = auth::create_session(&state.db, id, remember, headers).await?;
+    let roles = auth::load_roles(&state.db, id).await?;
+    let staff = roles.iter().any(|r| r == "superuser" || r == "admin" || r == "operator");
+    let mut res = redirect(if staff { "/backend/dashboard" } else { "/user/dashboard" });
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&auth::session_cookie(&token, remember, state.cfg.cookie_secure)).unwrap());
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static("wc_2fa=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Strict"));
+    Ok(res)
+}
+
+fn pending_2fa(state: &AppState, headers: &HeaderMap) -> Option<(Uuid, bool)> {
+    let payload = security::verify_token(&state.cfg.app_secret, &auth::cookie(headers, TWOFA_COOKIE)?)?;
+    let mut it = payload.split('|');
+    (it.next()? == "2fa").then_some(())?;
+    let id = Uuid::parse_str(it.next()?).ok()?;
+    Some((id, it.next()? == "1"))
+}
+
+pub async fn twofa_page(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
+    if pending_2fa(&state, &headers).is_none() {
+        return Err(AppError::flash("/auth", "Sign in again to continue."));
+    }
+    page(&state, &headers, None, "auth/twofa.html", context! {}).await
+}
+
+#[derive(Deserialize)]
+pub struct TwoFaForm {
+    code: String,
+}
+
+pub async fn twofa(State(state): State<AppState>, headers: HeaderMap, Form(f): Form<TwoFaForm>) -> AppResult<Response> {
+    let Some((id, remember)) = pending_2fa(&state, &headers) else {
+        return Err(AppError::flash("/auth", "The sign-in step expired. Sign in again."));
+    };
+    if !security::rate_limit(&state.db, &format!("2fa:{id}"), 6, 15 * 60).await {
+        return Err(AppError::flash("/auth", "Too many wrong codes. Wait 15 minutes and sign in again."));
+    }
+    let (secret, last, enabled): (Option<String>, Option<i64>, bool) =
+        sqlx::query_as("SELECT totp_secret, totp_last_step, account_enabled(id) FROM users WHERE id = $1 AND totp_enabled_at IS NOT NULL")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::flash("/auth", "Sign in again to continue."))?;
+    if !enabled {
+        return Err(AppError::flash("/auth", "This account is disabled. Contact Wise Cloud support."));
+    }
+    let code = f.code.trim();
+    let ok = if code.chars().filter(|c| c.is_ascii_digit()).count() == 6 && code.len() <= 7 {
+        match secret.as_deref().and_then(|s| security::totp_check(s, code, security::totp_step_now())) {
+            // Each code works once (replay protection).
+            Some(step) if last.map(|l| (step as i64) > l).unwrap_or(true) => {
+                sqlx::query("UPDATE users SET totp_last_step = $2 WHERE id = $1").bind(id).bind(step as i64).execute(&state.db).await?;
+                true
+            }
+            _ => false,
+        }
+    } else {
+        let used = sqlx::query("UPDATE user_recovery_codes SET used_at = now() WHERE user_id = $1 AND code_hash = $2 AND used_at IS NULL")
+            .bind(id)
+            .bind(sha256_hex(&security::normalize_recovery(code)))
+            .execute(&state.db)
+            .await?;
+        if used.rows_affected() == 1 {
+            audit(&state.db, Some(id), None, "2FA_RECOVERY_CODE_USED", "user", Some(id), None).await?;
+        }
+        used.rows_affected() == 1
+    };
+    if !ok {
+        return Err(AppError::flash("/auth/2fa", "That code is not valid. Use the current 6-digit code or a recovery code."));
+    }
+    security::rate_reset(&state.db, &format!("2fa:{id}")).await;
+    finish_login(&state, &headers, id, remember).await
+}
+
+pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    auth::destroy_session(&state.db, &headers).await;
+    let mut res = redirect_ok("/auth", "Signed out.");
+    res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&auth::clear_session_cookie(state.cfg.cookie_secure)).unwrap());
+    res
+}
+
+// ───────────── Password reset ─────────────
+
+pub async fn forgot_page(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
+    page(&state, &headers, None, "auth/forgot.html", context! { smtp => state.cfg.smtp.is_some() }).await
+}
+
+#[derive(Deserialize)]
+pub struct ForgotForm {
+    email: String,
+    captcha: String,
+}
+
+/// Creates a 1-hour single-use reset token and emails it. Same response whether or not the email exists.
+pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
+    let user: Option<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE email = $1 AND account_enabled(id)").bind(email).fetch_optional(&state.db).await?;
+    let Some(user_id) = user else { return Ok(false) };
+    let token = security::random_hex(32);
+    sqlx::query("INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES ($1, $2, now() + interval '1 hour')")
+        .bind(sha256_hex(&token))
+        .bind(user_id)
+        .execute(&state.db)
+        .await?;
+    let link = format!("{}/reset-password?token={token}", state.cfg.app_url);
+    let body = format!(
+        "Hello,\n\nA password reset was requested for your Wise Cloud portal account.\n\nSet a new password (valid for 1 hour):\n{link}\n\nIf you did not ask for this, ignore this email.\n\n— Wise Cloud · PT Arta Teletama Teknologi"
+    );
+    match crate::mail::send(state.cfg.smtp.as_ref(), email, "Reset your Wise Cloud password", body).await {
+        Ok(sent) => {
+            if !sent {
+                tracing::warn!(%email, "password reset link (SMTP disabled): {link}");
+            }
+            Ok(sent)
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "could not send reset email");
+            Ok(false)
+        }
+    }
+}
+
+pub async fn forgot(State(state): State<AppState>, headers: HeaderMap, Form(f): Form<ForgotForm>) -> AppResult<Response> {
+    let email = f.email.trim().to_lowercase();
+    if !security::rate_limit(&state.db, &format!("reset-ip:{}", auth::client_ip(&headers)), 10, 3600).await {
+        return Err(AppError::flash("/forgot-password", "Too many requests. Try again later."));
+    }
+    if !captcha_ok(&state, &headers, &f.captcha).await {
+        return Err(AppError::flash("/forgot-password", "The security code is wrong or expired."));
+    }
+    if valid_email(&email) {
+        issue_reset(&state, &email).await?;
+    }
+    let mut res = redirect_ok("/auth", "If that email has an account, a reset link is on its way.");
+    clear_captcha(&mut res);
+    Ok(res)
+}
+
+#[derive(Deserialize)]
+pub struct TokenQuery {
+    token: Option<String>,
+}
+
+async fn reset_user(state: &AppState, token: &str) -> AppResult<Option<Uuid>> {
+    if token.len() != 64 || !token.chars().all(|c| c.is_ascii_hexdigit()) {
+        return Ok(None);
+    }
+    Ok(sqlx::query_scalar("SELECT user_id FROM password_resets WHERE token_hash = $1 AND used_at IS NULL AND expires_at > now()")
+        .bind(sha256_hex(token))
+        .fetch_optional(&state.db)
+        .await?)
+}
+
+pub async fn reset_page(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>) -> AppResult<Response> {
+    let token = q.token.unwrap_or_default();
+    let valid = reset_user(&state, &token).await?.is_some();
+    page(&state, &headers, None, "auth/reset.html", context! { token, valid }).await
+}
+
+#[derive(Deserialize)]
+pub struct ResetForm {
+    token: String,
+    password: String,
+    confirm: String,
+}
+
+pub async fn reset(State(state): State<AppState>, Form(f): Form<ResetForm>) -> AppResult<Response> {
+    let back = format!("/reset-password?token={}", f.token);
+    if f.password.chars().count() < 8 || f.password.len() > 72 {
+        return Err(AppError::flash(back, "Password must be 8–72 characters."));
+    }
+    if f.password != f.confirm {
+        return Err(AppError::flash(back, "Passwords do not match."));
+    }
+    let Some(user_id) = reset_user(&state, &f.token).await? else {
+        return Err(AppError::flash("/forgot-password", "This reset link is invalid or expired. Request a new one."));
+    };
+    let hash = security::hash_password(f.password).await?;
+    let mut tx = state.db.begin().await?;
+    let used = sqlx::query("UPDATE password_resets SET used_at = now() WHERE token_hash = $1 AND used_at IS NULL")
+        .bind(sha256_hex(&f.token))
+        .execute(&mut *tx)
+        .await?;
+    if used.rows_affected() != 1 {
+        return Err(AppError::flash("/forgot-password", "This reset link was already used."));
+    }
+    sqlx::query("UPDATE users SET password_hash = $2 WHERE id = $1").bind(user_id).bind(&hash).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM sessions WHERE user_id = $1").bind(user_id).execute(&mut *tx).await?;
+    audit(&mut *tx, Some(user_id), None, "PASSWORD_RESET", "user", Some(user_id), None).await?;
+    tx.commit().await?;
+    Ok(redirect_ok("/auth", "Password updated. Sign in with your new password."))
+}
+
+// ───────────── Invitation-only registration (KYC) ─────────────
+
+#[derive(sqlx::FromRow)]
+struct Invite {
+    id: Uuid,
+    email: String,
+    customer_type: String,
+    display_name: String,
+    accepted: bool,
+    revoked: bool,
+    expired: bool,
+}
+
+async fn find_invite(state: &AppState, token: &str) -> AppResult<Result<Invite, &'static str>> {
+    if token.len() != 64 || !token.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f')) {
+        return Ok(Err("Access to the Wise Cloud portal is by invitation only."));
+    }
+    let inv: Option<Invite> = sqlx::query_as(
+        "SELECT id, email, customer_type::text AS customer_type, display_name,
+                accepted_at IS NOT NULL AS accepted, revoked_at IS NOT NULL AS revoked, expires_at < now() AS expired
+         FROM client_invitations WHERE token_hash = $1",
+    )
+    .bind(sha256_hex(token))
+    .fetch_optional(&state.db)
+    .await?;
+    Ok(match inv {
+        None => Err("This invitation link is not valid."),
+        Some(i) if i.revoked => Err("This invitation link is not valid."),
+        Some(i) if i.accepted => Err("This invitation has already been used. Please sign in."),
+        Some(i) if i.expired => Err("This invitation has expired. Ask our team for a new one."),
+        Some(i) => Ok(i),
+    })
+}
+
+pub async fn register_page(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>) -> AppResult<Response> {
+    let token = q.token.unwrap_or_default();
+    match find_invite(&state, &token).await? {
+        Err(error) => page(&state, &headers, None, "auth/invite_invalid.html", context! { error }).await,
+        Ok(inv) => {
+            page(
+                &state,
+                &headers,
+                None,
+                "auth/register.html",
+                context! { token, email => inv.email, ctype => inv.customer_type, display_name => inv.display_name },
+            )
+            .await
+        }
+    }
+}
+
+struct Contact {
+    name: String,
+    email: String,
+    phone: Option<String>,
+    position: Option<String>,
+}
+
+fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
+    let pw = f.fields.get("password").cloned().unwrap_or_default();
+    if pw.chars().count() < 8 || pw.len() > 72 {
+        return Err("Password must be 8–72 characters.".into());
+    }
+    if pw != f.fields.get("confirm").cloned().unwrap_or_default() {
+        return Err("Passwords do not match.".into());
+    }
+    for (k, max) in [("bank_name", 120), ("bank_account_number", 64), ("bank_account_name", 160)] {
+        let v = f.text(k);
+        if v.is_empty() || v.chars().count() > max {
+            return Err("Fill in the complete bank account details.".into());
+        }
+    }
+    let mut checks: Vec<(&str, usize, &str)> = Vec::new();
+    if ctype == "ENT" {
+        checks.extend([
+            ("company_name", 200, "Company name is required."),
+            ("npwp_number", 32, "NPWP is required."),
+            ("nib_number", 32, "NIB is required."),
+            ("kemenkumham_sk", 64, "Kemenkumham SK is required."),
+            ("director_name", 160, "Director name is required."),
+            ("director_ktp_number", 32, "Director KTP number is required."),
+            ("billing_name", 120, "Billing contact name is required."),
+            ("technical_name", 120, "Technical contact name is required."),
+        ]);
+        for k in ["billing_email", "technical_email"] {
+            if !valid_email(&f.text(k)) {
+                return Err("Billing and technical contacts need a valid email.".into());
+            }
+        }
+        for d in ["AKTA", "KTP_DIRECTOR"] {
+            if f.file(d).is_none() {
+                return Err("Upload the Akta and the Director's KTP.".into());
+            }
+        }
+    } else {
+        checks.extend([("full_name", 160, "Full name is required."), ("ktp_number", 32, "KTP number is required.")]);
+        if f.file("KTP").is_none() {
+            return Err("Upload your KTP.".into());
+        }
+    }
+    for (k, max, msg) in checks {
+        let v = f.text(k);
+        if v.is_empty() || v.chars().count() > max {
+            return Err(msg.into());
+        }
+    }
+    let allowed: &[&str] = if ctype == "ENT" { &["AKTA", "KTP_DIRECTOR", "NPWP", "NIB", "SK_KEMENKUMHAM"] } else { &["KTP"] };
+    for file in &f.files {
+        if !allowed.contains(&file.field.as_str()) {
+            return Err("Unexpected document field.".into());
+        }
+        crate::storage::validate(&file.file_name, &file.bytes)?;
+    }
+    Ok(())
+}
+
+pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>, mp: Multipart) -> AppResult<Response> {
+    let token = q.token.unwrap_or_default();
+    let back = format!("/register?token={token}");
+    if !security::rate_limit(&state.db, &format!("register-ip:{}", auth::client_ip(&headers)), 10, 3600).await {
+        return Err(AppError::flash(back, "Too many attempts. Try again later."));
+    }
+    let f = read_multipart(mp, &back).await?;
+    if !captcha_ok(&state, &headers, &f.text("captcha")).await {
+        return Err(AppError::flash(back, "The security code is wrong or expired."));
+    }
+    let inv = match find_invite(&state, &token).await? {
+        Ok(i) => i,
+        Err(msg) => return Err(AppError::flash(back, msg)),
+    };
+    let ctype = inv.customer_type.clone();
+    validate_registration(&f, &ctype).map_err(|m| AppError::flash(&back, m))?;
+
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email = $1)").bind(&inv.email).fetch_one(&state.db).await?;
+    if exists {
+        return Err(AppError::flash(back, "This email is already registered. Please sign in."));
+    }
+
+    let user_id = Uuid::new_v4();
+    let mut saved: Vec<String> = Vec::new();
+    let mut docs = Vec::new();
+    for file in &f.files {
+        match state.storage.save(user_id, file).await {
+            Ok(s) => {
+                saved.push(s.path.clone());
+                docs.push((file.field.clone(), s, clean_name(&file.file_name)));
+            }
+            Err(msg) => {
+                state.storage.remove_all(&saved).await;
+                return Err(AppError::flash(back, msg));
+            }
+        }
+    }
+    let hash = security::hash_password(f.text("password")).await?;
+
+    let result: AppResult<String> = async {
+        let mut tx = state.db.begin().await?;
+        let accepted = sqlx::query(
+            "UPDATE client_invitations SET accepted_at = now() WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()",
+        )
+        .bind(inv.id)
+        .execute(&mut *tx)
+        .await?;
+        if accepted.rows_affected() != 1 {
+            return Err(AppError::flash(&back, "This invitation is no longer valid."));
+        }
+        let display = if ctype == "ENT" { f.text("company_name") } else { f.text("full_name") };
+        sqlx::query("INSERT INTO users (id, email, password_hash, full_name) VALUES ($1,$2,$3,$4)")
+            .bind(user_id)
+            .bind(&inv.email)
+            .bind(&hash)
+            .bind(&display)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'client')").bind(user_id).execute(&mut *tx).await?;
+        let ent = ctype == "ENT";
+        let pick = |k: &str| if ent { f.opt(k) } else { None };
+        let pick_ind = |k: &str| if !ent { f.opt(k) } else { None };
+        let (customer_id, code): (Uuid, String) = sqlx::query_as(
+            "INSERT INTO customers (user_id, customer_code, customer_type, company_name, npwp_number, nib_number, kemenkumham_sk,
+                                    director_name, director_ktp_number, full_name, ktp_number, verified_email)
+             VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, customer_code",
+        )
+        .bind(user_id)
+        .bind(&ctype)
+        .bind(pick("company_name"))
+        .bind(pick("npwp_number"))
+        .bind(pick("nib_number"))
+        .bind(pick("kemenkumham_sk"))
+        .bind(pick("director_name"))
+        .bind(pick("director_ktp_number"))
+        .bind(pick_ind("full_name"))
+        .bind(pick_ind("ktp_number"))
+        .bind(&inv.email)
+        .fetch_one(&mut *tx)
+        .await?;
+        for (doc_type, s, name) in &docs {
+            sqlx::query(
+                "INSERT INTO legal_documents (customer_id, doc_type, storage_path, original_name, mime_type, file_size) VALUES ($1, $2::legal_doc_type, $3, $4, $5, $6)",
+            )
+            .bind(customer_id)
+            .bind(doc_type)
+            .bind(&s.path)
+            .bind(name)
+            .bind(s.kind.mime())
+            .bind(s.size)
+            .execute(&mut *tx)
+            .await?;
+        }
+        let contacts: Vec<(&str, Contact)> = if ent {
+            vec![
+                ("BILLING", Contact { name: f.text("billing_name"), email: f.text("billing_email").to_lowercase(), phone: f.opt("billing_phone"), position: f.opt("billing_position") }),
+                ("TECHNICAL", Contact { name: f.text("technical_name"), email: f.text("technical_email").to_lowercase(), phone: f.opt("technical_phone"), position: f.opt("technical_position") }),
+            ]
+        } else {
+            vec![("BILLING", Contact { name: f.text("full_name"), email: inv.email.clone(), phone: f.opt("phone"), position: Some("Owner".into()) })]
+        };
+        for (t, c) in contacts {
+            sqlx::query("INSERT INTO customer_contacts (customer_id, contact_type, name, email, phone, position) VALUES ($1, $2::contact_type, $3, $4, $5, $6)")
+                .bind(customer_id)
+                .bind(t)
+                .bind(c.name.chars().take(120).collect::<String>())
+                .bind(c.email)
+                .bind(c.phone.map(|p| p.chars().take(32).collect::<String>()))
+                .bind(c.position.map(|p| p.chars().take(120).collect::<String>()))
+                .execute(&mut *tx)
+                .await?;
+        }
+        sqlx::query("INSERT INTO bank_accounts (customer_id, account_type, bank_name, account_number, account_name) VALUES ($1, $2::bank_account_type, $3, $4, $5)")
+            .bind(customer_id)
+            .bind(if ent { "CORPORATE" } else { "PERSONAL" })
+            .bind(f.text("bank_name"))
+            .bind(f.text("bank_account_number"))
+            .bind(f.text("bank_account_name"))
+            .execute(&mut *tx)
+            .await?;
+        audit(
+            &mut *tx,
+            Some(user_id),
+            Some(&inv.email),
+            "customer.registered",
+            "customer",
+            Some(customer_id),
+            Some(serde_json::json!({ "customer_code": code, "customer_type": ctype })),
+        )
+        .await?;
+        tx.commit().await?;
+        Ok(code)
+    }
+    .await;
+
+    match result {
+        Ok(code) => page(&state, &headers, None, "auth/register_done.html", context! { code }).await,
+        Err(e) => {
+            state.storage.remove_all(&saved).await;
+            if e.is_unique_violation() {
+                return Err(AppError::flash(back, "This email is already registered. Please sign in."));
+            }
+            Err(e)
+        }
+    }
+}

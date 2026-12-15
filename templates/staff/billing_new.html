@@ -1,0 +1,30 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing">{{ t("← Billing") }}</a><span class="small muted">{{ t("Totals are recomputed on the server (DPP 11/12 · PPN 12% · e-Meterai Rp 10.000 above Rp 10 juta).") }}</span></div>
+<script type="application/json" id="customer-types">{ {% for it in types %}"{{ it.id }}": "{{ it.customer_type }}"{% if not loop.last %}, {% endif %}{% endfor %} }</script>
+<form method="post" action="/backend/billing" class="card glass">
+  <div class="grid g3">
+    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV">{{ t("Invoice") }}</option><option value="QUO">{{ t("Quotation") }}</option><option value="PO">{{ t("Purchase Order") }}</option><option value="FMO">{{ t("Form Order") }}</option><option value="REC">{{ t("Receipt") }}</option></select></div>
+    <div class="field"><label>{{ t("Customer (verified)") }}</label><select id="customer" name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date"><div class="hint">{{ t("Required for invoices (drives reminders & suspension).") }}</div></div>
+  </div>
+  <label>{{ t("Line items") }}</label>
+  <div id="lines">
+    <div class="line form-row" style="margin-bottom:8px">
+      <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300"></div>
+      <div><input name="qty" value="1" inputmode="decimal" placeholder="{{ t("Qty") }}"></div>
+      <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}"></div>
+      <div class="shrink"><button class="btn ghost sm" type="button" data-remove title="{{ t("Remove line") }}">🗑</button></div>
+    </div>
+  </div>
+  <button class="btn outline sm" type="button" id="add-line">{{ t("＋ Add line") }}</button>
+  <div class="field" style="margin-top:12px"><label>{{ t("Notes (optional)") }}</label><textarea name="notes" maxlength="2000"></textarea></div>
+  <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
+    <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>
+    <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
+    <div id="t-stamp-row" hidden><dt>{{ t("e-Meterai") }}</dt><dd id="t-stamp">{{ t("Rp 0") }}</dd></div>
+    <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
+  </dl></div>
+  <p style="margin-top:14px"><button class="btn" type="submit">{{ t("Submit for approval") }}</button></p>
+</form>
+{% endblock %}

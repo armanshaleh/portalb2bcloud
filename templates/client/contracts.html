@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="banner warning small">{{ t("🔒 Documents are watermarked with your identity. Please do not share them.") }}</div>
+<div class="card glass">
+  {% for c in rows %}
+    <a class="row-item" href="/user/contracts/{{ c.id }}"><div><div class="strong">{{ c.title }}</div><div class="meta">{{ c.start_date|date }} – {{ c.end_date|date }}</div></div><span class="badge secondary">{{ c.contract_type }}</span></a>
+  {% else %}<p class="empty">{{ t("✍ No contracts yet.") }}</p>{% endfor %}
+</div>
+{% endblock %}

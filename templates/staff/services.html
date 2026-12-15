@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% macro svc_status(s) -%}
+<span class="badge {% if s == 'ACTIVE' %}success{% elif s == 'SUSPENDED' %}danger{% elif s == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s|label|lower }}</span>
+{%- endmacro %}
+{% block content %}
+<div class="toolbar glass">
+  <div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}{% if search %}&q={{ search }}{% endif %}" class="{{ 'on' if filter == f }}">{{ f|label|lower|capitalize }} ({{ n }})</a>{% endfor %}</div>
+  <form method="get" class="inline-form"><input type="hidden" name="status" value="{{ filter }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Code, customer, rack, IP, VLAN…") }}" style="width:260px"></form>
+</div>
+<div class="grid g3">
+  <div class="card glass" style="grid-column: span 2">
+    {% for s in shown %}
+      <a class="row-item" href="/backend/services/{{ s.id }}">
+        <div><div class="strong"><span class="mono small">{{ s.service_code }}</span> {{ s.service_name }}</div>
+          <div class="meta">{{ s.customer_code }} · {{ s.customer_name }} · {{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}
+          {% if s.rack or s.u_position %} {{ t("· Rack") }} {{ s.rack or "—" }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}
+          {% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} {{ t("· VLAN") }} {{ s.vlan }}{% endif %}</div></div>
+        {{ svc_status(s.status) }}
+      </a>
+    {% else %}<p class="empty">{{ t("No services") }}{% if search or filter != "ALL" %} {{ t("match this filter") }}{% endif %}.</p>{% endfor %}
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Add service") }}</h2>
+    <p class="small muted">{{ t("Leave the price empty to use the customer's private price or the catalogue price.") }}</p>
+    <form method="post" action="/backend/services">
+      <div class="field"><label>{{ t("Customer (verified)") }}</label><select name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}" {% if preselect and c.id == preselect %}selected{% endif %}>{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Product") }}</label><select name="product_id"><option value="">{{ t("— Custom service —") }}</option>{% for p in products %}<option value="{{ p.id }}">{{ p.code }} · {{ p.name }} ({{ p.unit_price|idr }}{{ t("/mo)") }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Service name") }}</label><input name="service_name" maxlength="160" placeholder="{{ t("Defaults to the product name") }}"></div>
+      <div class="grid g2">
+        <div class="field"><label>{{ t("Billing cycle") }}</label><select name="billing_cycle"><option value="MONTHLY">{{ t("Monthly") }}</option><option value="QUARTERLY">{{ t("Quarterly") }}</option><option value="ANNUALLY">{{ t("Annually") }}</option></select></div>
+        <div class="field"><label>{{ t("Price / month (IDR)") }}</label><input name="unit_price" inputmode="numeric"></div>
+        <div class="field"><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric"></div>
+        <div class="field"><label>{{ t("VLAN") }}</label><input name="vlan" maxlength="60"></div>
+        <div class="field"><label>{{ t("Rack") }}</label><input name="rack" maxlength="60" placeholder="{{ t("DC1-R05") }}"></div>
+        <div class="field"><label>{{ t("U position") }}</label><input name="u_position" maxlength="60" placeholder="12-13"></div>
+      </div>
+      <div class="field"><label>{{ t("IP addresses") }}</label><input name="ip_addresses" maxlength="500" placeholder="103.x.x.10/29"></div>
+      <div class="field"><label>{{ t("Notes (internal)") }}</label><textarea name="notes" maxlength="2000"></textarea></div>
+      <div class="field"><label class="check"><input type="checkbox" name="activate" value="1"> {{ t("Activate now") }}</label></div>
+      <button class="btn block" type="submit">{{ t("Create service") }}</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

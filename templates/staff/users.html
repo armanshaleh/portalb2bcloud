@@ -1,0 +1,94 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="toolbar glass">
+  <div class="tabs"><a href="?tab=staff" class="{{ 'on' if tab == 'staff' }}">{{ t("Staff & operators") }}</a><a href="?tab=customers" class="{{ 'on' if tab == 'customers' }}">{{ t("Customers") }}</a></div>
+  {% if tab == "customers" %}<div class="tabs"><a href="?tab=customers&view=active" class="{{ 'on' if view == 'active' }}">{{ t("Active") }}</a><a href="?tab=customers&view=invites" class="{{ 'on' if view == 'invites' }}">{{ t("Invitations") }}</a><a href="?tab=customers&view=archived" class="{{ 'on' if view == 'archived' }}">{{ t("Archived") }}</a></div>{% endif %}
+</div>
+
+{% if tab == "staff" %}
+<div class="grid g3">
+  <div class="card glass" style="grid-column: span 2">
+    <div class="card-head"><h2>{{ t("Internal team") }}</h2><span class="small muted">{{ staff|length }} {{ t("accounts") }}</span></div>
+    {% for s in staff %}
+      <div class="row-item">
+        <div><div class="strong">{{ s.full_name or s.email }} {% for r in s.roles %}<span class="badge info">{{ r|upper }}</span> {% endfor %}{% if s.disabled %}<span class="badge danger">{{ t("DISABLED") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
+          <div class="meta">{{ s.email }} {{ t("· last sign-in") }} {{ (s.last_sign_in_at|datetime if s.last_sign_in_at else "never")|t }}</div></div>
+        <div class="end">
+          <details><summary class="btn ghost sm">{{ t("🔑 Password") }}</summary>
+            <form method="post" action="/backend/users/{{ s.id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=staff">
+              <div><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
+            <form method="post" action="/backend/users/{{ s.id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("✉ Email reset link") }}</button></form>
+            {% if s.totp %}<form method="post" action="/backend/users/{{ s.id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ s.email }}?"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>{% endif %}
+          </details>
+          {% if "superuser" not in s.roles and s.id != me.id %}
+          <form method="post" action="/backend/users/{{ s.id }}/active" class="inline-form" {% if not s.disabled %}data-confirm="Disable {{ s.email }}? They are signed out immediately."{% endif %}>
+            <input type="hidden" name="active" value="{{ 'true' if s.disabled else 'false' }}"><button class="btn ghost sm" type="submit">{{ ("Enable" if s.disabled else "Disable")|t }}</button></form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Add staff") }}</h2>
+    <p class="small muted">{{ t("The account is active immediately. Share the password securely.") }}</p>
+    <form method="post" action="/backend/users/staff">
+      <div class="field"><label>{{ t("Full name") }}</label><input name="name" minlength="2" maxlength="100" required></div>
+      <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
+      <div class="field"><label>{{ t("Role") }}</label><select name="role"><option value="operator">{{ t("Operator — tickets & network") }}</option>{% if me.is_superuser %}<option value="admin">{{ t("Admin — full operations") }}</option>{% endif %}</select></div>
+      <div class="field"><label>{{ t("Initial password") }}</label><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div>
+      <button class="btn block" type="submit">{{ t("Create account") }}</button>
+    </form>
+  </div>
+</div>
+
+{% elif view == "invites" %}
+<div class="grid g3">
+  <div class="card glass" style="grid-column: span 2">
+    <div class="card-head"><h2>{{ t("Invitations") }}</h2><span class="small muted">{{ invitations|length }} {{ t("invitations") }}</span></div>
+    {% for i in invitations %}
+      <div class="row-item"><div><div class="strong">{{ ("🏢" if i.customer_type == "ENT" else "👤")|t }} {{ i.display_name }}</div><div class="meta">{{ i.email }} · {{ i.customer_type }} {{ t("· sent") }} {{ i.created_at|datetime }}</div></div>
+        <div class="end"><span class="badge {{ 'success' if i.state == 'Accepted' else ('secondary' if i.state == 'Revoked' else ('danger' if i.state == 'Expired' else 'info')) }}">{{ i.state }}</span>
+        {% if i.state == "Awaiting sign-up" %}<form method="post" action="/backend/invitations/{{ i.id }}/revoke" class="inline-form" data-confirm="Revoke the invitation for {{ i.email }}?"><button class="btn ghost sm" type="submit">{{ t("Revoke") }}</button></form>{% endif %}</div></div>
+    {% else %}<p class="empty">{{ t("No invitations yet.") }}</p>{% endfor %}
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Invite client") }}</h2>
+    <p class="small muted">{{ t("The client sets a password and completes KYC from a one-time link (valid 14 days).") }}</p>
+    <form method="post" action="/backend/invitations">
+      <div class="field"><label>{{ t("Account type") }}</label><select name="customer_type"><option value="ENT">{{ t("Corporate (ENT)") }}</option><option value="IND">{{ t("Individual (IND)") }}</option></select></div>
+      <div class="field"><label>{{ t("Company / full name") }}</label><input name="display_name" maxlength="200" required></div>
+      <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
+      <button class="btn block" type="submit">{{ t("Create invitation link") }}</button>
+    </form>
+  </div>
+</div>
+
+{% else %}
+<div class="card glass">
+  <div class="card-head"><h2>{{ ("Archived customers" if view == "archived" else "Customers")|t }}</h2><span class="small muted">{{ customers|length }} {{ t("customers") }}</span></div>
+  {% for c in customers %}
+    <div class="row-item">
+      <div><div class="strong"><span class="mono small">{{ c.customer_code }}</span> {{ c.name }}</div><div class="meta">{{ c.verified_email }} · {{ (("archived " ~ (c.archived_at|datetime)) if c.archived_at else (c.status|label))|t }}</div></div>
+      <div class="end">
+      {% if not c.archived_at %}
+        <details><summary class="btn ghost sm">{{ t("🔑 Password") }}</summary>
+          <form method="post" action="/backend/users/{{ c.user_id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=customers">
+            <div><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
+          <form method="post" action="/backend/users/{{ c.user_id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("✉ Email reset link") }}</button></form>
+          <form method="post" action="/backend/users/{{ c.user_id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ c.verified_email }}?"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>
+        </details>
+        <details><summary class="btn ghost sm">{{ t("🗄 Archive") }}</summary>
+          <form method="post" action="/backend/customers/{{ c.id }}/archive" style="margin-top:8px;min-width:280px"><input type="hidden" name="archive" value="true">
+            <p class="small muted">{{ t("Login is blocked and active services are suspended. Invoices, documents and history are kept.") }}</p>
+            <div class="field"><label>{{ t("Type") }} {{ c.customer_code }} {{ t("to confirm") }}</label><input name="confirm" autocomplete="off" required></div>
+            <button class="btn danger sm" type="submit">{{ t("Archive") }}</button></form>
+        </details>
+      {% else %}
+        <form method="post" action="/backend/customers/{{ c.id }}/archive" class="inline-form" data-confirm="Restore {{ c.customer_code }}? Login is re-enabled; suspended services stay suspended."><input type="hidden" name="archive" value="false"><button class="btn outline sm" type="submit">{{ t("Restore") }}</button></form>
+      {% endif %}
+      </div>
+    </div>
+  {% else %}<p class="empty">{{ ("No archived customers." if view == "archived" else "No customers.")|t }}</p>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}

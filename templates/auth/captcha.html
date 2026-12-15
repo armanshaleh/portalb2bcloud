@@ -1,0 +1,8 @@
+<div class="field">
+  <label for="captcha">{{ t("Security check") }}</label>
+  <div class="captcha">
+    <img id="captcha-img" src="/captcha.svg" alt="{{ t("Security code") }}" width="200" height="56">
+    <button type="button" class="btn outline sm" data-captcha-refresh title="{{ t("New code") }}">↻</button>
+  </div>
+  <input id="captcha" name="captcha" type="text" autocomplete="off" inputmode="text" maxlength="6" placeholder="{{ t("Type the 6 characters") }}" required style="margin-top:8px;text-transform:uppercase">
+</div>

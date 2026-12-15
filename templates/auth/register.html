@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+{% include "head.html" %}
+<title>{{ t("Accept invitation ·") }} {{ brand_name }} {{ t("Portal") }}</title>
+</head>
+<body>
+<div class="register-wrap">
+  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:24px">
+    <div style="display:flex;align-items:center;gap:12px"><div class="logo">W</div><div><div class="strong">{{ brand_name }}</div><div class="small muted">{{ brand_tagline }}</div></div></div>
+    <a class="btn outline sm" href="/auth">{{ t("Sign in") }}</a>
+  </div>
+  <h1 style="font-size:24px">{{ t("Accept invitation & complete KYC") }}</h1>
+  <p class="muted">{{ t("All registrations are verified manually by our team before activation.") }}</p>
+  <div class="banner info" style="margin-top:12px">
+    <div class="title">{% if ctype == "ENT" %}{{ t("🏢 Corporate / PKP (ENT)") }}{% else %}{{ t("👤 Individual / Non-PKP (IND)") }}{% endif %}</div>
+    <div class="small">{{ t("Invitation for") }} {{ display_name }} {{ t("· account type set by our team") }}</div>
+  </div>
+
+  <form method="post" action="/register?token={{ token }}" enctype="multipart/form-data">
+    <div class="card glass">
+      <h2>{{ t("Account credentials") }}</h2>
+      <p class="small muted">{{ t("Your verified email is used for sign-in and official documents.") }}</p>
+      <div class="field"><label>{{ t("Verified email") }}</label><input type="email" value="{{ email }}" readonly></div>
+      <div class="grid g2">
+        <div class="field"><label for="password">{{ t("Password") }}</label><input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+        <div class="field"><label for="confirm">{{ t("Confirm password") }}</label><input id="confirm" name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+      </div>
+    </div>
+
+    {% if ctype == "ENT" %}
+    <div class="card glass">
+      <h2>{{ t("Company & legal data") }}</h2>
+      <div class="grid g2">
+        <div class="field"><label for="company_name">{{ t("Company name") }}</label><input id="company_name" name="company_name" value="{{ display_name }}" maxlength="200" required></div>
+        <div class="field"><label for="npwp_number">{{ t("NPWP") }}</label><input id="npwp_number" name="npwp_number" maxlength="32" required></div>
+        <div class="field"><label for="nib_number">{{ t("NIB") }}</label><input id="nib_number" name="nib_number" maxlength="32" required></div>
+        <div class="field"><label for="kemenkumham_sk">{{ t("Kemenkumham SK") }}</label><input id="kemenkumham_sk" name="kemenkumham_sk" maxlength="64" required></div>
+        <div class="field"><label for="director_name">{{ t("Director full name") }}</label><input id="director_name" name="director_name" maxlength="160" required></div>
+        <div class="field"><label for="director_ktp_number">{{ t("Director KTP number") }}</label><input id="director_ktp_number" name="director_ktp_number" maxlength="32" required></div>
+      </div>
+      <hr>
+      <h3>{{ t("Legal documents") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB each)") }}</span></h3>
+      <div class="grid g2">
+        <div class="field"><label>{{ t("Akta pendirian *") }}</label><input type="file" name="AKTA" accept=".jpg,.jpeg,.png,.pdf" required></div>
+        <div class="field"><label>{{ t("Director's KTP *") }}</label><input type="file" name="KTP_DIRECTOR" accept=".jpg,.jpeg,.png,.pdf" required></div>
+        <div class="field"><label>{{ t("NPWP document (optional)") }}</label><input type="file" name="NPWP" accept=".jpg,.jpeg,.png,.pdf"></div>
+        <div class="field"><label>{{ t("NIB document (optional)") }}</label><input type="file" name="NIB" accept=".jpg,.jpeg,.png,.pdf"></div>
+        <div class="field"><label>{{ t("Kemenkumham SK document (optional)") }}</label><input type="file" name="SK_KEMENKUMHAM" accept=".jpg,.jpeg,.png,.pdf"></div>
+      </div>
+    </div>
+    <div class="card glass">
+      <h2>{{ t("Contacts") }}</h2>
+      <p class="small muted">{{ t("Billing and technical contacts receive official notifications.") }}</p>
+      <div class="grid g2">
+        <fieldset><legend>{{ t("Billing contact") }}</legend>
+          <div class="field"><label>{{ t("Name") }}</label><input name="billing_name" maxlength="120" required></div>
+          <div class="field"><label>{{ t("Email") }}</label><input name="billing_email" type="email" maxlength="255" required></div>
+          <div class="field"><label>{{ t("Phone") }}</label><input name="billing_phone" maxlength="32"></div>
+          <div class="field"><label>{{ t("Position") }}</label><input name="billing_position" maxlength="120"></div>
+        </fieldset>
+        <fieldset><legend>{{ t("Technical contact") }}</legend>
+          <div class="field"><label>{{ t("Name") }}</label><input name="technical_name" maxlength="120" required></div>
+          <div class="field"><label>{{ t("Email") }}</label><input name="technical_email" type="email" maxlength="255" required></div>
+          <div class="field"><label>{{ t("Phone") }}</label><input name="technical_phone" maxlength="32"></div>
+          <div class="field"><label>{{ t("Position") }}</label><input name="technical_position" maxlength="120"></div>
+        </fieldset>
+      </div>
+    </div>
+    {% else %}
+    <div class="card glass">
+      <h2>{{ t("Personal data") }}</h2>
+      <div class="grid g2">
+        <div class="field"><label for="full_name">{{ t("Full name") }}</label><input id="full_name" name="full_name" value="{{ display_name }}" maxlength="160" required></div>
+        <div class="field"><label for="ktp_number">{{ t("KTP number") }}</label><input id="ktp_number" name="ktp_number" maxlength="32" required></div>
+        <div class="field"><label for="phone">{{ t("Phone") }}</label><input id="phone" name="phone" maxlength="32"></div>
+      </div>
+      <hr>
+      <div class="field"><label>{{ t("KTP *") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB)") }}</span></label><input type="file" name="KTP" accept=".jpg,.jpeg,.png,.pdf" required></div>
+    </div>
+    {% endif %}
+
+    <div class="card glass">
+      <h2>{% if ctype == "ENT" %}{{ t("Company") }}{% else %}{{ t("Personal") }}{% endif %} {{ t("bank account") }}</h2>
+      <p class="small muted">{{ t("Invoices will target this") }} {% if ctype == "ENT" %}{{ t("corporate") }}{% else %}{{ t("personal") }}{% endif %} {{ t("account.") }}</p>
+      <div class="grid g3">
+        <div class="field"><label>{{ t("Bank name") }}</label><input name="bank_name" maxlength="120" required></div>
+        <div class="field"><label>{{ t("Account number") }}</label><input name="bank_account_number" maxlength="64" required></div>
+        <div class="field"><label>{{ t("Account holder name") }}</label><input name="bank_account_name" maxlength="160" required></div>
+      </div>
+    </div>
+
+    <div class="card glass">
+      {% include "auth/captcha.html" %}
+      <button class="btn block" type="submit">{{ t("Submit registration") }}</button>
+      <p class="small muted center" style="margin-top:10px">{{ t("By submitting you confirm the documents are authentic. All registrations start as PENDING VERIFICATION.") }}</p>
+    </div>
+  </form>
+</div>
+{% if flash %}<div class="toast {{ flash.kind }}" role="status"><button type="button" aria-label="{{ t("Close") }}">×</button>{{ flash.msg }}</div>{% endif %}
+<script src="/static/app.js"></script>
+</body>
+</html>

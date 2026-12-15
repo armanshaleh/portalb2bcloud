@@ -1,0 +1,68 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="toolbar glass">
+  <a class="btn ghost sm" href="/backend/services">{{ t("← Services") }}</a>
+  <div class="group">
+    <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label }}</span>
+    <a class="small" href="/backend/customers/{{ s.customer_id }}">{{ s.customer_code }} · {{ s.customer_name }}</a>
+  </div>
+</div>
+{% if s.customer_status != "VERIFIED" and s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}
+<div class="banner warning small">{{ t("The customer account is") }} <b>{{ s.customer_status|label|lower }}</b>{{ t(". Re-activate the customer (and clear overdue invoices) before activating this service.") }}</div>
+{% endif %}
+<div class="grid g2">
+  <div class="card glass">
+    <h2>{{ t("Status") }}</h2>
+    <div class="kv">
+      <span>{{ t("Created") }}</span><span>{{ s.created_at|datetime }}</span>
+      <span>{{ t("Activated") }}</span><span>{{ s.activated_at|datetime }}</span>
+      {% if s.suspended_at %}<span>{{ t("Suspended") }}</span><span>{{ s.suspended_at|datetime }}</span>{% endif %}
+      {% if s.terminated_at %}<span>{{ t("Terminated") }}</span><span>{{ s.terminated_at|datetime }}</span>{% endif %}
+      <span>{{ t("Next invoice period") }}</span><span>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</span>
+    </div>
+    {% if prorata is not none %}<p class="small" style="margin-top:12px">{{ t("If activated today, the first-month pro-rata charge is") }} <b>{{ prorata|idr }}</b>.</p>{% endif %}
+    <div class="form-row" style="margin-top:14px">
+      {% if s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}
+        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink"><input type="hidden" name="action" value="activate"><button class="btn" type="submit">{{ ("Re-activate" if s.status == "SUSPENDED" else "Activate")|t }}</button></form>
+      {% endif %}
+      {% if s.status == "ACTIVE" %}
+        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink" data-confirm="Suspend {{ s.service_code }}? The customer is notified."><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend") }}</button></form>
+      {% endif %}
+      {% if s.status != "TERMINATED" %}
+        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink" data-confirm="Terminate {{ s.service_code }}? This cannot be undone."><input type="hidden" name="action" value="terminate"><button class="btn ghost" type="submit">{{ t("Terminate") }}</button></form>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Details & inventory") }}</h2>
+    {% if s.status == "TERMINATED" %}
+      <div class="kv">
+        <span>{{ t("Name") }}</span><span>{{ s.service_name }}</span><span>{{ t("Cycle") }}</span><span>{{ s.billing_cycle|lower }}</span>
+        <span>{{ t("Price") }}</span><span>{{ s.unit_price|idr }}</span><span>{{ t("Setup fee") }}</span><span>{{ s.setup_fee|idr }}</span>
+        <span>{{ t("Rack / U") }}</span><span>{{ s.rack or "—" }} {{ s.u_position or "" }}</span><span>{{ t("IP") }}</span><span>{{ s.ip_addresses or "—" }}</span><span>{{ t("VLAN") }}</span><span>{{ s.vlan or "—" }}</span>
+      </div>
+      <p class="small muted" style="margin-top:10px">{{ t("Terminated services are read-only.") }}</p>
+    {% else %}
+    <form method="post" action="/backend/services/{{ s.id }}">
+      <div class="field"><label>{{ t("Product") }}</label><select name="product_id"><option value="">{{ t("— Custom service —") }}</option>{% for p in products %}<option value="{{ p.id }}" {% if s.product_id and p.id == s.product_id %}selected{% endif %}>{{ p.code }} · {{ p.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Service name") }}</label><input name="service_name" value="{{ s.service_name }}" maxlength="160" required></div>
+      <div class="grid g2">
+        <div class="field"><label>{{ t("Billing cycle") }}</label><select name="billing_cycle">{% for c in ["MONTHLY","QUARTERLY","ANNUALLY"] %}<option value="{{ c }}" {% if s.billing_cycle == c %}selected{% endif %}>{{ c|lower|capitalize }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{{ t("Price / month (IDR)") }}</label><input name="unit_price" value="{{ s.unit_price }}" inputmode="numeric" required></div>
+        <div class="field"><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" value="{{ s.setup_fee }}" inputmode="numeric"></div>
+        <div class="field"><label>{{ t("VLAN") }}</label><input name="vlan" value="{{ s.vlan or '' }}" maxlength="60"></div>
+        <div class="field"><label>{{ t("Rack") }}</label><input name="rack" value="{{ s.rack or '' }}" maxlength="60"></div>
+        <div class="field"><label>{{ t("U position") }}</label><input name="u_position" value="{{ s.u_position or '' }}" maxlength="60"></div>
+      </div>
+      <div class="field"><label>{{ t("IP addresses") }}</label><input name="ip_addresses" value="{{ s.ip_addresses or '' }}" maxlength="500"></div>
+      <div class="grid g2">
+        <div class="field"><label>{{ t("Next invoice period starts") }}</label><input type="date" name="next_invoice_date" value="{{ s.next_invoice_date or '' }}"><div class="hint">{{ t("Recurring invoices are created automatically before this date. Empty = not billed automatically.") }}</div></div>
+        <div class="field"><label class="check" style="margin-top:28px"><input type="checkbox" name="setup_billed" value="1" {% if s.setup_billed %}checked{% endif %}> {{ t("Setup fee already invoiced") }}</label></div>
+      </div>
+      <div class="field"><label>{{ t("Notes (internal)") }}</label><textarea name="notes" maxlength="2000">{{ s.notes or "" }}</textarea></div>
+      <button class="btn" type="submit">{{ t("Save changes") }}</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

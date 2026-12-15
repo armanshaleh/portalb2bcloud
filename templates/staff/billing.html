@@ -1,0 +1,18 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass">
+  <div class="group">
+    <div class="tabs"><a href="?tab=all" class="{{ 'on' if tab == 'all' }}">{{ t("All") }}</a><a href="?tab=pending" class="{{ 'on' if tab == 'pending' }}">{{ t("Pending approval (") }}{{ pending_count }})</a><a href="?tab=rejected" class="{{ 'on' if tab == 'rejected' }}">{{ t("Needs revision (") }}{{ rejected_count }})</a><a href="?tab=proofs" class="{{ 'on' if tab == 'proofs' }}">{{ t("Proofs to verify (") }}{{ proofs_count }})</a></div>
+    <form method="get" class="inline-form"><input type="hidden" name="tab" value="{{ tab }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Number, customer…") }}" style="width:220px"></form>
+  </div>
+  <div class="group">{% if me.is_superuser %}<form method="post" action="/backend/billing/recurring" class="inline-form" data-confirm="{{ t("Create recurring invoices for services that are due now?") }}"><button class="btn outline sm" type="submit">{{ t("↻ Run recurring billing") }}</button></form>{% endif %}<a class="btn outline sm" href="/backend/billing/export/coretax.csv">{{ t("⬇ Export Coretax CSV") }}</a><a class="btn sm" href="/backend/billing/new">{{ t("＋ New document") }}</a></div>
+</div>
+<div class="card glass">
+  {% for d in shown %}
+    <a class="row-item" href="/backend/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }}{% if d.is_recurring %} <span class="badge info">{{ t("recurring") }}</span>{% endif %}</div><div class="meta">{{ t(labels[loop.index0]) }} · {{ d.customer_name }} ({{ d.customer_code }}) · {{ d.issue_date|date }}</div>
+      {% if d.status == "REJECTED" and d.revision_note %}<div class="small danger-text">{{ t("Revision:") }} {{ d.revision_note }}</div>{% endif %}</div>
+      <span class="end">{% if proofs[loop.index0] %}<span class="badge info">{{ proofs[loop.index0] }} {{ t("proof") }}{{ "s" if proofs[loop.index0] > 1 }} {{ t("to verify") }}</span>{% endif %}<span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>
+  {% else %}<p class="empty">{{ t("No documents.") }}</p>{% endfor %}
+</div>
+{% endblock %}

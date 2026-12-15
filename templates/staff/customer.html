@@ -1,0 +1,72 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/dashboard">{{ t("← Customers") }}</a><div class="group">{{ ui.customer_status(c.status) }}{% if c.archived_at %}<span class="badge danger">{{ t("Archived") }} {{ c.archived_at|date }}</span>{% endif %}</div></div>
+<div class="grid g2">
+  <div class="card glass">
+    <h2>{{ t("Identity") }}</h2>
+    <div class="kv">
+      <span>{{ t("Type") }}</span><span>{{ c.customer_type }}</span>
+      {% if c.customer_type == "ENT" %}
+      <span>{{ t("Company") }}</span><span>{{ c.company_name }}</span><span>{{ t("NPWP") }}</span><span>{{ c.npwp_number or "—" }}</span><span>{{ t("NIB") }}</span><span>{{ c.nib_number or "—" }}</span>
+      <span>{{ t("Kemenkumham SK") }}</span><span>{{ c.kemenkumham_sk or "—" }}</span><span>{{ t("Director") }}</span><span>{{ c.director_name or "—" }}</span><span>{{ t("Director KTP") }}</span><span>{{ c.director_ktp_number or "—" }}</span>
+      {% else %}
+      <span>{{ t("Full name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
+      {% endif %}
+      <span>{{ t("Registered") }}</span><span>{{ c.created_at|datetime }}</span>
+      {% if c.verified_at %}<span>{{ t("Verified") }}</span><span>{{ c.verified_at|datetime }}</span>{% endif %}
+      {% if c.status == "REJECTED" and c.rejection_reason %}<span>{{ t("Rejection reason") }}</span><span class="danger-text">{{ c.rejection_reason }}</span>{% endif %}
+    </div>
+    <hr>
+    <h3>{{ t("Documents") }}</h3>
+    {% for d in documents %}
+      <div class="row-item" style="flex-wrap:wrap">
+        <a href="/files/legal/{{ d.id }}" target="_blank" rel="noopener" style="color:inherit">📄 {{ d.doc_type|label }} <span class="meta">({{ d.original_name }} · {{ d.file_size|filesize }})</span></a>
+        <span class="end"><span class="badge {{ 'success' if d.status == 'VERIFIED' else ('danger' if d.status == 'REJECTED' else 'warning') }}">{{ d.status|label|lower }}</span></span>
+        {% if d.review_note %}<div class="small danger-text" style="flex-basis:100%">{{ d.review_note }}</div>{% endif %}
+        {% if not c.archived_at %}
+        <div class="form-row" style="flex-basis:100%;margin-top:6px">
+          {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="shrink"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
+          {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must the customer fix?") }}" maxlength="500" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("Ask re-upload") }}</button></div></form>{% endif %}
+        </div>
+        {% endif %}
+      </div>
+    {% else %}<p class="small muted">{{ t("No documents uploaded.") }}</p>{% endfor %}
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Contacts") }}</h2>
+    {% for ct in contacts %}<div class="row-item"><div><span class="badge outline">{{ ct.contact_type }}</span> {{ ct.name }} · {{ ct.position or "—" }}<div class="meta">{{ ct.email }}{% if ct.phone %} · {{ ct.phone }}{% endif %}</div></div></div>{% endfor %}
+    <h3 style="margin-top:12px">{{ t("🏦 Bank accounts") }}</h3>
+    {% for b in banks %}<p class="small">{{ b.account_type }} · {{ b.bank_name }} · {{ b.account_number }} ({{ b.account_name }})</p>{% endfor %}
+    <hr>
+    {% if not c.archived_at %}
+      {% if c.status == "PENDING_VERIFICATION" %}
+        <h3>{{ t("Verification decision") }}</h3>
+        <form method="post" action="/backend/customers/{{ c.id }}/status" style="margin-bottom:10px"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("✔ Approve") }}</button></form>
+        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reject">
+          <div class="field"><textarea name="note" placeholder="{{ t("Revision notes (required for rejection, shown to the customer)") }}" maxlength="1000" required></textarea></div>
+          <button class="btn danger" type="submit">{{ t("Reject") }}</button></form>
+      {% elif c.status == "REJECTED" %}
+        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("Verify after revision") }}</button></form>
+      {% elif c.status == "VERIFIED" %}
+        <form method="post" action="/backend/customers/{{ c.id }}/status" data-confirm="Suspend {{ c.customer_code }}?"><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend customer") }}</button></form>
+      {% elif c.status == "SUSPENDED" %}
+        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reactivate"><button class="btn outline" type="submit">{{ t("Re-activate customer") }}</button></form>
+      {% endif %}
+    {% else %}<p class="small muted">{{ t("Archived customers are restored from Users → Customers → Archived.") }}</p>{% endif %}
+  </div>
+</div>
+<div class="card glass">
+  <div class="card-head"><h2>{{ t("🖥 Services") }}</h2>{% if c.status == "VERIFIED" and not c.archived_at %}<a class="btn sm" href="/backend/services?customer={{ c.id }}">{{ t("＋ Add service") }}</a>{% endif %}</div>
+  {% for s in services %}
+    <a class="row-item" href="/backend/services/{{ s.id }}"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span>
+      <div class="meta">{{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}{% if s.rack %} {{ t("· Rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}</div></div>
+      <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label|lower }}</span></a>
+  {% else %}<p class="small muted">{{ t("No services yet.") }}</p>{% endfor %}
+</div>
+<div class="card glass">
+  <h2>{{ t("📝 Internal notes") }} <span class="small muted">{{ t("(hidden from clients)") }}</span></h2>
+  <form method="post" action="/backend/customers/{{ c.id }}/notes" class="form-row" style="margin-bottom:12px"><div><input name="note" maxlength="2000" placeholder="{{ t("Add an internal note…") }}" required></div><div class="shrink"><button class="btn" type="submit">{{ t("Save") }}</button></div></form>
+  {% for n in notes %}<div class="row-item"><div><div>{{ n.note }}</div><div class="meta">{{ n.author_email or "system" }} · {{ n.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No notes yet.") }}</p>{% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,817 @@
+//! Staff operations: billing documents, reports & exports, tickets, network monitors.
+
+use super::shared::*;
+use super::staff::{customer_options, day_range, local_today};
+use crate::auth::Staff;
+use crate::calc::{self, Line};
+use crate::error::{AppError, AppResult};
+use crate::flash::redirect_ok;
+use crate::render::page;
+use crate::security;
+use crate::state::AppState;
+use crate::util::{audit, len_between, parse_date, parse_money};
+use axum::extract::{Path, Query, State};
+use axum::http::{header, HeaderMap};
+use axum::response::{IntoResponse, Response};
+use axum::Form;
+use chrono::{DateTime, Datelike, Duration, NaiveDate, Utc};
+use minijinja::context;
+use rust_decimal::Decimal;
+use serde::{Deserialize, Serialize};
+use std::str::FromStr;
+use uuid::Uuid;
+
+// ───────────── Billing ─────────────
+
+#[derive(Deserialize)]
+pub struct BillingQuery {
+    tab: Option<String>,
+    q: Option<String>,
+}
+
+pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<BillingQuery>) -> AppResult<Response> {
+    let docs: Vec<BillingDoc> = sqlx::query_as(&format!("{DOC_SELECT} ORDER BY d.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
+    let pending_proofs: std::collections::HashMap<Uuid, i64> =
+        sqlx::query_as::<_, (Uuid, i64)>("SELECT document_id, count(*) FROM billing_attachments WHERE status = 'PENDING' GROUP BY document_id")
+            .fetch_all(&state.db)
+            .await?
+            .into_iter()
+            .collect();
+    let tab = q.tab.unwrap_or_else(|| "all".into());
+    let search = q.q.unwrap_or_default().trim().to_lowercase();
+    let pending_count = docs.iter().filter(|d| d.status == "PENDING_APPROVAL").count();
+    let proofs_count = docs.iter().filter(|d| pending_proofs.contains_key(&d.id)).count();
+    let shown: Vec<&BillingDoc> = docs
+        .iter()
+        .filter(|d| match tab.as_str() {
+            "pending" => d.status == "PENDING_APPROVAL",
+            "rejected" => d.status == "REJECTED",
+            "proofs" => pending_proofs.contains_key(&d.id),
+            _ => true,
+        })
+        .filter(|d| {
+            search.is_empty() || format!("{} {} {}", d.doc_number.clone().unwrap_or_default(), d.customer_code, d.customer_name).to_lowercase().contains(&search)
+        })
+        .collect();
+    let labels: Vec<&str> = shown.iter().map(|d| doc_label(&d.doc_type)).collect();
+    let proofs: Vec<i64> = shown.iter().map(|d| pending_proofs.get(&d.id).copied().unwrap_or(0)).collect();
+    let rejected_count = docs.iter().filter(|d| d.status == "REJECTED").count();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/billing.html",
+        context! { title => "Billing", subtitle => "Quotations, invoices & POs · IDR", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search },
+    )
+    .await
+}
+
+pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
+    let customers = customer_options(&state.db, true).await?;
+    #[derive(Serialize, sqlx::FromRow)]
+    struct CType {
+        id: Uuid,
+        customer_type: String,
+    }
+    let types: Vec<CType> = sqlx::query_as("SELECT id, customer_type::text AS customer_type FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL")
+        .fetch_all(&state.db)
+        .await?;
+    page(&state, &headers, Some(&user), "staff/billing_new.html", context! { title => "New billing document", subtitle => "Starts as PENDING APPROVAL", customers, types }).await
+}
+
+#[derive(Deserialize)]
+pub struct NewDocForm {
+    doc_type: String,
+    customer_id: Uuid,
+    due_date: Option<String>,
+    notes: Option<String>,
+    #[serde(default)]
+    desc: Vec<String>,
+    #[serde(default)]
+    qty: Vec<String>,
+    #[serde(default)]
+    price: Vec<String>,
+}
+
+/// Validates line items, due date and notes shared by "new" and "revise".
+fn parse_doc_lines(
+    doc_type: &str,
+    desc: &[String],
+    qty: &[String],
+    price: &[String],
+    due_date: Option<&str>,
+    notes: Option<String>,
+    back: &str,
+) -> AppResult<(Vec<Line>, Option<NaiveDate>, Option<String>)> {
+    let mut lines = Vec::new();
+    for (i, d) in desc.iter().enumerate() {
+        let d = d.trim();
+        let q = qty.get(i).map(|s| s.trim()).unwrap_or("");
+        let p = price.get(i).map(|s| s.trim()).unwrap_or("");
+        if d.is_empty() && q.is_empty() && p.is_empty() {
+            continue;
+        }
+        let quantity = Decimal::from_str(&q.replace(',', ".")).ok().filter(|v| *v > Decimal::ZERO && *v <= Decimal::from(100_000));
+        let unit_price = if p.is_empty() { Some(0) } else { parse_money(p) };
+        match (len_between(d, 1, 300), quantity, unit_price) {
+            (true, Some(quantity), Some(unit_price)) => lines.push(Line { description: d.to_string(), quantity: quantity.round_dp(2), unit_price }),
+            _ => return Err(AppError::flash(back, format!("Line {}: needs a description, a quantity above 0 and a valid price.", i + 1))),
+        }
+    }
+    if lines.is_empty() || lines.len() > 50 {
+        return Err(AppError::flash(back, "Add between 1 and 50 line items."));
+    }
+    let due = match due_date.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => Some(parse_date(s).ok_or_else(|| AppError::flash(back, "Invalid due date."))?),
+        None => None,
+    };
+    if doc_type == "INV" && due.is_none() {
+        // Without a due date the reminder/suspension lifecycle can never run.
+        return Err(AppError::flash(back, "Invoices need a due date."));
+    }
+    let notes = notes.map(|n| n.trim().chars().take(2000).collect::<String>()).filter(|n| !n.is_empty());
+    Ok((lines, due, notes))
+}
+
+/// Staff create a document; it always starts PENDING_APPROVAL and totals are computed server-side.
+pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<NewDocForm>) -> AppResult<Response> {
+    let back = "/backend/billing/new";
+    if !matches!(f.doc_type.as_str(), "QUO" | "INV" | "PO" | "FMO" | "REC") {
+        return Err(AppError::flash(back, "Choose a document type."));
+    }
+    let ctype: String = sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")
+        .bind(f.customer_id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::flash(back, "Choose a verified customer."))?;
+    let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
+    let t = calc::compute_totals(&lines, ctype == "ENT");
+    let mut tx = state.db.begin().await?;
+    let issue = local_today(&state);
+    let (id, number): (Uuid, String) = sqlx::query_as(
+        "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total)
+         VALUES ($1::billing_doc_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, doc_number",
+    )
+    .bind(&f.doc_type)
+    .bind(f.customer_id)
+    .bind(issue)
+    .bind(due)
+    .bind(notes)
+    .bind(user.id)
+    .bind(t.subtotal)
+    .bind(t.dpp)
+    .bind(t.vat)
+    .bind(t.stamp_duty)
+    .bind(t.total)
+    .fetch_one(&mut *tx)
+    .await?;
+    for (i, l) in lines.iter().enumerate() {
+        sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order) VALUES ($1,$2,$3,$4,$5,$6)")
+            .bind(id)
+            .bind(&l.description)
+            .bind(l.quantity)
+            .bind(l.unit_price)
+            .bind(l.amount())
+            .bind(i as i32)
+            .execute(&mut *tx)
+            .await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "billing.create", "billing_document", Some(id), Some(serde_json::json!({ "doc_number": number, "total": t.total }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created · awaiting approval")))
+}
+
+pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let items = doc_items(&state.db, id).await?;
+    let attachments = doc_attachments(&state.db, id).await?;
+    let label = doc_label(&doc.doc_type);
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "billing_doc.html",
+        context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct TransitionForm {
+    action: String,
+    note: Option<String>,
+}
+
+/// Approve/reject = superuser only. Send/paid/cancel = staff, only after approval.
+pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<TransitionForm>) -> AppResult<Response> {
+    let back = format!("/backend/billing/{id}");
+    let status: String =
+        sqlx::query_scalar("SELECT status::text FROM billing_documents WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let note: String = f.note.unwrap_or_default().trim().chars().take(1000).collect();
+    match f.action.as_str() {
+        "approve" | "reject" => {
+            if !user.is_superuser {
+                return Err(AppError::flash(back, "Only a superuser can approve or reject."));
+            }
+            if status != "PENDING_APPROVAL" && !(f.action == "approve" && status == "REJECTED") {
+                return Err(AppError::flash(back, "Document is not awaiting approval."));
+            }
+            if f.action == "reject" && note.is_empty() {
+                return Err(AppError::flash(back, "Write a revision note for the creator."));
+            }
+        }
+        "send" if status != "APPROVED" => return Err(AppError::flash(back, "Only approved documents can be sent.")),
+        "mark_paid" if status != "APPROVED" && status != "SENT" => return Err(AppError::flash(back, "Document must be approved first.")),
+        "cancel" if status == "PAID" || status == "CANCELLED" => return Err(AppError::flash(back, "Paid or cancelled documents cannot be cancelled.")),
+        "send" | "mark_paid" | "cancel" => {}
+        _ => return Err(AppError::BadRequest("Unknown action".into())),
+    }
+    let mut tx = state.db.begin().await?;
+    let q = match f.action.as_str() {
+        "approve" => sqlx::query("UPDATE billing_documents SET status = 'APPROVED', approved_by = $3, approved_at = now(), revision_note = NULL WHERE id = $1 AND status::text = $2")
+            .bind(id).bind(&status).bind(user.id),
+        "reject" => sqlx::query("UPDATE billing_documents SET status = 'REJECTED', revision_note = $3 WHERE id = $1 AND status::text = $2")
+            .bind(id).bind(&status).bind(&note),
+        "send" => sqlx::query("UPDATE billing_documents SET status = 'SENT' WHERE id = $1 AND status::text = $2").bind(id).bind(&status),
+        "mark_paid" => sqlx::query("UPDATE billing_documents SET status = 'PAID', paid_at = now() WHERE id = $1 AND status::text = $2").bind(id).bind(&status),
+        _ => sqlx::query("UPDATE billing_documents SET status = 'CANCELLED' WHERE id = $1 AND status::text = $2").bind(id).bind(&status),
+    };
+    let res = q.execute(&mut *tx).await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::flash(back, "Document changed; refresh before trying again."));
+    }
+    let details = (!note.is_empty()).then(|| serde_json::json!({ "note": note }));
+    audit(&mut *tx, Some(user.id), Some(&user.email), &format!("billing.{}", f.action), "billing_document", Some(id), details).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&back, "Document updated."))
+}
+
+// ───────────── Revise a document awaiting approval or rejected ─────────────
+
+pub async fn billing_edit(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if doc.status != "PENDING_APPROVAL" && doc.status != "REJECTED" {
+        return Err(AppError::flash(format!("/backend/billing/{id}"), "Only documents awaiting approval or rejected can be revised."));
+    }
+    let items = doc_items(&state.db, id).await?;
+    let label = doc_label(&doc.doc_type);
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/billing_edit.html",
+        context! { title => format!("Revise {}", doc.doc_number.clone().unwrap_or_default()), subtitle => format!("{label} · {}", doc.customer_name), doc, items, label },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct EditDocForm {
+    due_date: Option<String>,
+    notes: Option<String>,
+    #[serde(default)]
+    desc: Vec<String>,
+    #[serde(default)]
+    qty: Vec<String>,
+    #[serde(default)]
+    price: Vec<String>,
+}
+
+/// Replaces items, recomputes totals server-side and sends the document back for approval.
+/// The document number stays the same.
+pub async fn billing_update(
+    State(state): State<AppState>,
+    Staff(user): Staff,
+    Path(id): Path<Uuid>,
+    axum_extra::extract::Form(f): axum_extra::extract::Form<EditDocForm>,
+) -> AppResult<Response> {
+    let back = format!("/backend/billing/{id}/edit");
+    let mut tx = state.db.begin().await?;
+    let row: Option<(String, String, String, i64)> = sqlx::query_as(
+        "SELECT d.status::text, d.doc_type::text, c.customer_type::text, d.total FROM billing_documents d JOIN customers c ON c.id = d.customer_id WHERE d.id = $1 FOR UPDATE OF d",
+    )
+    .bind(id)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (status, doc_type, ctype, old_total) = row.ok_or(AppError::NotFound)?;
+    if status != "PENDING_APPROVAL" && status != "REJECTED" {
+        return Err(AppError::flash(format!("/backend/billing/{id}"), "Document changed; only documents awaiting approval or rejected can be revised."));
+    }
+    let (lines, due, notes) = parse_doc_lines(&doc_type, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, &back)?;
+    let t = calc::compute_totals(&lines, ctype == "ENT");
+    sqlx::query("DELETE FROM billing_items WHERE document_id = $1").bind(id).execute(&mut *tx).await?;
+    for (i, l) in lines.iter().enumerate() {
+        sqlx::query("INSERT INTO billing_items (document_id, description, quantity, unit_price, amount, sort_order) VALUES ($1,$2,$3,$4,$5,$6)")
+            .bind(id)
+            .bind(&l.description)
+            .bind(l.quantity)
+            .bind(l.unit_price)
+            .bind(l.amount())
+            .bind(i as i32)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query(
+        "UPDATE billing_documents SET due_date = $2, notes = $3, subtotal = $4, dpp = $5, vat = $6, stamp_duty = $7, total = $8,
+                status = 'PENDING_APPROVAL', revision_note = NULL, approved_by = NULL, approved_at = NULL WHERE id = $1",
+    )
+    .bind(id)
+    .bind(due)
+    .bind(notes)
+    .bind(t.subtotal)
+    .bind(t.dpp)
+    .bind(t.vat)
+    .bind(t.stamp_duty)
+    .bind(t.total)
+    .execute(&mut *tx)
+    .await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "billing.revise", "billing_document", Some(id), Some(serde_json::json!({ "from": status, "old_total": old_total, "new_total": t.total }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&format!("/backend/billing/{id}"), "Document revised and sent back for approval."))
+}
+
+// ───────────── Payment proof review ─────────────
+
+#[derive(Deserialize)]
+pub struct ReviewAttachmentForm {
+    action: String,
+    note: Option<String>,
+    mark_paid: Option<String>,
+}
+
+/// Staff accept or reject a customer's payment document; accepting a transfer proof can mark the invoice paid
+/// in the same transaction.
+pub async fn review_attachment(
+    State(state): State<AppState>,
+    Staff(user): Staff,
+    Path((id, aid)): Path<(Uuid, Uuid)>,
+    Form(f): Form<ReviewAttachmentForm>,
+) -> AppResult<Response> {
+    let back = format!("/backend/billing/{id}");
+    let note: String = f.note.unwrap_or_default().trim().chars().take(500).collect();
+    let verify = match f.action.as_str() {
+        "verify" => true,
+        "reject" => {
+            if note.is_empty() {
+                return Err(AppError::flash(back, "Tell the customer why the document is rejected."));
+            }
+            false
+        }
+        _ => return Err(AppError::BadRequest("Unknown action".into())),
+    };
+    let mut tx = state.db.begin().await?;
+    let kind: Option<String> = sqlx::query_scalar("SELECT kind::text FROM billing_attachments WHERE id = $1 AND document_id = $2 AND status = 'PENDING' FOR UPDATE")
+        .bind(aid)
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await?;
+    let Some(kind) = kind else { return Err(AppError::flash(back, "This attachment was already reviewed.")) };
+    sqlx::query("UPDATE billing_attachments SET status = $2::legal_doc_status, review_note = NULLIF($3, ''), reviewed_by = $4, reviewed_at = now() WHERE id = $1")
+        .bind(aid)
+        .bind(if verify { "VERIFIED" } else { "REJECTED" })
+        .bind(&note)
+        .bind(user.id)
+        .execute(&mut *tx)
+        .await?;
+    let mut paid = false;
+    if verify && f.mark_paid.is_some() && kind == "PROOF_OF_TRANSFER" {
+        let res = sqlx::query("UPDATE billing_documents SET status = 'PAID', paid_at = now() WHERE id = $1 AND status IN ('APPROVED','SENT')").bind(id).execute(&mut *tx).await?;
+        paid = res.rows_affected() == 1;
+        if paid {
+            audit(&mut *tx, Some(user.id), Some(&user.email), "billing.mark_paid", "billing_document", Some(id), Some(serde_json::json!({ "via_attachment": aid }))).await?;
+        }
+    }
+    audit(
+        &mut *tx,
+        Some(user.id),
+        Some(&user.email),
+        if verify { "attachment.verify" } else { "attachment.reject" },
+        "billing_attachment",
+        Some(aid),
+        Some(serde_json::json!({ "document": id, "note": note })),
+    )
+    .await?;
+    tx.commit().await?;
+    let msg = match (verify, paid) {
+        (true, true) => "Payment accepted and the invoice is marked as paid.",
+        (true, false) => "Document accepted.",
+        _ => "Document rejected; the customer has been notified.",
+    };
+    Ok(redirect_ok(&back, msg))
+}
+
+/// Superuser runs recurring invoicing immediately (it also runs every hour in the background).
+pub async fn run_recurring_now(State(state): State<AppState>, Staff(user): Staff) -> AppResult<Response> {
+    if !user.is_superuser {
+        return Err(AppError::flash("/backend/billing", "Only a superuser can run recurring billing."));
+    }
+    let n = super::jobs::run_recurring(&state).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "billing.recurring_run", "billing_document", None, Some(serde_json::json!({ "created": n }))).await?;
+    Ok(redirect_ok("/backend/billing?tab=pending", &format!("Recurring billing created {n} invoice(s) awaiting approval.")))
+}
+
+fn csv_escape(v: &str) -> String {
+    // Also neutralise spreadsheet formula injection (=, +, -, @ at the start of a cell).
+    let v = if v.starts_with(['=', '+', '-', '@']) { format!("'{v}") } else { v.to_string() };
+    format!("\"{}\"", v.replace('"', "\"\""))
+}
+
+/// Coretax-ready CSV of approved/sent/paid invoices (DPP 11/12, PPN 12%).
+pub async fn coretax_csv(State(state): State<AppState>, Staff(user): Staff) -> AppResult<Response> {
+    let docs: Vec<BillingDoc> =
+        sqlx::query_as(&format!("{DOC_SELECT} WHERE d.doc_type = 'INV' AND d.status IN ('APPROVED','SENT','PAID') ORDER BY d.issue_date, d.doc_number")).fetch_all(&state.db).await?;
+    let mut out = String::from("doc_number,issue_date,customer_code,customer_type,customer_name,subtotal,dpp,ppn,e_meterai,total,status\n");
+    for d in &docs {
+        let cells = [
+            d.doc_number.clone().unwrap_or_default(),
+            d.issue_date.to_string(),
+            d.customer_code.clone(),
+            d.customer_type.clone(),
+            d.customer_name.clone(),
+            d.subtotal.to_string(),
+            d.dpp.to_string(),
+            d.vat.to_string(),
+            d.stamp_duty.to_string(),
+            d.total.to_string(),
+            d.status.clone(),
+        ];
+        out.push_str(&cells.iter().map(|c| csv_escape(c)).collect::<Vec<_>>().join(","));
+        out.push('\n');
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "export.coretax", "billing_document", None, Some(serde_json::json!({ "rows": docs.len() }))).await?;
+    let name = format!("coretax-{}.csv", local_today(&state));
+    Ok(([(header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()), (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\""))], out).into_response())
+}
+
+// ───────────── Reports ─────────────
+
+#[derive(Deserialize)]
+pub struct RangeQuery {
+    from: Option<String>,
+    to: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ReportDoc {
+    doc_number: Option<String>,
+    doc_type: String,
+    status: String,
+    subtotal: i64,
+    dpp: i64,
+    vat: i64,
+    stamp_duty: i64,
+    total: i64,
+    due_date: Option<NaiveDate>,
+    created_at: DateTime<Utc>,
+    customer_code: String,
+    customer_name: String,
+}
+
+fn range(state: &AppState, q: &RangeQuery) -> (NaiveDate, NaiveDate) {
+    let today = local_today(state);
+    let from = q.from.as_deref().and_then(parse_date).unwrap_or_else(|| today.with_day(1).unwrap());
+    let to = q.to.as_deref().and_then(parse_date).unwrap_or(today);
+    (from, to.max(from))
+}
+
+async fn report_docs(state: &AppState, from: NaiveDate, to: NaiveDate) -> AppResult<Vec<ReportDoc>> {
+    let (start, end) = day_range(state, from, to);
+    Ok(sqlx::query_as(
+        "SELECT d.doc_number, d.doc_type::text AS doc_type, d.status::text AS status, d.subtotal, d.dpp, d.vat, d.stamp_duty, d.total, d.due_date, d.created_at,
+                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name
+         FROM billing_documents d JOIN customers c ON c.id = d.customer_id
+         WHERE d.created_at >= $1 AND d.created_at < $2 ORDER BY d.created_at",
+    )
+    .bind(start)
+    .bind(end)
+    .fetch_all(&state.db)
+    .await?)
+}
+
+pub async fn reports(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<RangeQuery>) -> AppResult<Response> {
+    let (from, to) = range(&state, &q);
+    let docs = report_docs(&state, from, to).await?;
+    let totals = calc::report_totals(docs.iter().map(|d| (d.doc_type.as_str(), d.status.as_str(), d.total, d.vat)));
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/reports.html",
+        context! { title => "Reports", subtitle => "Revenue & receivables", docs, totals, from => from.to_string(), to => to.to_string() },
+    )
+    .await
+}
+
+pub async fn reports_xlsx(State(state): State<AppState>, Staff(user): Staff, Query(q): Query<RangeQuery>) -> AppResult<Response> {
+    use rust_xlsxwriter::{Format, Workbook};
+    let (from, to) = range(&state, &q);
+    let docs = report_docs(&state, from, to).await?;
+    #[derive(sqlx::FromRow)]
+    struct Cust {
+        customer_code: String,
+        customer_type: String,
+        status: String,
+        name: String,
+        created_at: DateTime<Utc>,
+    }
+    let customers: Vec<Cust> = sqlx::query_as(
+        "SELECT customer_code, customer_type::text AS customer_type, status::text AS status, COALESCE(company_name, full_name, '') AS name, created_at FROM customers ORDER BY customer_code",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let bytes = tokio::task::spawn_blocking(move || -> Result<Vec<u8>, rust_xlsxwriter::XlsxError> {
+        let mut wb = Workbook::new();
+        let bold = Format::new().set_bold();
+        let money = Format::new().set_num_format("#,##0");
+        let ws = wb.add_worksheet().set_name("Billing documents")?;
+        let head = ["Number", "Type", "Status", "Customer", "Subtotal (IDR)", "DPP (IDR)", "VAT (IDR)", "e-Meterai (IDR)", "Total (IDR)", "Due", "Created"];
+        for (c, h) in head.iter().enumerate() {
+            ws.write_with_format(0, c as u16, *h, &bold)?;
+        }
+        for (r, d) in docs.iter().enumerate() {
+            let r = r as u32 + 1;
+            ws.write(r, 0, d.doc_number.clone().unwrap_or_default())?;
+            ws.write(r, 1, &d.doc_type)?;
+            ws.write(r, 2, &d.status)?;
+            ws.write(r, 3, format!("{} {}", d.customer_code, d.customer_name))?;
+            for (c, v) in [d.subtotal, d.dpp, d.vat, d.stamp_duty, d.total].iter().enumerate() {
+                ws.write_with_format(r, 4 + c as u16, *v as f64, &money)?;
+            }
+            ws.write(r, 9, d.due_date.map(|x| x.to_string()).unwrap_or_default())?;
+            ws.write(r, 10, d.created_at.date_naive().to_string())?;
+        }
+        ws.autofit();
+        let ws = wb.add_worksheet().set_name("Customers")?;
+        for (c, h) in ["Code", "Type", "Status", "Name", "Joined"].iter().enumerate() {
+            ws.write_with_format(0, c as u16, *h, &bold)?;
+        }
+        for (r, cu) in customers.iter().enumerate() {
+            let r = r as u32 + 1;
+            ws.write(r, 0, &cu.customer_code)?;
+            ws.write(r, 1, &cu.customer_type)?;
+            ws.write(r, 2, &cu.status)?;
+            ws.write(r, 3, &cu.name)?;
+            ws.write(r, 4, cu.created_at.date_naive().to_string())?;
+        }
+        ws.autofit();
+        wb.save_to_buffer()
+    })
+    .await
+    .map_err(|e| anyhow::anyhow!(e))?
+    .map_err(|e| anyhow::anyhow!(e))?;
+    audit(&state.db, Some(user.id), Some(&user.email), "export.report", "billing_document", None, Some(serde_json::json!({ "from": from, "to": to }))).await?;
+    let name = format!("wisecloud-report-{from}_{to}.xlsx");
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string()),
+            (header::CONTENT_DISPOSITION, format!("attachment; filename=\"{name}\"")),
+        ],
+        bytes,
+    )
+        .into_response())
+}
+
+// ───────────── Tickets ─────────────
+
+#[derive(Deserialize)]
+pub struct TicketQuery {
+    status: Option<String>,
+}
+
+pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<TicketQuery>) -> AppResult<Response> {
+    let rows: Vec<Ticket> = sqlx::query_as(&format!("{TICKET_SELECT} ORDER BY t.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
+    let filter = q.status.unwrap_or_else(|| "OPEN".into());
+    let filters: Vec<(&str, usize)> = ["OPEN", "IN_PROGRESS", "APPROVED", "REJECTED", "CLOSED", "ALL"]
+        .iter()
+        .map(|f| (*f, if *f == "ALL" { rows.len() } else { rows.iter().filter(|t| t.status == *f).count() }))
+        .collect();
+    let shown: Vec<&Ticket> = rows.iter().filter(|t| filter == "ALL" || t.status == filter).collect();
+    let labels: Vec<&str> = shown.iter().map(|t| ticket_category_label(&t.category)).collect();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/tickets.html",
+        context! { title => "Tickets", subtitle => "Support & datacenter operations", shown, labels, filters, filter },
+    )
+    .await
+}
+
+pub async fn ticket_view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let t: Ticket = sqlx::query_as(&format!("{TICKET_SELECT} WHERE t.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let messages = ticket_messages(&state.db, id).await?;
+    let details = detail_rows(&t.details);
+    let category = ticket_category_label(&t.category);
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "ticket_view.html",
+        context! { title => format!("{} · {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => true, back => "/backend/tickets" },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct TicketStatusForm {
+    status: String,
+}
+
+pub async fn ticket_status(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<TicketStatusForm>) -> AppResult<Response> {
+    let back = format!("/backend/tickets/{id}");
+    if !matches!(f.status.as_str(), "IN_PROGRESS" | "APPROVED" | "REJECTED" | "CLOSED") {
+        return Err(AppError::BadRequest("Unknown status".into()));
+    }
+    let (status, category, epass): (String, String, Option<String>) =
+        sqlx::query_as("SELECT status::text, category::text, epass_code FROM tickets WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if status == "CLOSED" {
+        return Err(AppError::flash(back, "Closed tickets cannot change status."));
+    }
+    if status == f.status {
+        return Err(AppError::flash(back, "The ticket already has that status."));
+    }
+    // E-Pass is generated server-side with a CSPRNG (the original generated it in the browser).
+    let new_epass = if f.status == "APPROVED" && category == "VISIT_DC" { Some(epass.unwrap_or_else(security::epass_code)) } else { None };
+    let mut tx = state.db.begin().await?;
+    sqlx::query("UPDATE tickets SET status = $2::ticket_status, epass_code = $3 WHERE id = $1").bind(id).bind(&f.status).bind(&new_epass).execute(&mut *tx).await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), &format!("ticket.{}", f.status.to_lowercase()), "ticket", Some(id), new_epass.as_ref().map(|_| serde_json::json!({ "epass_issued": true }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&back, "Ticket updated."))
+}
+
+#[derive(Deserialize)]
+pub struct ReplyForm {
+    body: String,
+}
+
+pub async fn ticket_reply(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReplyForm>) -> AppResult<Response> {
+    let back = format!("/backend/tickets/{id}");
+    post_reply(&state.db, id, &user, &f.body, &back).await?;
+    Ok(redirect_ok(&back, "Reply sent."))
+}
+
+// ───────────── Network monitors ─────────────
+
+pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
+    let rows: Vec<MonitorRow> = sqlx::query_as(&format!("{MONITOR_SELECT} ORDER BY m.name")).fetch_all(&state.db).await?;
+    let monitors = build_monitor_views(&state.db, rows).await?;
+    let webhook_url = format!("{}/api/public/uptime/webhook", state.cfg.app_url);
+    let token = if user.is_superuser { state.cfg.kuma_webhook_secret.clone() } else { None };
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/monitors.html",
+        context! { title => "Network monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token, refresh => 30 },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct MonitorForm {
+    id: Option<String>,
+    name: String,
+    location: Option<String>,
+    category: String,
+    kuma_id: Option<String>,
+    is_active: Option<String>,
+}
+
+pub async fn save_monitor(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<MonitorForm>) -> AppResult<Response> {
+    let back = "/backend/monitors";
+    if !len_between(&f.name, 1, 120) || !matches!(f.category.as_str(), "FACILITY" | "DEDICATED" | "TRANSIT") {
+        return Err(AppError::flash(back, "Enter a name and category."));
+    }
+    let kuma = match f.kuma_id.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) => Some(s.parse::<i32>().ok().filter(|v| *v > 0).ok_or_else(|| AppError::flash(back, "Uptime Kuma monitor ID must be a positive number."))?),
+        None => None,
+    };
+    let location: Option<String> = f.location.map(|l| l.trim().chars().take(120).collect()).filter(|l: &String| !l.is_empty());
+    let active = f.is_active.is_some();
+    let id = f.id.as_deref().filter(|s| !s.is_empty()).map(Uuid::parse_str).transpose().map_err(|_| AppError::BadRequest("bad id".into()))?;
+    let res = match id {
+        Some(id) => sqlx::query("UPDATE network_monitors SET name = $2, location = $3, category = $4, kuma_monitor_id = $5, is_active = $6 WHERE id = $1")
+            .bind(id)
+            .bind(f.name.trim())
+            .bind(&location)
+            .bind(&f.category)
+            .bind(kuma)
+            .bind(active)
+            .execute(&state.db)
+            .await,
+        None => sqlx::query("INSERT INTO network_monitors (name, location, category, kuma_monitor_id, is_active) VALUES ($1, $2, $3, $4, $5)")
+            .bind(f.name.trim())
+            .bind(&location)
+            .bind(&f.category)
+            .bind(kuma)
+            .bind(active)
+            .execute(&state.db)
+            .await,
+    };
+    if let Err(e) = res {
+        let e: AppError = e.into();
+        return Err(if e.is_unique_violation() { AppError::flash(back, "That Uptime Kuma monitor ID is already linked.") } else { e });
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "monitor.saved", "network_monitor", id, Some(serde_json::json!({ "name": f.name.trim(), "kuma": kuma }))).await?;
+    Ok(redirect_ok(back, "Monitor saved."))
+}
+
+pub async fn delete_monitor(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    sqlx::query("DELETE FROM network_monitors WHERE id = $1").bind(id).execute(&state.db).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "monitor.deleted", "network_monitor", Some(id), None).await?;
+    Ok(redirect_ok("/backend/monitors", "Monitor deleted."))
+}
+
+pub async fn monitor_edit(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let rows: Vec<MonitorRow> = sqlx::query_as(&format!("{MONITOR_SELECT} WHERE m.id = $1")).bind(id).fetch_all(&state.db).await?;
+    let m = build_monitor_views(&state.db, rows).await?.into_iter().next().ok_or(AppError::NotFound)?;
+    let customers = customer_options(&state.db, false).await?;
+    let assigned: Vec<Uuid> = sqlx::query_scalar("SELECT customer_id FROM monitor_assignments WHERE monitor_id = $1").bind(id).fetch_all(&state.db).await?;
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/monitor_edit.html",
+        context! { title => format!("Monitor · {}", m.name), subtitle => "Settings & customer access", m, customers, assigned },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct AccessForm {
+    #[serde(default)]
+    customer_ids: Vec<Uuid>,
+}
+
+/// Replaces the full set of customers allowed to see one monitor, atomically.
+pub async fn monitor_access(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, axum_extra::extract::Form(f): axum_extra::extract::Form<AccessForm>) -> AppResult<Response> {
+    let mut ids = f.customer_ids;
+    ids.sort();
+    ids.dedup();
+    let mut tx = state.db.begin().await?;
+    let found: Option<Uuid> = sqlx::query_scalar("SELECT id FROM network_monitors WHERE id = $1 FOR UPDATE").bind(id).fetch_optional(&mut *tx).await?;
+    if found.is_none() {
+        return Err(AppError::NotFound);
+    }
+    sqlx::query("DELETE FROM monitor_assignments WHERE monitor_id = $1 AND NOT (customer_id = ANY($2))").bind(id).bind(&ids).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO monitor_assignments (monitor_id, customer_id) SELECT $1, c FROM unnest($2::uuid[]) c ON CONFLICT (monitor_id, customer_id) DO NOTHING")
+        .bind(id)
+        .bind(&ids)
+        .execute(&mut *tx)
+        .await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "monitor.access", "network_monitor", Some(id), Some(serde_json::json!({ "customers": ids.len() }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&format!("/backend/monitors/{id}"), "Customer access updated."))
+}
+
+// ───────────── Billing lifecycle (H-7/H-3 reminders, H+1 overdue, H+7 suspend, H+30 terminate) ─────────────
+
+/// Applies every due stage once; idempotent through `lifecycle_stage`. Returns the number of changes.
+pub async fn run_lifecycle(state: &AppState) -> AppResult<u32> {
+    let today = local_today(state);
+    #[derive(sqlx::FromRow)]
+    struct Due {
+        id: Uuid,
+        doc_number: Option<String>,
+        due_date: NaiveDate,
+        lifecycle_stage: Option<String>,
+    }
+    let docs: Vec<Due> = sqlx::query_as(
+        "SELECT id, doc_number, due_date, lifecycle_stage FROM billing_documents
+         WHERE doc_type = 'INV' AND status IN ('APPROVED','SENT') AND due_date IS NOT NULL AND due_date <= $1",
+    )
+    .bind(today + Duration::days(7))
+    .fetch_all(&state.db)
+    .await?;
+    let mut applied = 0;
+    for d in docs {
+        let Some(stage) = calc::next_stage(d.due_date, today, d.lifecycle_stage.as_deref()) else { continue };
+        let mut tx = state.db.begin().await?;
+        // Re-check under a row lock so concurrent runs cannot apply a stage twice.
+        let row: Option<(String, Option<String>, Uuid, Uuid)> = sqlx::query_as(
+            "SELECT d.status::text, d.lifecycle_stage, d.customer_id, c.user_id FROM billing_documents d JOIN customers c ON c.id = d.customer_id WHERE d.id = $1 FOR UPDATE OF d",
+        )
+        .bind(d.id)
+        .fetch_optional(&mut *tx)
+        .await?;
+        let Some((status, last, customer_id, user_id)) = row else { continue };
+        if !matches!(status.as_str(), "APPROVED" | "SENT") || calc::next_stage(d.due_date, today, last.as_deref()) != Some(stage) {
+            continue;
+        }
+        if stage == "SUSPEND_7" || stage == "TERMINATE_30" {
+            sqlx::query("UPDATE customers SET status = 'SUSPENDED' WHERE id = $1 AND status <> 'SUSPENDED'").bind(customer_id).execute(&mut *tx).await?;
+        }
+        if stage == "SUSPEND_7" {
+            sqlx::query("UPDATE user_services SET status = 'SUSPENDED', suspended_at = now() WHERE customer_id = $1 AND status = 'ACTIVE'").bind(customer_id).execute(&mut *tx).await?;
+        } else if stage == "TERMINATE_30" {
+            sqlx::query("UPDATE user_services SET status = 'TERMINATED', terminated_at = now() WHERE customer_id = $1 AND status <> 'TERMINATED'").bind(customer_id).execute(&mut *tx).await?;
+        }
+        let (title, body) = calc::stage_copy(stage, d.doc_number.as_deref().unwrap_or("Invoice"));
+        sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, $2, $3, '/user/billing')").bind(user_id).bind(title).bind(body).execute(&mut *tx).await?;
+        sqlx::query("UPDATE billing_documents SET lifecycle_stage = $2 WHERE id = $1").bind(d.id).bind(stage).execute(&mut *tx).await?;
+        audit(&mut *tx, None, None, &format!("lifecycle.{stage}"), "billing_document", Some(d.id), None).await?;
+        tx.commit().await?;
+        applied += 1;
+    }
+    Ok(applied)
+}

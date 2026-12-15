@@ -1,0 +1,59 @@
+{% extends "layout.html" %}
+{% block content %}
+{% if require_2fa and not me.totp_enabled %}<div class="banner warning"><span class="title">{{ t("Two-factor authentication is required for staff.") }}</span> {{ t("Set it up below to continue to the backend.") }}</div>{% endif %}
+<div class="grid g2">
+  <div class="card glass">
+    <h2>{{ t("Profile") }}</h2>
+    <div class="kv"><span>{{ t("Email") }}</span><span>{{ me.email }}</span><span>{{ t("Name") }}</span><span>{{ me.full_name or "—" }}</span><span>{{ t("Roles") }}</span><span>{% for r in me.roles %}<span class="badge info">{{ r|upper }}</span> {% endfor %}</span></div>
+    <hr>
+    <h2>{{ t("Preferences") }}</h2>
+    <form method="post" action="/account/preferences">
+      <div class="field"><label>{{ t("Language") }}</label><select name="language"><option value="id" {% if lang == "id" %}selected{% endif %}>{{ t("Bahasa Indonesia") }}</option><option value="en" {% if lang == "en" %}selected{% endif %}>{{ t("English") }}</option></select></div>
+      <div class="field"><label class="check"><input type="checkbox" name="email_notifications" value="1" {% if email_notifications %}checked{% endif %}> {{ t("Email me my notifications") }}</label>
+        {% if not smtp %}<div class="hint">{{ t("Email delivery is not configured on this server yet.") }}</div>{% endif %}</div>
+      <button class="btn" type="submit">{{ t("Save preferences") }}</button>
+    </form>
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Change password") }}</h2>
+    <form method="post" action="/account/password">
+      <div class="field"><label>{{ t("Current password") }}</label><input type="password" name="current" autocomplete="current-password" required></div>
+      <div class="field"><label>{{ t("New password") }}</label><input type="password" name="password" minlength="{{ 10 if me.is_staff else 8 }}" maxlength="72" autocomplete="new-password" required></div>
+      <div class="field"><label>{{ t("Confirm new password") }}</label><input type="password" name="confirm" autocomplete="new-password" required></div>
+      <button class="btn" type="submit">{{ t("Update password") }}</button>
+      <p class="hint">{{ t("Other devices are signed out after the change.") }}</p>
+    </form>
+  </div>
+</div>
+<div class="card glass" id="twofa">
+  <h2>{{ t("🔐 Two-factor authentication") }}</h2>
+  {% if me.totp_enabled %}
+    <p><span class="badge success">{{ t("On") }}</span> {{ recovery_left }} {{ t("recovery codes left.") }}</p>
+    {% if not require_2fa %}
+    <form method="post" action="/account/2fa/disable" class="form-row" style="max-width:520px" data-confirm="{{ t("Turn off two-factor authentication?") }}">
+      <div><input type="password" name="password" placeholder="{{ t("Your password") }}" autocomplete="current-password" required></div>
+      <div class="shrink"><button class="btn outline" type="submit">{{ t("Turn off") }}</button></div>
+    </form>
+    {% else %}<p class="small muted">{{ t("Required for staff accounts; ask an admin to reset it if you lose your phone.") }}</p>{% endif %}
+  {% elif setup %}
+    <div class="grid g2">
+      <div>
+        <p>{{ t("1. Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password or a similar app.") }}</p>
+        <div style="background:#fff;display:inline-block;padding:8px;border-radius:12px">{{ qr|safe }}</div>
+        <p class="small muted">{{ t("Or enter this key manually:") }}</p>
+        <p class="mono strong" style="word-break:break-all">{{ setup }}</p>
+      </div>
+      <div>
+        <p>{{ t("2. Enter the 6-digit code from the app to confirm.") }}</p>
+        <form method="post" action="/account/2fa/confirm">
+          <div class="field"><input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" placeholder="123456" required></div>
+          <button class="btn" type="submit">{{ t("Turn on") }}</button>
+        </form>
+      </div>
+    </div>
+  {% else %}
+    <p class="muted">{{ t("Protect your account with a code from your phone in addition to your password.") }}</p>
+    <form method="post" action="/account/2fa/start"><button class="btn" type="submit">{{ t("Set up two-factor authentication") }}</button></form>
+  {% endif %}
+</div>
+{% endblock %}

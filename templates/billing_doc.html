@@ -1,0 +1,109 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass no-print">
+  <a class="btn ghost sm" href="{{ back }}">{{ t("← Back") }}</a>
+  <div class="group">
+    {% if staff and doc.status == "REJECTED" and doc.revision_note %}<span class="badge danger">{{ t("Revision:") }} {{ doc.revision_note }}</span>{% endif %}
+    <a class="btn outline sm" href="/files/billing/{{ doc.id }}/pdf" target="_blank" rel="noopener">{{ t("⬇ PDF") }}</a>
+    <button class="btn ghost sm" type="button" data-print>{{ t("🖨 Print") }}</button>
+  </div>
+</div>
+<div class="doc">
+  <div class="doc-head">
+    <div>
+      <div class="strong" style="font-size:16px">{{ brand_name }}</div>
+      <div class="small muted">{{ brand_legal }}</div>
+      <div class="small" style="color:var(--primary);font-style:italic">{{ brand_tagline }}</div>
+    </div>
+    <div class="right">
+      <div class="doc-type">{{ t(label) }}</div>
+      <div class="mono">{{ doc.doc_number }}</div>
+      <div style="margin-top:4px">{{ ui.doc_status(doc.status) }}</div>
+    </div>
+  </div>
+  <div class="grid g2" style="margin-bottom:12px">
+    <div><div class="small muted">{{ t("Bill to") }}</div><div class="strong">{{ doc.customer_name }}</div><div class="small mono">{{ doc.customer_code }}</div></div>
+    <div class="right"><div class="small muted">{{ t("Issue date · Due date") }}</div><div>{{ doc.issue_date|date }} · {{ doc.due_date|date }}</div></div>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ t("Description") }}</th><th class="num">{{ t("Qty") }}</th><th class="num">{{ t("Unit price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
+    <tbody>
+    {% for i in items %}<tr><td>{{ i.description }}</td><td class="num">{{ i.quantity|num }}</td><td class="num">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <dl>
+    <div><dt>{{ t("Subtotal") }}</dt><dd>{{ doc.subtotal|idr }}</dd></div>
+    {% if doc.customer_type == "ENT" %}
+    <div><dt>{{ t("DPP (11/12)") }}</dt><dd>{{ doc.dpp|idr }}</dd></div>
+    <div><dt>{{ t("PPN 12%") }}</dt><dd>{{ doc.vat|idr }}</dd></div>
+    {% endif %}
+    {% if doc.stamp_duty > 0 %}<div><dt>{{ t("e-Meterai") }}</dt><dd>{{ doc.stamp_duty|idr }}</dd></div>{% endif %}
+    <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ doc.total|idr }}</dd></div>
+  </dl>
+  {% if doc.notes %}<p class="small muted" style="margin-top:12px;white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}
+</div>
+
+<div class="card glass no-print" style="margin-top:16px">
+  <h2>{{ t("Attachments") }}</h2>
+  {% set kinds = {"PROOF_OF_TRANSFER": "Proof of transfer", "PPH23_CERTIFICATE": "PPh 23 certificate", "SIGNED_DOCUMENT": "Signed & stamped scan"} %}
+  {% for a in attachments %}
+    <div class="row-item" style="flex-wrap:wrap">
+      <a href="/files/attachment/{{ a.id }}" target="_blank" rel="noopener" style="color:inherit"><div>📄 {{ t(kinds[a.kind]) }} · {{ a.original_name }}</div><div class="meta">{{ a.file_size|filesize }} {{ t("· uploaded") }} {{ a.created_at|datetime }}</div></a>
+      <div class="end">
+        <span class="badge {{ 'success' if a.status == 'VERIFIED' else ('danger' if a.status == 'REJECTED' else 'warning') }}">{{ ("accepted" if a.status == "VERIFIED" else ("rejected" if a.status == "REJECTED" else "awaiting review"))|t }}</span>
+      </div>
+      {% if a.review_note %}<div class="small {{ 'danger-text' if a.status == 'REJECTED' else 'muted' }}" style="flex-basis:100%">{{ t("Note:") }} {{ a.review_note }}{% if a.reviewed_at %} · {{ a.reviewed_at|datetime }}{% endif %}</div>{% endif %}
+      {% if staff and a.status == "PENDING" %}
+      <div class="form-row" style="flex-basis:100%;margin-top:8px">
+        <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" class="form-row" style="flex:2">
+          <input type="hidden" name="action" value="verify">
+          <div class="shrink"><button class="btn sm" type="submit">{{ t("✔ Accept") }}</button></div>
+          {% if a.kind == "PROOF_OF_TRANSFER" and doc.status in ["APPROVED", "SENT"] %}<div class="shrink"><label class="check small" style="margin:0"><input type="checkbox" name="mark_paid" value="1" checked> {{ t("and mark") }} {{ label|lower }} {{ t("as paid") }}</label></div>{% endif %}
+        </form>
+        <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" class="form-row" style="flex:3">
+          <input type="hidden" name="action" value="reject">
+          <div><input name="note" placeholder="{{ t("Reason (shown to the customer)") }}" maxlength="500" required></div>
+          <div class="shrink"><button class="btn outline sm" type="submit">{{ t("Reject") }}</button></div>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  {% else %}<p class="small muted">{{ t("No attachments yet.") }}</p>{% endfor %}
+  {% if can_upload %}
+  <form method="post" action="/user/billing/{{ doc.id }}/attachments" enctype="multipart/form-data" class="form-row" style="margin-top:12px">
+    <div><label>{{ t("Type") }}</label><select name="kind"><option value="PROOF_OF_TRANSFER">{{ t("Proof of transfer") }}</option><option value="PPH23_CERTIFICATE">{{ t("PPh 23 certificate") }}</option><option value="SIGNED_DOCUMENT">{{ t("Signed & stamped scan") }}</option></select></div>
+    <div><label>{{ t("File (JPG, PNG, PDF · max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
+    <div class="shrink"><button class="btn" type="submit">{{ t("⬆ Upload") }}</button></div>
+  </form>
+  {% endif %}
+</div>
+
+{% if staff %}
+<div class="card glass no-print">
+  <h2>{{ t("Actions") }}</h2>
+  {% if me.is_superuser and doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
+    <div class="form-row">
+      <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ t("✔ Approve") }}</button></form>
+      {% if doc.status == "PENDING_APPROVAL" %}
+      <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="form-row" style="flex:3">
+        <input type="hidden" name="action" value="reject">
+        <div><input name="note" placeholder="{{ t("Revision note for the creator (required)") }}" maxlength="1000" required></div>
+        <div class="shrink"><button class="btn outline" type="submit">{{ t("Reject with note") }}</button></div>
+      </form>
+      {% endif %}
+    </div>
+  {% elif doc.status == "PENDING_APPROVAL" %}
+    <p class="small muted">{{ t("Waiting for superuser approval — cannot be sent yet.") }}</p>
+  {% endif %}
+  {% if doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
+    <p style="margin-top:10px"><a class="btn {{ '' if doc.status == 'REJECTED' else 'outline' }} sm" href="/backend/billing/{{ doc.id }}/edit">✎ {{ ("Revise per note" if doc.status == "REJECTED" else "Edit before approval")|t }}</a></p>
+  {% endif %}
+  <div class="form-row" style="margin-top:10px">
+    {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="send"><button class="btn" type="submit">{{ t("Mark as sent") }}</button></form>{% endif %}
+    {% if doc.status in ["APPROVED", "SENT"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Mark {{ doc.doc_number }} as paid?"><input type="hidden" name="action" value="mark_paid"><button class="btn outline" type="submit">{{ t("Mark as paid") }}</button></form>{% endif %}
+    {% if doc.status not in ["PAID", "CANCELLED"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Cancel {{ doc.doc_number }}? This cannot be undone."><input type="hidden" name="action" value="cancel"><button class="btn ghost" type="submit">{{ t("Cancel document") }}</button></form>{% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass"><div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}" class="{{ 'on' if filter == f }}">{{ f|label }} ({{ n }})</a>{% endfor %}</div></div>
+<div class="card glass">
+  {% for it in shown %}
+    <a class="row-item" href="/backend/tickets/{{ it.id }}"><div><div class="strong">{{ it.subject }}</div><div class="meta"><span class="mono">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.customer_name }} ({{ it.customer_code }}) · {{ it.created_at|date }}</div></div>{{ ui.ticket_status(it.status) }}</a>
+  {% else %}<p class="empty">{{ t("No tickets.") }}</p>{% endfor %}
+</div>
+{% endblock %}

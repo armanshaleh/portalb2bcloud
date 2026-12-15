@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+{% include "head.html" %}
+<title>{% block title %}{{ t("Sign in") }}{% endblock %} · {{ brand_name }} {{ t("Portal") }}</title>
+</head>
+<body>
+<div class="auth">
+  <div class="form-side"><div class="inner">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:28px">
+      <div class="logo">W</div>
+      <div><div class="strong" style="font-size:17px">{{ brand_name }}</div><div class="small muted">{{ brand_tagline }}</div></div>
+    </div>
+    {% block content %}{% endblock %}
+    <p class="small center" style="margin-top:24px"><a href="/lang/{{ 'en' if lang == 'id' else 'id' }}">🌐 {{ "English" if lang == "id" else "Bahasa Indonesia" }}</a></p>
+  </div></div>
+  <div class="hero"><div class="grid-bg"></div>
+    <div class="txt">
+      <h2>{{ brand_name }} {{ t("Portal") }}</h2>
+      <p>{{ t("Colocation, dedicated internet and cloud services — billing, tickets and data center operations in one secure portal.") }}</p>
+      <p class="tiny" style="letter-spacing:.15em;text-transform:uppercase;margin-top:20px">{{ brand_legal }} · {{ brand_tagline }}</p>
+    </div>
+  </div>
+</div>
+{% if flash %}<div class="toast {{ flash.kind }}" role="status"><button type="button" aria-label="{{ t("Close") }}">×</button>{{ flash.msg }}</div>{% endif %}
+<script src="/static/app.js"></script>
+</body>
+</html>

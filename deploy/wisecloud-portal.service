@@ -1,0 +1,25 @@
+[Unit]
+Description=Wise Cloud B2B portal
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=wiseportal
+Group=wiseportal
+WorkingDirectory=/opt/wisecloud-portal
+EnvironmentFile=/opt/wisecloud-portal/.env
+ExecStart=/opt/wisecloud-portal/wisecloud-portal serve
+Restart=on-failure
+RestartSec=3
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/wisecloud-portal
+CapabilityBoundingSet=
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

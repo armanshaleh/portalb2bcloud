@@ -1,0 +1,16 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ t("Set a new password") }}{% endblock %}
+{% block content %}
+<h1 style="font-size:24px">{{ t("Set a new password") }}</h1>
+{% if valid %}
+<form method="post" action="/reset-password" style="margin-top:20px">
+  <input type="hidden" name="token" value="{{ token }}">
+  <div class="field"><label for="password">{{ t("New password") }}</label><input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+  <div class="field"><label for="confirm">{{ t("Confirm password") }}</label><input id="confirm" name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
+  <button class="btn block" type="submit">{{ t("Update password") }}</button>
+</form>
+{% else %}
+<div class="banner danger">{{ t("This reset link is invalid, used or expired.") }}</div>
+<a class="btn" href="/forgot-password">{{ t("Request a new link") }}</a>
+{% endif %}
+{% endblock %}

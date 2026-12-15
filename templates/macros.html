@@ -1,0 +1,83 @@
+{% macro customer_status(s) -%}
+{%- if s == "VERIFIED" %}<span class="badge success">{{ t("Verified") }}</span>
+{%- elif s == "PENDING_VERIFICATION" %}<span class="badge warning">{{ t("Pending verification") }}</span>
+{%- elif s == "SUSPENDED" %}<span class="badge danger">{{ t("Suspended") }}</span>
+{%- elif s == "REJECTED" %}<span class="badge secondary">{{ t("Rejected") }}</span>
+{%- else %}<span class="badge outline">{{ s|label }}</span>{% endif -%}
+{%- endmacro %}
+
+{% macro doc_status(s) -%}
+<span class="badge {% if s in ['PAID','APPROVED','SENT'] %}success{% elif s == 'PENDING_APPROVAL' %}warning{% elif s in ['REJECTED','CANCELLED'] %}danger{% else %}outline{% endif %}">{{ s|label }}</span>
+{%- endmacro %}
+
+{% macro ticket_status(s) -%}
+<span class="badge {% if s in ['APPROVED','CLOSED'] %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label }}</span>
+{%- endmacro %}
+
+{% macro order_status(s) -%}
+<span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label|lower }}</span>
+{%- endmacro %}
+
+{% macro announcement_badge(c) -%}
+{%- set labels = {"MAINTENANCE": "Scheduled maintenance", "NETWORK_UPGRADE": "Network upgrade", "INCIDENT": "Emergency incident", "GENERAL": "General info"} -%}
+<span class="badge {% if c == 'INCIDENT' %}danger{% elif c == 'MAINTENANCE' %}warning{% else %}success{% endif %}">{{ t(labels[c]) }}</span>
+{%- endmacro %}
+
+{% macro monitor_status(s) -%}
+{%- set labels = {"UP": "Operational", "DEGRADED": "Degraded", "DOWN": "Down", "MAINTENANCE": "Maintenance", "PENDING": "Awaiting data"} -%}
+<span class="pill st-{{ s }}"><span class="dot"></span>{{ t(labels[s]) }}</span>
+{%- endmacro %}
+
+{% macro monitor_card(m) -%}
+<div class="card glass">
+  <div class="card-head">
+    <div><h3 style="margin:0">{{ m.name }}</h3><div class="small muted">{{ m.location or "—" }} · {{ m.category|lower }}</div></div>
+    {{ monitor_status(m.status) }}
+  </div>
+  <div class="beats">{% for b in m.beats %}{% if b %}<span class="b-{{ b.status }}" title="{{ b.status|label }}{% if b.latency_ms is not none %} · {{ b.latency_ms|ms }}{% endif %} · {{ b.checked_at|datetime }}"></span>{% else %}<span></span>{% endif %}{% endfor %}</div>
+  <div class="mstats">
+    <div><div class="k">{{ t("Current") }}</div><div class="v">{{ m.last_latency_ms|ms }}</div></div>
+    <div><div class="k">{{ t("Avg 24h") }}</div><div class="v">{{ m.avg_latency24h|ms }}</div></div>
+    <div><div class="k">{{ t("Uptime 24h") }}</div><div class="v">{{ m.uptime24h|pct }}</div></div>
+  </div>
+  <p class="tiny muted" style="margin-top:10px">{{ t("Last check") }} {{ m.last_checked_at|datetime }}</p>
+  {{ caller() if caller is defined else "" }}
+</div>
+{%- endmacro %}
+
+{% macro overview_charts(ov, staff) -%}
+<div class="grid g4" style="margin-bottom:16px">
+  {% if staff %}
+  <div class="stat glass"><div class="k">{{ t("Active customers") }}</div><div class="v">{{ ov.verified }}</div><div class="h">{{ ov.pending }} {{ t("waiting for verification") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Paid revenue") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ t("Outstanding") }} {{ ov.outstanding|idr }}</div></div>
+  {% else %}
+  <div class="stat glass"><div class="k">{{ t("Outstanding") }}</div><div class="v">{{ ov.outstanding|idr }}</div><div class="h">{{ t("Unpaid invoices") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Total paid") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ ov.invoice_count }} {{ t("invoices") }}</div></div>
+  {% endif %}
+  <div class="stat glass"><div class="k">{{ t("Open tickets") }}</div><div class="v">{{ ov.open_tickets }}</div><div class="h">{{ ov.ticket_total }} {{ t("tickets total") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Network") }}</div><div class="v">{% if ov.monitors_total %}{{ ov.monitors_up }}/{{ ov.monitors_total }} {{ t("up") }}{% else %}—{% endif %}</div><div class="h">{% if ov.monitors_total %}{{ ((ov.monitors_up / ov.monitors_total) * 100)|round|int }}{{ t("% healthy") }}{% else %}{{ t("No monitors assigned") }}{% endif %}</div></div>
+</div>
+<div class="grid g3" style="margin-bottom:16px">
+  <div class="card glass" style="grid-column: span 2; margin:0">
+    <div class="card-head"><div><h2>{% if staff %}{{ t("Invoiced vs paid") }}{% else %}{{ t("Your spending") }}{% endif %}</h2><div class="small muted">{{ t("Last 6 months · IDR") }}</div></div>
+      <div class="legend"><span><i style="background:color-mix(in oklab, var(--primary) 45%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--success)"></i>{{ t("Paid") }}</span></div></div>
+    <div class="bars">
+      {% for b in ov.months %}
+      <div class="col"><div class="pair">
+        <div class="bar inv" style="height: {{ b.invoiced_pct }}%" title="Invoiced {{ b.invoiced|idr }}"></div>
+        <div class="bar paid" style="height: {{ b.paid_pct }}%" title="Paid {{ b.paid|idr }}"></div>
+      </div><div class="m">{{ b.label }}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+  <div class="card glass" style="margin:0">
+    <h2>{{ t("Tickets by category") }}</h2>
+    {% if ov.ticket_categories %}
+      {% set maxc = ov.ticket_categories|map(attribute=1)|max %}
+      {% for c in ov.ticket_categories %}
+      <div class="hbar"><span class="lbl2">{{ c[0] }}</span><span class="track"><span class="fill" style="display:block;width:{{ (c[1] / maxc * 100)|round }}%"></span></span><span>{{ c[1] }}</span></div>
+      {% endfor %}
+    {% else %}<p class="empty small">{{ t("No tickets yet.") }}</p>{% endif %}
+  </div>
+</div>
+{%- endmacro %}

@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+{% include "head.html" %}
+<title>{{ title|t }} · {{ brand_name }}{% if me and me.is_staff %} {{ t("Backend") }}{% endif %}</title>
+</head>
+<body{% if refresh %} data-refresh="{{ refresh }}"{% endif %}>
+{% set staff_nav = [
+  ("/backend/dashboard", "Overview", "▦", none),
+  ("/backend/users", "Users & clients", "👥", "Clients"),
+  ("/backend/orders", "Pre-orders", "🛒", "Services & sales"),
+  ("/backend/services", "Services", "🖥", none),
+  ("/backend/products", "Products & pricing", "📦", none),
+  ("/backend/contracts", "Contracts", "✍", none),
+  ("/backend/billing", "Billing", "🧾", "Finance"),
+  ("/backend/reports", "Reports", "📊", none),
+  ("/backend/tickets", "Tickets", "🛟", "Operations & NOC"),
+  ("/backend/monitors", "Network monitor", "📈", none),
+  ("/backend/announcements", "Announcements", "📣", none),
+  ("/backend/audit-logs", "Audit logs", "📜", "System"),
+] %}
+{% set client_nav = [
+  ("/user/dashboard", "Overview", "▦", none),
+  ("/user/orders", "Order service", "🛒", "Services"),
+  ("/user/contracts", "Legal contracts", "✍", none),
+  ("/user/billing", "Billing & invoices", "🧾", "Finance"),
+  ("/user/tickets", "Support & DC tickets", "🛟", "Support"),
+  ("/user/network", "Network status", "📈", none),
+  ("/user/announcements", "Announcements", "📣", none),
+] %}
+{% set nav = staff_nav if me.is_staff else client_nav %}
+<aside class="sidebar glass">
+  <div class="brand">
+    <div class="logo">W</div>
+    <div class="brand-text"><div class="name">{{ brand_name }}</div><div class="legal">{{ brand_legal }}</div><div class="tag">{{ brand_tagline }}</div></div>
+  </div>
+  <nav class="nav">
+    {% for href, label, icon, section in nav %}
+      {% if href != "/backend/users" or me.is_manager %}
+      {% if section %}<div class="section">{{ t(section) }}</div>{% endif %}
+      <a href="{{ href }}" title="{{ t(label) }}"><span class="ico">{{ icon }}</span><span class="lbl">{{ t(label) }}</span></a>
+      {% endif %}
+    {% endfor %}
+  </nav>
+  <div class="side-foot">
+    <a href="/account" title="{{ t("My account") }}"><span class="ico">👤</span><span class="lbl">{{ t("My account") }}</span></a>
+    <a href="/lang/{{ 'en' if lang == 'id' else 'id' }}" title="Language"><span class="ico">🌐</span><span class="lbl">{{ "English" if lang == "id" else "Bahasa Indonesia" }}</span></a>
+    <button type="button" data-theme-toggle title="{{ t("Toggle theme") }}"><span class="ico">◐</span><span class="lbl">{{ t("Light / dark") }}</span></button>
+    <form method="post" action="/logout"><button type="submit" title="{{ t("Sign out") }}"><span class="ico">⎋</span><span class="lbl">{{ t("Sign out") }}</span></button></form>
+    <button type="button" data-collapse title="{{ t("Collapse sidebar") }}"><span class="ico">⇆</span><span class="lbl">{{ t("Collapse") }}</span></button>
+  </div>
+</aside>
+<div class="main">
+  <header class="topbar">
+    <div class="bar glass">
+      <div style="min-width:0">
+        <h1>{{ title|t }}</h1>
+        {% if subtitle %}<div class="sub">{{ subtitle|t }}</div>{% endif %}
+      </div>
+      <div class="right-side">
+        <span class="small muted" style="display:none" id="me-email">{{ me.email }}</span>
+        <details class="bell">
+          <summary aria-label="{{ t("Notifications") }}">🔔{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</summary>
+          <div class="panel">
+            <div class="head"><span>{{ t("Notifications") }}{% if unread %} <span class="badge info">{{ unread }} {{ t("new") }}</span>{% endif %}</span>
+              {% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark all read") }}</button></form>{% endif %}</div>
+            {% for n in notifications %}
+              <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}">
+                <div class="t">{{ n.title|t }}</div>{% if n.body %}<div class="b">{{ n.body }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div>
+              </a>
+            {% else %}<p class="empty small">{{ t("No notifications yet.") }}</p>{% endfor %}
+            <a class="notif center small" href="/notifications">{{ t("See all") }}</a>
+          </div>
+        </details>
+      </div>
+    </div>
+    <nav class="mobile-nav">
+      {% for href, label, icon, section in nav %}{% if href != "/backend/users" or me.is_manager %}<a href="{{ href }}">{{ icon }} {{ t(label) }}</a>{% endif %}{% endfor %}
+      <a href="/account">{{ t("👤 Account") }}</a>
+      <a href="/lang/{{ 'en' if lang == 'id' else 'id' }}">🌐 {{ "EN" if lang == "id" else "ID" }}</a>
+      <button type="button" data-theme-toggle>{{ t("◐ Theme") }}</button>
+      <form method="post" action="/logout" class="inline-form"><button type="submit">{{ t("⎋ Sign out") }}</button></form>
+    </nav>
+  </header>
+  <main class="content">
+    {% block content %}{% endblock %}
+  </main>
+</div>
+{% if flash %}<div class="toast {{ flash.kind }}" role="status"><button type="button" aria-label="{{ t("Close") }}">×</button>{{ flash.msg }}</div>{% endif %}
+<script src="/static/app.js"></script>
+</body>
+</html>

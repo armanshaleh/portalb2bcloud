@@ -1,0 +1,539 @@
+//! Customer-facing pages (/user/*). Every query is scoped to the caller's own customer record.
+
+use super::shared::*;
+use crate::auth::Client;
+use crate::error::{guard_to_flash, AppError, AppResult};
+use crate::flash::redirect_ok;
+use crate::render::page;
+use crate::security::valid_email;
+use crate::state::AppState;
+use crate::storage::clean_name;
+use crate::util::{audit, len_between, read_multipart};
+use axum::extract::{Multipart, Path, State};
+use axum::http::HeaderMap;
+use axum::response::Response;
+use axum::Form;
+use chrono::{DateTime, Utc};
+use minijinja::context;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+async fn require_customer(state: &AppState, user_id: Uuid) -> AppResult<MyCustomer> {
+    my_customer(&state.db, user_id).await?.ok_or_else(|| AppError::flash("/user/dashboard", "No customer profile is linked to this account."))
+}
+
+// ───────────── Dashboard ─────────────
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ContactRow {
+    contact_type: String,
+    name: String,
+    email: String,
+    phone: Option<String>,
+    position: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct BankRow {
+    account_type: String,
+    bank_name: String,
+    account_number: String,
+    account_name: String,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct DocRow {
+    id: Uuid,
+    doc_type: String,
+    original_name: String,
+    file_size: i64,
+    status: String,
+    review_note: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ServiceRow {
+    service_code: String,
+    service_name: String,
+    status: String,
+    billing_cycle: String,
+    unit_price: i64,
+    activated_at: Option<DateTime<Utc>>,
+    rack: Option<String>,
+    u_position: Option<String>,
+    ip_addresses: Option<String>,
+    vlan: Option<String>,
+}
+
+pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let customer = my_customer(&state.db, user.id).await?;
+    let ctx = match &customer {
+        None => context! { customer => customer, title => "Overview" },
+        Some(c) => {
+            let contacts: Vec<ContactRow> = sqlx::query_as(
+                "SELECT contact_type::text AS contact_type, name, email, phone, position FROM customer_contacts WHERE customer_id = $1 ORDER BY contact_type",
+            )
+            .bind(c.id)
+            .fetch_all(&state.db)
+            .await?;
+            let banks: Vec<BankRow> = sqlx::query_as(
+                "SELECT account_type::text AS account_type, bank_name, account_number, account_name FROM bank_accounts WHERE customer_id = $1",
+            )
+            .bind(c.id)
+            .fetch_all(&state.db)
+            .await?;
+            let documents: Vec<DocRow> = sqlx::query_as(
+                "SELECT id, doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note FROM legal_documents WHERE customer_id = $1 ORDER BY created_at",
+            )
+            .bind(c.id)
+            .fetch_all(&state.db)
+            .await?;
+            let services: Vec<ServiceRow> = sqlx::query_as(
+                "SELECT service_code, service_name, status::text AS status, billing_cycle::text AS billing_cycle, unit_price, activated_at,
+                        rack, u_position, ip_addresses, vlan
+                 FROM user_services WHERE customer_id = $1 ORDER BY (status = 'TERMINATED'), created_at DESC",
+            )
+            .bind(c.id)
+            .fetch_all(&state.db)
+            .await?;
+            let ov = if c.status == "VERIFIED" { Some(overview(&state.db, Some(c.id)).await?) } else { None };
+            let billing = contacts.iter().find(|x| x.contact_type == "BILLING");
+            let technical = contacts.iter().find(|x| x.contact_type == "TECHNICAL");
+            context! {
+                title => "Overview",
+                subtitle => format!("{} · Wise Cloud", c.customer_code),
+                customer => c, contacts => &contacts, billing, technical, banks, documents, services, ov,
+            }
+        }
+    };
+    page(&state, &headers, Some(&user), "client/dashboard.html", ctx).await
+}
+
+#[derive(Deserialize)]
+pub struct ContactsForm {
+    billing_name: String,
+    billing_email: String,
+    billing_phone: String,
+    billing_position: String,
+    technical_name: String,
+    technical_email: String,
+    technical_phone: String,
+    technical_position: String,
+}
+
+fn valid_phone(p: &str) -> bool {
+    p.len() <= 30 && p.chars().all(|c| c.is_ascii_digit() || "+-() ".contains(c))
+}
+
+/// Client keeps their own Billing and Technical PIC current (ENT accounts).
+pub async fn save_contacts(State(state): State<AppState>, Client(user): Client, Form(f): Form<ContactsForm>) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let back = "/user/dashboard";
+    if c.customer_type != "ENT" {
+        return Err(AppError::flash(back, "Personal accounts have a single contact; ask support to change it."));
+    }
+    let rows = [
+        ("BILLING", &f.billing_name, &f.billing_email, &f.billing_phone, &f.billing_position),
+        ("TECHNICAL", &f.technical_name, &f.technical_email, &f.technical_phone, &f.technical_position),
+    ];
+    for (t, name, email, phone, pos) in &rows {
+        if !len_between(name, 2, 120) || !valid_email(email) || !valid_phone(phone.trim()) || pos.trim().chars().count() > 100 {
+            return Err(AppError::flash(back, format!("{t}: enter a name, a valid email and a valid phone.")));
+        }
+    }
+    let mut tx = state.db.begin().await?;
+    for (t, name, email, phone, pos) in rows {
+        sqlx::query(
+            "INSERT INTO customer_contacts (customer_id, contact_type, name, email, phone, position) VALUES ($1, $2::contact_type, $3, $4, NULLIF($5,''), NULLIF($6,''))
+             ON CONFLICT (customer_id, contact_type) DO UPDATE SET name = EXCLUDED.name, email = EXCLUDED.email, phone = EXCLUDED.phone, position = EXCLUDED.position",
+        )
+        .bind(c.id)
+        .bind(t)
+        .bind(name.trim())
+        .bind(email.trim().to_lowercase())
+        .bind(phone.trim())
+        .bind(pos.trim())
+        .execute(&mut *tx)
+        .await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "contacts.updated", "customer", Some(c.id), None).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(back, "Contacts updated."))
+}
+
+/// Customer replaces a rejected KYC document (or any document while verification is pending/rejected).
+/// A rejected registration goes back into the verification queue.
+pub async fn reupload_document(State(state): State<AppState>, Client(user): Client, Path(doc_id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
+    let back = "/user/dashboard";
+    let c = require_customer(&state, user.id).await?;
+    let (doc_type, old_path, doc_status): (String, String, String) =
+        sqlx::query_as("SELECT doc_type::text, storage_path, status::text FROM legal_documents WHERE id = $1 AND customer_id = $2")
+            .bind(doc_id)
+            .bind(c.id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or(AppError::NotFound)?;
+    if doc_status != "REJECTED" && !matches!(c.status.as_str(), "PENDING_VERIFICATION" | "REJECTED") {
+        return Err(AppError::flash(back, "This document is already accepted. Contact support to change it."));
+    }
+    let f = read_multipart(mp, back).await?;
+    let Some(file) = f.file("file") else { return Err(AppError::flash(back, "Choose a file (JPG, PNG or PDF, max 10 MB).")) };
+    let stored = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
+    let result: AppResult<()> = async {
+        let mut tx = state.db.begin().await?;
+        sqlx::query(
+            "UPDATE legal_documents SET storage_path = $2, original_name = $3, mime_type = $4, file_size = $5, status = 'PENDING',
+                    review_note = NULL, reviewed_by = NULL, reviewed_at = NULL, created_at = now() WHERE id = $1",
+        )
+        .bind(doc_id)
+        .bind(&stored.path)
+        .bind(clean_name(&file.file_name))
+        .bind(stored.kind.mime())
+        .bind(stored.size)
+        .execute(&mut *tx)
+        .await?;
+        if c.status == "REJECTED" {
+            sqlx::query("UPDATE customers SET status = 'PENDING_VERIFICATION' WHERE id = $1 AND status = 'REJECTED'").bind(c.id).execute(&mut *tx).await?;
+        }
+        sqlx::query(
+            "INSERT INTO notifications (user_id, title, body, link)
+             SELECT DISTINCT r.user_id, 'KYC document re-uploaded', $1, '/backend/customers/' || $2::text
+             FROM user_roles r WHERE r.role IN ('superuser','admin','operator') AND account_enabled(r.user_id)",
+        )
+        .bind(format!("{} · {}", c.customer_code, doc_type.replace('_', " ")))
+        .bind(c.id)
+        .execute(&mut *tx)
+        .await?;
+        audit(&mut *tx, Some(user.id), Some(&user.email), "document.reupload", "legal_document", Some(doc_id), Some(serde_json::json!({ "doc_type": doc_type }))).await?;
+        tx.commit().await?;
+        Ok(())
+    }
+    .await;
+    match result {
+        Ok(()) => {
+            state.storage.remove(&old_path).await;
+            Ok(redirect_ok(back, "Document uploaded. Our team will review it again."))
+        }
+        Err(e) => {
+            state.storage.remove(&stored.path).await;
+            Err(e)
+        }
+    }
+}
+
+// ───────────── Orders ─────────────
+
+#[derive(Serialize, sqlx::FromRow)]
+struct ProductOption {
+    id: Uuid,
+    code: String,
+    name: String,
+    unit_price: i64,
+    setup_fee: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct MyOrder {
+    product_name: String,
+    quantity: i32,
+    billing_cycle: String,
+    status: String,
+    notes: Option<String>,
+    review_note: Option<String>,
+    doc_number: Option<String>,
+    created_at: DateTime<Utc>,
+}
+
+pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    // Show the customer's private price when one exists.
+    let products: Vec<ProductOption> = sqlx::query_as(
+        "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee
+         FROM products p LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $1
+         WHERE p.is_active ORDER BY p.name",
+    )
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let orders: Vec<MyOrder> = sqlx::query_as(
+        "SELECT p.name AS product_name, o.quantity, o.billing_cycle::text AS billing_cycle, o.status, o.notes, o.review_note, d.doc_number, o.created_at
+         FROM pre_orders o JOIN products p ON p.id = o.product_id LEFT JOIN billing_documents d ON d.id = o.quotation_id
+         WHERE o.customer_id = $1 ORDER BY o.created_at DESC",
+    )
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let verified = c.status == "VERIFIED";
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order service", subtitle => "Request new services", products, orders, verified }).await
+}
+
+#[derive(Deserialize)]
+pub struct OrderForm {
+    product_id: Uuid,
+    quantity: i32,
+    billing_cycle: String,
+    notes: Option<String>,
+}
+
+pub async fn create_order(State(state): State<AppState>, Client(user): Client, Form(f): Form<OrderForm>) -> AppResult<Response> {
+    let back = "/user/orders";
+    let c = require_customer(&state, user.id).await?;
+    if !(1..=1000).contains(&f.quantity) || !matches!(f.billing_cycle.as_str(), "MONTHLY" | "QUARTERLY" | "ANNUALLY") {
+        return Err(AppError::flash(back, "Choose a service and a quantity between 1 and 1000."));
+    }
+    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND is_active)").bind(f.product_id).fetch_one(&state.db).await?;
+    if !active {
+        return Err(AppError::flash(back, "That service is not available."));
+    }
+    let notes: Option<String> = f.notes.map(|n| n.trim().chars().take(1000).collect()).filter(|n: &String| !n.is_empty());
+    sqlx::query("INSERT INTO pre_orders (customer_id, product_id, quantity, billing_cycle, notes, created_by) VALUES ($1, $2, $3, $4::billing_cycle, $5, $6)")
+        .bind(c.id)
+        .bind(f.product_id)
+        .bind(f.quantity)
+        .bind(&f.billing_cycle)
+        .bind(notes)
+        .bind(user.id)
+        .execute(&state.db)
+        .await
+        .map_err(|e| guard_to_flash(e.into(), back))?;
+    Ok(redirect_ok(back, "Order submitted. We'll review it and send a quotation."))
+}
+
+// ───────────── Contracts ─────────────
+
+pub async fn contracts(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let rows: Vec<ContractRow> = sqlx::query_as(&format!("{CONTRACT_SELECT} WHERE k.customer_id = $1 ORDER BY k.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
+    page(&state, &headers, Some(&user), "client/contracts.html", context! { title => "Contracts", subtitle => "Confidential agreements", rows }).await
+}
+
+pub async fn contract_view(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {
+    contract_viewer(&state, &headers, &user, id, "/user/contracts").await
+}
+
+// ───────────── Billing ─────────────
+
+const RELEASED: &str = "d.status IN ('APPROVED','SENT','PAID')";
+
+pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let docs: Vec<BillingDoc> =
+        sqlx::query_as(&format!("{DOC_SELECT} WHERE d.customer_id = $1 AND {RELEASED} ORDER BY d.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
+    let outstanding: i64 = docs.iter().filter(|d| d.doc_type == "INV" && d.status != "PAID").map(|d| d.total).sum();
+    let labels: Vec<&str> = docs.iter().map(|d| doc_label(&d.doc_type)).collect();
+    page(&state, &headers, Some(&user), "client/billing.html", context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding }).await
+}
+
+async fn my_doc(state: &AppState, user_id: Uuid, id: Uuid) -> AppResult<BillingDoc> {
+    let c = require_customer(state, user_id).await?;
+    sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1 AND d.customer_id = $2 AND {RELEASED}"))
+        .bind(id)
+        .bind(c.id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)
+}
+
+pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let doc = my_doc(&state, user.id, id).await?;
+    let items = doc_items(&state.db, id).await?;
+    let attachments = doc_attachments(&state.db, id).await?;
+    let label = doc_label(&doc.doc_type);
+    let can_upload = doc.status != "CANCELLED";
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "billing_doc.html",
+        context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false },
+    )
+    .await
+}
+
+pub async fn upload_attachment(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
+    let back = format!("/user/billing/{id}");
+    let doc = my_doc(&state, user.id, id).await?;
+    let f = read_multipart(mp, &back).await?;
+    let kind = f.text("kind");
+    if !matches!(kind.as_str(), "PROOF_OF_TRANSFER" | "PPH23_CERTIFICATE" | "SIGNED_DOCUMENT") {
+        return Err(AppError::flash(back, "Choose what you are uploading."));
+    }
+    let Some(file) = f.file("file") else { return Err(AppError::flash(back, "Choose a file (JPG, PNG or PDF, max 10 MB).")) };
+    let stored = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(&back, m))?;
+    let res = sqlx::query(
+        "INSERT INTO billing_attachments (document_id, customer_id, kind, storage_path, original_name, mime_type, file_size, uploaded_by)
+         VALUES ($1, $2, $3::payment_kind, $4, $5, $6, $7, $8)",
+    )
+    .bind(doc.id)
+    .bind(doc.customer_id)
+    .bind(&kind)
+    .bind(&stored.path)
+    .bind(clean_name(&file.file_name))
+    .bind(stored.kind.mime())
+    .bind(stored.size)
+    .bind(user.id)
+    .execute(&state.db)
+    .await;
+    if let Err(e) = res {
+        state.storage.remove(&stored.path).await;
+        return Err(e.into());
+    }
+    Ok(redirect_ok(&back, "Uploaded. Our finance team will verify it."))
+}
+
+// ───────────── Tickets ─────────────
+
+pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let rows: Vec<Ticket> = sqlx::query_as(&format!("{TICKET_SELECT} WHERE t.customer_id = $1 ORDER BY t.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
+    let labels: Vec<&str> = rows.iter().map(|t| ticket_category_label(&t.category)).collect();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/tickets.html",
+        context! { title => "Support tickets", subtitle => "Support, datacenter visits & goods in/out", rows, labels, verified => c.status == "VERIFIED" },
+    )
+    .await
+}
+
+pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let fields: Vec<(&str, Vec<(&str, &str)>)> = TICKET_FIELDS.iter().map(|(cat, keys)| (*cat, keys.iter().map(|k| (*k, field_label(k))).collect())).collect();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/ticket_new.html",
+        context! { title => "New ticket", subtitle => "Support & datacenter operations", fields, verified => c.status == "VERIFIED" },
+    )
+    .await
+}
+
+pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, mp: Multipart) -> AppResult<Response> {
+    let back = "/user/tickets/new";
+    let c = require_customer(&state, user.id).await?;
+    let f = read_multipart(mp, back).await?;
+    let category = f.text("category");
+    if !matches!(category.as_str(), "GENERAL" | "TECHNICAL" | "VISIT_DC" | "GOODS_IN" | "GOODS_OUT" | "REACTIVATION" | "BILLING") {
+        return Err(AppError::flash(back, "Choose a category."));
+    }
+    let subject = f.text("subject");
+    if !len_between(&subject, 3, 200) {
+        return Err(AppError::flash(back, "Subject is required (3–200 characters)."));
+    }
+    let description = f.opt("description").map(|d| d.chars().take(4000).collect::<String>());
+    let keys = TICKET_FIELDS.iter().find(|(c, _)| *c == category).map(|(_, k)| *k).unwrap_or(&[]);
+    let mut details = serde_json::Map::new();
+    for k in keys {
+        let v = f.text(&format!("d_{k}"));
+        if v.is_empty() {
+            return Err(AppError::flash(back, "Please complete all fields for this category."));
+        }
+        details.insert((*k).to_string(), serde_json::Value::String(v.chars().take(1000).collect()));
+    }
+    let file = f.file("file");
+    if category == "GOODS_OUT" && file.is_none() {
+        return Err(AppError::flash(back, "Goods Out requires an authorization letter."));
+    }
+    let stored = match file {
+        Some(file) => Some(state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?),
+        None => None,
+    };
+    let res: Result<String, sqlx::Error> = sqlx::query_scalar(
+        "INSERT INTO tickets (customer_id, created_by, category, subject, description, details, attachment_path, attachment_mime)
+         VALUES ($1, $2, $3::ticket_category, $4, $5, $6, $7, $8) RETURNING ticket_no",
+    )
+    .bind(c.id)
+    .bind(user.id)
+    .bind(&category)
+    .bind(&subject)
+    .bind(description)
+    .bind(serde_json::Value::Object(details))
+    .bind(stored.as_ref().map(|s| s.path.clone()))
+    .bind(stored.as_ref().map(|s| s.kind.mime()))
+    .fetch_one(&state.db)
+    .await;
+    match res {
+        Ok(no) => Ok(redirect_ok("/user/tickets", &format!("Ticket {no} opened."))),
+        Err(e) => {
+            if let Some(s) = &stored {
+                state.storage.remove(&s.path).await;
+            }
+            Err(guard_to_flash(e.into(), back))
+        }
+    }
+}
+
+async fn my_ticket(state: &AppState, user_id: Uuid, id: Uuid) -> AppResult<Ticket> {
+    let c = require_customer(state, user_id).await?;
+    sqlx::query_as(&format!("{TICKET_SELECT} WHERE t.id = $1 AND t.customer_id = $2")).bind(id).bind(c.id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)
+}
+
+pub async fn ticket_view(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let t = my_ticket(&state, user.id, id).await?;
+    let messages = ticket_messages(&state.db, id).await?;
+    let details = detail_rows(&t.details);
+    let category = ticket_category_label(&t.category);
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "ticket_view.html",
+        context! { title => format!("{} · {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => false, back => "/user/tickets" },
+    )
+    .await
+}
+
+#[derive(Deserialize)]
+pub struct ReplyForm {
+    body: String,
+}
+
+pub async fn ticket_reply(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>, Form(f): Form<ReplyForm>) -> AppResult<Response> {
+    let back = format!("/user/tickets/{id}");
+    my_ticket(&state, user.id, id).await?;
+    post_reply(&state.db, id, &user, &f.body, &back).await?;
+    Ok(redirect_ok(&back, "Reply sent."))
+}
+
+// ───────────── Network & announcements ─────────────
+
+pub async fn network(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let rows: Vec<MonitorRow> = sqlx::query_as(&format!(
+        "{MONITOR_SELECT} WHERE m.is_active AND EXISTS (SELECT 1 FROM monitor_assignments a WHERE a.monitor_id = m.id AND a.customer_id = $1) ORDER BY m.name"
+    ))
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let monitors = build_monitor_views(&state.db, rows).await?;
+    let down = monitors.iter().filter(|m| m.status == "DOWN").count();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/network.html",
+        context! { title => "Network status", subtitle => "Availability & latency · refreshes every 30s", monitors, down, refresh => 30 },
+    )
+    .await
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct AnnouncementRow {
+    pub id: Uuid,
+    pub title: String,
+    pub body: String,
+    pub category: String,
+    pub is_published: bool,
+    pub created_at: DateTime<Utc>,
+}
+
+pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let rows: Vec<AnnouncementRow> = sqlx::query_as(
+        "SELECT id, title, body, category::text AS category, is_published, created_at FROM announcements WHERE is_published ORDER BY created_at DESC LIMIT 200",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    page(&state, &headers, Some(&user), "client/announcements.html", context! { title => "Announcements", subtitle => "Official updates from Wise Cloud", rows }).await
+}

@@ -1,0 +1,8 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ t("Registration submitted") }}{% endblock %}
+{% block content %}
+<h1 style="font-size:24px">{{ t("✅ Registration submitted") }}</h1>
+<p>{{ t("Your customer ID is") }} <span class="mono strong">{{ code }}</span>.</p>
+<p class="muted">{{ t("The account is now") }} <b>{{ t("PENDING VERIFICATION") }}</b> {{ t("— our team verifies your documents manually. You can sign in now; full portal access opens once verification completes.") }}</p>
+<a class="btn" href="/auth">{{ t("Go to sign in") }}</a>
+{% endblock %}

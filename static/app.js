@@ -1,0 +1,198 @@
+// Wise Cloud portal — progressive enhancement only; every page works without JavaScript.
+(function () {
+  "use strict";
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
+  };
+
+  // Active navigation item.
+  var path = location.pathname;
+  $$(".nav a[href], .mobile-nav a[href]").forEach(function (a) {
+    var href = a.getAttribute("href");
+    if (href !== "/" && (path === href || path.indexOf(href + "/") === 0)) a.classList.add("active");
+  });
+
+  // Theme toggle (light default).
+  $$("[data-theme-toggle]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var dark = !document.documentElement.classList.contains("dark");
+      document.documentElement.classList.toggle("dark", dark);
+      store.set("wc-theme", dark ? "dark" : "light");
+    });
+  });
+
+  // Sidebar collapse.
+  if (store.get("wc-sidebar") === "collapsed") document.body.classList.add("collapsed");
+  $$("[data-collapse]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var c = document.body.classList.toggle("collapsed");
+      store.set("wc-sidebar", c ? "collapsed" : "expanded");
+    });
+  });
+
+  // Close the notifications dropdown on outside click.
+  document.addEventListener("click", function (e) {
+    $$("details.bell[open]").forEach(function (d) { if (!d.contains(e.target)) d.removeAttribute("open"); });
+  });
+
+  // Toasts.
+  $$(".toast").forEach(function (t) {
+    var close = function () { t.remove(); };
+    var b = $("button", t); if (b) b.addEventListener("click", close);
+    setTimeout(close, t.classList.contains("error") ? 9000 : 5000);
+  });
+
+  // Confirmation for destructive actions.
+  $$("form[data-confirm]").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      if (!window.confirm(f.getAttribute("data-confirm"))) e.preventDefault();
+    });
+  });
+
+  // Prevent double submits (uploads can take a moment).
+  $$("form").forEach(function (f) {
+    f.addEventListener("submit", function (e) {
+      if (e.defaultPrevented) return;
+      if (f.dataset.sent) { e.preventDefault(); return; }
+      f.dataset.sent = "1";
+      $$("button[type=submit], button:not([type])", f).forEach(function (b) { b.setAttribute("aria-busy", "true"); });
+      setTimeout(function () { delete f.dataset.sent; }, 8000);
+    });
+  });
+
+  // Client-side upload hardening (server re-validates everything): extension/size check and
+  // image compression (max 1600 px, JPEG q0.85) before anything leaves the browser.
+  var compressImage = function (file) {
+    return new Promise(function (resolve) {
+      if (!/^image\/(jpeg|png)$/.test(file.type) || !window.createImageBitmap || !window.DataTransfer) return resolve(file);
+      createImageBitmap(file).then(function (bmp) {
+        var scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+        if (scale === 1 && file.size < 1.5 * 1024 * 1024) { bmp.close && bmp.close(); return resolve(file); }
+        var c = document.createElement("canvas");
+        c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        var ctx = c.getContext("2d");
+        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        ctx.drawImage(bmp, 0, 0, c.width, c.height);
+        bmp.close && bmp.close();
+        c.toBlob(function (blob) {
+          if (!blob || blob.size >= file.size) return resolve(file);
+          resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
+        }, "image/jpeg", 0.85);
+      }).catch(function () { resolve(file); });
+    });
+  };
+  $$("input[type=file]").forEach(function (inp) {
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      if (!f) return;
+      if (!/\.(jpe?g|png|pdf)$/i.test(f.name)) { window.alert(document.documentElement.lang === "en" ? "Only JPG, PNG or PDF files are allowed." : "Hanya file JPG, PNG atau PDF yang diperbolehkan."); inp.value = ""; return; }
+      compressImage(f).then(function (out) {
+        if (out.size > 10 * 1024 * 1024) { window.alert(document.documentElement.lang === "en" ? "This file exceeds the 10 MB limit." : "File melebihi batas 10 MB."); inp.value = ""; return; }
+        if (out !== f) {
+          var dt = new DataTransfer(); dt.items.add(out); inp.files = dt.files;
+          var hint = document.createElement("div"); hint.className = "hint";
+          hint.textContent = (document.documentElement.lang === "en" ? "Compressed to " : "Dikompres menjadi ") + Math.round(out.size / 1024) + " KB";
+          var old = inp.parentNode.querySelector(".compress-hint"); if (old) old.remove();
+          hint.classList.add("compress-hint"); inp.parentNode.appendChild(hint);
+        }
+      });
+    });
+  });
+
+  // Captcha refresh.
+  $$("[data-captcha-refresh]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var img = $("#captcha-img"); if (img) img.src = "/captcha.svg?r=" + Date.now();
+    });
+  });
+
+  // Copy-to-clipboard buttons.
+  $$("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var src = document.getElementById(b.getAttribute("data-copy"));
+      if (!src) return;
+      var text = src.value || src.textContent;
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { b.textContent = "Copied"; });
+      else { src.select && src.select(); document.execCommand("copy"); b.textContent = "Copied"; }
+    });
+  });
+  $$("[data-reveal]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var i = document.getElementById(b.getAttribute("data-reveal"));
+      if (i) i.type = i.type === "password" ? "text" : "password";
+    });
+  });
+
+  // Auto refresh (network status pages).
+  var r = document.body.getAttribute("data-refresh");
+  if (r) setInterval(function () { if (!document.hidden) location.reload(); }, parseInt(r, 10) * 1000);
+
+  // Ticket form: show the fields of the chosen category.
+  var cat = $("#ticket-category");
+  if (cat) {
+    var sync = function () {
+      $$("[data-cat]").forEach(function (g) {
+        var on = g.getAttribute("data-cat") === cat.value;
+        g.hidden = !on;
+        $$("input,textarea", g).forEach(function (i) { i.disabled = !on; i.required = on && i.type !== "file"; });
+      });
+      var gf = $("#goods-out-file"); if (gf) { gf.hidden = cat.value !== "GOODS_OUT"; $("input", gf).required = cat.value === "GOODS_OUT"; }
+    };
+    cat.addEventListener("change", sync); sync();
+  }
+
+  // Billing document builder: add/remove lines and live Coretax totals (server recomputes).
+  var lines = $("#lines");
+  if (lines) {
+    var types = {};
+    try { types = JSON.parse($("#customer-types").textContent); } catch (e) { /* ignore */ }
+    var fmt = function (n) { return "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); };
+    var money = function (s) { var d = String(s || "").replace(/[^0-9]/g, ""); return d ? parseInt(d, 10) : 0; };
+    var recalc = function () {
+      var sub = 0;
+      $$(".line", lines).forEach(function (row) {
+        var q = parseFloat(($("[name=qty]", row).value || "0").replace(",", ".")) || 0;
+        sub += Math.round(q * money($("[name=price]", row).value));
+      });
+      var ent = types[$("#customer").value] === "ENT";
+      var dpp = ent ? Math.round(sub * 11 / 12) : sub;
+      var vat = ent ? Math.round(dpp * 0.12) : 0;
+      var stamp = dpp > 10000000 ? 10000 : 0;
+      $("#t-sub").textContent = fmt(sub);
+      $("#t-vat").textContent = fmt(vat);
+      $("#t-vat-row").hidden = !ent;
+      $("#t-stamp").textContent = fmt(stamp);
+      $("#t-stamp-row").hidden = !stamp;
+      $("#t-total").textContent = fmt(sub + vat + stamp);
+    };
+    var tpl = $(".line", lines).cloneNode(true);
+    $("#add-line").addEventListener("click", function () {
+      var n = tpl.cloneNode(true);
+      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : ""; });
+      lines.appendChild(n); recalc();
+    });
+    lines.addEventListener("click", function (e) {
+      if (e.target.closest("[data-remove]") && $$(".line", lines).length > 1) { e.target.closest(".line").remove(); recalc(); }
+    });
+    lines.addEventListener("input", recalc);
+    $("#customer").addEventListener("change", recalc);
+    recalc();
+  }
+
+  // Customer filter in monitor access lists.
+  var filter = $("#customer-filter");
+  if (filter) filter.addEventListener("input", function () {
+    var q = filter.value.toLowerCase();
+    $$("[data-customer]").forEach(function (el) { el.hidden = el.getAttribute("data-customer").toLowerCase().indexOf(q) < 0; });
+  });
+
+  // Contract viewer: discourage casual copying (watermark is the real control).
+  var v = $(".viewer");
+  if (v) v.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+
+  // Print buttons.
+  $$("[data-print]").forEach(function (b) { b.addEventListener("click", function () { window.print(); }); });
+})();

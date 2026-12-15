@@ -1,0 +1,6 @@
+target
+.env
+.env.*
+storage
+.git
+!.env.example
