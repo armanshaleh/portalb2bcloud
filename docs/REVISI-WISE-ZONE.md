@@ -64,7 +64,7 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Termasuk **penjualan perangkat** (disetujui):
   - Barang saja → SPH → bayar → PO ke vendor → kirim barang → **BAST barang** (tanpa SPK/BAA).
   - Barang + pemasangan → alur lengkap (SPH → bayar → SPK → BAA → BAST).
-  - Pembayaran: **lunas di awal**, atau **DP lalu pelunasan saat perangkat dikirim**.
+  - Pembayaran: **lunas di awal**, atau **DP 70% lalu pelunasan 30% saat perangkat dikirim**.
   - **Tanpa stok gudang**: perangkat selalu dibeli dari vendor setelah ada order customer (PO ditautkan ke SPH,
     tercatat sebagai HPP, margin per proyek terlihat).
   - Nomor seri & garansi dicatat di BAST.
@@ -100,7 +100,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
   - **HPP**: barang yang dijual lagi ke customer (penjualan perangkat Wise Managed).
   - Laporan per bulan/tahun, per kategori layanan, per vendor; komitmen OPEX bulanan berjalan + proyeksi;
     margin per layanan (pendapatan − OPEX/HPP terkait).
-  - Opsional: daftar aset CAPEX (nomor seri, lokasi, nilai, umur ekonomis, penyusutan) — menunggu konfirmasi.
+  - Daftar aset CAPEX (nomor seri, lokasi, nilai, umur ekonomis, penyusutan): **nanti**, bukan tahap awal.
 
 ## 8. Dokumen
 - Tata letak & penomoran **dibuat ulang** (seragam), contoh asli hanya acuan isi.
