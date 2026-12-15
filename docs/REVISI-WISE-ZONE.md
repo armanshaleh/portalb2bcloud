@@ -67,8 +67,9 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Pekerjaan baru = **SPH baru**.
 - Setelah BAST: **pengingat follow-up** untuk sales (default 3 bulan) menanyakan proyek baru.
 
-**Termin OTC (Network & Managed):** lunas, atau 3 tahap **50% DP → 30% setelah BAA → 20% setelah BAST**;
-invoice termin terbit otomatis saat dokumen terkait disetujui.
+**Termin OTC (Network & Managed) hanya opsi:** default **lunas**; bila customer memilih termin → 3 tahap
+**50% DP → 30% setelah BAA → 20% setelah BAST**. Pilihan cara bayar (lunas / termin) **dicantumkan di BA**.
+Invoice termin terbit otomatis saat dokumen terkait disetujui.
 
 **Teknisi:** internal login ke portal (terima SPK, upload foto). Bila vendor yang mengerjakan, NOC yang mencatat.
 
