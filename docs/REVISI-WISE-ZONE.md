@@ -119,7 +119,6 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
 
 ## Masih dibutuhkan dari user
 - Contoh dokumen: SPH, FAB, BA, SPK, BAA, BAST, PKS, PO vendor (format, kop, posisi TTD & meterai).
-- Penandatangan dokumen selain SPH & PKS (BA, SPK, BAA, BAST, PO), nama + jabatan.
 - Katalog produk awal per kategori + harga + OTC.
 - Data vendor awal (opsional).
 - Data customer/layanan lama yang perlu dipindah (bila ada).
@@ -134,3 +133,20 @@ Struktur: Direktur → CTO, Manager → (Admin, Teknisi).
   - Berfaktur: atas nama PT Arta Teletama Teknologi, dengan NPWP + PPN, rekening perusahaan.
   - **Non-faktur:** entitas perorangan (KTP), **tanpa PPN/faktur pajak**, pembayaran ke **rekening pribadi Direktur**.
     Info rekening disimpan di konfigurasi server (bukan di kode).
+  - **Non-faktur hanya untuk customer personal.**
+- **Pola nomor lama** (dipertahankan): `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`, urutan terpisah
+  per jenis dokumen dan tipe customer, reset tiap bulan. Contoh `INV-IND/ATT/2026/XII/0001`.
+
+## Penandatangan (usulan, menunggu konfirmasi)
+| Dokumen | Pihak Wise Zone | Pihak lain |
+|---|---|---|
+| SPH | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
+| FAB | Manager (sales) | Customer + meterai |
+| BA jadwal aktivasi & OTC | Manager | Customer |
+| SPK | Manager (pemberi tugas) | Teknisi / vendor pelaksana |
+| BAA | Teknisi pelaksana + Manager (mengetahui) | Customer |
+| BAST | Manager | Customer |
+| BA perubahan layanan | CTO (< Rp10 jt) / Direktur (≥ Rp10 jt) | Customer |
+| PKS | Direktur | Customer + meterai |
+| PO vendor | CTO (≤ Rp1 jt) / Direktur (> Rp1 jt) | Vendor (konfirmasi) |
+| Invoice | Admin (finance) | — |
