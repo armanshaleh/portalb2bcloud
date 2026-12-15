@@ -6,10 +6,10 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 ## 1. Rebranding
 - [ ] Nama aplikasi menjadi **Wise Zone** (judul, login, email, PDF, notifikasi, README).
 - [ ] Pakai logo Wise Zone versi terang/gelap sesuai mode.
-- [ ] Tiga kategori layanan **Wise Zone Enterprise**:
-  - Wise Cloud
-  - Wise Network
-  - Wise Managed
+- [ ] Tiga kategori layanan **Wise Zone Enterprise** (tiap order/layanan bisa **berfaktur** atau **non-faktur**, dipilih user):
+  - **Wise Cloud**: colocation, dedicated server. Produk katalog → customer order sendiri.
+  - **Wise Network**: internet fiber optik, bandwidth, IP transit, content. Wajib **FAB**.
+  - **Wise Managed**: jasa (setup jaringan kantor, setup router provider, dll.). Berbasis lingkup pekerjaan.
 
 ## 2. UI/UX
 - [ ] Hapus semua emoji (menu, tombol, status); ganti dengan ikon garis yang konsisten.
@@ -20,6 +20,8 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
 
 ## 3. Procurement (backend)
 - [ ] Kirim **PO ke vendor**: dibuat jadi PDF dan dikirim lewat email.
+- [ ] Barang/jasa yang dibeli: sewa rack, perangkat, bandwidth, dark fiber (dan sejenisnya).
+- [ ] **Approval PO: nilai di atas Rp1.000.000 wajib disetujui direktur atau superuser** sebelum dikirim.
 - [ ] Usulan fitur (umum di aplikasi procurement, dikonfirmasi lewat tanya jawab):
   - Data vendor/supplier (kontak, NPWP, rekening, kategori, dokumen)
   - Purchase Request (PR) internal + approval
@@ -33,7 +35,9 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
   - Kaitan ke layanan customer (biaya per layanan, margin)
 
 ## 4. Legal
-- [ ] Menu **Legal** untuk semua kontrak dan berita acara, mulai dari aktivasi awal customer:
+- [ ] Menu **Legal** untuk semua kontrak dan berita acara, mulai dari aktivasi awal customer.
+- [ ] Dokumen **dibuat otomatis dari data customer terverifikasi** (nomor, identitas, layanan, tanggal terisi sendiri),
+      lalu PDF ditandatangani dan diunggah ulang.
   - BA (Berita Acara)
   - BAA (Berita Acara Aktivasi)
   - BAST (Berita Acara Serah Terima)
@@ -41,9 +45,22 @@ Logo asli: `docs/brand/wise-zone-light.png` (untuk latar terang) dan `docs/brand
   - Kontrak yang sudah ada (MSA, SLA, NDA, addendum) dipindah ke sini.
 
 ## 5. Marketing & sales
-- [ ] Buat **quotation** dan **FAB** (Features, Advantages, Benefits).
-- [ ] Bisa untuk **calon customer yang belum terdaftar** (prospek/lead).
+- [ ] Buat **quotation**, bisa untuk **calon customer yang belum terdaftar** (prospek/lead).
 - [ ] **Kirim quotation lewat email** ke customer terdaftar atau calon customer (PDF terlampir).
+- [ ] Setelah calon customer setuju: isi data perusahaan dulu, lalu undangan registrasi (data sudah terisi).
+- [ ] **FAB (Formulir Aplikasi Berlangganan)** untuk Wise Network: diisi online → export PDF → ditandatangani
+      customer → diunggah ulang ke portal → diverifikasi.
 
-## Pertanyaan terbuka
-Lihat percakapan; jawaban dicatat di sini sebelum pengerjaan dimulai.
+## Alur yang diusulkan (menunggu konfirmasi)
+1. **Sales:** prospek → quotation (PDF + email, link setujui/tolak online) → disetujui → calon customer isi data
+   perusahaan & PIC → otomatis jadi undangan → registrasi + KYC (data sudah terisi) → verifikasi → PKS otomatis.
+2. **Per kategori setelah terverifikasi:**
+   - Wise Cloud: order produk katalog → approval → BAA otomatis → layanan aktif → invoice.
+   - Wise Network: isi FAB → PDF ditandatangani & diunggah → survey & instalasi → BAA → layanan aktif → invoice.
+   - Wise Managed: quotation/SOW → pengerjaan → BAST otomatis → invoice (sekali bayar / termin).
+3. **Procurement:** permintaan (opsional, bisa dari layanan customer) → PO draft → approval bila > Rp1 jt →
+   PDF + email vendor → konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran.
+   PO bisa ditautkan ke layanan customer untuk hitung margin.
+
+## Keputusan
+- Domain menyusul.
