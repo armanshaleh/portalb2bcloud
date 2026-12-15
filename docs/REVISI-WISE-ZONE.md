@@ -88,6 +88,13 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 - Alur: PO draft (bisa ditautkan ke layanan customer untuk margin) → approval → **PDF + email ke vendor** →
   konfirmasi vendor → penerimaan / BAST vendor → tagihan vendor dicocokkan → pembayaran dicatat.
 - Approval PO: **≤ Rp1 jt CTO**, **> Rp1 jt Direktur**.
+- **Laporan beban CAPEX / OPEX** (diminta user). Usulan klasifikasi per baris PO:
+  - **CAPEX**: perangkat yang dipakai sendiri (router, switch, server milik ATT, OTB, closure terpasang).
+  - **OPEX**: biaya berulang (sewa rack, bandwidth/IP transit, dark fiber bulanan, listrik, maintenance).
+  - **HPP**: barang yang dijual lagi ke customer (penjualan perangkat Wise Managed).
+  - Laporan per bulan/tahun, per kategori layanan, per vendor; komitmen OPEX bulanan berjalan + proyeksi;
+    margin per layanan (pendapatan − OPEX/HPP terkait).
+  - Opsional: daftar aset CAPEX (nomor seri, lokasi, nilai, umur ekonomis, penyusutan) — menunggu konfirmasi.
 
 ## 8. Dokumen
 - Tata letak & penomoran **dibuat ulang** (seragam), contoh asli hanya acuan isi.
