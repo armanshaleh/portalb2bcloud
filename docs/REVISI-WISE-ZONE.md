@@ -222,6 +222,7 @@ dokumen. Menggantikan `ENT-26-00001`.
      Direktur & CTO (CTO tidak bisa memberi role Direktur; minimal satu Direktur aktif). Approval SPH & invoice:
      < Rp10 jt CTO, ≥ Rp10 jt Direktur. Sales hanya melihat quotation; invoice untuk finance (Direktur/CTO/Admin).
    - 4b-1 ✅ mesin dokumen layanan + FAB (Formulir Berlangganan): otomatis saat quotation Network diterima & pelanggan terverifikasi; pelanggan/staf isi lokasi instalasi + PIC; approval CTO/Direktur; PDF; ENT upload scan TTD basah + meterai, IND klik Setuju; nomor FAB-ENT/ATT/26/XII/0001.
+   - 4b-2 ✅ Berita Acara (BA) + SPK: BA otomatis dibuat (draft) saat FAB ditandatangani; staf isi jadwal instalasi, tanggal bayar OTC, termin (lunas / 50-50 / persen bebas, jarak hari); approval CTO/Direktur; pelanggan tanda tangan seperti FAB; setelah BA ditandatangani invoice OTC dibuat per termin (menunggu approval di Tagihan). SPK diterbitkan NOC/Manager dari BA yang sudah ditandatangani → teknisi (bisa lebih dari satu) atau vendor; status Ditugaskan → Berangkat → Di lokasi → Selesai; minimal 3 foto; catatan, SN & IP perangkat; teknisi hanya melihat SPK miliknya tanpa harga; nomor SPK/ATT/26/XII/0001; PDF SPK.
    - 4b mesin dokumen + alur Wise Network · 4c Cloud/Managed/perangkat · 4d TTD template · 4e suspend/denda/follow-up.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.

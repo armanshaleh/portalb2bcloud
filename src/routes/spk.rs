@@ -1,0 +1,510 @@
+//! Stage 4b-2 — work orders (SPK). NOC/Manager issue an SPK from a signed Berita Acara and assign it to one or more
+//! teknisi, or record that a vendor does the work. Teknisi see only their own SPKs (site and contact, never prices),
+//! move them ASSIGNED → ON_THE_WAY → ON_SITE → DONE and upload at least three photos before finishing. For vendor
+//! work NOC records the vendor, the photos and the report. Every step is audited and NOC/sales are notified on completion.
+
+use super::billing_pdf::{pdf_response, render_form, FormDoc, Letterhead, Signer};
+use super::shared::serve_file;
+use crate::auth::{CurrentUser, Staff};
+use crate::error::{AppError, AppResult};
+use crate::flash::redirect_ok;
+use crate::i18n;
+use crate::render::{page, BRAND_LEGAL};
+use crate::state::AppState;
+use crate::storage::clean_name;
+use crate::util::{audit, len_between, read_multipart, valid_phone};
+use axum::extract::{Multipart, Path, Query, State};
+use axum::http::HeaderMap;
+use axum::response::Response;
+use axum::Form;
+use chrono::{DateTime, NaiveDate, NaiveTime, TimeZone, Utc};
+use minijinja::context;
+use serde::{Deserialize, Serialize};
+use uuid::Uuid;
+
+/// Photos required before a work order can be closed.
+pub const MIN_PHOTOS: i64 = 3;
+const MAX_PHOTOS: i64 = 30;
+
+/// (kind, mime, original name, size) of a file stored for a work order.
+type SavedFile = (&'static str, &'static str, String, i64);
+
+#[derive(Serialize, sqlx::FromRow, Clone)]
+pub struct WorkOrder {
+    pub id: Uuid,
+    pub wo_number: Option<String>,
+    pub ba_id: Option<Uuid>,
+    pub ba_number: Option<String>,
+    pub customer_id: Uuid,
+    pub customer_code: String,
+    pub customer_name: String,
+    pub executor: String,
+    pub vendor_name: Option<String>,
+    pub vendor_pic: Option<String>,
+    pub vendor_phone: Option<String>,
+    pub scheduled_at: Option<DateTime<Utc>>,
+    pub site_address: String,
+    pub site_pic: String,
+    pub site_phone: String,
+    pub instructions: Option<String>,
+    pub status: String,
+    pub report_notes: Option<String>,
+    pub device_sn: Option<String>,
+    pub device_ip: Option<String>,
+    pub started_at: Option<DateTime<Utc>>,
+    pub arrived_at: Option<DateTime<Utc>>,
+    pub completed_at: Option<DateTime<Utc>>,
+    pub created_at: DateTime<Utc>,
+    pub assignees: Option<String>,
+    pub photo_count: i64,
+}
+
+const WO_SQL: &str = "SELECT w.id, w.wo_number, w.ba_id, s.doc_number AS ba_number, w.customer_id, c.customer_code,
+        COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, w.executor, w.vendor_name, w.vendor_pic, w.vendor_phone,
+        w.scheduled_at, w.site_address, w.site_pic, w.site_phone, w.instructions, w.status, w.report_notes, w.device_sn, w.device_ip,
+        w.started_at, w.arrived_at, w.completed_at, w.created_at,
+        (SELECT string_agg(NULLIF(u.full_name, ''), ', ' ORDER BY u.full_name) FROM work_order_assignees a JOIN users u ON u.id = a.user_id WHERE a.work_order_id = w.id) AS assignees,
+        (SELECT count(*) FROM work_order_files f WHERE f.work_order_id = w.id AND f.kind = 'PHOTO') AS photo_count
+     FROM work_orders w JOIN customers c ON c.id = w.customer_id LEFT JOIN service_docs s ON s.id = w.ba_id";
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct WoFile {
+    pub id: Uuid,
+    pub kind: String,
+    pub mime: String,
+    pub original_name: String,
+    pub created_at: DateTime<Utc>,
+    pub uploaded_by_name: Option<String>,
+}
+
+async fn load(state: &AppState, id: Uuid) -> AppResult<WorkOrder> {
+    sqlx::query_as(&format!("{WO_SQL} WHERE w.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)
+}
+
+async fn is_assignee(state: &AppState, id: Uuid, user: Uuid) -> AppResult<bool> {
+    Ok(sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM work_order_assignees WHERE work_order_id = $1 AND user_id = $2)").bind(id).bind(user).fetch_one(&state.db).await?)
+}
+
+/// NOC and approvers see every work order; anyone else only the ones assigned to them.
+async fn load_for(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult<(WorkOrder, bool)> {
+    let wo = load(state, id).await?;
+    let assigned = is_assignee(state, id, user.id).await?;
+    if !(user.caps.noc || user.caps.approve || assigned) {
+        return Err(AppError::NotFound);
+    }
+    Ok((wo, assigned))
+}
+
+pub async fn for_ba(state: &AppState, ba_id: Uuid) -> AppResult<Vec<WorkOrder>> {
+    Ok(sqlx::query_as(&format!("{WO_SQL} WHERE w.ba_id = $1 ORDER BY w.created_at")).bind(ba_id).fetch_all(&state.db).await?)
+}
+
+/// Enabled staff accounts with the teknisi role, for the assignment form.
+pub async fn technicians(state: &AppState) -> AppResult<Vec<serde_json::Value>> {
+    let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
+        "SELECT u.id, u.full_name, u.email FROM users u JOIN user_roles r ON r.user_id = u.id
+         WHERE r.role = 'teknisi' AND account_enabled(u.id) ORDER BY u.full_name, u.email",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    Ok(rows.into_iter().map(|(id, name, email)| serde_json::json!({ "id": id, "name": if name.is_empty() { email.clone() } else { name }, "email": email })).collect())
+}
+
+async fn notify_users(state: &AppState, users: &[Uuid], title: &str, body: &str, link: &str) -> AppResult<()> {
+    sqlx::query("INSERT INTO notifications (user_id, title, body, link) SELECT u, $2, $3, $4 FROM unnest($1::uuid[]) AS u").bind(users).bind(title).bind(body).bind(link).execute(&state.db).await?;
+    Ok(())
+}
+
+async fn notify_roles(state: &AppState, roles: &[&str], title: &str, body: &str, link: &str) -> AppResult<()> {
+    let roles: Vec<String> = roles.iter().map(|r| r.to_string()).collect();
+    sqlx::query(
+        "INSERT INTO notifications (user_id, title, body, link)
+         SELECT DISTINCT user_id, $2, $3, $4 FROM user_roles WHERE role::text = ANY($1) AND account_enabled(user_id)",
+    )
+    .bind(&roles)
+    .bind(title)
+    .bind(body)
+    .bind(link)
+    .execute(&state.db)
+    .await?;
+    Ok(())
+}
+
+fn squash(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// A local (WIB) date and time from the form, stored as UTC.
+fn local_datetime(state: &AppState, date: &str, time: &str) -> Option<DateTime<Utc>> {
+    let d = NaiveDate::parse_from_str(date.trim(), "%Y-%m-%d").ok()?;
+    let t = if time.trim().is_empty() { NaiveTime::from_hms_opt(9, 0, 0)? } else { NaiveTime::parse_from_str(time.trim(), "%H:%M").ok()? };
+    let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600)?;
+    offset.from_local_datetime(&d.and_time(t)).single().map(|x| x.with_timezone(&Utc))
+}
+
+// ───────────── List & view ─────────────
+
+#[derive(Deserialize)]
+pub struct ListQuery {
+    status: Option<String>,
+}
+
+pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ListQuery>) -> AppResult<Response> {
+    let all = user.caps.noc || user.caps.approve;
+    let rows: Vec<WorkOrder> = if all {
+        sqlx::query_as(&format!("{WO_SQL} ORDER BY w.created_at DESC LIMIT 500")).fetch_all(&state.db).await?
+    } else {
+        sqlx::query_as(&format!("{WO_SQL} WHERE EXISTS (SELECT 1 FROM work_order_assignees a WHERE a.work_order_id = w.id AND a.user_id = $1) ORDER BY w.created_at DESC LIMIT 500"))
+            .bind(user.id)
+            .fetch_all(&state.db)
+            .await?
+    };
+    let status = match q.status.as_deref() {
+        Some(s @ ("OPEN" | "DONE" | "CANCELLED" | "ALL")) => s.to_string(),
+        _ => "OPEN".to_string(),
+    };
+    let open = |w: &&WorkOrder| matches!(w.status.as_str(), "ASSIGNED" | "ON_THE_WAY" | "ON_SITE");
+    let counts = context! { open => rows.iter().filter(open).count(), done => rows.iter().filter(|w| w.status == "DONE").count() };
+    let orders: Vec<&WorkOrder> = rows
+        .iter()
+        .filter(|w| match status.as_str() {
+            "OPEN" => open(w),
+            "ALL" => true,
+            s => w.status == s,
+        })
+        .collect();
+    page(&state, &headers, Some(&user), "staff/spk.html", context! { title => "Work orders (SPK)", subtitle => if all { "Installation & field work" } else { "Assigned work" }, orders, counts, status, all }).await
+}
+
+pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let (wo, assigned) = load_for(&state, &user, id).await?;
+    let files: Vec<WoFile> = sqlx::query_as(
+        "SELECT f.id, f.kind, f.mime, f.original_name, f.created_at, NULLIF(u.full_name, '') AS uploaded_by_name
+         FROM work_order_files f LEFT JOIN users u ON u.id = f.uploaded_by WHERE f.work_order_id = $1 ORDER BY f.created_at",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await?;
+    let can_work = can_work(&wo, &user, assigned);
+    let title = wo.wo_number.clone().unwrap_or_default();
+    page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle => "Work order (SPK)", wo, files, can_work, min_photos => MIN_PHOTOS }).await
+}
+
+/// Who may move the work order forward: its teknisi, or NOC (always for vendor work).
+fn can_work(wo: &WorkOrder, user: &CurrentUser, assigned: bool) -> bool {
+    matches!(wo.status.as_str(), "ASSIGNED" | "ON_THE_WAY" | "ON_SITE") && (user.caps.noc || (wo.executor == "TEKNISI" && assigned))
+}
+
+// ───────────── Create ─────────────
+
+#[derive(Deserialize)]
+pub struct CreateForm {
+    ba_id: Uuid,
+    executor: String,
+    #[serde(default)]
+    technicians: Vec<Uuid>,
+    #[serde(default)]
+    vendor_name: String,
+    #[serde(default)]
+    vendor_pic: String,
+    #[serde(default)]
+    vendor_phone: String,
+    #[serde(default)]
+    scheduled_date: String,
+    #[serde(default)]
+    scheduled_time: String,
+    #[serde(default)]
+    instructions: String,
+}
+
+pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<CreateForm>) -> AppResult<Response> {
+    let back = format!("/backend/docs/{}", f.ba_id);
+    if !user.caps.noc {
+        return Err(AppError::flash(back, "Work orders are issued by NOC or a manager."));
+    }
+    let ba: Option<(Uuid, String, serde_json::Value, String)> =
+        sqlx::query_as("SELECT customer_id, status, data, COALESCE(doc_number, '') FROM service_docs WHERE id = $1 AND doc_kind = 'BA'").bind(f.ba_id).fetch_optional(&state.db).await?;
+    let Some((customer_id, ba_status, data, ba_number)) = ba else { return Err(AppError::NotFound) };
+    if ba_status != "SIGNED" {
+        return Err(AppError::flash(back, "Issue the work order once the Berita Acara is signed."));
+    }
+    let field = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_string();
+    let scheduled = if f.scheduled_date.trim().is_empty() {
+        local_datetime(&state, &field("install_date"), &field("install_time"))
+    } else {
+        Some(local_datetime(&state, &f.scheduled_date, &f.scheduled_time).ok_or_else(|| AppError::flash(&back, "Check the schedule date and time."))?)
+    };
+    let instructions: String = f.instructions.trim().chars().take(2000).collect();
+    let (vendor_name, vendor_pic, vendor_phone) = (squash(&f.vendor_name), squash(&f.vendor_pic), f.vendor_phone.trim().to_string());
+    let mut techs = f.technicians.clone();
+    techs.sort();
+    techs.dedup();
+    match f.executor.as_str() {
+        "TEKNISI" => {
+            if techs.is_empty() || techs.len() > 10 {
+                return Err(AppError::flash(back, "Choose at least one teknisi."));
+            }
+            let valid: i64 = sqlx::query_scalar("SELECT count(DISTINCT user_id) FROM user_roles WHERE user_id = ANY($1) AND role = 'teknisi' AND account_enabled(user_id)")
+                .bind(&techs)
+                .fetch_one(&state.db)
+                .await?;
+            if valid != techs.len() as i64 {
+                return Err(AppError::flash(back, "Choose active teknisi accounts only."));
+            }
+        }
+        "VENDOR" => {
+            if !len_between(&vendor_name, 2, 120) || vendor_pic.chars().count() > 120 || (!vendor_phone.is_empty() && !valid_phone(&vendor_phone)) {
+                return Err(AppError::flash(back, "Fill in the vendor name (and a valid phone number, if any)."));
+            }
+            techs.clear();
+        }
+        _ => return Err(AppError::BadRequest("executor".into())),
+    }
+    let vendor = f.executor == "VENDOR";
+    let mut tx = state.db.begin().await?;
+    let (id, number): (Uuid, String) = sqlx::query_as(
+        "INSERT INTO work_orders (ba_id, customer_id, executor, vendor_name, vendor_pic, vendor_phone, scheduled_at, site_address, site_pic, site_phone, instructions, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, wo_number",
+    )
+    .bind(f.ba_id)
+    .bind(customer_id)
+    .bind(&f.executor)
+    .bind(vendor.then_some(&vendor_name))
+    .bind(vendor.then_some(&vendor_pic).filter(|s| !s.is_empty()))
+    .bind(vendor.then_some(&vendor_phone).filter(|s| !s.is_empty()))
+    .bind(scheduled)
+    .bind(field("install_address"))
+    .bind(field("site_pic"))
+    .bind(field("site_phone"))
+    .bind(Some(&instructions).filter(|s| !s.is_empty()))
+    .bind(user.id)
+    .fetch_one(&mut *tx)
+    .await?;
+    for t in &techs {
+        sqlx::query("INSERT INTO work_order_assignees (work_order_id, user_id) VALUES ($1, $2)").bind(id).bind(t).execute(&mut *tx).await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "spk.created", "work_order", Some(id), Some(serde_json::json!({ "number": number, "ba": ba_number, "executor": f.executor, "technicians": techs, "vendor": vendor.then_some(&vendor_name) })))
+        .await?;
+    tx.commit().await?;
+    if !techs.is_empty() {
+        notify_users(&state, &techs, "New work order", &format!("{number} · {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/spk/{id}")).await?;
+    }
+    Ok(redirect_ok(&format!("/backend/spk/{id}"), "Work order issued."))
+}
+
+// ───────────── Field work ─────────────
+
+#[derive(Deserialize)]
+pub struct StatusForm {
+    action: String,
+}
+
+pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<StatusForm>) -> AppResult<Response> {
+    let back = format!("/backend/spk/{id}");
+    let (wo, assigned) = load_for(&state, &user, id).await?;
+    if !can_work(&wo, &user, assigned) {
+        return Err(AppError::flash(back, "You cannot update this work order."));
+    }
+    let vendor = wo.executor == "VENDOR";
+    let (from, sql, msg): (&[&str], &str, &str) = match f.action.as_str() {
+        "start" if !vendor => (&["ASSIGNED"], "UPDATE work_orders SET status = 'ON_THE_WAY', started_at = now() WHERE id = $1 AND status = ANY($2)", "On the way."),
+        "arrive" if !vendor => (&["ON_THE_WAY"], "UPDATE work_orders SET status = 'ON_SITE', arrived_at = now() WHERE id = $1 AND status = ANY($2)", "Arrived on site."),
+        "done" => {
+            if wo.photo_count < MIN_PHOTOS {
+                return Err(AppError::flash(back, "Upload at least 3 photos of the work first."));
+            }
+            (
+                if vendor { &["ASSIGNED", "ON_THE_WAY", "ON_SITE"] } else { &["ON_SITE"] },
+                "UPDATE work_orders SET status = 'DONE', completed_at = now(), completed_by = $3 WHERE id = $1 AND status = ANY($2)",
+                "Work order completed.",
+            )
+        }
+        _ => return Err(AppError::flash(back, "This step is not available.")),
+    };
+    let from: Vec<String> = from.iter().map(|s| s.to_string()).collect();
+    let res = sqlx::query(sql).bind(id).bind(&from).bind(user.id).execute(&state.db).await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::flash(back, "The work order changed; refresh and try again."));
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), &format!("spk.{}", f.action), "work_order", Some(id), None).await?;
+    if f.action == "done" {
+        let number = wo.wo_number.clone().unwrap_or_default();
+        notify_roles(&state, &["direktur", "cto", "manager"], "Work order completed", &format!("{number} · {}", wo.customer_name), &back).await?;
+    }
+    Ok(redirect_ok(&back, msg))
+}
+
+#[derive(Deserialize)]
+pub struct ReportForm {
+    #[serde(default)]
+    report_notes: String,
+    #[serde(default)]
+    device_sn: String,
+    #[serde(default)]
+    device_ip: String,
+}
+
+pub async fn report(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReportForm>) -> AppResult<Response> {
+    let back = format!("/backend/spk/{id}");
+    let (wo, assigned) = load_for(&state, &user, id).await?;
+    if !can_work(&wo, &user, assigned) {
+        return Err(AppError::flash(back, "You cannot update this work order."));
+    }
+    let notes: String = f.report_notes.trim().chars().take(4000).collect();
+    let sn = squash(&f.device_sn);
+    let ip = f.device_ip.trim().to_string();
+    if sn.chars().count() > 200 || ip.chars().count() > 200 {
+        return Err(AppError::flash(back, "Some fields are too long."));
+    }
+    sqlx::query("UPDATE work_orders SET report_notes = NULLIF($2, ''), device_sn = NULLIF($3, ''), device_ip = NULLIF($4, '') WHERE id = $1")
+        .bind(id)
+        .bind(&notes)
+        .bind(&sn)
+        .bind(&ip)
+        .execute(&state.db)
+        .await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "spk.report", "work_order", Some(id), Some(serde_json::json!({ "device_sn": sn, "device_ip": ip }))).await?;
+    Ok(redirect_ok(&back, "Report saved."))
+}
+
+/// Photos (JPG/PNG, several at once) and an optional report file (PDF or image).
+pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
+    let back = format!("/backend/spk/{id}");
+    let (wo, assigned) = load_for(&state, &user, id).await?;
+    if !can_work(&wo, &user, assigned) {
+        return Err(AppError::flash(back, "You cannot update this work order."));
+    }
+    let f = read_multipart(mp, &back).await?;
+    let photos: Vec<_> = f.files.iter().filter(|u| u.field == "photos").collect();
+    let reports: Vec<_> = f.files.iter().filter(|u| u.field == "report").collect();
+    if photos.is_empty() && reports.is_empty() {
+        return Err(AppError::flash(back, "Choose at least one file."));
+    }
+    if wo.photo_count + photos.len() as i64 > MAX_PHOTOS {
+        return Err(AppError::flash(back, "A work order holds at most 30 photos."));
+    }
+    let mut saved: Vec<(String, SavedFile)> = Vec::new();
+    for (kind, list) in [("PHOTO", &photos), ("REPORT", &reports)] {
+        for u in list.iter() {
+            let stored = match state.storage.save(id, u).await {
+                Ok(s) => s,
+                Err(m) => {
+                    for (p, _) in &saved {
+                        state.storage.remove(p).await;
+                    }
+                    return Err(AppError::flash(back, m));
+                }
+            };
+            if kind == "PHOTO" && stored.kind.mime() == "application/pdf" {
+                state.storage.remove(&stored.path).await;
+                for (p, _) in &saved {
+                    state.storage.remove(p).await;
+                }
+                return Err(AppError::flash(back, "Photos must be JPG or PNG."));
+            }
+            saved.push((stored.path.clone(), (kind, stored.kind.mime(), clean_name(&u.file_name), stored.size)));
+        }
+    }
+    let mut tx = state.db.begin().await?;
+    for (path, (kind, mime, name, size)) in &saved {
+        sqlx::query("INSERT INTO work_order_files (work_order_id, kind, path, mime, original_name, size, uploaded_by) VALUES ($1, $2, $3, $4, $5, $6, $7)")
+            .bind(id)
+            .bind(kind)
+            .bind(path)
+            .bind(mime)
+            .bind(name)
+            .bind(size)
+            .bind(user.id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "spk.upload", "work_order", Some(id), Some(serde_json::json!({ "photos": photos.len(), "reports": reports.len() }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(&back, "Files uploaded."))
+}
+
+pub async fn cancel(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let back = format!("/backend/spk/{id}");
+    if !user.caps.noc {
+        return Err(AppError::flash(back, "Work orders are cancelled by NOC or a manager."));
+    }
+    let res = sqlx::query("UPDATE work_orders SET status = 'CANCELLED' WHERE id = $1 AND status NOT IN ('DONE', 'CANCELLED')").bind(id).execute(&state.db).await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::flash(back, "Completed or cancelled work orders cannot be cancelled."));
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "spk.cancelled", "work_order", Some(id), None).await?;
+    Ok(redirect_ok(&back, "Work order cancelled."))
+}
+
+// ───────────── Files ─────────────
+
+pub async fn file(State(state): State<AppState>, user: CurrentUser, Path((id, fid)): Path<(Uuid, Uuid)>) -> AppResult<Response> {
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    load_for(&state, &user, id).await?;
+    let row: Option<(String, String, String)> =
+        sqlx::query_as("SELECT path, mime, original_name FROM work_order_files WHERE id = $1 AND work_order_id = $2").bind(fid).bind(id).fetch_optional(&state.db).await?;
+    let (path, mime, name) = row.ok_or(AppError::NotFound)?;
+    serve_file(&state, &path, &mime, &name, true).await
+}
+
+pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    let (wo, _) = load_for(&state, &user, id).await?;
+    let lang = user.language.clone();
+    let t = |s: &str| i18n::tr_in(&lang, s);
+    let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
+    let when = wo.scheduled_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_else(|| "-".into());
+    let executor = if wo.executor == "VENDOR" {
+        [wo.vendor_name.clone(), wo.vendor_pic.clone(), wo.vendor_phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+    } else {
+        wo.assignees.clone().unwrap_or_default()
+    };
+    let mut sections = vec![
+        (t("Work order"), vec![(t("Berita Acara"), wo.ba_number.clone().unwrap_or_default()), (t("Schedule"), when), (t("Executor"), if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }), (t("Name"), executor.clone())]),
+        (t("Customer"), vec![(t("Customer ID"), wo.customer_code.clone()), (t("Customer"), wo.customer_name.clone())]),
+        (t("Installation site"), vec![(t("Address"), wo.site_address.replace('\n', ", ")), (t("Site contact"), wo.site_pic.clone()), (t("Phone"), wo.site_phone.clone())]),
+    ];
+    if wo.status == "DONE" {
+        sections.push((
+            t("Completion report"),
+            vec![
+                (t("Completed"), wo.completed_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default()),
+                (t("Photos"), wo.photo_count.to_string()),
+                (t("Device serial number"), wo.device_sn.clone().unwrap_or_default()),
+                (t("Device IP"), wo.device_ip.clone().unwrap_or_default()),
+            ],
+        ));
+    }
+    let mut terms = Vec::new();
+    if let Some(i) = wo.instructions.clone().filter(|s| !s.is_empty()) {
+        terms.push(i);
+    }
+    terms.push(t("Take at least 3 photos of the finished work (device, cabling, label) and upload them to the work order."));
+    terms.push(t("Ask the site contact to check the service before you leave."));
+    if let Some(n) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
+        terms.push(format!("{} {n}", t("Report:")));
+    }
+    let fdoc = FormDoc {
+        title: t("WORK ORDER"),
+        number: wo.wo_number.clone().unwrap_or_default(),
+        line: Some("NETWORK".into()),
+        issue_date: wo.created_at.with_timezone(&offset).date_naive(),
+        sections,
+        items: Vec::new(),
+        totals: Vec::new(),
+        terms,
+        signers: vec![
+            Signer { caption: t("Issued by,"), org: BRAND_LEGAL.to_string(), name: String::new(), role: "NOC".into(), stamp: false, note: None },
+            Signer { caption: t("Executed by,"), org: if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() }, name: if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.clone() }, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, stamp: false, note: None },
+        ],
+    };
+    let head = Letterhead::load(&state.db, &state.cfg).await?;
+    let lang2 = lang.clone();
+    let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang2)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
+    let name: String = wo.wo_number.clone().unwrap_or_else(|| "spk".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    Ok(pdf_response(bytes, &name))
+}

@@ -26,6 +26,10 @@
 <span class="badge {% if s == 'SIGNED' %}success{% elif s == 'APPROVED' %}info{% elif s == 'PENDING_APPROVAL' %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"DRAFT": "To complete", "PENDING_APPROVAL": "Pending approval", "APPROVED": "Awaiting signature", "SIGNED": "Signed", "CANCELLED": "Cancelled"}[s]|t }}</span>
 {%- endmacro %}
 
+{% macro spk_status(s) -%}
+<span class="badge {% if s == 'DONE' %}success{% elif s == 'ON_SITE' %}info{% elif s == 'ON_THE_WAY' %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"ASSIGNED": "Assigned", "ON_THE_WAY": "On the way", "ON_SITE": "On site", "DONE": "Done", "CANCELLED": "Cancelled"}[s]|t }}</span>
+{%- endmacro %}
+
 {% macro prospect_status(s) -%}
 <span class="badge {% if s == 'CONVERTED' %}success{% elif s == 'INVITED' %}info{% elif s == 'LOST' %}outline{% else %}warning{% endif %}">{{ {"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s]|t }}</span>
 {%- endmacro %}

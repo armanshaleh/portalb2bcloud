@@ -1358,7 +1358,3 @@ pub async fn audit_logs(State(state): State<AppState>, headers: HeaderMap, Staff
     .await
 }
 
-/// Work orders (SPK) for technicians — filled in stage 4b.
-pub async fn spk(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
-    page(&state, &headers, Some(&user), "staff/spk.html", context! { title => "Work orders (SPK)", subtitle => "Assigned work" }).await
-}

@@ -1,8 +1,30 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
+<div class="toolbar glass">
+  <div class="tabs">
+    <a href="?status=OPEN" class="{{ 'on' if status == 'OPEN' }}">{{ t("Active") }} <span class="count">{{ counts.open }}</span></a>
+    <a href="?status=DONE" class="{{ 'on' if status == 'DONE' }}">{{ t("Done") }} <span class="count">{{ counts.done }}</span></a>
+    <a href="?status=CANCELLED" class="{{ 'on' if status == 'CANCELLED' }}">{{ t("Cancelled") }}</a>
+    <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
+  </div>
+</div>
+{% if orders %}
+<div class="card glass">
+  {% for w in orders %}
+    <a class="row-item" href="/backend/spk/{{ w.id }}">
+      <div><div class="strong mono">{{ w.wo_number }}</div>
+        <div class="meta">{{ w.customer_name }} · {{ w.site_address|replace("\n", ", ") }}{% if w.scheduled_at %} · {{ w.scheduled_at|datetime }}{% endif %}</div>
+        <div class="meta">{% if w.executor == "VENDOR" %}{{ t("Vendor") }}: {{ w.vendor_name }}{% else %}{{ t("Teknisi") }}: {{ w.assignees or "—" }}{% endif %} · {{ t("Photos") }} {{ w.photo_count }}</div></div>
+      <span class="end">{{ ui.spk_status(w.status) }}</span>
+    </a>
+  {% endfor %}
+</div>
+{% else %}
 <div class="card glass empty">
   {{ icon("clipboard-check") }}
-  <p class="strong" style="margin:8px 0 4px">{{ t("No work orders yet") }}</p>
-  <p class="small muted">{{ t("Work orders (SPK) assigned to you will appear here.") }}</p>
+  <p class="strong" style="margin:8px 0 4px">{{ t("No work orders here") }}</p>
+  <p class="small muted">{{ t("Work orders are issued from a signed Berita Acara in Service documents.") if all else t("Work orders (SPK) assigned to you will appear here.") }}</p>
 </div>
+{% endif %}
 {% endblock %}
