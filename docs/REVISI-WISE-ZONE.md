@@ -217,6 +217,11 @@ dokumen. Menggantikan `ENT-26-00001`.
    tangan & cap) atau staff mencatat persetujuan; prospek otomatis dapat undangan, data & quotation pindah ke
    pelanggan setelah registrasi. Pengingat follow-up Managed 3 bulan setelah BAST menunggu BAST (tahap 4).
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.
+   - ✅ 4a Role (selesai 16 Des 2026): Direktur, CTO, Manager, Admin, Teknisi; satu akun boleh beberapa role
+     (akses digabung). Migrasi: superuser → Direktur, admin → CTO, operator → Manager. Akun staff dikelola
+     Direktur & CTO (CTO tidak bisa memberi role Direktur; minimal satu Direktur aktif). Approval SPH & invoice:
+     < Rp10 jt CTO, ≥ Rp10 jt Direktur. Sales hanya melihat quotation; invoice untuk finance (Direktur/CTO/Admin).
+   - 4b mesin dokumen + alur Wise Network · 4c Cloud/Managed/perangkat · 4d TTD template · 4e suspend/denda/follow-up.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.
 

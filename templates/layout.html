@@ -5,41 +5,51 @@
 <title>{{ title|t }} · {{ brand_name }}{% if me and me.is_staff %} {{ t("Backend") }}{% endif %}</title>
 </head>
 <body{% if refresh %} data-refresh="{{ refresh }}"{% endif %}>
+{# (href, label, icon, section, capability) — staff items show only for roles with that capability. #}
 {% set staff_nav = [
-  ("/backend/dashboard", "Overview", "layout-dashboard", none),
-  ("/backend/users", "Users & clients", "users", "Clients"),
-  ("/backend/sales", "Sales", "target", "Services & sales"),
-  ("/backend/orders", "Pre-orders", "shopping-cart", none),
-  ("/backend/services", "Services", "server-2", none),
-  ("/backend/products", "Products & pricing", "package", none),
-  ("/backend/contracts", "Contracts", "signature", none),
-  ("/backend/billing", "Billing", "receipt-2", "Finance"),
-  ("/backend/reports", "Reports", "chart-bar", none),
-  ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC"),
-  ("/backend/monitors", "Network monitor", "activity", none),
-  ("/backend/announcements", "Announcements", "speakerphone", none),
-  ("/backend/audit-logs", "Audit logs", "history", "System"),
-  ("/backend/settings", "Settings", "settings", none),
+  ("/backend/dashboard", "Overview", "layout-dashboard", "", "dashboard"),
+  ("/backend/spk", "Work orders (SPK)", "clipboard-check", "", "spk"),
+  ("/backend/users", "Users & clients", "users", "Clients", "users"),
+  ("/backend/sales", "Sales", "target", "Services & sales", "sales"),
+  ("/backend/orders", "Pre-orders", "shopping-cart", "Services & sales", "sales"),
+  ("/backend/services", "Services", "server-2", "Services & sales", "noc"),
+  ("/backend/products", "Products & pricing", "package", "Services & sales", "sales"),
+  ("/backend/contracts", "Contracts", "signature", "Services & sales", "legal"),
+  ("/backend/billing", "Billing", "receipt-2", "Finance", "billing"),
+  ("/backend/reports", "Reports", "chart-bar", "Finance", "finance"),
+  ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC", "noc"),
+  ("/backend/monitors", "Network monitor", "activity", "Operations & NOC", "noc"),
+  ("/backend/announcements", "Announcements", "speakerphone", "Operations & NOC", "noc"),
+  ("/backend/audit-logs", "Audit logs", "history", "System", "audit"),
+  ("/backend/settings", "Settings", "settings", "System", "settings"),
 ] %}
 {% set client_nav = [
-  ("/user/dashboard", "Overview", "layout-dashboard", none),
-  ("/user/orders", "Order service", "shopping-cart", "Services"),
-  ("/user/contracts", "Legal contracts", "signature", none),
-  ("/user/billing", "Billing & invoices", "receipt-2", "Finance"),
-  ("/user/tickets", "Support & DC tickets", "lifebuoy", "Support"),
-  ("/user/network", "Network status", "activity", none),
-  ("/user/announcements", "Announcements", "speakerphone", none),
+  ("/user/dashboard", "Overview", "layout-dashboard", "", "client"),
+  ("/user/orders", "Order service", "shopping-cart", "Services", "client"),
+  ("/user/contracts", "Legal contracts", "signature", "Services", "client"),
+  ("/user/billing", "Billing & invoices", "receipt-2", "Finance", "client"),
+  ("/user/tickets", "Support & DC tickets", "lifebuoy", "Support", "client"),
+  ("/user/network", "Network status", "activity", "Support", "client"),
+  ("/user/announcements", "Announcements", "speakerphone", "Support", "client"),
 ] %}
+{% macro can_see(cap) -%}
+{%- if cap == "client" -%}1
+{%- elif cap == "users" -%}{{ 1 if me.caps.customers or me.caps.manage_staff }}
+{%- elif cap == "billing" -%}{{ 1 if me.caps.finance or me.caps.sales }}
+{%- else -%}{{ 1 if me.caps[cap] }}{%- endif -%}
+{%- endmacro %}
 {% set nav = staff_nav if me.is_staff else client_nav %}
-{% set home = "/backend/dashboard" if me.is_staff else "/user/dashboard" %}
+{% set home = ("/backend/dashboard" if me.caps.dashboard else "/backend/spk") if me.is_staff else "/user/dashboard" %}
 <aside class="sidebar glass" aria-label="{{ t("Main navigation") }}">
   <div class="brand">
     <a href="{{ home }}" aria-label="{{ brand_name }}">{% with cls = "" %}{% include "brand_logo.html" %}{% endwith %}<img class="logo-mark" src="/static/brand/mark.png?v={{ asset_v }}" alt="" width="128" height="128"></a>
   </div>
   <nav class="nav">
-    {% for href, label, ico, section in nav %}
-      {% if (href != "/backend/users" or me.is_manager) and (href != "/backend/settings" or me.is_superuser) %}
-      {% if section %}<div class="section">{{ t(section) }}</div>{% endif %}
+    {% set ns = namespace(section="") %}
+    {% for href, label, ico, section, cap in nav %}
+      {% if can_see(cap) == "1" %}
+      {% if section and section != ns.section %}<div class="section">{{ t(section) }}</div>{% endif %}
+      {% set ns.section = section %}
       <a href="{{ href }}" title="{{ t(label) }}">{{ icon(ico) }}<span class="lbl">{{ t(label) }}</span></a>
       {% endif %}
     {% endfor %}
@@ -86,7 +96,7 @@
         <details class="dd mobile-menu">
           <summary class="icon-btn" aria-label="{{ t("Menu") }}">{{ icon("menu-2") }}</summary>
           <div class="panel menu">
-            {% for href, label, ico, section in nav %}{% if (href != "/backend/users" or me.is_manager) and (href != "/backend/settings" or me.is_superuser) %}<a class="menu-item" href="{{ href }}">{{ icon(ico) }}{{ t(label) }}</a>{% endif %}{% endfor %}
+            {% for href, label, ico, section, cap in nav %}{% if can_see(cap) == "1" %}<a class="menu-item" href="{{ href }}">{{ icon(ico) }}{{ t(label) }}</a>{% endif %}{% endfor %}
           </div>
         </details>
       </div>

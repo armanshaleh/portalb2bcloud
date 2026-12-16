@@ -442,9 +442,10 @@ async fn serve_file(state: &AppState, path: &str, mime: &str, name: &str, inline
 }
 
 /// Clients may only open files of their own customer record; staff may open any.
-async fn ensure_access(state: &AppState, user: &CurrentUser, customer_id: Uuid) -> AppResult<()> {
+/// Customers reach only their own files; staff only files of an area their role covers (`staff_ok`).
+async fn ensure_access(state: &AppState, user: &CurrentUser, customer_id: Uuid, staff_ok: bool) -> AppResult<()> {
     if user.is_staff {
-        return Ok(());
+        return if staff_ok { Ok(()) } else { Err(AppError::NotFound) };
     }
     match my_customer(&state.db, user.id).await? {
         Some(c) if c.id == customer_id => Ok(()),
@@ -459,7 +460,7 @@ pub async fn file_legal(State(state): State<AppState>, user: CurrentUser, Path(i
             .fetch_optional(&state.db)
             .await?
             .ok_or(AppError::NotFound)?;
-    ensure_access(&state, &user, customer_id).await?;
+    ensure_access(&state, &user, customer_id, user.caps.customers || user.caps.legal).await?;
     serve_file(&state, &path, &mime, &name, true).await
 }
 
@@ -471,9 +472,10 @@ pub async fn file_attachment(State(state): State<AppState>, user: CurrentUser, P
             .await?
             .ok_or(AppError::NotFound)?;
     // Prospect uploads (no customer yet) are staff-only.
+    let staff_ok = user.caps.finance || user.caps.sales;
     match customer_id {
-        Some(c) => ensure_access(&state, &user, c).await?,
-        None if user.is_staff => {}
+        Some(c) => ensure_access(&state, &user, c, staff_ok).await?,
+        None if user.is_staff && staff_ok => {}
         None => return Err(AppError::NotFound),
     }
     serve_file(&state, &path, &mime, &name, true).await
@@ -486,7 +488,7 @@ pub async fn file_ticket(State(state): State<AppState>, user: CurrentUser, Path(
             .fetch_optional(&state.db)
             .await?
             .ok_or(AppError::NotFound)?;
-    ensure_access(&state, &user, customer_id).await?;
+    ensure_access(&state, &user, customer_id, user.caps.noc).await?;
     let path = path.ok_or(AppError::NotFound)?;
     // Migrated tickets have no stored MIME type: derive it from the validated extension.
     let mime = mime.unwrap_or_else(|| {
@@ -506,7 +508,7 @@ pub async fn file_contract(State(state): State<AppState>, user: CurrentUser, Pat
         .fetch_optional(&state.db)
         .await?
         .ok_or(AppError::NotFound)?;
-    ensure_access(&state, &user, customer_id).await?;
+    ensure_access(&state, &user, customer_id, user.caps.legal).await?;
     serve_file(&state, &path, &mime, "contract", true).await
 }
 
@@ -532,7 +534,7 @@ pub const CONTRACT_SELECT: &str = "SELECT k.id, k.title, k.contract_type, k.mime
 pub async fn contract_viewer(state: &AppState, headers: &HeaderMap, user: &CurrentUser, id: Uuid, back: &str) -> AppResult<Response> {
     let c: ContractRow =
         sqlx::query_as(&format!("{CONTRACT_SELECT} WHERE k.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
-    ensure_access(state, user, c.customer_id).await?;
+    ensure_access(state, user, c.customer_id, user.caps.legal).await?;
     let stamp = format!(
         "CONFIDENTIAL · PT ARTA TELETAMA TEKNOLOGI · {} · {}",
         user.email,

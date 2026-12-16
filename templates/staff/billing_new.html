@@ -4,7 +4,7 @@
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing">{{ icon("arrow-left") }}{{ t("Billing") }}</a><span class="small muted">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
 <form method="post" action="/backend/billing" class="card glass">
   <div class="grid g4">
-    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option><option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>
+    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type">{% if can_invoice %}<option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option>{% endif %}<option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>
     <div class="field"><label for="customer">{{ t("Customer or prospect") }}</label><select id="customer" name="recipient" required><option value="">{{ t("Select customer or prospect") }}</option>
       <optgroup label="{{ t("Customers (verified)") }}">{% for r in recipients if not r.prospect %}<option value="{{ r.value }}" data-ctype="{{ r.customer_type }}" {{ 'selected' if r.value == selected }}>{{ r.label }}</option>{% endfor %}</optgroup>
       <optgroup label="{{ t("Prospects (quotation only)") }}">{% for r in recipients if r.prospect %}<option value="{{ r.value }}" data-ctype="{{ r.customer_type }}" {{ 'selected' if r.value == selected }}>{{ r.label }}</option>{% endfor %}</optgroup>

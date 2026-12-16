@@ -20,6 +20,28 @@ const IDLE_HOURS: i64 = 4;
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn role_capabilities() {
+        use axum::http::Method;
+        let caps = |r: &[&str]| super::Caps::from_roles(&r.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let tek = caps(&["teknisi"]);
+        assert!(tek.spk && !tek.dashboard && !tek.sales && !tek.finance);
+        assert!(!super::area_allowed(&tek, &Method::GET, "/backend/billing"));
+        assert!(super::area_allowed(&tek, &Method::GET, "/backend/spk"));
+        let adm = caps(&["admin"]);
+        assert!(adm.finance && adm.customers && adm.legal && !adm.sales && !adm.noc && !adm.manage_staff);
+        assert!(!super::area_allowed(&adm, &Method::GET, "/backend/sales"));
+        let mgr = caps(&["manager"]);
+        assert!(mgr.sales && mgr.noc && mgr.spk && !mgr.finance);
+        assert!(super::area_allowed(&mgr, &Method::GET, "/backend/customers/x"));
+        assert!(!super::area_allowed(&mgr, &Method::POST, "/backend/customers/x/verify"));
+        let both = caps(&["admin", "teknisi"]);
+        assert!(both.finance && both.spk && both.dashboard);
+        let d = caps(&["direktur"]);
+        assert!(d.settings && d.manage_staff && d.procurement);
+        assert!(!caps(&["cto"]).settings && caps(&["cto"]).manage_staff);
+    }
+
     use super::*;
     #[test]
     fn client_ip_resolution() {
@@ -33,6 +55,88 @@ mod tests {
     }
 }
 
+/// Company roles (one account can hold several; access is the union).
+pub const STAFF_ROLES: [&str; 5] = ["direktur", "cto", "manager", "admin", "teknisi"];
+
+/// What a staff member may use, derived from their roles:
+/// Direktur everything · CTO sales, finance, procurement, NOC · Manager sales, NOC, SPK ·
+/// Admin admin (customers), legal, finance · Teknisi SPK only.
+#[derive(Debug, Clone, Default, Serialize)]
+pub struct Caps {
+    pub dashboard: bool,
+    pub sales: bool,
+    pub customers: bool,
+    pub legal: bool,
+    pub finance: bool,
+    pub noc: bool,
+    pub spk: bool,
+    pub procurement: bool,
+    pub audit: bool,
+    pub settings: bool,
+    pub manage_staff: bool,
+    /// Approves documents up to the CTO limit (pre-orders, quotations/invoices < Rp10 jt).
+    pub approve: bool,
+}
+
+impl Caps {
+    pub fn from_roles(roles: &[String]) -> Caps {
+        let has = |r: &str| roles.iter().any(|x| x == r);
+        let (d, cto, mgr, adm, tek) = (has("direktur"), has("cto"), has("manager"), has("admin"), has("teknisi"));
+        Caps {
+            dashboard: d || cto || mgr || adm,
+            sales: d || cto || mgr,
+            customers: d || cto || adm,
+            legal: d || cto || adm,
+            finance: d || cto || adm,
+            noc: d || cto || mgr,
+            spk: d || cto || mgr || tek,
+            procurement: d || cto,
+            audit: d || cto,
+            settings: d,
+            manage_staff: d || cto,
+            approve: d || cto,
+        }
+    }
+}
+
+/// Whether a backend path is open for these capabilities (the Staff extractor checks every backend request).
+pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
+    let under = |x: &str| path == x || path.starts_with(&format!("{x}/"));
+    let post = method == axum::http::Method::POST;
+    if under("/backend/settings") {
+        c.settings
+    } else if under("/backend/audit-logs") {
+        c.audit
+    } else if under("/backend/sales") || under("/backend/orders") || under("/backend/products") || under("/backend/prices") || under("/backend/categories") {
+        c.sales
+    } else if under("/backend/users") || under("/backend/invitations") {
+        c.customers || c.manage_staff
+    } else if under("/backend/customers") {
+        if post && path.ends_with("/merge-invoices") {
+            c.customers || c.finance
+        } else if post {
+            c.customers
+        } else {
+            c.customers || c.sales || c.noc || c.finance
+        }
+    } else if under("/backend/contracts") {
+        c.legal
+    } else if under("/backend/billing") {
+        // Sales see quotations only; the handlers keep invoices to finance.
+        c.finance || c.sales
+    } else if under("/backend/reports") {
+        c.finance
+    } else if under("/backend/services") || under("/backend/tickets") || under("/backend/monitors") || under("/backend/announcements") {
+        c.noc
+    } else if under("/backend/spk") {
+        c.spk
+    } else if under("/backend/dashboard") {
+        c.dashboard
+    } else {
+        true
+    }
+}
+
 #[derive(Debug, Clone, Serialize)]
 pub struct CurrentUser {
     pub id: Uuid,
@@ -40,10 +144,18 @@ pub struct CurrentUser {
     pub full_name: String,
     pub roles: Vec<String>,
     pub is_staff: bool,
+    /// Direktur.
     pub is_superuser: bool,
-    pub is_manager: bool,
+    pub caps: Caps,
     pub totp_enabled: bool,
     pub language: String,
+}
+
+impl CurrentUser {
+    /// Finance sees every billing document; sales only quotations.
+    pub fn can_doc(&self, doc_type: &str) -> bool {
+        self.caps.finance || (self.caps.sales && doc_type == "QUO")
+    }
 }
 
 pub fn cookie(headers: &HeaderMap, name: &str) -> Option<String> {
@@ -165,9 +277,9 @@ async fn resolve(state: &AppState, headers: &HeaderMap) -> AppResult<Option<Curr
             .await?;
     }
     let roles = load_roles(&state.db, row.user_id).await?;
-    let is_superuser = roles.iter().any(|r| r == "superuser");
-    let is_manager = is_superuser || roles.iter().any(|r| r == "admin");
-    let is_staff = is_manager || roles.iter().any(|r| r == "operator");
+    let is_superuser = roles.iter().any(|r| r == "direktur");
+    let is_staff = roles.iter().any(|r| STAFF_ROLES.contains(&r.as_str()));
+    let caps = Caps::from_roles(&roles);
     Ok(Some(CurrentUser {
         id: row.user_id,
         email: row.email,
@@ -175,7 +287,7 @@ async fn resolve(state: &AppState, headers: &HeaderMap) -> AppResult<Option<Curr
         roles,
         is_staff,
         is_superuser,
-        is_manager,
+        caps,
         totp_enabled: row.totp_enabled,
         language: row.language,
     }))
@@ -205,7 +317,7 @@ impl FromRequestParts<AppState> for CurrentUser {
     }
 }
 
-/// Superuser, admin or operator.
+/// Any staff role; the requested backend area must be open for the user's roles.
 pub struct Staff(pub CurrentUser);
 
 impl FromRequestParts<AppState> for Staff {
@@ -218,19 +330,27 @@ impl FromRequestParts<AppState> for Staff {
         if state.cfg.require_staff_2fa && !u.totp_enabled {
             return Err(AppError::flash("/account", "Enable two-factor authentication to use the backend."));
         }
+        if !area_allowed(&u.caps, &parts.method, parts.uri.path()) {
+            // Teknisi-only accounts start on their SPK list.
+            let home = if u.caps.dashboard { "/backend/dashboard" } else if u.caps.spk { "/backend/spk" } else { "/account" };
+            if parts.uri.path() == "/backend/dashboard" {
+                return Err(AppError::Redirect(home.to_string()));
+            }
+            return Err(AppError::flash(home, "Your role has no access to that page."));
+        }
         Ok(Staff(u))
     }
 }
 
-/// Superuser or admin (user management).
+/// Staff who manage staff accounts (Direktur, CTO).
 pub struct Manager(pub CurrentUser);
 
 impl FromRequestParts<AppState> for Manager {
     type Rejection = AppError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let u = Staff::from_request_parts(parts, state).await?.0;
-        if !u.is_manager {
-            return Err(AppError::flash("/backend/dashboard", "User management needs an admin or superuser role."));
+        if !u.caps.manage_staff {
+            return Err(AppError::flash("/backend/dashboard", "Staff accounts are managed by the Direktur or CTO."));
         }
         Ok(Manager(u))
     }
@@ -244,7 +364,7 @@ impl FromRequestParts<AppState> for Superuser {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let u = Staff::from_request_parts(parts, state).await?.0;
         if !u.is_superuser {
-            return Err(AppError::flash("/backend/dashboard", "Company settings need a superuser role."));
+            return Err(AppError::flash("/backend/dashboard", "Company settings are for the Direktur."));
         }
         Ok(Superuser(u))
     }

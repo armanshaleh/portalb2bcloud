@@ -52,6 +52,9 @@ struct BillTo {
 
 pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if user.is_staff && !user.can_doc(&doc.doc_type) {
+        return Err(AppError::NotFound);
+    }
     if !user.is_staff {
         let mine = my_customer(&state.db, user.id).await?.map(|c| Some(c.id) == doc.customer_id).unwrap_or(false);
         if !mine || !matches!(doc.status.as_str(), "APPROVED" | "SENT" | "PAID") {

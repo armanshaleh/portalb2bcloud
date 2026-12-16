@@ -354,7 +354,7 @@ pub struct UsersQuery {
     view: Option<String>,
 }
 
-pub async fn users(State(state): State<AppState>, headers: HeaderMap, Manager(user): Manager, Query(q): Query<UsersQuery>) -> AppResult<Response> {
+pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<UsersQuery>) -> AppResult<Response> {
     let staff: Vec<StaffRow> = sqlx::query_as(
         "SELECT u.id, u.email, u.full_name, array_agg(r.role::text ORDER BY r.role) AS roles, u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at
          FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role <> 'client'
@@ -382,7 +382,14 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Manager(us
     )
     .fetch_all(&state.db)
     .await?;
-    let tab = q.tab.unwrap_or_else(|| if view != "active" { "customers".into() } else { "staff".into() });
+    // Staff accounts: Direktur & CTO; customers & invitations: Direktur, CTO, Admin.
+    let tab = match q.tab.as_deref() {
+        Some("staff") if user.caps.manage_staff => "staff".to_string(),
+        Some("customers") if user.caps.customers => "customers".to_string(),
+        _ if view != "active" && user.caps.customers => "customers".to_string(),
+        _ if user.caps.manage_staff => "staff".to_string(),
+        _ => "customers".to_string(),
+    };
     page(
         &state,
         &headers,
@@ -391,6 +398,7 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Manager(us
         context! {
             title => "Users", subtitle => "Staff accounts · passwords · customer archive · invitations",
             staff, customers, invitations, tab, view, suggested_password => security::generate_password(),
+            role_options => auth::STAFF_ROLES,
         },
     )
     .await
@@ -400,22 +408,38 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Manager(us
 pub struct NewStaffForm {
     name: String,
     email: String,
-    role: String,
+    #[serde(default)]
+    roles: Vec<String>,
     password: String,
 }
 
-pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager, Form(f): Form<NewStaffForm>) -> AppResult<Response> {
+/// Valid company roles from a form; only the Direktur can grant the Direktur role.
+fn checked_roles(user: &auth::CurrentUser, roles: &[String], back: &str) -> AppResult<Vec<String>> {
+    let mut out: Vec<String> = Vec::new();
+    for r in roles {
+        if !auth::STAFF_ROLES.contains(&r.as_str()) {
+            return Err(AppError::flash(back, "Unknown role."));
+        }
+        if r == "direktur" && !user.is_superuser {
+            return Err(AppError::flash(back, "Only the Direktur can grant the Direktur role."));
+        }
+        if !out.contains(r) {
+            out.push(r.clone());
+        }
+    }
+    if out.is_empty() {
+        return Err(AppError::flash(back, "Choose at least one role."));
+    }
+    Ok(out)
+}
+
+pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager, axum_extra::extract::Form(f): axum_extra::extract::Form<NewStaffForm>) -> AppResult<Response> {
     let back = "/backend/users?tab=staff";
     let email = f.email.trim().to_lowercase();
     if !len_between(&f.name, 2, 100) || !valid_email(&email) {
         return Err(AppError::flash(back, "Enter a name and a valid email."));
     }
-    if !matches!(f.role.as_str(), "operator" | "admin") {
-        return Err(AppError::flash(back, "Choose a role."));
-    }
-    if f.role == "admin" && !user.is_superuser {
-        return Err(AppError::flash(back, "Only a superuser can create admins."));
-    }
+    let roles = checked_roles(&user, &f.roles, back)?;
     if f.password.chars().count() < 10 || f.password.len() > 72 {
         return Err(AppError::flash(back, "Password must be at least 10 characters."));
     }
@@ -434,13 +458,53 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
             return Err(if e.is_unique_violation() { AppError::flash(back, "That email already has an account.") } else { e });
         }
     };
-    sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role)").bind(id).bind(&f.role).execute(&mut *tx).await?;
-    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email, "role": f.role }))).await?;
+    for r in &roles {
+        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role)").bind(id).bind(r).execute(&mut *tx).await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email, "roles": roles }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(back, "Staff account created. Share the password securely."))
 }
 
-/// Non-superusers cannot manage superuser/admin accounts (except themselves).
+#[derive(Deserialize)]
+pub struct RolesForm {
+    #[serde(default)]
+    roles: Vec<String>,
+}
+
+/// Changes a staff member's roles (Direktur & CTO). Nobody removes their own Direktur role, and the last Direktur stays.
+pub async fn set_roles(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, axum_extra::extract::Form(f): axum_extra::extract::Form<RolesForm>) -> AppResult<Response> {
+    let back = "/backend/users?tab=staff";
+    let old = guard_target(&state, &user, target, back).await?;
+    if !old.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str())) {
+        return Err(AppError::flash(back, "Roles are for staff accounts."));
+    }
+    let roles = checked_roles(&user, &f.roles, back)?;
+    let losing_direktur = old.iter().any(|r| r == "direktur") && !roles.iter().any(|r| r == "direktur");
+    if losing_direktur {
+        if target == user.id {
+            return Err(AppError::flash(back, "You cannot remove your own Direktur role."));
+        }
+        let others: i64 = sqlx::query_scalar("SELECT count(*) FROM user_roles r WHERE r.role = 'direktur' AND r.user_id <> $1 AND account_enabled(r.user_id)")
+            .bind(target)
+            .fetch_one(&state.db)
+            .await?;
+        if others == 0 {
+            return Err(AppError::flash(back, "At least one active Direktur must remain."));
+        }
+    }
+    let mut tx = state.db.begin().await?;
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1 AND role::text <> 'client'").bind(target).execute(&mut *tx).await?;
+    for r in &roles {
+        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role)").bind(target).bind(r).execute(&mut *tx).await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_ROLES", "user", Some(target), Some(serde_json::json!({ "from": old, "to": roles }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(back, "Roles updated."))
+}
+
+/// Staff accounts are managed by the Direktur & CTO (only the Direktur touches a Direktur account);
+/// customer accounts by those who manage customers (Direktur, CTO, Admin).
 async fn guard_target(state: &AppState, user: &auth::CurrentUser, target: Uuid, back: &str) -> AppResult<Vec<String>> {
     let roles = auth::load_roles(&state.db, target).await?;
     if roles.is_empty() {
@@ -449,8 +513,15 @@ async fn guard_target(state: &AppState, user: &auth::CurrentUser, target: Uuid, 
             return Err(AppError::NotFound);
         }
     }
-    if !user.is_superuser && target != user.id && roles.iter().any(|r| r == "superuser" || r == "admin") {
-        return Err(AppError::flash(back, "Only a superuser can manage admin accounts."));
+    let is_staff_target = roles.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str()));
+    if is_staff_target && !user.caps.manage_staff {
+        return Err(AppError::flash(back, "Staff accounts are managed by the Direktur or CTO."));
+    }
+    if !is_staff_target && !user.caps.customers {
+        return Err(AppError::flash(back, "Customer accounts are managed by the Direktur, CTO or Admin."));
+    }
+    if !user.is_superuser && target != user.id && roles.iter().any(|r| r == "direktur") {
+        return Err(AppError::flash(back, "Only the Direktur can manage a Direktur account."));
     }
     Ok(roles)
 }
@@ -461,7 +532,7 @@ pub struct SetPasswordForm {
     back: Option<String>,
 }
 
-pub async fn set_password(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, Form(f): Form<SetPasswordForm>) -> AppResult<Response> {
+pub async fn set_password(State(state): State<AppState>, Staff(user): Staff, Path(target): Path<Uuid>, Form(f): Form<SetPasswordForm>) -> AppResult<Response> {
     let back = f.back.filter(|b| b.starts_with("/backend/")).unwrap_or_else(|| "/backend/users".into());
     guard_target(&state, &user, target, &back).await?;
     if f.password.chars().count() < 10 || f.password.len() > 72 {
@@ -474,7 +545,7 @@ pub async fn set_password(State(state): State<AppState>, Manager(user): Manager,
     Ok(redirect_ok(&back, "Password updated; the user was signed out everywhere."))
 }
 
-pub async fn send_reset_link(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, Form(f): Form<SetPasswordFormBack>) -> AppResult<Response> {
+pub async fn send_reset_link(State(state): State<AppState>, Staff(user): Staff, Path(target): Path<Uuid>, Form(f): Form<SetPasswordFormBack>) -> AppResult<Response> {
     let back = f.back.filter(|b| b.starts_with("/backend/")).unwrap_or_else(|| "/backend/users".into());
     guard_target(&state, &user, target, &back).await?;
     let email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(target).fetch_one(&state.db).await?;
@@ -494,7 +565,7 @@ pub struct SetPasswordFormBack {
 }
 
 /// Admin resets a user's 2FA (lost phone); they sign in with password only and set it up again.
-pub async fn reset_2fa(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, Form(f): Form<SetPasswordFormBack>) -> AppResult<Response> {
+pub async fn reset_2fa(State(state): State<AppState>, Staff(user): Staff, Path(target): Path<Uuid>, Form(f): Form<SetPasswordFormBack>) -> AppResult<Response> {
     let back = f.back.filter(|b| b.starts_with("/backend/")).unwrap_or_else(|| "/backend/users".into());
     guard_target(&state, &user, target, &back).await?;
     sqlx::query("UPDATE users SET totp_secret = NULL, totp_enabled_at = NULL, totp_last_step = NULL WHERE id = $1").bind(target).execute(&state.db).await?;
@@ -515,8 +586,8 @@ pub async fn set_active(State(state): State<AppState>, Manager(user): Manager, P
         return Err(AppError::flash(back, "You cannot disable yourself."));
     }
     let roles = guard_target(&state, &user, target, back).await?;
-    if roles.iter().any(|r| r == "superuser") {
-        return Err(AppError::flash(back, "Superuser accounts cannot be disabled."));
+    if roles.iter().any(|r| r == "direktur") {
+        return Err(AppError::flash(back, "Direktur accounts cannot be disabled."));
     }
     let active = f.active == "true";
     sqlx::query("UPDATE users SET disabled_at = CASE WHEN $2 THEN NULL ELSE COALESCE(disabled_at, now()) END WHERE id = $1")
@@ -538,7 +609,7 @@ pub struct ArchiveForm {
 }
 
 /// Archive = soft delete: billing history kept, login blocked, active services suspended — atomically.
-pub async fn archive_customer(State(state): State<AppState>, Manager(user): Manager, Path(id): Path<Uuid>, Form(f): Form<ArchiveForm>) -> AppResult<Response> {
+pub async fn archive_customer(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ArchiveForm>) -> AppResult<Response> {
     let archive = f.archive == "true";
     let back = if archive { "/backend/users?tab=customers" } else { "/backend/users?tab=customers&view=archived" };
     let (user_id, code): (Uuid, String) =
@@ -569,8 +640,8 @@ pub struct InviteForm {
 /// Staff create a single-use invitation; the raw token is shown once, only its SHA-256 is stored.
 pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Form(f): Form<InviteForm>) -> AppResult<Response> {
     let back = "/backend/users?tab=customers&view=invites";
-    if !user.is_manager {
-        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by admins."));
+    if !user.caps.customers {
+        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Direktur, CTO or Admin."));
     }
     let email = f.email.trim().to_lowercase();
     if !valid_email(&email) || !len_between(&f.display_name, 1, 200) || !matches!(f.customer_type.as_str(), "ENT" | "IND") {
@@ -677,7 +748,10 @@ pub async fn issue_invitation(
     Ok((link, email_sent, email_error))
 }
 
-pub async fn revoke_invitation(State(state): State<AppState>, Manager(user): Manager, Path(id): Path<Uuid>) -> AppResult<Response> {
+pub async fn revoke_invitation(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    if !user.caps.customers {
+        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Direktur, CTO or Admin."));
+    }
     let back = "/backend/users?tab=customers&view=invites";
     sqlx::query("UPDATE client_invitations SET revoked_at = now() WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL").bind(id).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "invitation.revoked", "invitation", Some(id), None).await?;
@@ -981,7 +1055,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     .bind(tab)
     .fetch_all(&state.db)
     .await?;
-    page(&state, &headers, Some(&user), "staff/orders.html", context! { title => "Pre-orders", subtitle => "Superuser approval", rows, tab }).await
+    page(&state, &headers, Some(&user), "staff/orders.html", context! { title => "Pre-orders", subtitle => "Approved by the Direktur or CTO", rows, tab }).await
 }
 
 #[derive(Deserialize)]
@@ -993,8 +1067,8 @@ pub struct ReviewForm {
 /// Superuser approval converts a pre-order into a PENDING_APPROVAL quotation, atomically.
 pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReviewForm>) -> AppResult<Response> {
     let back = "/backend/orders";
-    if !user.is_superuser {
-        return Err(AppError::flash(back, "Only a superuser can review pre-orders."));
+    if !user.caps.approve {
+        return Err(AppError::flash(back, "Pre-orders are approved by the Direktur or CTO."));
     }
     let note: String = f.note.unwrap_or_default().trim().chars().take(1000).collect();
     let mut tx = state.db.begin().await?;
@@ -1279,4 +1353,9 @@ pub async fn audit_logs(State(state): State<AppState>, headers: HeaderMap, Staff
         context! { title => "Audit logs", subtitle => "Staff & system activity", rows, types, from => from.to_string(), to => to.to_string(), kind, search },
     )
     .await
+}
+
+/// Work orders (SPK) for technicians — filled in stage 4b.
+pub async fn spk(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
+    page(&state, &headers, Some(&user), "staff/spk.html", context! { title => "Work orders (SPK)", subtitle => "Assigned work" }).await
 }

@@ -31,7 +31,13 @@ pub struct BillingQuery {
 }
 
 pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<BillingQuery>) -> AppResult<Response> {
-    let docs: Vec<BillingDoc> = sqlx::query_as(&format!("{DOC_SELECT} ORDER BY d.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
+    // Sales see quotations only; finance sees every document.
+    let docs: Vec<BillingDoc> = sqlx::query_as(&format!("{DOC_SELECT} ORDER BY d.created_at DESC LIMIT 1000"))
+        .fetch_all(&state.db)
+        .await?
+        .into_iter()
+        .filter(|d: &BillingDoc| user.can_doc(&d.doc_type))
+        .collect();
     let pending_proofs: std::collections::HashMap<Uuid, i64> =
         sqlx::query_as::<_, (Uuid, i64)>("SELECT document_id, count(*) FROM billing_attachments WHERE status = 'PENDING' GROUP BY document_id")
             .fetch_all(&state.db)
@@ -113,13 +119,14 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         (None, Some(p)) => format!("p:{p}"),
         _ => String::new(),
     };
-    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() { "QUO" } else { "INV" };
+    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() || !user.caps.finance { "QUO" } else { "INV" };
+    let can_invoice = user.caps.finance;
     page(
         &state,
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type },
+        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice },
     )
     .await
 }
@@ -231,6 +238,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     if !matches!(f.doc_type.as_str(), "QUO" | "INV") {
         return Err(AppError::flash(back, "Choose a document type."));
     }
+    if !user.can_doc(&f.doc_type) {
+        return Err(AppError::flash(back, "Invoices are made by finance."));
+    }
     let (customer_id, prospect_id) = match (f.recipient.split_once(':'), f.customer_id) {
         (Some(("c", id)), _) => (Uuid::parse_str(id).ok(), None),
         (Some(("p", id)), _) => (None, Uuid::parse_str(id).ok()),
@@ -293,6 +303,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
 
 pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if !user.can_doc(&doc.doc_type) {
+        return Err(AppError::NotFound);
+    }
     let items = doc_items(&state.db, id).await?;
     let attachments = doc_attachments(&state.db, id).await?;
     let label = doc_label(&doc.doc_type);
@@ -368,6 +381,9 @@ pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staf
 
 pub async fn billing_edit(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if !user.can_doc(&doc.doc_type) {
+        return Err(AppError::NotFound);
+    }
     if doc.status != "PENDING_APPROVAL" && doc.status != "REJECTED" {
         return Err(AppError::flash(format!("/backend/billing/{id}"), "Only documents awaiting approval or rejected can be revised."));
     }
@@ -409,12 +425,17 @@ pub async fn billing_update(
     let back = format!("/backend/billing/{id}/edit");
     let mut tx = state.db.begin().await?;
     let row: Option<(String, String, String, i64)> = sqlx::query_as(
-        "SELECT d.status::text, d.doc_type::text, c.customer_type::text, d.total FROM billing_documents d JOIN customers c ON c.id = d.customer_id WHERE d.id = $1 FOR UPDATE OF d",
+        "SELECT d.status::text, d.doc_type::text, COALESCE(c.customer_type, p.customer_type)::text, d.total
+         FROM billing_documents d LEFT JOIN customers c ON c.id = d.customer_id LEFT JOIN prospects p ON p.id = d.prospect_id
+         WHERE d.id = $1 FOR UPDATE OF d",
     )
     .bind(id)
     .fetch_optional(&mut *tx)
     .await?;
     let (status, doc_type, ctype, old_total) = row.ok_or(AppError::NotFound)?;
+    if !user.can_doc(&doc_type) {
+        return Err(AppError::NotFound);
+    }
     if status != "PENDING_APPROVAL" && status != "REJECTED" {
         return Err(AppError::flash(format!("/backend/billing/{id}"), "Document changed; only documents awaiting approval or rejected can be revised."));
     }
@@ -466,6 +487,10 @@ pub async fn review_attachment(
     Form(f): Form<ReviewAttachmentForm>,
 ) -> AppResult<Response> {
     let back = format!("/backend/billing/{id}");
+    let doc_type: String = sqlx::query_scalar("SELECT doc_type::text FROM billing_documents WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if !user.can_doc(&doc_type) {
+        return Err(AppError::NotFound);
+    }
     let note: String = f.note.unwrap_or_default().trim().chars().take(500).collect();
     let verify = match f.action.as_str() {
         "verify" => true,
@@ -520,8 +545,8 @@ pub async fn review_attachment(
 
 /// Superuser runs recurring invoicing immediately (it also runs every hour in the background).
 pub async fn run_recurring_now(State(state): State<AppState>, Staff(user): Staff) -> AppResult<Response> {
-    if !user.is_superuser {
-        return Err(AppError::flash("/backend/billing", "Only a superuser can run recurring billing."));
+    if !user.caps.finance {
+        return Err(AppError::flash("/backend/billing", "Recurring billing is run by finance."));
     }
     let n = super::jobs::run_recurring(&state).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "billing.recurring_run", "billing_document", None, Some(serde_json::json!({ "created": n }))).await?;
@@ -536,6 +561,9 @@ fn csv_escape(v: &str) -> String {
 
 /// Coretax-ready CSV of approved/sent/paid invoices (DPP 11/12, PPN 12%).
 pub async fn coretax_csv(State(state): State<AppState>, Staff(user): Staff) -> AppResult<Response> {
+    if !user.caps.finance {
+        return Err(AppError::flash("/backend/billing", "The Coretax export is for finance."));
+    }
     let docs: Vec<BillingDoc> =
         sqlx::query_as(&format!("{DOC_SELECT} WHERE d.doc_type = 'INV' AND d.status IN ('APPROVED','SENT','PAID') ORDER BY d.issue_date, d.doc_number")).fetch_all(&state.db).await?;
     let mut out = String::from("doc_number,issue_date,customer_code,customer_type,customer_name,subtotal,dpp,ppn,e_meterai,total,status\n");

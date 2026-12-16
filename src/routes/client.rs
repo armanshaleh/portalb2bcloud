@@ -198,7 +198,7 @@ pub async fn reupload_document(State(state): State<AppState>, Client(user): Clie
         sqlx::query(
             "INSERT INTO notifications (user_id, title, body, link)
              SELECT DISTINCT r.user_id, 'KYC document re-uploaded', $1, '/backend/customers/' || $2::text
-             FROM user_roles r WHERE r.role IN ('superuser','admin','operator') AND account_enabled(r.user_id)",
+             FROM user_roles r WHERE r.role IN ('direktur','cto','admin') AND account_enabled(r.user_id)",
         )
         .bind(format!("{} · {}", c.customer_code, doc_type.replace('_', " ")))
         .bind(c.id)

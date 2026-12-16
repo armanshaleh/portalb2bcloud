@@ -84,7 +84,7 @@ pub async fn login_page(State(state): State<AppState>, headers: HeaderMap, Maybe
     if let Some(u) = u {
         return Ok(redirect(home_for(&u)));
     }
-    let bootstrap_needed: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'superuser')").fetch_one(&state.db).await?;
+    let bootstrap_needed: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'direktur')").fetch_one(&state.db).await?;
     page(&state, &headers, None, "auth/login.html", context! { bootstrap_needed }).await
 }
 
@@ -149,8 +149,10 @@ const TWOFA_COOKIE: &str = "wc_2fa";
 async fn finish_login(state: &AppState, headers: &HeaderMap, id: Uuid, remember: bool) -> AppResult<Response> {
     let token = auth::create_session(&state.db, id, remember, headers).await?;
     let roles = auth::load_roles(&state.db, id).await?;
-    let staff = roles.iter().any(|r| r == "superuser" || r == "admin" || r == "operator");
-    let mut res = redirect(if staff { "/backend/dashboard" } else { "/user/dashboard" });
+    let caps = auth::Caps::from_roles(&roles);
+    let staff = roles.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str()));
+    let home = if !staff { "/user/dashboard" } else if caps.dashboard { "/backend/dashboard" } else { "/backend/spk" };
+    let mut res = redirect(home);
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&auth::session_cookie(&token, remember, state.cfg.cookie_secure)).unwrap());
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static("wc_2fa=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Strict"));
     Ok(res)

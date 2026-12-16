@@ -354,7 +354,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
             sqlx::query(
                 "INSERT INTO notifications (user_id, title, body, link)
                  SELECT DISTINCT r.user_id, 'Recurring invoice awaiting approval', $1, '/backend/billing/' || $2::text
-                 FROM user_roles r WHERE r.role = 'superuser' AND account_enabled(r.user_id)",
+                 FROM user_roles r WHERE r.role IN ('direktur', 'cto', 'admin') AND account_enabled(r.user_id)",
             )
             .bind(&number)
             .bind(doc_id)

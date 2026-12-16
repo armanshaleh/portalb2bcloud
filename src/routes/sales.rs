@@ -30,9 +30,9 @@ pub const QUOTE_DIREKTUR_THRESHOLD: i64 = 10_000_000;
 /// Quotations without an explicit validity date are valid this many days.
 pub const QUOTE_VALID_DAYS: i64 = 14;
 
-/// Who may approve a billing document: the Direktur always; the CTO for quotations below Rp10 jt.
+/// Who may approve a billing document: the Direktur always; the CTO for quotations and invoices below Rp10 jt.
 pub fn can_approve(user: &CurrentUser, doc_type: &str, total: i64) -> bool {
-    user.is_superuser || (user.is_manager && doc_type == "QUO" && total < QUOTE_DIREKTUR_THRESHOLD)
+    user.can_doc(doc_type) && (user.is_superuser || (user.caps.approve && matches!(doc_type, "QUO" | "INV") && total < QUOTE_DIREKTUR_THRESHOLD))
 }
 
 pub fn valid_until(doc: &BillingDoc) -> NaiveDate {
@@ -325,7 +325,7 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, actor
         .await?;
     sqlx::query(
         "INSERT INTO notifications (user_id, title, body, link)
-         SELECT DISTINCT user_id, 'Quotation accepted', $1, $2 FROM user_roles WHERE role IN ('superuser', 'admin')",
+         SELECT DISTINCT user_id, 'Quotation accepted', $1, $2 FROM user_roles WHERE role IN ('direktur', 'cto', 'manager')",
     )
     .bind(format!("{number} · {}", doc.customer_name))
     .bind(format!("/backend/billing/{}", doc.id))

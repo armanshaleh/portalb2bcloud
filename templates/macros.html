@@ -18,6 +18,10 @@
 <span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 
+{% macro role_label(r) -%}
+{{ {"direktur": "Direktur", "cto": "CTO", "manager": "Manager", "admin": "Admin", "teknisi": "Teknisi", "client": "Client"}[r] or r }}
+{%- endmacro %}
+
 {% macro prospect_status(s) -%}
 <span class="badge {% if s == 'CONVERTED' %}success{% elif s == 'INVITED' %}info{% elif s == 'LOST' %}outline{% else %}warning{% endif %}">{{ {"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s]|t }}</span>
 {%- endmacro %}

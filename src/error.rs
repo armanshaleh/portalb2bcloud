@@ -12,6 +12,9 @@ pub enum AppError {
     Forbidden,
     #[error("sign-in required")]
     Unauthenticated,
+    /// Plain redirect (no message).
+    #[error("redirect")]
+    Redirect(String),
     #[error("{0}")]
     BadRequest(String),
     /// Redirect to `to` and show `msg` as an error toast.
@@ -69,6 +72,7 @@ impl IntoResponse for AppError {
             AppError::NotFound => error_page(StatusCode::NOT_FOUND, "Not found", "This page or record does not exist, or you cannot access it."),
             AppError::Forbidden => error_page(StatusCode::FORBIDDEN, "Access denied", "Your account does not have permission for this page."),
             AppError::Unauthenticated => Redirect::to("/auth").into_response(),
+            AppError::Redirect(to) => Redirect::to(&to).into_response(),
             AppError::BadRequest(msg) => error_page(StatusCode::BAD_REQUEST, "Invalid request", &html_escape(&msg)),
             AppError::Flash { to, msg } => {
                 let cookie = crate::flash::cookie_value("error", &msg);

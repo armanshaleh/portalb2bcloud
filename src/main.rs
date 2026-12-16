@@ -100,7 +100,7 @@ async fn build_state(cfg: config::Config, db: sqlx::PgPool) -> Result<AppState> 
 async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
     let bind = cfg.bind.clone();
     let state = build_state(cfg, db).await?;
-    let none_yet: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'superuser')").fetch_one(&state.db).await?;
+    let none_yet: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'direktur')").fetch_one(&state.db).await?;
     if none_yet {
         tracing::warn!("no superuser yet — run: wisecloud-portal create-superuser --email you@company.com");
     }
@@ -226,7 +226,7 @@ async fn create_superuser(db: &sqlx::PgPool, email: &str, name: &str) -> Result<
     if is_client {
         bail!("{email} belongs to a customer account; use a separate staff email");
     }
-    sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'superuser') ON CONFLICT DO NOTHING").bind(id).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'direktur') ON CONFLICT DO NOTHING").bind(id).execute(&mut *tx).await?;
     util::audit(&mut *tx, None, Some("cli"), "SUPERUSER_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email }))).await?;
     tx.commit().await?;
     println!("Superuser {email} is ready.");
