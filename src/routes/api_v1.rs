@@ -21,6 +21,12 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
     headers.get(APP_HEADER).and_then(|v| v.to_str().ok()) == Some("1")
 }
 
+/// Pages the app may read as JSON (their template context) instead of HTML. Each group is added after its
+/// context has been checked for anything the HTML page would not show.
+pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
+    wants_json(headers) && template.starts_with("client/")
+}
+
 /// Turns the redirect + toast of a form action into JSON for the app: `{ok, message, redirect}`.
 /// A redirect without a toast (for example to the sign-in page) comes back as `{ok: false, redirect}`.
 pub async fn json_actions(req: Request, next: Next) -> Response {
@@ -71,6 +77,21 @@ struct NavItem {
 }
 
 fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
+    if !user.is_staff {
+        let client: [(&str, &str, &str, &str); 7] = [
+            ("/app/user/dashboard", "Overview", "layout-dashboard", ""),
+            ("/app/user/orders", "Order Service", "shopping-cart", "Services"),
+            ("/app/user/contracts", "Legal Contracts", "signature", "Services"),
+            ("/app/user/billing", "Billing & Invoices", "receipt-2", "Finance"),
+            ("/app/user/tickets", "Support & DC Tickets", "lifebuoy", "Support"),
+            ("/app/user/network", "Network Status", "activity", "Support"),
+            ("/app/user/announcements", "Announcements", "speakerphone", "Support"),
+        ];
+        return client
+            .into_iter()
+            .map(|(href, label, icon, section)| NavItem { href, label: crate::i18n::tr(label), icon, section: if section.is_empty() { String::new() } else { crate::i18n::tr(section) } })
+            .collect();
+    }
     let c = &user.caps;
     let staff: [(&str, &str, &str, &str, bool); 16] = [
         ("/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
@@ -98,12 +119,13 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
 }
 
 /// Who is signed in, what they may open, and the bits the app shell needs.
-pub async fn me(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Json<Value>> {
+pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser) -> AppResult<Json<Value>> {
     let lang = crate::i18n::resolve(&headers, Some(user.language.as_str()));
     crate::i18n::set_current(lang);
     let unread: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
     Ok(Json(json!({
-        "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser },
+        "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser, "is_staff": user.is_staff },
+        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/backend/dashboard" } else { "/backend/spk" },
         "caps": user.caps,
         "lang": lang,
         "unread": unread,

@@ -44,3 +44,15 @@ export async function postForm(url: string, data: Record<string, string | string
 		return { ok: false, message: 'No connection. Check your network and try again.' };
 	}
 }
+
+/** POST a multipart form (file uploads) to an existing route in JSON mode. */
+export async function postMultipart(url: string, body: FormData): Promise<ActionResult> {
+	try {
+		const res = await fetch(url, { method: 'POST', headers: { ...APP_HEADER, accept: 'application/json' }, body, credentials: 'same-origin' });
+		const type = res.headers.get('content-type') || '';
+		if (!type.includes('application/json')) return { ok: false, message: res.status === 413 ? 'The file is too large.' : 'Something went wrong. Try again.' };
+		return (await res.json()) as ActionResult;
+	} catch {
+		return { ok: false, message: 'The server could not be reached. Try again in a moment.' };
+	}
+}

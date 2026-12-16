@@ -33,8 +33,12 @@
 		}
 		return out;
 	});
+	const home = $derived(session.me?.home ?? '/app');
 	// Bottom bar: home, the first two sections the user may open, alerts, menu.
-	const quick = $derived((session.me?.nav ?? []).filter((i) => ['/backend/dashboard', '/app/users', '/backend/billing', '/backend/services', '/backend/tickets'].includes(i.href)).slice(0, 3));
+	const QUICK = ['/backend/dashboard', '/app/users', '/backend/billing', '/backend/services', '/backend/tickets', '/app/user/dashboard', '/app/user/billing', '/app/user/tickets'];
+	const quick = $derived((session.me?.nav ?? []).filter((i) => QUICK.includes(i.href)).slice(0, 3));
+	// The same page in the current version (for the "back" link).
+	const oldHref = $derived(page.url.pathname.replace(/^\/app\/users/, '/backend/users').replace(/^\/app\/user\//, '/user/') + page.url.search);
 	const isActive = (href: string) => (href.startsWith('/app') ? page.url.pathname.startsWith(href) : false);
 
 	function toggleTheme() {
@@ -69,12 +73,13 @@
 <div class="min-h-dvh overflow-x-clip lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
 	<!-- Desktop sidebar: in the grid, sticky, scrolls on its own. -->
 	<aside class="hidden lg:sticky lg:top-0 lg:flex lg:h-dvh lg:flex-col lg:gap-4 lg:border-r lg:border-line lg:bg-surface/70 lg:px-3 lg:py-5 lg:backdrop-blur">
-		<a href="/backend/dashboard" class="flex items-center gap-2 px-3" data-sveltekit-reload>
-			<img src="/static/brand/mark.png" alt="" class="size-8" />
-			<span class="text-lg font-extrabold tracking-tight">{session.me?.brand ?? 'Wise Zone'}</span>
+		<!-- Same logo files and size as the current version (30px tall, light/dark swap). -->
+		<a href={home} class="flex min-h-10 items-center px-3" data-sveltekit-reload={home.startsWith('/app') ? undefined : ''} aria-label={session.me?.brand ?? 'Wise Zone'}>
+			<img src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} width="394" height="120" class="h-[30px] w-auto dark:hidden" />
+			<img src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} width="394" height="120" class="hidden h-[30px] w-auto dark:block" />
 		</a>
 		<div class="min-h-0 flex-1 overflow-y-auto pr-1">{@render navList()}</div>
-		<a href="/backend/users" data-sveltekit-reload class="flex min-h-10 items-center gap-2 rounded-xl px-3 text-[12.5px] text-ink-3 hover:bg-hover hover:text-ink">
+		<a href={oldHref} data-sveltekit-reload class="flex min-h-10 items-center gap-2 rounded-xl px-3 text-[12.5px] text-ink-3 hover:bg-hover hover:text-ink">
 			<Icon name="history" />{t('Back to the current version')}
 		</a>
 	</aside>
@@ -140,6 +145,6 @@
 	{@render navList()}
 	<div class="mt-4 flex flex-col gap-1 border-t border-line pt-3">
 		<a href="/account" data-sveltekit-reload class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13.5px] text-ink-2 hover:bg-hover"><Icon name="user-circle" class="size-[18px]" />{t('My Account')}</a>
-		<a href="/backend/users" data-sveltekit-reload class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13.5px] text-ink-2 hover:bg-hover"><Icon name="history" class="size-[18px]" />{t('Back to the current version')}</a>
+		<a href={oldHref} data-sveltekit-reload class="flex min-h-11 items-center gap-3 rounded-xl px-3 text-[13.5px] text-ink-2 hover:bg-hover"><Icon name="history" class="size-[18px]" />{t('Back to the current version')}</a>
 	</div>
 </Dialog>

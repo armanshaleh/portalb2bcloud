@@ -3,7 +3,8 @@ import { loadI18n } from './i18n.svelte';
 
 export type NavItem = { href: string; label: string; icon: string; section: string };
 export type Me = {
-	user: { id: string; email: string; name: string; level: string | null; divisions: string[]; is_superuser: boolean };
+	user: { id: string; email: string; name: string; level: string | null; divisions: string[]; is_superuser: boolean; is_staff: boolean };
+	home: string;
 	caps: Record<string, boolean>;
 	lang: string;
 	unread: number;
