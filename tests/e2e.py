@@ -136,6 +136,16 @@ def check(name, cond, detail=""):
         failures.append(name)
 
 
+def audit_log(c):
+    """Every page of the audit log (100 rows per page) as one string."""
+    out, page = "", 1
+    while True:
+        body = page_ok(c, f"/backend/audit-logs?per=100&page={page}")
+        out += body
+        if f"page={page + 1}" not in body or page > 30:
+            return out
+        page += 1
+
 def page_ok(c, path):
     s, h, body = c.get(path)
     check(f"GET {path} → 200", s == 200, f"{s} {h.get('Location', '')} {body[:200]!r}")
@@ -279,7 +289,7 @@ body = page_ok(staff, svc_loc)
 check("defaults to private price + product name", 'value="900000"' in body and "Colocation 1U" in body)
 body = page_ok(cust, "/user/dashboard")
 check("customer sees service with rack/IP/VLAN", "SVC-" in body and "DC1-R05" in body and "103.10.20.8/29" in body and "VLAN 210" in body)
-check("customer notified of activation", "Service activated" in body)
+check("customer notified of activation", "service activated" in body.lower())
 svc_id = svc_loc.rsplit("/", 1)[1]
 s, h, _ = staff.post(f"/backend/services/{svc_id}/status", {"action": "activate"})
 check("invalid service transition refused", "does not apply" in staff.flash(h), staff.flash(h))
@@ -377,7 +387,7 @@ check("accept proof + mark paid in one step", "marked as paid" in staff.flash(h)
 body = page_ok(cust, f"/user/billing/{inv2}")
 check("customer sees PAID + accepted proof", "PAID" in body and "accepted" in body)
 body = page_ok(cust, "/notifications")
-check("customer notified about proof decisions", "Payment document rejected" in body and "Payment document accepted" in body)
+check("customer notified about proof decisions", "payment document rejected" in body.lower() and "payment document accepted" in body.lower())
 
 print("7c. PDF documents & billing-PIC email")
 s, h, data = staff.get(f"/files/billing/{doc_id}/pdf")
@@ -431,7 +441,7 @@ check("Network invoice uses the saved 10-day term", due10.strftime("%d") in page
 pdf = staff.get(nloc.replace("/backend/billing/", "/files/billing/") + "/pdf")
 check("PDF renders with the letterhead", pdf[0] == 200 and pdf[2][:4] == b"%PDF", pdf[0])
 staff.post(f"{nloc}/transition", {"action": "cancel"})
-log = page_ok(staff, "/backend/audit-logs")
+log = audit_log(staff)
 check("settings change audited without account numbers", "settings.updated" in log and "BRI 222" not in log)
 staff.post("/backend/settings", dict(base, due_network="14"))
 body = page_ok(staff, "/backend/settings")
@@ -455,7 +465,7 @@ s, h, _ = staff.post("/backend/settings/smtp/sales/test", {})
 check("test email sent through the sales account", "Test email sent" in staff.flash(h), staff.flash(h))
 tm = wait_mail(lambda m: "Wise Zone test email" in m["data"])
 check("test email comes from the sales address", tm is not None and "sales@wise.net.id" in tm.get("from", ""), tm and tm.get("from"))
-log = page_ok(staff, "/backend/audit-logs")
+log = audit_log(staff)
 check("every email is audited (recipient, account)", "email.sent" in log and "Wise Zone test email" in log and "sales" in log)
 s, h, _ = staff.post("/backend/settings/email-interval", {"interval_secs": "0"})
 check("email interval must be 1-60 s", "between 1 and 60" in staff.flash(h), staff.flash(h))
@@ -470,7 +480,10 @@ nr = wait_mail(lambda m: "ops-check@example.com" in m["to"] and "no-reply test" 
 check("no-reply test delivered from the no-reply sender", nr is not None and "wisecloud.test" in nr.get("from", ""), nr and nr.get("from"))
 body = page_ok(staff, "/backend/settings")
 check("email queue listed in settings", "Email Queue" in body and ">Sent<" in body)
-log = page_ok(staff, "/backend/audit-logs")
+check("email queue has status tabs, sorting and pages", "status=FAILED" in body and "sort=subject" in body and 'class="pager"' in body)
+s_, _, qb = staff.get("/backend/settings?status=SENT&per=25&sort=to&dir=asc")
+check("email queue filters by status", s_ == 200 and b">Queued<" not in qb.split(b'id="email-queue"')[1].split(b"</table>")[0], s_)
+log = audit_log(staff)
 check("queued and sent emails audited", "email.queued" in log and "email.sent" in log)
 body = page_ok(staff, f"/backend/services/{svc_id}")
 check("service next invoice date advanced", "Next Invoice Period" in body)
@@ -596,7 +609,7 @@ check("staff see the signed FAB and scan", "Budi Santoso" in body and "Signed Co
 check("signed scan downloadable by staff", staff.get(f"/files/docs/{fab_id}/signed")[0] == 200)
 s, _, _ = Client().get(f"/files/docs/{fab_id}/pdf")
 check("anonymous cannot download the FAB", s in (303, 404), s)
-check("FAB actions audited", all(a in page_ok(staff, "/backend/audit-logs") for a in ["doc.created", "doc.submitted", "doc.returned", "doc.approved", "doc.signed"]))
+check("FAB actions audited", all(a in audit_log(staff) for a in ["doc.created", "doc.submitted", "doc.returned", "doc.approved", "doc.signed"]))
 # Personal prospect: "Agree" button; staff can also record an approval.
 s, h, _ = staff.post("/backend/sales/prospects", {"customer_type": "IND", "name": "Rina Personal", "email": "rina@example.com", "phone": "0812 1111 3333"})
 pid2 = h.get("Location", "").rsplit("/", 1)[-1]
@@ -616,7 +629,7 @@ q3 = h.get("Location", "")
 staff.post(f"{q3}/transition", {"action": "approve"})
 s, h, _ = staff.multipart(f"{q3}/accept", {"name": "Rina (via WhatsApp)"}, {})
 check("staff record a personal approval", "behalf" in staff.flash(h), staff.flash(h))
-check("staff acceptance is audited", "quotation.accepted" in page_ok(staff, "/backend/audit-logs"))
+check("staff acceptance is audited", "quotation.accepted" in audit_log(staff))
 
 print("8. Tickets: Visit DC → E-Pass, replies")
 s, h, _ = cust.multipart("/user/tickets", {"category": "VISIT_DC", "subject": "Visit rack A", "d_visitors": "Tono", "d_identity_numbers": "3171", "d_schedule": "2026-12-20T10:00"}, {})
@@ -833,7 +846,7 @@ s, _, pdfb = tek.get(f"/files/spk/{wo_id}/pdf")
 check("SPK PDF renders", s == 200 and pdfb[:4] == b"%PDF", s)
 s, h, _ = tek.post(f"{wo_loc}/report", {"report_notes": "x"})
 check("completed work order is locked", "cannot update" in tek.flash(h), tek.flash(h))
-check("staff notified of completion", "Work order completed" in page_ok(staff, "/notifications"))
+check("staff notified of completion", "work order completed" in page_ok(staff, "/notifications").lower())
 s, h, _ = staff.post("/backend/spk", {"ba_id": ba_id, "executor": "VENDOR", "vendor_name": "PT Vendor Fiber", "vendor_pic": "Andi", "vendor_phone": "0813 2222 3333"})
 vloc = h.get("Location", "")
 check("NOC records vendor work", "/backend/spk/" in vloc, staff.flash(h))
@@ -844,6 +857,7 @@ s, _, _ = tek.get(vloc)
 check("teknisi cannot open someone else's work order", s == 404, s)
 
 print("8g. BAA, trial, BAST, PKS, penalties, promises, suspend tasks")
+
 def sql(q):
     return subprocess.run(["psql", "-h", "localhost", "-U", "portal", "-tAc", q, "portal"], capture_output=True, text=True, env=dict(os.environ, PGPASSWORD="portal")).stdout.strip()
 def doc_id(kind, parent):
@@ -904,7 +918,7 @@ for m in ("08", "09", "10"):
 out = subprocess.run(["./target/debug/wisecloud-portal", "lifecycle"], capture_output=True, text=True, env=os.environ).stdout
 body = page_ok(staff, "/backend/services")
 check("suspend task created after three unpaid months", "Needs Suspending" in body and "PT Prospek Jaya" in body, out)
-check("NOC notified of the suspend task", "Service needs suspending" in page_ok(staff, "/notifications"))
+check("NOC notified of the suspend task", "service needs suspending" in page_ok(staff, "/notifications").lower())
 s, h, _ = staff.post(f"/backend/customers/{newcid}/promises", {"promise_date": "2020-01-01"})
 check("promise date must be ahead", "next 90 days" in staff.flash(h), staff.flash(h))
 import datetime as _dt
@@ -1095,7 +1109,7 @@ check("change from Rp 10 jt needs the Direktur", "Rp 10.000.000" in cto.flash(h)
 s, h, _ = staff.post(f"/backend/docs/{qchg}/review", {"action": "approve"})
 check("Direktur approves the large change", "Approved" in staff.flash(h), staff.flash(h))
 check("service changes audited", "service.changed" in sql("SELECT string_agg(DISTINCT action, ',') FROM audit_logs"))
-check("SPK actions audited", all(a in page_ok(staff, "/backend/audit-logs") for a in ["spk.created", "spk.start", "spk.arrive", "spk.upload", "spk.done", "billing.otc_from_ba"]))
+check("SPK actions audited", all(a in audit_log(staff) for a in ["spk.created", "spk.start", "spk.arrive", "spk.upload", "spk.done", "billing.otc_from_ba"]))
 # Divisions add up; C Level cannot grant Administrator; the Administrator level stays.
 tid = re.search(rb'action="/backend/users/([0-9a-f-]{36})/roles"[^>]*>(?:(?!</form>).)*?Tono|Tono[\s\S]*?action="/backend/users/([0-9a-f-]{36})/roles"', staff.get("/backend/users?tab=staff")[2])
 tid = (tid.group(1) or tid.group(2)).decode() if tid else ""
@@ -1189,7 +1203,11 @@ body = page_ok(idc, "/user/billing")
 check("Indonesian portal pages", "Tagihan" in body and "Ringkasan" in body and "Lunas" in body)
 
 print("13. Audit trail")
-body = page_ok(staff, "/backend/audit-logs")
+s_, _, ab = staff.get("/backend/audit-logs?per=25&sort=action&dir=asc&page=2")
+check("audit log pages and sorts", s_ == 200 and b'class="pager"' in ab and b"Page 2" in ab and b'aria-sort="ascending"' in ab, s_)
+s_, _, ab = staff.get("/backend/audit-logs?sort=drop%20table&per=9999&page=abc")
+check("audit log ignores bad paging input", s_ == 200, s_)
+body = audit_log(staff)
 for a in ["customer.verify", "preorder.approve", "billing.approve", "lifecycle.SUSPEND_7", "CUSTOMER_ARCHIVED", "price.insert", "service.created", "billing.revise", "attachment.reject", "attachment.verify", "document.reject", "document.reupload", "billing.recurring", "2FA_ENABLED", "2FA_RESET", "PASSWORD_RESET"]:
     check(f"audit has {a}", a in body)
 

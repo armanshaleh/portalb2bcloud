@@ -158,3 +158,24 @@
 {% macro kind_label(k) -%}
 {%- if k == "MRC" %}MRC{% elif k == "OTC" %}OTC{% elif k == "JASA" %}{{ t("Service fee") }}{% elif k == "PERANGKAT" %}{{ t("Device price") }}{% else %}—{% endif -%}
 {%- endmacro %}
+
+{# Sortable column header: tap to sort, tap again to reverse. #}
+{% macro sort_th(label, key, p, cls="") -%}
+{%- set on = p.sort == key -%}
+{%- set nd = "asc" if on and p.dir == "desc" else "desc" -%}
+<th class="{{ cls }}"{% if on %} aria-sort="{{ 'descending' if p.dir == 'desc' else 'ascending' }}"{% endif %}><a class="sort{{ ' on' if on }}" href="?{{ p.base }}{{ '&' if p.base }}sort={{ key }}&dir={{ nd }}&per={{ p.per }}{{ p.anchor }}">{{ t(label) }}<span class="sort-ico" aria-hidden="true">{{ ('↓' if p.dir == 'desc' else '↑') if on else '↕' }}</span></a></th>
+{%- endmacro %}
+
+{# Page numbers and rows per page under a long table. #}
+{% macro pager(p) -%}
+{%- set q = "?" ~ p.base ~ ("&" if p.base else "") ~ "sort=" ~ p.sort ~ "&dir=" ~ p.dir -%}
+<nav class="pager" aria-label="{{ t('Pages') }}">
+  <span class="small muted">{{ t("Showing") }} {{ p.first }}–{{ p.last }} {{ t("of") }} {{ p.total }}</span>
+  <span class="pager-per small"><span class="muted">{{ t("Rows") }}</span>{% for n in p.per_choices %}<a href="{{ q }}&per={{ n }}{{ p.anchor }}" class="{{ 'on' if n == p.per }}"{% if n == p.per %} aria-current="true"{% endif %}>{{ n }}</a>{% endfor %}</span>
+  <span class="pager-nav">
+    {% if p.page > 1 %}<a class="btn outline sm" href="{{ q }}&per={{ p.per }}&page={{ p.page - 1 }}{{ p.anchor }}" aria-label="{{ t('Previous page') }}">{{ icon("chevron-left") }}</a>{% else %}<span class="btn outline sm is-off" aria-hidden="true">{{ icon("chevron-left") }}</span>{% endif %}
+    <span class="small">{{ t("Page") }} {{ p.page }} {{ t("of") }} {{ p.pages }}</span>
+    {% if p.page < p.pages %}<a class="btn outline sm" href="{{ q }}&per={{ p.per }}&page={{ p.page + 1 }}{{ p.anchor }}" aria-label="{{ t('Next page') }}">{{ icon("chevron-right") }}</a>{% else %}<span class="btn outline sm is-off" aria-hidden="true">{{ icon("chevron-right") }}</span>{% endif %}
+  </span>
+</nav>
+{%- endmacro %}

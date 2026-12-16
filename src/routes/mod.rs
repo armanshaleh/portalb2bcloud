@@ -4,6 +4,7 @@ pub mod billing_pdf;
 pub mod jobs;
 pub mod client;
 pub mod ops;
+pub mod paging;
 pub mod procurement;
 pub mod public;
 pub mod docs;

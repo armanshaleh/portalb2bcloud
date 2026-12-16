@@ -4,7 +4,7 @@
   <form method="post" action="/notifications/read-all" class="inline-form"><button class="btn outline sm" type="submit">{{ t("Mark All Read") }}</button></form></div>
 <div class="card glass">
   {% for n in all %}
-    <div class="row-item"><div><div class="strong">{{ n.title|t }}{% if not n.read_at %} <span class="badge info">{{ t("new") }}</span>{% endif %}</div>{% if n.body %}<div class="meta">{{ n.body }}</div>{% endif %}</div><span class="meta nowrap">{{ n.created_at|datetime }}</span></div>
+    <div class="row-item"><div><div class="strong">{{ n.title|t|title_words }}{% if not n.read_at %} <span class="badge info">{{ t("New") }}</span>{% endif %}</div>{% if n.body %}<div class="meta">{{ n.body|status_words }}</div>{% endif %}</div><span class="meta nowrap">{{ n.created_at|datetime }}</span></div>
   {% else %}<p class="empty">{{ t("No notifications yet.") }}</p>{% endfor %}
 </div>
 {% endblock %}

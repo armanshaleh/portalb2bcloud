@@ -17,7 +17,20 @@ use serde::Deserialize;
 
 const BACK: &str = "/backend/settings";
 
-pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(user): Superuser) -> AppResult<Response> {
+#[derive(serde::Deserialize, Default)]
+pub struct QueueFilter {
+    status: Option<String>,
+    q: Option<String>,
+}
+
+pub async fn show(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Superuser(user): Superuser,
+    axum::extract::Query(qf): axum::extract::Query<QueueFilter>,
+    axum::extract::Query(pq): axum::extract::Query<super::paging::PageQuery>,
+) -> AppResult<Response> {
+    use super::paging::Col;
     let s = CompanySettings::load(&state.db, &state.cfg).await?;
     let updated: Option<(chrono::DateTime<chrono::Utc>, Option<String>)> = sqlx::query_as(
         "SELECT a.updated_at, u.full_name FROM app_settings a LEFT JOIN users u ON u.id = a.updated_by WHERE a.key = 'company'",
@@ -49,11 +62,34 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         created_at: chrono::DateTime<chrono::Utc>,
         sent_at: Option<chrono::DateTime<chrono::Utc>>,
     }
-    let queue: Vec<QueueRow> = sqlx::query_as(
-        "SELECT to_addr, subject, mailbox, via, status, attempts, last_error, created_at, sent_at FROM email_outbox ORDER BY created_at DESC LIMIT 50",
-    )
+    // Email queue: filter by status and search, sorted and paged.
+    let status = qf.status.as_deref().map(str::to_uppercase).filter(|s| ["QUEUED", "FAILED", "SENT"].contains(&s.as_str()));
+    let search = qf.q.unwrap_or_default().trim().to_lowercase();
+    const WHERE: &str = "WHERE ($1::text IS NULL OR status = $1) AND ($2 = '' OR lower(to_addr || ' ' || subject) LIKE '%' || $2 || '%')";
+    let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM email_outbox {WHERE}")).bind(&status).bind(&search).fetch_one(&state.db).await?;
+    const COLS: &[Col] = &[
+        Col { key: "time", sql: "created_at" },
+        Col { key: "to", sql: "lower(to_addr)" },
+        Col { key: "subject", sql: "lower(subject)" },
+        Col { key: "account", sql: "coalesce(via, mailbox, 'no-reply')" },
+        Col { key: "status", sql: "status" },
+    ];
+    let order = pq.order(COLS);
+    let filters = [("status", status.as_deref().unwrap_or("")), ("q", search.as_str())];
+    let (limit, offset, qpager) = pq.pager(total, &order, &filters, "#email-queue");
+    let queue: Vec<QueueRow> = sqlx::query_as(&format!(
+        "SELECT to_addr, subject, mailbox, via, status, attempts, last_error, created_at, sent_at FROM email_outbox {WHERE} ORDER BY {} LIMIT $3 OFFSET $4",
+        order.clause("id DESC")
+    ))
+    .bind(&status)
+    .bind(&search)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&state.db)
     .await?;
+    let counts: Vec<(String, i64)> = sqlx::query_as("SELECT status, count(*) FROM email_outbox GROUP BY status").fetch_all(&state.db).await?;
+    let count_of = |k: &str| counts.iter().find(|c| c.0 == k).map(|c| c.1).unwrap_or(0);
+    let qcounts = context! { all => counts.iter().map(|c| c.1).sum::<i64>(), queued => count_of("QUEUED"), failed => count_of("FAILED"), sent => count_of("SENT") };
     let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM email_outbox WHERE status = 'QUEUED'").fetch_one(&state.db).await?;
     let interval_secs = profiles.interval_secs;
     // Always offer three office rows on the form.
@@ -65,7 +101,7 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         Some(&user),
         "staff/settings.html",
         context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
-                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs },
+                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search },
     )
     .await
 }

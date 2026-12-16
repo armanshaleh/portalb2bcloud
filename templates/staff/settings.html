@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><nav class="tabs" data-panels="settings">
   <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a>
@@ -117,15 +118,30 @@
   </div>
   <p class="hint" style="margin-top:10px">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
   <hr>
-  <div class="card-head"><h3 style="margin:0">{{ t("Email Queue") }}</h3><span class="small muted">{{ queued }} {{ t("waiting") }} · {{ t("last 50") }}</span></div>
+  <div id="email-queue" class="card-head"><h3 style="margin:0">{{ t("Email Queue") }}</h3><span class="small muted">{{ queued }} {{ t("waiting") }}</span></div>
+  {%- set qb = "?" ~ ("q=" ~ qsearch_enc ~ "&" if qsearch else "") ~ "sort=" ~ qpager.sort ~ "&dir=" ~ qpager.dir ~ "&per=" ~ qpager.per -%}
+  <div class="queue-tools">
+    <nav class="tabs">
+      <a href="{{ qb }}#email-queue" class="{{ 'on' if not qstatus }}">{{ t("All") }} <span class="count">{{ qcounts.all }}</span></a>
+      <a href="{{ qb }}&status=QUEUED#email-queue" class="{{ 'on' if qstatus == 'QUEUED' }}">{{ t("Queued") }} <span class="count">{{ qcounts.queued }}</span></a>
+      <a href="{{ qb }}&status=FAILED#email-queue" class="{{ 'on' if qstatus == 'FAILED' }}">{{ t("Failed") }} <span class="count">{{ qcounts.failed }}</span></a>
+      <a href="{{ qb }}&status=SENT#email-queue" class="{{ 'on' if qstatus == 'SENT' }}">{{ t("Sent") }} <span class="count">{{ qcounts.sent }}</span></a>
+    </nav>
+    <form method="get" action="/backend/settings#email-queue" class="queue-search" data-soft role="search">
+      {% if qstatus %}<input type="hidden" name="status" value="{{ qstatus }}">{% endif %}
+      <input type="hidden" name="sort" value="{{ qpager.sort }}"><input type="hidden" name="dir" value="{{ qpager.dir }}"><input type="hidden" name="per" value="{{ qpager.per }}">
+      <input type="search" name="q" value="{{ qsearch }}" placeholder="{{ t('Search recipient or subject') }}" aria-label="{{ t('Search recipient or subject') }}">
+    </form>
+  </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>{{ t("Time") }}</th><th>{{ t("To") }}</th><th>{{ t("Subject") }}</th><th>{{ t("Account") }}</th><th>{{ t("Status") }}</th></tr></thead>
+    <thead><tr>{{ ui.sort_th("Time", "time", qpager) }}{{ ui.sort_th("To", "to", qpager) }}{{ ui.sort_th("Subject", "subject", qpager) }}{{ ui.sort_th("Account", "account", qpager) }}{{ ui.sort_th("Status", "status", qpager) }}</tr></thead>
     <tbody>
     {% for q in queue %}<tr><td class="nowrap small">{{ q.created_at|datetime }}</td><td class="small">{{ q.to_addr }}</td><td class="small">{{ q.subject }}</td><td class="small nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>
       <td class="small"><span class="badge {{ 'success' if q.status == 'SENT' else ('danger' if q.status == 'FAILED' else 'warning') }}">{{ {"SENT": "Sent", "FAILED": "Failed", "QUEUED": "Queued"}[q.status]|t }}</span>{% if q.attempts and q.status != "SENT" %} <span class="muted">· {{ q.attempts }}×</span>{% endif %}{% if q.last_error and q.status != "SENT" %}<div class="danger-text">{{ q.last_error }}</div>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="5" class="small muted">{{ t("No emails yet.") }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="small muted">{{ t("No emails found.") if qsearch or qstatus else t("No emails yet.") }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
+  {{ ui.pager(qpager) }}
 </section>
 </div>
 {% endblock %}

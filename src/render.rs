@@ -76,6 +76,76 @@ pub fn sentence_case(s: &str) -> String {
     out
 }
 
+const STATUS_WORDS: &[&str] = &[
+    "VERIFIED", "REJECTED", "SUSPENDED", "PENDING", "OPEN", "IN_PROGRESS", "WAITING_CUSTOMER", "RESOLVED", "CLOSED", "ACTIVE", "INACTIVE",
+    "PAID", "UNPAID", "OVERDUE", "DRAFT", "APPROVED", "SENT", "CANCELLED", "COMPLETED", "PENDING_APPROVAL", "NEEDS_REVISION", "FAILED", "QUEUED",
+];
+
+/// Turns status codes inside a sentence ("is now VERIFIED") into words ("is now Verified").
+pub fn status_words(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut word = String::new();
+    let flush = |w: &mut String, out: &mut String| {
+        if STATUS_WORDS.contains(&w.as_str()) {
+            out.push_str(&title_words(&w.replace('_', " ").to_lowercase()));
+        } else {
+            out.push_str(w);
+        }
+        w.clear();
+    };
+    for c in s.chars() {
+        if c.is_ascii_uppercase() || c == '_' {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
+/// Title Case for short headings such as notification titles: lowercase words get a capital first letter
+/// (small joining words stay lowercase unless first); codes, numbers and words with capitals are left as they are.
+pub fn title_words(s: &str) -> String {
+    const SMALL: &[&str] = &["a", "an", "and", "or", "of", "on", "in", "to", "for", "by", "via", "the", "at", "dan", "di", "ke", "dari", "untuk", "yang", "atau"];
+    let s = status_words(s);
+    s.split(' ')
+        .enumerate()
+        .map(|(i, w)| {
+            let lower = w.chars().all(|c| !c.is_alphabetic() || c.is_lowercase()) && w.chars().next().is_some_and(|c| c.is_alphabetic());
+            if !lower || (i > 0 && SMALL.contains(&w)) {
+                return w.to_string();
+            }
+            let mut c = w.chars();
+            c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// Audit actions ("customer.verify", "STAFF_CREATED") as readable labels ("Customer Verified", "Staff Created").
+pub fn action_label(s: &str) -> String {
+    const PAST: &[(&str, &str)] = &[
+        ("verify", "verified"), ("approve", "approved"), ("reject", "rejected"), ("submit", "submitted"), ("send", "sent"), ("pay", "paid"),
+        ("receive", "received"), ("confirm", "confirmed"), ("invoice", "invoiced"), ("create", "created"), ("update", "updated"), ("delete", "deleted"),
+        ("revoke", "revoked"), ("archive", "archived"), ("restore", "restored"), ("enable", "enabled"), ("disable", "disabled"), ("publish", "published"),
+        ("unpublish", "unpublished"), ("login", "signed in"), ("logout", "signed out"), ("reset", "reset"), ("upload", "uploaded"), ("sign", "signed"),
+        ("cancel", "cancelled"), ("close", "closed"), ("reopen", "reopened"), ("assign", "assigned"), ("toggle", "toggled"), ("export", "exported"),
+    ];
+    let mut words: Vec<String> = s.split(['.', '_', ' ']).filter(|w| !w.is_empty()).map(|w| w.to_lowercase()).collect();
+    if let Some(last) = words.last_mut() {
+        if let Some((_, p)) = PAST.iter().find(|(b, _)| b == last) {
+            *last = p.to_string();
+        }
+    }
+    if words.len() == 2 && words[0] == "export" {
+        words.swap(0, 1);
+        words[1] = "exported".into();
+    }
+    title_words(&words.join(" "))
+}
+
 pub fn format_idr(n: i64) -> String {
     let neg = n < 0;
     let digits = n.unsigned_abs().to_string();
@@ -142,6 +212,9 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
         }
     });
     env.add_filter("label", |s: String| -> String { sentence_case(&crate::i18n::tr(&s.replace('_', " "))) });
+    env.add_filter("title_words", |s: String| -> String { title_words(&s) });
+    env.add_filter("status_words", |s: String| -> String { status_words(&s) });
+    env.add_filter("action_label", |s: String| -> String { action_label(&s) });
     env.add_filter("short", |s: String| -> String { s.chars().take(8).collect() });
     env.add_filter("num", |v: Value| -> String {
         match v.as_str() {

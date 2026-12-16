@@ -73,11 +73,11 @@
         <details class="dd">
           <summary class="icon-btn" aria-label="{{ t("Notifications") }}" title="{{ t("Notifications") }}">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</summary>
           <div class="panel">
-            <div class="head"><span>{{ t("Notifications") }}{% if unread %} <span class="badge info">{{ unread }} {{ t("new") }}</span>{% endif %}</span>
+            <div class="head"><span>{{ t("Notifications") }}{% if unread %} <span class="new-count" title="{{ unread }} {{ t('new') }}">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</span>
               {% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark All Read") }}</button></form>{% endif %}</div>
             {% for n in notifications %}
               <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}">
-                <div class="t">{{ n.title|t }}</div>{% if n.body %}<div class="b">{{ n.body }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div>
+                <div class="t">{{ n.title|t|title_words }}</div>{% if n.body %}<div class="b">{{ n.body|status_words }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div>
               </a>
             {% else %}<p class="empty small">{{ t("No notifications yet.") }}</p>{% endfor %}
             <div class="actions-end" style="margin:6px 4px 4px"><a class="btn outline sm" href="/notifications">{{ t("See All") }}</a></div>
@@ -140,11 +140,11 @@
 </div>
 {% if not me.caps.investor %}
 <div id="sheet-notif" class="sheet lglass" role="dialog" aria-modal="true" aria-label="{{ t("Notifications") }}" hidden>
-  <div class="sheet-head"><strong>{{ t("Notifications") }}{% if unread %} <span class="badge info">{{ unread }} {{ t("new") }}</span>{% endif %}</strong>
+  <div class="sheet-head"><strong>{{ t("Notifications") }}{% if unread %} <span class="new-count" title="{{ unread }} {{ t('new') }}">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</strong>
     <span class="end">{% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark All Read") }}</button></form>{% endif %}<button type="button" class="icon-btn" data-sheet-close aria-label="{{ t("Close") }}">{{ icon("x") }}</button></span></div>
   <div class="sheet-body">
   {% for n in notifications %}
-    <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}"><div class="t">{{ n.title|t }}</div>{% if n.body %}<div class="b">{{ n.body }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div></a>
+    <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}"><div class="t">{{ n.title|t|title_words }}</div>{% if n.body %}<div class="b">{{ n.body|status_words }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div></a>
   {% else %}<p class="empty small">{{ t("No notifications yet.") }}</p>{% endfor %}
   <div class="actions-end"><a class="btn outline" href="/notifications">{{ t("See All") }}</a></div>
   </div>

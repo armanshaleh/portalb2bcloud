@@ -885,3 +885,65 @@ html.js-panels [data-panel]:not(.on) { display: none; }
 @media (max-width: 900px) { .terms-grid { grid-template-columns: 1fr 1fr; } }
 .grid > * { min-width: 0; }
 @media (max-width: 640px) { .year-pick { margin-left: 0; width: 100% !important; justify-content: flex-end; } }
+/* Soft navigation: the list dims while loading and the new one fades in; tab rows stay put. */
+main.content > * { transition: opacity .16s ease-out; }
+main.swapping > :not(.toolbar):not(:has(.tabs)) { opacity: .55; }
+main.swapped > :not(.toolbar):not(:has(.tabs)) { animation: reveal-in .24s cubic-bezier(.2,.8,.2,1); }
+.tabs .tab-pill { transition: transform .34s cubic-bezier(.32,.72,0,1), width .34s cubic-bezier(.32,.72,0,1); }
+.tabs { scroll-behavior: smooth; }
+.tabs a:active { transform: scale(.95); }
+@media (prefers-reduced-motion: reduce) { main.swapped > * { animation: none; } .tabs .tab-pill { transition: none; } }
+/* Glass, clear not cloudy: denser fill, stronger blur, no text glow (that is what blurred the letters). */
+.lglass { background: rgb(255 255 255 / 0.80); -webkit-backdrop-filter: blur(24px) saturate(180%); backdrop-filter: blur(24px) saturate(180%); text-shadow: none; }
+.dark .lglass { background: rgb(17 24 56 / 0.82); text-shadow: none; }
+.sheet.lglass { background: rgb(255 255 255 / 0.92); }
+.dark .sheet.lglass { background: rgb(20 28 62 / 0.92); }
+.sheet .muted, .sheet .small, .sheet .sheet-nav .section, .sheet .notif-time { color: var(--ink-2); }
+.sheet-backdrop { -webkit-backdrop-filter: none; backdrop-filter: none; }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+/* While a sheet is open only its own button is highlighted in the bottom bar. */
+.bottom-nav:has(button[aria-expanded="true"]) a[aria-current="page"] { color: inherit; background: none; font-weight: inherit; }
+.new-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 6px; margin-left: 6px; border-radius: 999px; background: var(--primary); color: #fff; font-size: 11px; font-weight: 650; line-height: 1; vertical-align: 2px; font-variant-numeric: tabular-nums; text-shadow: none; }
+.sheet .btn.outline { background: transparent; }
+/* Audit log: fixed columns; an opened "Details" box grows leftwards under its row, so no column moves. */
+.audit-table { table-layout: fixed; width: 100%; min-width: 720px; }
+.audit-table .c-time { width: 150px; } .audit-table .c-actor { width: 24%; } .audit-table .c-action { width: 22%; } .audit-table .c-det { width: 104px; }
+.audit-table td.ellip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.audit-table .det-cell { position: relative; text-align: right; transition: padding-bottom .24s cubic-bezier(.2,.8,.2,1); }
+.det-pop summary { display: inline-flex; align-items: center; gap: 2px; cursor: pointer; color: var(--primary); font-size: 13px; list-style: none; }
+.det-pop summary::-webkit-details-marker { display: none; }
+.det-pop summary .i { width: 14px; height: 14px; transition: transform .22s cubic-bezier(.2,.8,.2,1); }
+.det-pop[open] summary .i { transform: rotate(90deg); }
+.det-pop .det-box { position: absolute; right: 8px; top: 40px; width: var(--det-w, 420px); text-align: left; z-index: 1; }
+.det-pop[open] .det-box { animation: reveal-in .22s cubic-bezier(.2,.8,.2,1); }
+.det-pop .det-box pre { margin: 0; max-height: 360px; overflow: auto; }
+.pager { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.pager-nav { display: inline-flex; align-items: center; gap: 10px; }
+.pager-nav .btn { padding: 0 8px; min-width: 32px; justify-content: center; }
+.pager-nav .is-off { opacity: .4; pointer-events: none; }
+.pager-per { display: inline-flex; align-items: center; gap: 4px; }
+.pager-per a { padding: 2px 8px; border-radius: 999px; color: var(--ink-2); text-decoration: none; font-variant-numeric: tabular-nums; }
+.pager-per a.on { background: var(--primary-soft); color: var(--primary-text); font-weight: 650; }
+th a.sort { display: inline-flex; align-items: center; gap: 4px; color: inherit; text-decoration: none; white-space: nowrap; }
+th a.sort:hover { color: var(--ink); }
+th a.sort .sort-ico { font-size: 11px; opacity: .45; }
+th a.sort.on { color: var(--ink); } th a.sort.on .sort-ico { opacity: 1; color: var(--primary); }
+@media (max-width: 640px) { .pager { justify-content: center; } }
+.queue-tools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; margin: 8px 0 10px; }
+.queue-search { flex: 0 1 280px; }
+@media (max-width: 640px) { .queue-search { flex-basis: 100%; } }
+/* SMTP cards keep their own height when a neighbour opens. */
+#smtp .grid, .grid.cards-own-height { align-items: start; }
+.grid:has(> form.doc) { align-items: start; }
+/* People rows (Users → Staff / Customers): tags, email and last sign-in on the left; the name on the right,
+   up to two lines whose baselines match the tag row and the email row (same size and line height). */
+.person { display: flex; gap: 12px; font-size: 13.5px; line-height: 24px; }
+.person-left { flex: 0 1 auto; min-width: 0; max-width: 64%; }
+.person-tags { min-height: 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.person-tags .badge { line-height: 16px; }
+.person-code { font-weight: 600; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.person-mail { height: 24px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person-sub { font-size: 11.5px; line-height: 20px; color: var(--ink-3); }
+.person-sub .badge { font-size: 10.5px; padding: 0 6px; line-height: 16px; vertical-align: 1px; }
+.person-name { flex: 1 1 36%; min-width: 0; text-align: right; font-weight: 650; color: var(--ink); max-height: 48px; overflow: hidden; overflow-wrap: anywhere; }
+.tabs .tab-pill { left: 0; }

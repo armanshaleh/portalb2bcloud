@@ -1,8 +1,9 @@
 // Wise Zone portal — progressive enhancement only; every page works without JavaScript.
-(function () {
+// wzBoot runs once on load for the whole page and again for content swapped in by soft navigation (ROOT = <main>, again = true).
+function wzBoot(ROOT, again) {
   "use strict";
-  var $ = function (s, r) { return (r || document).querySelector(s); };
-  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var $ = function (s, r) { return (r || ROOT).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || ROOT).querySelectorAll(s)); };
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
@@ -259,7 +260,7 @@
   });
 
   // Auto refresh (network status pages).
-  var r = document.body.getAttribute("data-refresh");
+  var r = !again && document.body.getAttribute("data-refresh");
   if (r) setInterval(function () { if (!document.hidden) location.reload(); }, parseInt(r, 10) * 1000);
 
   // Ticket form: show the fields of the chosen category.
@@ -622,7 +623,7 @@
   $$("input").forEach(moneyInit);
   // Rows added later (billing and PO lines) get the same treatment.
   document.addEventListener("input", function (e) { var i = e.target; if (i && i.dataset && i.dataset.moneyOn) moneyFmt(i); });
-  if (window.MutationObserver) new MutationObserver(function (muts) {
+  if (!again && window.MutationObserver) new MutationObserver(function (muts) {
     muts.forEach(function (m) { m.addedNodes.forEach(function (n) {
       if (n.nodeType !== 1) return;
       (n.matches("input") ? [n] : $$("input", n)).forEach(function (i) { if (!i.dataset.moneyOn) moneyInit(i); else if (!i.closest(".money")) { delete i.dataset.moneyOn; moneyInit(i); } });
@@ -774,7 +775,9 @@
   if (mobile) {
     var backUse = $('.content .toolbar a.btn.ghost use[href$="#arrow-left"]');
     var backA = backUse && backUse.closest("a");
-    var bar = $(".topbar .bar");
+    var bar = document.querySelector(".topbar .bar");
+    var oldBack = again && bar && bar.querySelector(".top-back");
+    if (oldBack) oldBack.remove();
     if (backA && bar) {
       var tb = backA.closest(".toolbar");
       var top = document.createElement("a");
@@ -805,7 +808,11 @@
   };
   fitTabs();
   window.addEventListener("resize", fitTabs);
-})();
+}
+wzBoot(document, false);
+
+// Later blocks: wzBoot2 runs on load and for swapped-in content too.
+function wzBoot2(ROOT) {
 
 // Copy buttons: <button data-copy="#input">
 document.addEventListener("click", (e) => {
@@ -819,7 +826,7 @@ document.addEventListener("click", (e) => {
 });
 
 // Level select: divisions only for Manager and Staff.
-document.querySelectorAll("[data-level-select]").forEach((sel) => {
+ROOT.querySelectorAll("[data-level-select]").forEach((sel) => {
   const box = sel.closest("form").querySelector("[data-divisions]");
   if (!box) return;
   const sync = () => { box.hidden = !["MANAGER", "STAFF"].includes(sel.value); };
@@ -831,7 +838,7 @@ document.querySelectorAll("[data-level-select]").forEach((sel) => {
 (() => {
   const path = location.pathname.indexOf("/backend/contracts") === 0 ? "/backend/docs" : location.pathname;
   let best = null;
-  document.querySelectorAll(".bottom-nav a[data-bn]").forEach((a) => {
+  ROOT.querySelectorAll(".bottom-nav a[data-bn]").forEach((a) => {
     const h = a.getAttribute("href");
     if ((path === h || path.startsWith(h + "/")) && (!best || h.length > best.getAttribute("href").length)) best = a;
   });
@@ -850,26 +857,38 @@ document.addEventListener("click", (e) => {
 });
 
 // Scrollable tab rows: keep the active tab in view.
-document.querySelectorAll(".tabs").forEach((row) => {
+ROOT.querySelectorAll(".tabs").forEach((row) => {
   const on = row.querySelector("a.on");
   if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
 });
 
 // Tabs: a pill slides to the tapped tab (the page then loads as usual).
-document.querySelectorAll(".tabs").forEach((row) => {
+ROOT.querySelectorAll(".tabs").forEach((row) => {
   const links = [...row.querySelectorAll("a")];
   const on = row.querySelector("a.on");
   if (!on || links.length < 2) return;
+  if (row.querySelector(".tab-pill")) return;
   const pill = document.createElement("span");
   pill.className = "tab-pill"; pill.setAttribute("aria-hidden", "true");
   row.prepend(pill);
-  const place = (a) => { pill.style.width = a.offsetWidth + "px"; pill.style.transform = "translateX(" + a.offsetLeft + "px)"; };
-  pill.style.transition = "none"; place(on); row.classList.add("has-pill");
-  requestAnimationFrame(() => { pill.style.transition = ""; });
+  const place = (a) => {
+    const ar = a.getBoundingClientRect(), rr = row.getBoundingClientRect();
+    pill.style.width = ar.width + "px";
+    pill.style.transform = "translateX(" + (ar.left - rr.left - row.clientLeft + row.scrollLeft) + "px)";
+  };
+  // Moves the pill to the active tab (animate = false jumps there, e.g. on load).
+  row.wzPill = (animate) => {
+    const cur = row.querySelector("a.on"); if (!cur) return;
+    if (!animate) pill.style.transition = "none";
+    place(cur);
+    if (!animate) requestAnimationFrame(() => { pill.style.transition = ""; });
+    if (row.scrollWidth > row.clientWidth) row.scrollTo({ left: cur.offsetLeft - (row.clientWidth - cur.offsetWidth) / 2, behavior: animate ? "smooth" : "auto" });
+  };
+  row.wzPill(false); row.classList.add("has-pill");
   links.forEach((a) => a.addEventListener("click", (e) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     row.querySelectorAll("a.on").forEach((x) => x.classList.remove("on"));
-    a.classList.add("on"); place(a);
+    a.classList.add("on"); row.wzPill(true);
   }));
   window.addEventListener("resize", () => { const cur = row.querySelector("a.on"); if (cur) { pill.style.transition = "none"; place(cur); requestAnimationFrame(() => { pill.style.transition = ""; }); } });
 });
@@ -882,10 +901,10 @@ document.addEventListener("click", (e) => {
 });
 
 // Selects marked data-autosubmit apply right away (e.g. the report year).
-document.querySelectorAll("select[data-autosubmit]").forEach((sel) => sel.addEventListener("change", () => { const f = sel.form; if (f) (f.requestSubmit ? f.requestSubmit() : f.submit()); }));
+ROOT.querySelectorAll("select[data-autosubmit]").forEach((sel) => sel.addEventListener("change", () => { const f = sel.form; if (f) (f.requestSubmit ? f.requestSubmit() : f.submit()); }));
 
 // Client-side panels (Settings): one shows at a time, the last one is remembered, links to an anchor open its panel.
-document.querySelectorAll(".tabs[data-panels]").forEach((row) => {
+ROOT.querySelectorAll(".tabs[data-panels]").forEach((row) => {
   const key = "wc-panel-" + row.dataset.panels;
   const links = [...row.querySelectorAll('a[href^="#"]')];
   const panels = links.map((a) => document.getElementById(a.getAttribute("href").slice(1))).filter(Boolean);
@@ -895,7 +914,7 @@ document.querySelectorAll(".tabs[data-panels]").forEach((row) => {
     panels.forEach((p) => p.classList.toggle("on", p.id === id));
     links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
     try { localStorage.setItem(key, id); } catch (_) {}
-    if (focus) row.querySelector("a.on")?.dispatchEvent(new Event("panel-shown"));
+    if (row.wzPill) row.wzPill(!!focus);
   };
   const fromHash = () => { const h = location.hash.slice(1); if (!h) return null; const el = document.getElementById(h); const p = el && panels.find((x) => x.contains(el)); return p ? p.id : null; };
   let start = fromHash(); if (!start) { try { start = localStorage.getItem(key); } catch (_) {} }
@@ -903,13 +922,14 @@ document.querySelectorAll(".tabs[data-panels]").forEach((row) => {
   show(start);
   const target = location.hash && document.getElementById(location.hash.slice(1));
   if (target && !panels.includes(target)) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
-  links.forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); show(a.getAttribute("href").slice(1)); history.replaceState(null, "", location.pathname + location.search); }));
+  links.forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); show(a.getAttribute("href").slice(1), true); history.replaceState(null, "", location.pathname + location.search); }));
+  requestAnimationFrame(() => row.wzPill && row.wzPill(false));
   // A required field in a hidden panel: open that panel so the browser can point at it.
   document.addEventListener("invalid", (e) => { const p = panels.find((x) => x.contains(e.target)); if (p && !p.classList.contains("on")) show(p.id); }, true);
 });
 
 // Save bars: an "Unsaved changes" bubble appears while the fields of that part differ from what was loaded.
-document.querySelectorAll("[data-save-bar]").forEach((bar) => {
+ROOT.querySelectorAll("[data-save-bar]").forEach((bar) => {
   const scope = bar.closest("[data-panel]") || bar.closest("form");
   const form = bar.closest("form");
   if (!scope || !form) return;
@@ -921,3 +941,107 @@ document.querySelectorAll("[data-save-bar]").forEach((bar) => {
   form.addEventListener("submit", () => { form.dataset.submitting = "1"; });
   window.addEventListener("beforeunload", (e) => { if (!form.dataset.submitting && fields().some(changed)) { e.preventDefault(); e.returnValue = ""; } });
 });
+}
+wzBoot2(document);
+
+// Re-run the enhancements for content swapped into <main>; page-wide listeners are kept from the first run.
+window.wzReboot = function (root) {
+  const noop = () => {};
+  document.addEventListener = noop; window.addEventListener = noop;
+  try { wzBoot(root, true); wzBoot2(root); } finally { delete document.addEventListener; delete window.addEventListener; }
+};
+
+// Soft navigation: tabs, page numbers, column sorting and filter forms marked data-soft swap only the page content —
+// no reload, the screen stays where it is, the pill glides and the new list fades in. Back/forward and refresh still work.
+(() => {
+  const main = document.querySelector("main.content");
+  if (!main || !window.fetch || !window.DOMParser || !history.pushState) return;
+  const SEL = ".tabs:not([data-panels]) a[href], .pager a[href], a.sort[href]";
+  const rowKey = (row) => [...row.querySelectorAll("a")].map((a) => a.textContent.replace(/[\d.,()]+/g, "").trim()).join("|");
+  let ctrl = null;
+  const go = async (url, push) => {
+    if (ctrl) ctrl.abort();
+    ctrl = new AbortController();
+    try { sessionStorage.setItem("wz-keep-scroll", ""); } catch (_) {}
+    main.classList.add("swapping");
+    let doc, finalUrl = url;
+    try {
+      const r = await fetch(url, { signal: ctrl.signal, credentials: "same-origin", headers: { "X-Soft-Nav": "1" } });
+      finalUrl = r.url || url;
+      const ct = r.headers.get("content-type") || "";
+      if (!r.ok || !ct.includes("text/html") || new URL(finalUrl).pathname !== new URL(url, location.href).pathname) throw new Error("full");
+      doc = new DOMParser().parseFromString(await r.text(), "text/html");
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+      location.href = url; return;
+    }
+    const next = doc.querySelector("main.content");
+    if (!next) { location.href = url; return; }
+    // Lock the height and the scroll position first: moving the tab rows out for a moment must not let the page shrink.
+    main.style.minHeight = main.offsetHeight + "px";
+    const keepY = window.scrollY;
+    document.documentElement.style.overflowAnchor = "none";
+    // Keep the tab rows on screen (their pill is already gliding) and copy the new state into them.
+    const olds = [...main.querySelectorAll(".tabs:not([data-panels])")];
+    [...next.querySelectorAll(".tabs:not([data-panels])")].forEach((nr) => {
+      const k = rowKey(nr);
+      const or = olds.find((o) => !o.wzUsed && rowKey(o) === k);
+      if (!or) return;
+      or.wzUsed = true;
+      const na = [...nr.querySelectorAll("a")], oa = [...or.querySelectorAll("a")];
+      oa.forEach((a, i) => { a.href = na[i].getAttribute("href"); a.className = na[i].className; a.innerHTML = na[i].innerHTML; });
+      nr.replaceWith(or);
+      or.wzKept = true;
+    });
+    olds.forEach((o) => { delete o.wzUsed; });
+    document.querySelectorAll("body > .sheet-more").forEach((s) => s.remove());
+    main.replaceChildren(...next.childNodes);
+    window.scrollTo(0, keepY);
+    document.title = doc.title;
+    const nt = doc.querySelector(".topbar .title-wrap"), ot = document.querySelector(".topbar .title-wrap");
+    if (nt && ot) ot.innerHTML = nt.innerHTML;
+    if (push) history.pushState({ wz: 1 }, "", finalUrl);
+    window.wzReboot(main);
+    main.querySelectorAll(".tabs").forEach((row) => { if (row.wzKept) { delete row.wzKept; if (row.wzPill) row.wzPill(true); } });
+    main.classList.remove("swapping");
+    main.classList.add("swapped");
+    window.scrollTo(0, keepY);
+    setTimeout(() => { main.classList.remove("swapped"); main.style.minHeight = ""; document.documentElement.style.overflowAnchor = ""; }, 280);
+  };
+  document.addEventListener("click", (e) => {
+    const a = e.target.closest && e.target.closest(SEL);
+    if (!a || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute("download")) return;
+    const u = new URL(a.href, location.href);
+    if (u.origin !== location.origin || u.pathname.startsWith("/files/")) return;
+    if (u.hash && u.pathname === location.pathname && u.search === location.search) return;
+    e.preventDefault();
+    go(u.href, true);
+  });
+  document.addEventListener("submit", (e) => {
+    const f = e.target;
+    if (e.defaultPrevented || !f.matches || !f.matches("form[data-soft]") || (f.getAttribute("method") || "get").toLowerCase() !== "get") return;
+    e.preventDefault();
+    const u = new URL(f.getAttribute("action") || location.pathname, location.href);
+    u.search = new URLSearchParams(new FormData(f)).toString();
+    go(u.href, true);
+  });
+  history.replaceState({ wz: 1 }, "");
+  window.addEventListener("popstate", (e) => { if (e.state && e.state.wz) go(location.href, false); });
+})();
+
+// Audit log "Details": the box sits under its row, as wide as the columns to its left allow; the row grows to fit it.
+document.addEventListener("toggle", (e) => {
+  const d = e.target;
+  if (!d.classList || !d.classList.contains("det-pop")) return;
+  const cell = d.closest("td"), table = d.closest("table"), box = d.querySelector(".det-box");
+  if (!cell || !table || !box) return;
+  if (d.open) {
+    const w = Math.min(table.clientWidth - 24, 640);
+    box.style.setProperty("--det-w", w + "px");
+    cell.style.paddingBottom = "";
+    box.style.top = cell.offsetHeight - 6 + "px";
+    cell.style.paddingBottom = box.offsetHeight + 14 + "px";
+  } else {
+    cell.style.paddingBottom = "";
+  }
+}, true);

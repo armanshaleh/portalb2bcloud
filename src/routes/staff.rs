@@ -1364,23 +1364,49 @@ pub fn day_range(state: &AppState, from: NaiveDate, to: NaiveDate) -> (DateTime<
     (start, end)
 }
 
-pub async fn audit_logs(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<LogQuery>) -> AppResult<Response> {
+pub async fn audit_logs(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Staff(user): Staff,
+    Query(q): Query<LogQuery>,
+    Query(pq): Query<super::paging::PageQuery>,
+) -> AppResult<Response> {
+    use super::paging::Col;
     let today = local_today(&state);
     let from = q.from.as_deref().and_then(parse_date).unwrap_or(today - Duration::days(30));
     let to = q.to.as_deref().and_then(parse_date).unwrap_or(today);
     let (start, end) = day_range(&state, from, to);
     let kind = q.r#type.clone().filter(|t| !t.is_empty() && t != "ALL");
     let search = q.q.clone().unwrap_or_default().trim().to_lowercase();
-    let rows: Vec<LogRow> = sqlx::query_as(
-        "SELECT id, actor_id, actor_email, action, entity_type, entity_id, details, created_at FROM audit_logs
-         WHERE created_at >= $1 AND created_at < $2 AND ($3::text IS NULL OR entity_type = $3)
-           AND ($4 = '' OR lower(action || ' ' || coalesce(actor_email,'') || ' ' || coalesce(entity_id::text,'')) LIKE '%' || $4 || '%')
-         ORDER BY created_at DESC LIMIT 500",
-    )
+    const WHERE: &str = "WHERE created_at >= $1 AND created_at < $2 AND ($3::text IS NULL OR entity_type = $3)
+           AND ($4 = '' OR lower(action || ' ' || coalesce(actor_email,'') || ' ' || coalesce(entity_id::text,'')) LIKE '%' || $4 || '%')";
+    let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM audit_logs {WHERE}"))
+        .bind(start)
+        .bind(end)
+        .bind(&kind)
+        .bind(&search)
+        .fetch_one(&state.db)
+        .await?;
+    const COLS: &[Col] = &[
+        Col { key: "time", sql: "created_at" },
+        Col { key: "actor", sql: "lower(coalesce(actor_email, ''))" },
+        Col { key: "action", sql: "lower(action)" },
+        Col { key: "target", sql: "entity_type" },
+    ];
+    let order = pq.order(COLS);
+    let (from_s, to_s) = (from.to_string(), to.to_string());
+    let filters = [("from", from_s.as_str()), ("to", to_s.as_str()), ("type", kind.as_deref().unwrap_or("")), ("q", search.as_str())];
+    let (limit, offset, pager) = pq.pager(total, &order, &filters, "");
+    let rows: Vec<LogRow> = sqlx::query_as(&format!(
+        "SELECT id, actor_id, actor_email, action, entity_type, entity_id, details, created_at FROM audit_logs {WHERE} ORDER BY {} LIMIT $5 OFFSET $6",
+        order.clause("id DESC")
+    ))
     .bind(start)
     .bind(end)
     .bind(&kind)
     .bind(&search)
+    .bind(limit)
+    .bind(offset)
     .fetch_all(&state.db)
     .await?;
     let types: Vec<String> = sqlx::query_scalar("SELECT DISTINCT entity_type FROM audit_logs ORDER BY 1").fetch_all(&state.db).await?;
@@ -1389,7 +1415,7 @@ pub async fn audit_logs(State(state): State<AppState>, headers: HeaderMap, Staff
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit Logs", subtitle => "Staff & system activity", rows, types, from => from.to_string(), to => to.to_string(), kind, search },
+        context! { title => "Audit Logs", subtitle => "Staff & system activity", rows, types, from => from_s, to => to_s, kind, search, pager },
     )
     .await
 }
