@@ -24,6 +24,7 @@
 	import Banner from '$lib/components/Banner.svelte';
 	import Button from '$lib/components/Button.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
+	import Segmented from '$lib/components/Segmented.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import LoadError from '$lib/components/LoadError.svelte';
@@ -77,6 +78,14 @@
 		toast(res.message ?? (res.ok ? t('File uploaded.') : t('Something went wrong. Try again.')), res.ok ? 'success' : 'error');
 		if (res.ok) pd.load(true);
 	}
+	// My Services: active ones first, the rest (pending, suspended, terminated) in their own tab.
+	const CYCLE: Record<string, string> = { MONTHLY: '/ month', QUARTERLY: '/ quarter', ANNUALLY: '/ year' };
+	let svcTab = $state('active');
+	const activeServices = $derived((d?.services ?? []).filter((s) => s.status === 'ACTIVE'));
+	const otherServices = $derived((d?.services ?? []).filter((s) => s.status !== 'ACTIVE'));
+	const shownServices = $derived(svcTab === 'active' ? activeServices : otherServices);
+	const svcTabs = $derived([{ value: 'active', label: t('Active'), count: activeServices.length }, { value: 'other', label: t('Other'), count: otherServices.length }]);
+	const serviceStatus = (s: string): [ 'success' | 'warning' | 'danger' | 'neutral', string] => [s === 'ACTIVE' ? 'success' : s === 'SUSPENDED' ? 'danger' : s === 'PENDING_ACTIVATION' ? 'warning' : 'neutral', label(s)];
 	const docTone = (s: string) => (s === 'VERIFIED' ? 'success' : s === 'REJECTED' ? 'danger' : 'warning');
 </script>
 
@@ -204,18 +213,37 @@
 
 				<Card title={t('My Services')} sub={d?.services.length ? `${d.services.length} ${t('services')}` : ''}>
 					{#if d?.services.length}
-						<ul class="flex flex-col gap-2">
-							{#each d.services as s (s.service_code)}
-								<li class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1 rounded-2xl border border-line bg-surface-2 px-4 py-3">
-									<p class="min-w-0 text-[13.5px] font-semibold break-words"><span class="mr-1 font-mono text-[12px] font-medium text-ink-3">{s.service_code}</span>{s.service_name}</p>
-									<Badge>{t(label(s.status))}</Badge>
-									<p class="col-span-2 text-[12px] text-ink-3 break-words">{t(label(s.billing_cycle))} · {idr(s.unit_price)}{#if s.activated_at} {t('· since')} {date(s.activated_at)}{/if}</p>
-									{#if s.rack || s.ip_addresses || s.vlan}
-										<p class="col-span-2 text-[12px] text-ink-3 break-words">{#if s.rack}{t('Rack')} {s.rack}{#if s.u_position} · U {s.u_position}{/if}{/if}{#if s.ip_addresses}{#if s.rack} · {/if}{t('IP')} {s.ip_addresses}{/if}{#if s.vlan} {t('· VLAN')} {s.vlan}{/if}</p>
-									{/if}
-								</li>
-							{/each}
-						</ul>
+						<Segmented options={svcTabs} bind:value={svcTab} label={t('My Services')} />
+						{#if shownServices.length === 0}
+							<p class="py-6 text-center text-[13px] text-ink-3">{svcTab === 'active' ? t('No active services.') : t('No other services.')}</p>
+						{:else}
+							<ul class="flex flex-col gap-2">
+								{#each shownServices as s (s.service_code)}
+									{@const tech = [[t('Rack'), s.rack], ['U', s.u_position], [t('IP'), s.ip_addresses], ['VLAN', s.vlan]].filter((x) => x[1])}
+									<li class="flex min-w-0 flex-col gap-2 rounded-2xl border border-line bg-surface-2 px-4 py-3">
+										<div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4">
+											<div class="min-w-0">
+												<p class="text-[13.5px] font-semibold leading-6 break-words">{s.service_name}</p>
+												<p class="font-mono text-[11.5px] text-ink-3">{s.service_code}</p>
+											</div>
+											<div class="text-right">
+												<p class="text-[13.5px] font-bold leading-6 whitespace-nowrap tabular-nums">{idr(s.unit_price)}</p>
+												<p class="text-[11.5px] whitespace-nowrap text-ink-3">{t(CYCLE[s.billing_cycle] ?? label(s.billing_cycle))}</p>
+											</div>
+										</div>
+										<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">
+											{#if svcTab === 'other'}{@const st = serviceStatus(s.status)}<Badge tone={st[0]}>{t(st[1])}</Badge>{/if}
+											{#if s.activated_at}<span>{t('Since')} {date(s.activated_at)}</span>{/if}
+										</div>
+										{#if tech.length}
+											<div class="flex flex-wrap gap-1.5">
+												{#each tech as [k, v] (k)}<span class="inline-flex max-w-full items-center gap-1 rounded-lg bg-hover px-2 py-0.5 text-[11.5px] text-ink-2"><span class="shrink-0">{k}</span><b class="min-w-0 truncate font-semibold text-ink">{v}</b></span>{/each}
+											</div>
+										{/if}
+									</li>
+								{/each}
+							</ul>
+						{/if}
 					{:else}<p class="text-[13px] text-ink-3">{t('No services yet. Once your account is verified, our sales team provisions your colocation, dedicated internet or cloud services here.')}</p>{/if}
 				</Card>
 			</div>
