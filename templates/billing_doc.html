@@ -48,6 +48,9 @@
   {% if doc.notes %}<p class="small muted" style="margin-top:12px;white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}
 </div>
 
+{% if staff and service_docs %}
+<div class="banner info no-print small" style="margin-top:16px">{% for sd in service_docs %}<a class="mono" href="/backend/docs/{{ sd[0] }}">{{ sd[2] }}</a> {{ ui.service_doc_status(sd[3]) }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
+{% endif %}
 {% if doc.doc_type == "QUO" and doc.accepted_at %}
 <div class="banner success no-print" style="margin-top:16px"><span class="title">{{ t("Accepted by customer") }}</span> {{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %} · {{ {"PORTAL": "via the portal", "LINK": "via the emailed link", "STAFF": "uploaded by staff"}[doc.accepted_via]|t }}</div>
 {% endif %}

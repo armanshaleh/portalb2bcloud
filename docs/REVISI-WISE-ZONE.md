@@ -221,6 +221,7 @@ dokumen. Menggantikan `ENT-26-00001`.
      (akses digabung). Migrasi: superuser → Direktur, admin → CTO, operator → Manager. Akun staff dikelola
      Direktur & CTO (CTO tidak bisa memberi role Direktur; minimal satu Direktur aktif). Approval SPH & invoice:
      < Rp10 jt CTO, ≥ Rp10 jt Direktur. Sales hanya melihat quotation; invoice untuk finance (Direktur/CTO/Admin).
+   - 4b-1 ✅ mesin dokumen layanan + FAB (Formulir Berlangganan): otomatis saat quotation Network diterima & pelanggan terverifikasi; pelanggan/staf isi lokasi instalasi + PIC; approval CTO/Direktur; PDF; ENT upload scan TTD basah + meterai, IND klik Setuju; nomor FAB-ENT/ATT/26/XII/0001.
    - 4b mesin dokumen + alur Wise Network · 4c Cloud/Managed/perangkat · 4d TTD template · 4e suspend/denda/follow-up.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.

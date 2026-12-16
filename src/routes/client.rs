@@ -304,7 +304,8 @@ pub async fn create_order(State(state): State<AppState>, Client(user): Client, F
 pub async fn contracts(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
     let rows: Vec<ContractRow> = sqlx::query_as(&format!("{CONTRACT_SELECT} WHERE k.customer_id = $1 ORDER BY k.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
-    page(&state, &headers, Some(&user), "client/contracts.html", context! { title => "Contracts", subtitle => "Confidential agreements", rows }).await
+    let docs = super::docs::client_docs(&state, c.id).await?;
+    page(&state, &headers, Some(&user), "client/contracts.html", context! { title => "Contracts", subtitle => "Service documents & agreements", rows, docs }).await
 }
 
 pub async fn contract_view(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {

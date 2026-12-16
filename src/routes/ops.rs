@@ -312,13 +312,15 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
     let can_approve = super::sales::can_approve(&user, &doc.doc_type, doc.total);
     let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "CTO or Direktur" } else { "Direktur" };
     let valid_until = super::sales::valid_until(&doc);
+    let service_docs: Vec<(Uuid, String, Option<String>, String)> =
+        sqlx::query_as("SELECT id, doc_kind, doc_number, status FROM service_docs WHERE quotation_id = $1 AND status <> 'CANCELLED' ORDER BY created_at").bind(id).fetch_all(&state.db).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "billing_doc.html",
         context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
-                   can_approve, approver, valid_until },
+                   can_approve, approver, valid_until, service_docs },
     )
     .await
 }

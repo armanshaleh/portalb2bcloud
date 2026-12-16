@@ -255,6 +255,9 @@ pub async fn customer_status(State(state): State<AppState>, Staff(user): Staff, 
     }
     audit(&mut *tx, Some(user.id), Some(&user.email), &format!("customer.{}", f.action), "customer", Some(id), Some(serde_json::json!({ "note": note }))).await?;
     tx.commit().await?;
+    if f.action == "verify" {
+        super::docs::ensure_fabs_for_customer(&state, id, Some((user.id, &user.email))).await?;
+    }
     Ok(redirect_ok(&back, msg))
 }
 

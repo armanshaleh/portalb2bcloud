@@ -128,6 +128,8 @@ pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
         c.finance
     } else if under("/backend/services") || under("/backend/tickets") || under("/backend/monitors") || under("/backend/announcements") {
         c.noc
+    } else if under("/backend/docs") {
+        c.sales || c.legal || c.approve
     } else if under("/backend/spk") {
         c.spk
     } else if under("/backend/dashboard") {

@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass">
+  <div class="tabs">
+    <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
+    <a href="?status=DRAFT" class="{{ 'on' if status == 'DRAFT' }}">{{ t("To complete") }} <span class="count">{{ counts.draft }}</span></a>
+    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending approval") }} <span class="count">{{ counts.pending }}</span></a>
+    <a href="?status=APPROVED" class="{{ 'on' if status == 'APPROVED' }}">{{ t("Awaiting signature") }} <span class="count">{{ counts.approved }}</span></a>
+    <a href="?status=SIGNED" class="{{ 'on' if status == 'SIGNED' }}">{{ t("Signed") }} <span class="count">{{ counts.signed }}</span></a>
+  </div>
+  <form method="get" class="group"><input type="hidden" name="status" value="{{ status }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Number or customer") }}" aria-label="{{ t("Search") }}"></form>
+</div>
+<div class="card glass">
+  {% for d in docs %}
+    <a class="row-item" href="/backend/docs/{{ d.id }}">
+      <div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}</div>
+        <div class="meta">{{ t({"FAB": "Subscription form (FAB)", "BA": "Activation agreement (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }} · {{ d.customer_name }} ({{ d.customer_code }}){% if d.quotation_number %} · {{ d.quotation_number }}{% endif %} · {{ d.created_at|date }}</div></div>
+      <span class="end">{{ ui.service_doc_status(d.status) }}</span>
+    </a>
+  {% else %}<p class="empty">{{ t("No documents here.") }}</p>{% endfor %}
+</div>
+{% endblock %}

@@ -331,6 +331,10 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, actor
     .bind(format!("/backend/billing/{}", doc.id))
     .execute(&state.db)
     .await?;
+    // Wise Network: the subscription form (FAB) is drafted as soon as the customer is verified.
+    if doc.customer_id.is_some() {
+        super::docs::ensure_fab(state, doc.id, actor).await?;
+    }
     let Some(pid) = doc.prospect_id.filter(|_| doc.customer_id.is_none()) else { return Ok(false) };
     let p: Option<(String, String, String, String, String)> =
         sqlx::query_as("SELECT email, customer_type::text, name, phone, status FROM prospects WHERE id = $1").bind(pid).fetch_optional(&state.db).await?;

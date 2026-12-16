@@ -425,7 +425,7 @@ pub async fn overview(db: &PgPool, customer: Option<Uuid>) -> AppResult<Overview
 
 // ───────────── Private files (access checked per record) ─────────────
 
-async fn serve_file(state: &AppState, path: &str, mime: &str, name: &str, inline: bool) -> AppResult<Response> {
+pub async fn serve_file(state: &AppState, path: &str, mime: &str, name: &str, inline: bool) -> AppResult<Response> {
     let bytes = state.storage.read(path).await?;
     let safe: String = name.chars().filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_' | ' ')).collect();
     let disp = format!("{}; filename=\"{}\"", if inline { "inline" } else { "attachment" }, if safe.is_empty() { "file".into() } else { safe });

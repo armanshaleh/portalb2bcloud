@@ -22,6 +22,10 @@
 {{ {"direktur": "Direktur", "cto": "CTO", "manager": "Manager", "admin": "Admin", "teknisi": "Teknisi", "client": "Client"}[r] or r }}
 {%- endmacro %}
 
+{% macro service_doc_status(s) -%}
+<span class="badge {% if s == 'SIGNED' %}success{% elif s == 'APPROVED' %}info{% elif s == 'PENDING_APPROVAL' %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"DRAFT": "To complete", "PENDING_APPROVAL": "Pending approval", "APPROVED": "Awaiting signature", "SIGNED": "Signed", "CANCELLED": "Cancelled"}[s]|t }}</span>
+{%- endmacro %}
+
 {% macro prospect_status(s) -%}
 <span class="badge {% if s == 'CONVERTED' %}success{% elif s == 'INVITED' %}info{% elif s == 'LOST' %}outline{% else %}warning{% endif %}">{{ {"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s]|t }}</span>
 {%- endmacro %}

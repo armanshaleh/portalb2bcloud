@@ -4,6 +4,7 @@ pub mod jobs;
 pub mod client;
 pub mod ops;
 pub mod public;
+pub mod docs;
 pub mod sales;
 pub mod services;
 pub mod settings_page;
@@ -83,6 +84,8 @@ pub fn router(state: AppState) -> Router {
                 .route("/user/billing/{id}/attachments", post(client::upload_attachment))
                 .route("/user/billing/{id}/accept", post(sales::client_accept))
                 .route("/backend/billing/{id}/accept", post(sales::staff_accept))
+                .route("/backend/docs/{id}/sign", post(docs::staff_sign))
+                .route("/user/docs/{id}/sign", post(docs::client_sign))
                 .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
                 .route("/user/tickets", get(client::tickets).post(client::ticket_create))
@@ -151,6 +154,13 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
         .route("/backend/spk", get(staff::spk))
+        .route("/backend/docs", get(docs::staff_list))
+        .route("/backend/docs/{id}", get(docs::staff_view).post(docs::staff_save))
+        .route("/backend/docs/{id}/review", post(docs::staff_review))
+        .route("/backend/docs/{id}/cancel", post(docs::staff_cancel))
+        .route("/user/docs/{id}", get(docs::client_view).post(docs::client_save))
+        .route("/files/docs/{id}/pdf", get(docs::pdf))
+        .route("/files/docs/{id}/signed", get(docs::signed_file))
         .route("/backend/sales", get(sales::sales))
         .route("/backend/sales/prospects", post(sales::create_prospect))
         .route("/backend/sales/prospects/{id}", get(sales::prospect).post(sales::update_prospect))

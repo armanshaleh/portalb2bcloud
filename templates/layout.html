@@ -14,6 +14,7 @@
   ("/backend/orders", "Pre-orders", "shopping-cart", "Services & sales", "sales"),
   ("/backend/services", "Services", "server-2", "Services & sales", "noc"),
   ("/backend/products", "Products & pricing", "package", "Services & sales", "sales"),
+  ("/backend/docs", "Service documents", "file-text", "Services & sales", "docs"),
   ("/backend/contracts", "Contracts", "signature", "Services & sales", "legal"),
   ("/backend/billing", "Billing", "receipt-2", "Finance", "billing"),
   ("/backend/reports", "Reports", "chart-bar", "Finance", "finance"),
@@ -36,6 +37,7 @@
 {%- if cap == "client" -%}1
 {%- elif cap == "users" -%}{{ 1 if me.caps.customers or me.caps.manage_staff }}
 {%- elif cap == "billing" -%}{{ 1 if me.caps.finance or me.caps.sales }}
+{%- elif cap == "docs" -%}{{ 1 if me.caps.sales or me.caps.legal or me.caps.approve }}
 {%- else -%}{{ 1 if me.caps[cap] }}{%- endif -%}
 {%- endmacro %}
 {% set nav = staff_nav if me.is_staff else client_nav %}
