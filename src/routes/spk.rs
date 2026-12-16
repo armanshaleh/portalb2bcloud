@@ -228,6 +228,11 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     if ba_status != "SIGNED" {
         return Err(AppError::flash(back, "Issue the work order once the Berita Acara is signed."));
     }
+    // The work starts once the first instalment (DP or full OTC / project value) is paid; approvers may override (audited).
+    let paid = super::docs::first_instalment_paid(&state, f.ba_id).await?;
+    if !paid && !user.caps.approve {
+        return Err(AppError::flash(back, "Issue the work order once the first invoice (DP or OTC) is paid."));
+    }
     let field = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_string();
     let scheduled = if f.scheduled_date.trim().is_empty() {
         local_datetime(&state, &field("install_date"), &field("install_time"))
@@ -283,7 +288,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     for t in &techs {
         sqlx::query("INSERT INTO work_order_assignees (work_order_id, user_id) VALUES ($1, $2)").bind(id).bind(t).execute(&mut *tx).await?;
     }
-    audit(&mut *tx, Some(user.id), Some(&user.email), "spk.created", "work_order", Some(id), Some(serde_json::json!({ "number": number, "ba": ba_number, "executor": f.executor, "technicians": techs, "vendor": vendor.then_some(&vendor_name) })))
+    audit(&mut *tx, Some(user.id), Some(&user.email), "spk.created", "work_order", Some(id), Some(serde_json::json!({ "number": number, "ba": ba_number, "executor": f.executor, "technicians": techs, "vendor": vendor.then_some(&vendor_name), "before_payment": !paid })))
         .await?;
     tx.commit().await?;
     if !techs.is_empty() {
@@ -328,6 +333,10 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
     }
     audit(&state.db, Some(user.id), Some(&user.email), &format!("spk.{}", f.action), "work_order", Some(id), None).await?;
     if f.action == "done" {
+        if let Some(ba) = wo.ba_id {
+            let fresh = load(&state, id).await?;
+            super::docs::ensure_baa(&state, ba, fresh.device_sn.clone(), fresh.device_ip.clone(), (user.id, &user.email)).await?;
+        }
         let number = wo.wo_number.clone().unwrap_or_default();
         notify_roles(&state, &["direktur", "cto", "manager"], "Work order completed", &format!("{number} · {}", wo.customer_name), &back).await?;
     }
@@ -488,6 +497,16 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     if let Some(n) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
         terms.push(format!("{} {n}", t("Report:")));
     }
+    let issuer: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT u.full_name, u.signature_path FROM work_orders w JOIN users u ON u.id = w.created_by WHERE w.id = $1").bind(id).fetch_optional(&state.db).await?;
+    let (issuer_name, issuer_path) = issuer.unwrap_or_default();
+    let issuer_image = match issuer_path {
+        Some(p) => match state.storage.read(&p).await {
+            Ok(bytes) => tokio::task::spawn_blocking(move || crate::signature::decode_png(&bytes).ok()).await.ok().flatten(),
+            Err(_) => None,
+        },
+        None => None,
+    };
     let fdoc = FormDoc {
         title: t("WORK ORDER"),
         number: wo.wo_number.clone().unwrap_or_default(),
@@ -498,8 +517,8 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         totals: Vec::new(),
         terms,
         signers: vec![
-            Signer { caption: t("Issued by,"), org: BRAND_LEGAL.to_string(), name: String::new(), role: "NOC".into(), stamp: false, note: None },
-            Signer { caption: t("Executed by,"), org: if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() }, name: if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.clone() }, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, stamp: false, note: None },
+            Signer { caption: t("Issued by,"), org: BRAND_LEGAL.to_string(), name: issuer_name, role: "Manager".into(), stamp: false, note: None, image: issuer_image },
+            Signer { caption: t("Executed by,"), org: if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() }, name: if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.clone() }, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, stamp: false, note: None, image: None },
         ],
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;

@@ -1,4 +1,5 @@
 pub mod api;
+pub mod collections;
 pub mod billing_pdf;
 pub mod jobs;
 pub mod client;
@@ -87,6 +88,7 @@ pub fn router(state: AppState) -> Router {
                 .route("/backend/billing/{id}/accept", post(sales::staff_accept))
                 .route("/backend/docs/{id}/sign", post(docs::staff_sign))
                 .route("/backend/spk/{id}/files", post(spk::upload))
+                .route("/account/signature", post(shared::signature_upload))
                 .route("/user/docs/{id}/sign", post(docs::client_sign))
                 .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
@@ -110,6 +112,8 @@ pub fn router(state: AppState) -> Router {
         // Shared signed-in
         .route("/account", get(shared::account_page))
         .route("/account/password", post(shared::account_password))
+        .route("/account/signature", get(shared::signature_image))
+        .route("/account/signature/delete", post(shared::signature_delete))
         .route("/account/preferences", post(shared::account_prefs))
         .route("/account/2fa/start", post(shared::twofa_start))
         .route("/account/2fa/confirm", post(shared::twofa_confirm))
@@ -156,6 +160,9 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
         .route("/backend/spk", get(spk::list).post(spk::create))
+        .route("/backend/customers/{id}/promises", post(collections::add_promise))
+        .route("/backend/services/tasks/{id}", post(collections::close_task))
+        .route("/backend/sales/followups/{id}/done", post(collections::followup_done))
         .route("/backend/spk/{id}", get(spk::view))
         .route("/backend/spk/{id}/status", post(spk::advance))
         .route("/backend/spk/{id}/report", post(spk::report))

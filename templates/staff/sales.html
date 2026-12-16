@@ -1,6 +1,17 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
+{% if followups %}
+<div class="card glass">
+  <h2>{{ t("Follow-ups") }}</h2>
+  {% for f in followups %}
+  <div class="row-item">
+    <div><div class="strong"><a href="/backend/customers/{{ f.customer_id }}">{{ f.customer_name }}</a></div><div class="meta">{{ t("Ask about a new project") }} · {{ f.due_date|date }}{% if f.note %} · {{ f.note }}{% endif %}</div></div>
+    <div class="end"><form method="post" action="/backend/sales/followups/{{ f.id }}/done"><button class="btn outline sm" type="submit">{{ t("Done") }}</button></form></div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 <div class="toolbar glass">
   <div class="tabs">
     <a href="?tab=OPEN" class="{{ 'on' if tab == 'OPEN' }}">{{ t("Active") }} <span class="count">{{ counts.open }}</span></a>

@@ -106,9 +106,9 @@ pub fn stage_copy(stage: &str, doc_number: &str) -> (&'static str, String) {
     match stage {
         "REMIND_7" => ("Payment reminder (7 days)", format!("{doc_number} is due in 7 days.")),
         "REMIND_3" => ("Payment reminder (3 days)", format!("{doc_number} is due in 3 days.")),
-        "OVERDUE_1" => ("Invoice overdue", format!("{doc_number} is overdue. Please pay to avoid suspension.")),
-        "SUSPEND_7" => ("Account suspended", format!("{doc_number} is 7 days overdue; your services are suspended.")),
-        _ => ("Services terminated", format!("{doc_number} is 30 days overdue; services were terminated.")),
+        "OVERDUE_1" => ("Invoice overdue", format!("{doc_number} is overdue. Please pay or tell us when you will pay.")),
+        "SUSPEND_7" => ("Invoice 7 days overdue", format!("{doc_number} is 7 days overdue. Please pay or agree a payment date with us.")),
+        _ => ("Invoice 30 days overdue", format!("{doc_number} is 30 days overdue. Services may be suspended after three unpaid months.")),
     }
 }
 

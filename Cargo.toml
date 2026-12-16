@@ -21,6 +21,7 @@ hmac = "0.12"
 lettre = { version = "0.11", default-features = false, features = ["smtp-transport", "tokio1", "tokio1-rustls-tls", "builder", "hostname"] }
 minijinja = { version = "2", features = ["loader"] }
 printpdf = "0.7"
+png = "0.17"
 qrcode = { version = "0.14", default-features = false, features = ["svg"] }
 rand = "0.8"
 rpassword = "7"

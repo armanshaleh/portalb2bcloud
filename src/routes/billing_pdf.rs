@@ -217,6 +217,22 @@ impl Pen<'_> {
         let (bytes, w, h) = logo_for(line);
         self.jpeg(bytes, w, h, x, y_top - height_mm, height_mm);
     }
+    /// Place raw RGB pixels with their bottom-left corner at (x, y), scaled to `height_mm`.
+    fn raw_rgb(&self, img: &crate::signature::SigImage, x: f32, y: f32, height_mm: f32) {
+        let image = Image::from(ImageXObject {
+            width: Px(img.width),
+            height: Px(img.height),
+            color_space: ColorSpace::Rgb,
+            bits_per_component: ColorBits::Bit8,
+            interpolate: true,
+            image_data: img.rgb.clone(),
+            image_filter: None,
+            smask: None,
+            clipping_bbox: None,
+        });
+        let dpi = img.height as f32 * 25.4 / height_mm;
+        image.add_to_layer(self.layer.clone(), ImageTransform { translate_x: Some(Mm(x)), translate_y: Some(Mm(y)), dpi: Some(dpi), ..Default::default() });
+    }
     /// Place a JPEG with its bottom-left corner at (x, y), scaled to `height_mm`.
     fn jpeg(&self, bytes: &[u8], w: usize, h: usize, x: f32, y: f32, height_mm: f32) {
         let image = Image::from(ImageXObject {
@@ -623,6 +639,8 @@ pub struct Signer {
     pub stamp: bool,
     /// Text under the signature space instead of a name (e.g. "approved in the portal").
     pub note: Option<String>,
+    /// Signature template of the approver, printed once the document is approved.
+    pub image: Option<crate::signature::SigImage>,
 }
 
 pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u8>, printpdf::Error> {
@@ -770,6 +788,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.color(MUTED);
                 pen.text(&t("Stamp duty"), 6.8, bx + 3.0, sy - 19.0, false);
                 pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 3.0, sy - 22.5, false);
+            }
+            if let Some(img) = &s.image {
+                // Fit within 46 × 18 mm above the name line.
+                let h = 18.0_f32.min(46.0 * img.height as f32 / img.width as f32);
+                let w = h * img.width as f32 / img.height as f32;
+                let x = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
+                pen.raw_rgb(img, x, sy - 33.0, h);
             }
             match &s.note {
                 Some(note) => {

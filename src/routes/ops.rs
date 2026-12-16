@@ -946,14 +946,9 @@ pub async fn run_lifecycle(state: &AppState) -> AppResult<u32> {
         if !matches!(status.as_str(), "APPROVED" | "SENT") || calc::next_stage(d.due_date, today, last.as_deref()) != Some(stage) {
             continue;
         }
-        if stage == "SUSPEND_7" || stage == "TERMINATE_30" {
-            sqlx::query("UPDATE customers SET status = 'SUSPENDED' WHERE id = $1 AND status <> 'SUSPENDED'").bind(customer_id).execute(&mut *tx).await?;
-        }
-        if stage == "SUSPEND_7" {
-            sqlx::query("UPDATE user_services SET status = 'SUSPENDED', suspended_at = now() WHERE customer_id = $1 AND status = 'ACTIVE'").bind(customer_id).execute(&mut *tx).await?;
-        } else if stage == "TERMINATE_30" {
-            sqlx::query("UPDATE user_services SET status = 'TERMINATED', terminated_at = now() WHERE customer_id = $1 AND status <> 'TERMINATED'").bind(customer_id).execute(&mut *tx).await?;
-        }
+        // Reminders only: services are suspended by NOC by hand (suspend task after three unpaid months, see
+        // collections.rs); nothing is switched off or terminated automatically.
+        let _ = customer_id;
         let (title, body) = calc::stage_copy(stage, d.doc_number.as_deref().unwrap_or("Invoice"));
         sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, $2, $3, '/user/billing')").bind(user_id).bind(title).bind(body).execute(&mut *tx).await?;
         sqlx::query("UPDATE billing_documents SET lifecycle_stage = $2 WHERE id = $1").bind(d.id).bind(stage).execute(&mut *tx).await?;

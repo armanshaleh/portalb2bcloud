@@ -110,7 +110,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
         "staff/services.html",
         context! {
             title => "Services", subtitle => "Customer services · status · rack / U / IP / VLAN inventory",
-            shown, filters, filter, search, customers, products, preselect => q.customer,
+            shown, filters, filter, search, customers, products, preselect => q.customer, tasks => super::collections::open_tasks(&state).await?,
         },
     )
     .await
@@ -341,5 +341,13 @@ pub async fn set_status(State(state): State<AppState>, Staff(user): Staff, Path(
     };
     audit(&mut *tx, Some(user.id), Some(&user.email), &format!("service.{}", f.action), "service", Some(id), Some(serde_json::json!({ "from": status }))).await?;
     tx.commit().await?;
+    if f.action == "activate" && status == "PENDING_ACTIVATION" {
+        super::docs::on_service_activated(&state, id, (user.id, &user.email)).await?;
+    }
+    if f.action == "terminate" {
+        if let Some(number) = super::collections::penalty_on_termination(&state, id, &user).await? {
+            return Ok(redirect_ok(&back, &format!("{msg} {} {number}.", crate::i18n::tr_in(&user.language, "Penalty invoice drafted:"))));
+        }
+    }
     Ok(redirect_ok(&back, msg))
 }

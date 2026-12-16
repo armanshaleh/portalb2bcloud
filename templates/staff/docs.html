@@ -15,7 +15,7 @@
   {% for d in docs %}
     <a class="row-item" href="/backend/docs/{{ d.id }}">
       <div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}</div>
-        <div class="meta">{{ t({"FAB": "Subscription form (FAB)", "BA": "Activation agreement (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }} · {{ d.customer_name }} ({{ d.customer_code }}){% if d.quotation_number %} · {{ d.quotation_number }}{% endif %} · {{ d.created_at|date }}</div></div>
+        <div class="meta">{{ t({"FAB": "Subscription form (FAB)", "BA": "Berita Acara (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }} · {{ d.customer_name }} ({{ d.customer_code }}){% if d.quotation_number %} · {{ d.quotation_number }}{% endif %} · {{ d.created_at|date }}</div></div>
       <span class="end">{{ ui.service_doc_status(d.status) }}</span>
     </a>
   {% else %}<p class="empty">{{ t("No documents here.") }}</p>{% endfor %}

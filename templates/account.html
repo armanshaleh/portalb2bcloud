@@ -25,6 +25,18 @@
     </form>
   </div>
 </div>
+{% if me.is_staff %}
+<div class="card glass" id="signature">
+  <h2>{{ t("Signature template") }}</h2>
+  <p class="small muted">{{ t("Upload your signature once (PNG, ideally on a transparent background). It is kept private and printed only on documents you approve.") }}</p>
+  {% if has_signature %}<p><img src="/account/signature" alt="{{ t("Your signature") }}" style="max-height:80px;max-width:260px;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:6px"></p>{% endif %}
+  <form method="post" action="/account/signature" enctype="multipart/form-data" class="form-row">
+    <div><label for="sig">{{ t("Signature (PNG, max 2 MB)") }}</label><input id="sig" type="file" name="file" accept=".png" required></div>
+    <div class="shrink"><button class="btn outline" type="submit">{{ icon("upload") }}{{ t("Save signature") }}</button></div>
+  </form>
+  {% if has_signature %}<form method="post" action="/account/signature/delete" style="margin-top:8px" data-confirm="{{ t("Remove your signature?") }}"><button class="btn ghost sm" type="submit">{{ t("Remove signature") }}</button></form>{% endif %}
+</div>
+{% endif %}
 <div class="card glass" id="twofa">
   <h2>{{ t("Two-factor authentication") }}</h2>
   {% if me.totp_enabled %}

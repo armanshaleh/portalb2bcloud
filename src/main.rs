@@ -12,6 +12,7 @@ mod render;
 mod routes;
 mod security;
 mod settings;
+mod signature;
 mod state;
 mod storage;
 mod util;
@@ -74,7 +75,8 @@ async fn main() -> Result<()> {
         Cmd::Lifecycle => {
             let state = build_state(cfg, db).await?;
             let n = routes::ops::run_lifecycle(&state).await.map_err(|e| anyhow::anyhow!("{e}"))?;
-            println!("Lifecycle applied {n} stage(s).");
+            let m = routes::collections::run_all(&state).await.map_err(|e| anyhow::anyhow!("{e}"))?;
+            println!("Lifecycle applied {n} stage(s); {m} task(s)/reminder(s).");
             Ok(())
         }
         Cmd::Recurring => {
@@ -116,6 +118,9 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
                     Ok(n) if n > 0 => tracing::info!(applied = n, "billing lifecycle"),
                     Ok(_) => {}
                     Err(e) => tracing::error!(error = %e, "billing lifecycle failed"),
+                }
+                if let Err(e) = routes::collections::run_all(&bg).await {
+                    tracing::error!(error = %e, "suspend tasks / follow-ups failed");
                 }
                 match routes::jobs::run_recurring(&bg).await {
                     Ok(n) if n > 0 => tracing::info!(created = n, "recurring invoices"),

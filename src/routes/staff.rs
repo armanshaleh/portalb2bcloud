@@ -207,7 +207,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
         &headers,
         Some(&user),
         "staff/customer.html",
-        context! { title, subtitle => c.verified_email.clone(), c, contacts, banks, documents, notes, services },
+        context! { title, subtitle => c.verified_email.clone(), c, contacts, banks, documents, notes, services, promises => super::collections::promises_for(&state, id).await? },
     )
     .await
 }

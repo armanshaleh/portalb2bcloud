@@ -4,6 +4,21 @@
 <span class="badge {% if s == 'ACTIVE' %}success{% elif s == 'SUSPENDED' %}danger{% elif s == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 {% block content %}
+{% if tasks %}
+<div class="card glass">
+  <h2>{{ t("Needs suspending") }} <span class="count">{{ tasks|length }}</span></h2>
+  <p class="small muted">{{ t("Three months unpaid and no payment promise. Switch the services off on the devices, then confirm here.") }}</p>
+  {% for tk in tasks %}
+  <div class="row-item">
+    <div><div class="strong"><a href="/backend/customers/{{ tk.customer_id }}">{{ tk.customer_name }}</a> <span class="mono small muted">{{ tk.customer_code }}</span></div><div class="meta">{{ tk.detail }} · {{ tk.active_services }} {{ t("active services") }} · {{ tk.created_at|date }}</div></div>
+    <div class="end">
+      <form method="post" action="/backend/services/tasks/{{ tk.id }}" data-confirm="{{ t("Mark all active services of this customer as suspended?") }}"><input type="hidden" name="action" value="done"><button class="btn sm" type="submit">{{ t("Suspended") }}</button></form>
+      <form method="post" action="/backend/services/tasks/{{ tk.id }}"><input type="hidden" name="action" value="dismiss"><button class="btn ghost sm" type="submit">{{ t("Dismiss") }}</button></form>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
 <div class="toolbar glass">
   <div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}{% if search %}&q={{ search }}{% endif %}" class="{{ 'on' if filter == f }}">{{ f|label|capitalize }} ({{ n }})</a>{% endfor %}</div>
   <form method="get" class="inline-form"><input type="hidden" name="status" value="{{ filter }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Code, customer, rack, IP, VLAN…") }}" style="width:260px"></form>

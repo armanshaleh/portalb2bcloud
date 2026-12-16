@@ -79,6 +79,18 @@
       <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label }}</span></a>
   {% else %}<p class="small muted">{{ t("No services yet.") }}</p>{% endfor %}
 </div>
+{% if me.caps.finance or me.caps.customers %}
+<div class="card glass" id="promises">
+  <h2>{{ t("Payment promises") }}</h2>
+  <p class="small muted">{{ t("A promise postpones the suspend task (three unpaid months) until its date.") }}</p>
+  <form method="post" action="/backend/customers/{{ c.id }}/promises" class="form-row" style="margin-bottom:12px">
+    <div><label for="pd">{{ t("Promised payment date") }}</label><input id="pd" type="date" name="promise_date" required></div>
+    <div style="flex:2"><label for="pn">{{ t("Note") }}</label><input id="pn" name="note" maxlength="500" placeholder="{{ t("e.g. confirmed by phone with finance") }}"></div>
+    <div class="shrink"><button class="btn outline" type="submit">{{ t("Record promise") }}</button></div>
+  </form>
+  {% for p in promises %}<div class="row-item"><div><div class="strong">{{ p.promise_date|date }}</div><div class="meta">{{ p.note or "" }} · {{ p.created_by_name or "" }} · {{ p.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No payment promises.") }}</p>{% endfor %}
+</div>
+{% endif %}
 <div class="card glass">
   <h2>{{ t("Internal notes") }} <span class="small muted">{{ t("(hidden from clients)") }}</span></h2>
   <form method="post" action="/backend/customers/{{ c.id }}/notes" class="form-row" style="margin-bottom:12px"><div><input name="note" maxlength="2000" placeholder="{{ t("Add an internal note…") }}" required></div><div class="shrink"><button class="btn" type="submit">{{ t("Save") }}</button></div></form>

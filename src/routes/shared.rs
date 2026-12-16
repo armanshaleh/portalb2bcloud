@@ -600,6 +600,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
     .bind(user.id)
     .fetch_one(&state.db)
     .await?;
+    let has_signature: bool = sqlx::query_scalar("SELECT signature_path IS NOT NULL FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
     let setup = (!user.totp_enabled && q.setup.is_some()).then(|| secret.clone()).flatten();
     let (qr, uri) = match &setup {
         Some(sec) => {
@@ -614,7 +615,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
         Some(&user),
         "account.html",
         context! {
-            title => "My account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left,
+            title => "My account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature,
             smtp => crate::settings::noreply_configured(&state), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
         },
     )
@@ -728,4 +729,50 @@ pub async fn account_password(State(state): State<AppState>, headers: HeaderMap,
     sqlx::query("DELETE FROM sessions WHERE user_id = $1 AND token_hash <> $2").bind(user.id).bind(keep).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "PASSWORD_CHANGED", "user", Some(user.id), None).await?;
     Ok(redirect_ok("/account", "Password changed. Other devices were signed out."))
+}
+
+// ───────────── Signature template (staff) ─────────────
+
+/// Upload (or replace) the staff member's signature template: a PNG, kept private, printed only on approved documents.
+pub async fn signature_upload(State(state): State<AppState>, user: CurrentUser, mp: axum::extract::Multipart) -> AppResult<Response> {
+    let back = "/account#signature";
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    let f = crate::util::read_multipart(mp, back).await?;
+    let Some(file) = f.file("file") else { return Err(AppError::flash(back, "Choose a PNG image.")) };
+    if file.bytes.len() > 2 * 1024 * 1024 {
+        return Err(AppError::flash(back, "The signature image must be at most 2 MB."));
+    }
+    crate::signature::decode_png(&file.bytes).map_err(|m| AppError::flash(back, m))?;
+    let stored = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
+    if stored.kind.mime() != "image/png" {
+        state.storage.remove(&stored.path).await;
+        return Err(AppError::flash(back, "Upload a PNG image."));
+    }
+    let old: Option<String> = sqlx::query_scalar("SELECT signature_path FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
+    sqlx::query("UPDATE users SET signature_path = $2, signature_updated_at = now() WHERE id = $1").bind(user.id).bind(&stored.path).execute(&state.db).await?;
+    if let Some(o) = old {
+        state.storage.remove(&o).await;
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "account.signature_set", "user", Some(user.id), None).await?;
+    Ok(redirect_ok(back, "Signature saved. It is printed only on documents you approve."))
+}
+
+pub async fn signature_delete(State(state): State<AppState>, user: CurrentUser) -> AppResult<Response> {
+    let back = "/account#signature";
+    let old: Option<String> = sqlx::query_scalar("SELECT signature_path FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
+    sqlx::query("UPDATE users SET signature_path = NULL, signature_updated_at = now() WHERE id = $1").bind(user.id).execute(&state.db).await?;
+    if let Some(o) = old {
+        state.storage.remove(&o).await;
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "account.signature_removed", "user", Some(user.id), None).await?;
+    Ok(redirect_ok(back, "Signature removed."))
+}
+
+/// Only the owner sees their own signature template.
+pub async fn signature_image(State(state): State<AppState>, user: CurrentUser) -> AppResult<Response> {
+    let path: Option<String> = sqlx::query_scalar("SELECT signature_path FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
+    let path = path.ok_or(AppError::NotFound)?;
+    serve_file(&state, &path, "image/png", "signature.png", true).await
 }

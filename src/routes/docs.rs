@@ -73,7 +73,7 @@ impl ServiceDoc {
 pub fn kind_label(kind: &str) -> &'static str {
     match kind {
         "FAB" => "Subscription form (FAB)",
-        "BA" => "Activation agreement (BA)",
+        "BA" => "Berita Acara (BA)",
         "SPK" => "Work order (SPK)",
         "BAA" => "Activation report (BAA)",
         "BAST" => "Handover report (BAST)",
@@ -84,7 +84,7 @@ pub fn kind_label(kind: &str) -> &'static str {
 
 /// The customer sees a BA only once it has been approved for signature.
 fn customer_visible(doc: &ServiceDoc) -> bool {
-    doc.status != "CANCELLED" && !(doc.doc_kind == "BA" && matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL"))
+    doc.status != "CANCELLED" && (doc.doc_kind == "FAB" || !matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL"))
 }
 
 async fn load(state: &AppState, id: Uuid) -> AppResult<ServiceDoc> {
@@ -113,8 +113,115 @@ async fn notify_roles(state: &AppState, roles: &[&str], title: &str, body: &str,
 
 // ───────────── Automatic creation ─────────────
 
-/// Creates the FAB draft for an accepted Wise Network quotation of a verified customer (once per quotation).
+/// Starts the document flow of an accepted quotation of a verified customer, per service line:
+/// Wise Network → FAB; Wise Managed → project BA (payment terms); Wise Cloud → order (services awaiting approval).
 pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+    let line: Option<String> = sqlx::query_scalar(
+        "SELECT q.service_line::text FROM billing_documents q JOIN customers c ON c.id = q.customer_id
+         WHERE q.id = $1 AND q.doc_type = 'QUO' AND q.accepted_at IS NOT NULL AND q.status <> 'CANCELLED' AND c.status = 'VERIFIED' AND c.archived_at IS NULL",
+    )
+    .bind(quotation_id)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+    match line.as_deref() {
+        Some("NETWORK") => ensure_network_fab(state, quotation_id, actor).await,
+        Some("MANAGED") => ensure_project_ba(state, quotation_id, actor).await,
+        Some("CLOUD") => {
+            ensure_cloud_order(state, quotation_id, actor).await?;
+            Ok(None)
+        }
+        _ => Ok(None),
+    }
+}
+
+/// Wise Managed: the project BA records the payment terms of the project value (no FAB).
+async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+    let row: Option<(Uuid, Option<String>, Option<String>, String)> = sqlx::query_as(
+        "SELECT c.id, c.address, c.phone, COALESCE(c.company_name, c.full_name, c.customer_code) FROM billing_documents q JOIN customers c ON c.id = q.customer_id WHERE q.id = $1",
+    )
+    .bind(quotation_id)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((customer_id, address, phone, name)) = row else { return Ok(None) };
+    let data = serde_json::json!({
+        "install_address": address.unwrap_or_default(), "site_pic": "", "site_phone": phone.unwrap_or_default(),
+        "install_date": "", "install_time": "", "otc_due_date": "", "otc_terms": "FULL", "otc_custom": "", "otc_interval": "30", "notes": "", "with_install": "1"
+    });
+    let inserted: Option<(Uuid, String)> = sqlx::query_as(
+        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by)
+         VALUES ('BA', $1, $2, 'MANAGED', $3, $4) ON CONFLICT DO NOTHING RETURNING id, doc_number",
+    )
+    .bind(customer_id)
+    .bind(quotation_id)
+    .bind(sqlx::types::Json(data))
+    .bind(actor.map(|a| a.0))
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((id, number)) = inserted else { return Ok(None) };
+    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "BA", "number": number, "line": "MANAGED" }))).await?;
+    notify_roles(state, &["direktur", "cto", "manager"], "Berita Acara to complete", &format!("{number} · {name}"), &format!("/backend/docs/{id}")).await?;
+    Ok(Some(id))
+}
+
+/// Wise Cloud: an accepted quotation becomes an order — one service per monthly line, awaiting approval (activation)
+/// by the Direktur, CTO or Manager. One-time lines ride on the first invoice as the setup fee.
+async fn ensure_cloud_order(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<usize> {
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(quotation_id).fetch_one(&state.db).await?;
+    if exists {
+        return Ok(0);
+    }
+    let (customer_id, quote_no): (Uuid, String) = sqlx::query_as("SELECT customer_id, COALESCE(doc_number, '') FROM billing_documents WHERE id = $1").bind(quotation_id).fetch_one(&state.db).await?;
+    let n = create_services(state, customer_id, quotation_id, "CLOUD", false).await?;
+    if n > 0 {
+        audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "order.created", "billing_document", Some(quotation_id), Some(serde_json::json!({ "services": n, "quotation": quote_no }))).await?;
+        notify_roles(state, &["direktur", "cto", "manager"], "Cloud order awaiting approval", &quote_no, "/backend/services?status=PENDING_ACTIVATION").await?;
+    }
+    Ok(n)
+}
+
+/// One service per monthly (MRC) line of the quotation. `active`: Network/Managed services go live at the BAA,
+/// billing starts at the BAST (next_invoice_date stays empty until then). Cloud services wait for approval and
+/// carry the one-time lines as their setup fee.
+async fn create_services(state: &AppState, customer_id: Uuid, quotation_id: Uuid, line: &str, active: bool) -> AppResult<usize> {
+    let items = doc_items(&state.db, quotation_id).await?;
+    let setup: i64 = if active { 0 } else { items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum() };
+    let mut n = 0;
+    for (k, it) in items.iter().filter(|i| i.line_kind == "MRC").enumerate() {
+        sqlx::query(
+            "INSERT INTO user_services (customer_id, service_name, status, billing_cycle, unit_price, setup_fee, setup_billed, service_line, quotation_id, activated_at)
+             VALUES ($1, $2, $3::service_status, 'MONTHLY', $4, $5, $6, $7::service_line, $8, CASE WHEN $9 THEN now() END)",
+        )
+        .bind(customer_id)
+        .bind(&it.description)
+        .bind(if active { "ACTIVE" } else { "PENDING_ACTIVATION" })
+        .bind(it.amount)
+        .bind(if k == 0 { setup } else { 0 })
+        .bind(active || setup == 0 || k > 0)
+        .bind(line)
+        .bind(quotation_id)
+        .bind(active)
+        .execute(&state.db)
+        .await?;
+        n += 1;
+    }
+    Ok(n)
+}
+
+/// Called after a Cloud service of a quotation is activated (order approved): drafts the PKS once.
+pub async fn on_service_activated(state: &AppState, service_id: Uuid, actor: (Uuid, &str)) -> AppResult<()> {
+    let row: Option<(Option<Uuid>, String, Uuid)> =
+        sqlx::query_as("SELECT quotation_id, service_line::text, customer_id FROM user_services WHERE id = $1").bind(service_id).fetch_optional(&state.db).await?;
+    if let Some((Some(q), line, customer_id)) = row {
+        if line == "CLOUD" {
+            ensure_pks(state, customer_id, Some(q), None, "CLOUD", Some(actor)).await?;
+        }
+    }
+    Ok(())
+}
+
+/// Creates the FAB draft for an accepted Wise Network quotation of a verified customer (once per quotation).
+async fn ensure_network_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
     let row: Option<(Uuid, Option<String>, Uuid, String)> = sqlx::query_as(
         "SELECT c.id, c.address, c.user_id, COALESCE(q.doc_number, '') FROM billing_documents q JOIN customers c ON c.id = q.customer_id
          WHERE q.id = $1 AND q.doc_type = 'QUO' AND q.service_line = 'NETWORK' AND q.accepted_at IS NOT NULL AND q.status <> 'CANCELLED'
@@ -145,7 +252,7 @@ pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uui
 /// After a customer is verified: FABs for every accepted Wise Network quotation still without one.
 pub async fn ensure_fabs_for_customer(state: &AppState, customer_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<()> {
     let quotes: Vec<Uuid> = sqlx::query_scalar(
-        "SELECT id FROM billing_documents WHERE customer_id = $1 AND doc_type = 'QUO' AND service_line = 'NETWORK' AND accepted_at IS NOT NULL AND status <> 'CANCELLED'",
+        "SELECT id FROM billing_documents WHERE customer_id = $1 AND doc_type = 'QUO' AND accepted_at IS NOT NULL AND status <> 'CANCELLED'",
     )
     .bind(customer_id)
     .fetch_all(&state.db)
@@ -171,6 +278,16 @@ pub struct DocForm {
     otc_custom: String,
     otc_interval: String,
     notes: String,
+    with_install: String,
+    activation_date: String,
+    service_detail: String,
+    device_sn: String,
+    device_ip: String,
+    handover_date: String,
+    trial_notes: String,
+    serial_numbers: String,
+    contract_months: String,
+    start_date: String,
     submit: Option<String>,
 }
 
@@ -183,6 +300,8 @@ pub fn otc_percents(terms: &str, custom: &str) -> Result<Vec<i64>, &'static str>
     match terms {
         "FULL" | "" => Ok(vec![100]),
         "HALF" => Ok(vec![50, 50]),
+        "STAGED" => Ok(vec![50, 30, 20]),
+        "DP70" => Ok(vec![70, 30]),
         "CUSTOM" => {
             let parts: Result<Vec<i64>, _> = custom.split([',', '/', ';']).map(|p| p.trim().trim_end_matches('%').trim().parse::<i64>()).collect();
             let parts = parts.map_err(|_| "Write the instalments as percentages, e.g. 30,70.")?;
@@ -195,10 +314,34 @@ pub fn otc_percents(terms: &str, custom: &str) -> Result<Vec<i64>, &'static str>
     }
 }
 
+/// The instalments with the milestone that issues each invoice: "BA" (dated by the BA), "BAA" or "BAST".
+/// Standard termin is 50% DP → 30% after BAA → 20% after BAST; device sales may use DP 70% → 30% on delivery (BAST).
+pub fn termin_plan(terms: &str, custom: &str) -> Vec<(i64, &'static str)> {
+    let pcts = otc_percents(terms, custom).unwrap_or_else(|_| vec![100]);
+    match terms {
+        "STAGED" => vec![(50, "BA"), (30, "BAA"), (20, "BAST")],
+        "DP70" => vec![(70, "BA"), (30, "BAST")],
+        _ => pcts.into_iter().map(|p| (p, "BA")).collect(),
+    }
+}
+
+/// Splits `amount` by percentages; the last part takes the rounding remainder.
+fn split_amount(amount: i64, pcts: &[i64]) -> Vec<i64> {
+    let mut out = Vec::with_capacity(pcts.len());
+    let mut used = 0;
+    for (i, p) in pcts.iter().enumerate() {
+        let part = if i + 1 == pcts.len() { amount - used } else { (amount * p + 50) / 100 };
+        used += part;
+        out.push(part);
+    }
+    out
+}
+
 async fn save_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &CurrentUser, back: &str) -> AppResult<bool> {
     match doc.doc_kind.as_str() {
         "FAB" => save_fab(state, doc, f, actor, back).await,
         "BA" if actor.is_staff => save_ba(state, doc, f, actor, back).await,
+        "BAA" | "BAST" | "PKS" if actor.is_staff => save_followup_doc(state, doc, f, actor, back).await,
         _ => Err(AppError::flash(back, "This form can no longer be changed.")),
     }
 }
@@ -235,7 +378,7 @@ async fn save_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curren
     }
     let mut data = doc.data.0.clone();
     if let Some(o) = data.as_object_mut() {
-        for (k, v) in [("install_date", date.to_string()), ("install_time", time.to_string()), ("otc_due_date", due.to_string()), ("otc_terms", if terms.is_empty() { "FULL".to_string() } else { terms.to_string() }), ("otc_custom", custom), ("otc_interval", interval_n.to_string()), ("notes", notes)] {
+        for (k, v) in [("install_date", date.to_string()), ("install_time", time.to_string()), ("otc_due_date", due.to_string()), ("otc_terms", if terms.is_empty() { "FULL".to_string() } else { terms.to_string() }), ("otc_custom", custom), ("otc_interval", interval_n.to_string()), ("notes", notes), ("with_install", if f.with_install == "0" { "0".to_string() } else { "1".to_string() })] {
             o.insert(k.to_string(), serde_json::Value::String(v));
         }
     }
@@ -281,35 +424,49 @@ pub async fn ensure_ba(state: &AppState, fab: &ServiceDoc, actor: Option<(Uuid, 
     Ok(Some(id))
 }
 
-/// Drafts the OTC invoices of a signed BA: every non-monthly line of the quotation, split into the agreed instalments.
-/// They wait for approval in Billing like any other invoice. Runs once per BA.
-async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, actor: &CurrentUser) -> AppResult<usize> {
+/// Drafts the invoices of the instalments that `milestone` releases ("BA", "BAA" or "BAST"): every non-monthly line of
+/// the quotation (OTC for Network, project value for Managed), split by the agreed termin. They wait for approval in
+/// Billing like any other invoice. Each instalment is invoiced once.
+async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str, actor: &CurrentUser) -> AppResult<usize> {
     let Some(quote) = ba.quotation_id else { return Ok(0) };
     let items: Vec<BillingItem> = doc_items(&state.db, quote).await?.into_iter().filter(|i| i.line_kind != "MRC" && i.amount > 0).collect();
     if items.is_empty() {
         return Ok(0);
     }
-    let pcts = otc_percents(&ba.field("otc_terms"), &ba.field("otc_custom")).unwrap_or_else(|_| vec![100]);
+    let plan = termin_plan(&ba.field("otc_terms"), &ba.field("otc_custom"));
+    let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
+    let portions: Vec<Vec<i64>> = items.iter().map(|it| split_amount(it.amount, &pcts)).collect();
     let today = Utc::now().date_naive();
     let first_due = NaiveDate::parse_from_str(&ba.field("otc_due_date"), "%Y-%m-%d").unwrap_or(today);
     let interval: i64 = ba.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
+    let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    let due_days = company.due_days(ba.service_line.as_deref());
     let ent = ba.customer_type == "ENT";
     let number = ba.doc_number.clone().unwrap_or_default();
+    let label = if ba.service_line.as_deref() == Some("MANAGED") { "Project" } else { "OTC" };
     let mut tx = state.db.begin().await?;
-    // Serialise per BA so a double submit cannot draft the invoices twice.
+    // Serialise per BA so a double submit cannot draft an instalment twice.
     sqlx::query("SELECT id FROM service_docs WHERE id = $1 FOR UPDATE").bind(ba.id).execute(&mut *tx).await?;
-    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_documents WHERE source_doc_id = $1)").bind(ba.id).fetch_one(&mut *tx).await?;
-    if exists {
-        return Ok(0);
-    }
-    let n = pcts.len();
-    let mut used = vec![0_i64; items.len()];
+    let n = plan.len();
     let mut created = Vec::new();
-    for (ti, pct) in pcts.iter().enumerate() {
+    let mut ba_index = 0_i64;
+    for (ti, (pct, when)) in plan.iter().enumerate() {
+        let dated = *when == "BA";
+        let due = if dated { first_due + Duration::days(interval * ba_index) } else { today + Duration::days(due_days) };
+        if dated {
+            ba_index += 1;
+        }
+        if *when != milestone {
+            continue;
+        }
+        let termin = (ti + 1) as i16;
+        let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_documents WHERE source_doc_id = $1 AND source_termin = $2)").bind(ba.id).bind(termin).fetch_one(&mut *tx).await?;
+        if exists {
+            continue;
+        }
         let mut lines: Vec<(Line, &str)> = Vec::new();
         for (k, it) in items.iter().enumerate() {
-            let portion = if ti + 1 == n { it.amount - used[k] } else { (it.amount * pct + 50) / 100 };
-            used[k] += portion;
+            let portion = portions[k][ti];
             if portion <= 0 {
                 continue;
             }
@@ -321,12 +478,11 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, actor: &CurrentU
         }
         let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
         let t = calc::compute_totals(&plain, ent);
-        let due = first_due + Duration::days(interval * ti as i64);
         let issue = today.min(due);
-        let note = if n > 1 { format!("OTC {number} — termin {}/{} ({pct}%).", ti + 1, n) } else { format!("OTC {number}.") };
+        let note = if n > 1 { format!("{label} {number} — termin {}/{} ({pct}%).", ti + 1, n) } else { format!("{label} {number}.") };
         let (doc_id, doc_number): (Uuid, String) = sqlx::query_as(
-            "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line, source_doc_id)
-             VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10::service_line, $11) RETURNING id, doc_number",
+            "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line, source_doc_id, source_termin)
+             VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10::service_line, $11, $12) RETURNING id, doc_number",
         )
         .bind(ba.customer_id)
         .bind(issue)
@@ -339,6 +495,7 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, actor: &CurrentU
         .bind(t.total)
         .bind(ba.service_line.as_deref())
         .bind(ba.id)
+        .bind(termin)
         .fetch_one(&mut *tx)
         .await?;
         for (i, (l, kind)) in lines.iter().enumerate() {
@@ -353,20 +510,271 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, actor: &CurrentU
                 .execute(&mut *tx)
                 .await?;
         }
-        audit(&mut *tx, Some(actor.id), Some(&actor.email), "billing.otc_from_ba", "billing_document", Some(doc_id), Some(serde_json::json!({ "doc_number": doc_number, "ba": number, "termin": ti + 1, "of": n, "total": t.total })))
+        audit(&mut *tx, Some(actor.id), Some(&actor.email), "billing.otc_from_ba", "billing_document", Some(doc_id), Some(serde_json::json!({ "doc_number": doc_number, "ba": number, "termin": ti + 1, "of": n, "milestone": milestone, "total": t.total })))
             .await?;
         created.push(doc_number);
     }
-    sqlx::query(
-        "INSERT INTO notifications (user_id, title, body, link)
-         SELECT DISTINCT user_id, 'OTC invoice awaiting approval', $1, '/backend/billing?tab=pending' FROM user_roles
-         WHERE role IN ('direktur', 'cto', 'admin') AND account_enabled(user_id)",
-    )
-    .bind(format!("{} · {number}", created.join(", ")))
-    .execute(&mut *tx)
-    .await?;
+    if !created.is_empty() {
+        sqlx::query(
+            "INSERT INTO notifications (user_id, title, body, link)
+             SELECT DISTINCT user_id, 'OTC invoice awaiting approval', $1, '/backend/billing?tab=pending' FROM user_roles
+             WHERE role IN ('direktur', 'cto', 'admin') AND account_enabled(user_id)",
+        )
+        .bind(format!("{} · {number}", created.join(", ")))
+        .execute(&mut *tx)
+        .await?;
+    }
     tx.commit().await?;
     Ok(created.len())
+}
+
+/// Whether the work order may start: the first instalment (DP or full OTC) is paid, or nothing is invoiced.
+pub async fn first_instalment_paid(state: &AppState, ba_id: Uuid) -> AppResult<bool> {
+    let st: Option<String> = sqlx::query_scalar("SELECT status::text FROM billing_documents WHERE source_doc_id = $1 AND status <> 'CANCELLED' ORDER BY source_termin NULLS LAST, created_at LIMIT 1")
+        .bind(ba_id)
+        .fetch_optional(&state.db)
+        .await?;
+    Ok(st.is_none_or(|s| s == "PAID"))
+}
+
+/// A follow-up document (BAA, BAST, PKS) of a root BA, or of a Cloud quotation for the PKS. Site data is copied in.
+#[allow(clippy::too_many_arguments)]
+async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, customer_id: Uuid, quotation_id: Option<Uuid>, line: &str, extra: serde_json::Value, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+    let mut data = serde_json::json!({ "install_address": "", "site_pic": "", "site_phone": "", "notes": "" });
+    if let (Some(r), Some(o)) = (root, data.as_object_mut()) {
+        for k in ["install_address", "site_pic", "site_phone"] {
+            o.insert(k.into(), serde_json::Value::String(r.field(k)));
+        }
+    }
+    if let (Some(o), Some(e)) = (data.as_object_mut(), extra.as_object()) {
+        for (k, v) in e {
+            o.insert(k.clone(), v.clone());
+        }
+    }
+    let inserted: Option<(Uuid, String)> = sqlx::query_as(
+        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by, parent_id)
+         VALUES ($1, $2, $3, $4::service_line, $5, $6, $7) ON CONFLICT DO NOTHING RETURNING id, doc_number",
+    )
+    .bind(kind)
+    .bind(customer_id)
+    .bind(quotation_id)
+    .bind(line)
+    .bind(sqlx::types::Json(data))
+    .bind(actor.map(|a| a.0))
+    .bind(root.map(|r| r.id))
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((id, number)) = inserted else { return Ok(None) };
+    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": kind, "number": number }))).await?;
+    let (title, roles): (&str, &[&str]) = match kind {
+        "BAA" => ("Activation report to complete", &["direktur", "cto", "manager"]),
+        "BAST" => ("Handover report to complete", &["direktur", "cto", "manager"]),
+        _ => ("Cooperation agreement to complete", &["direktur", "cto", "admin"]),
+    };
+    notify_roles(state, roles, title, &number, &format!("/backend/docs/{id}")).await?;
+    Ok(Some(id))
+}
+
+/// BAA after the (first) work order of a BA is done; device data comes from the work order.
+pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>, device_ip: Option<String>, actor: (Uuid, &str)) -> AppResult<Option<Uuid>> {
+    let ba = load(state, ba_id).await?;
+    if ba.doc_kind != "BA" || ba.status != "SIGNED" {
+        return Ok(None);
+    }
+    let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+    let today = Utc::now().date_naive().format("%Y-%m-%d").to_string();
+    let extra = serde_json::json!({
+        "activation_date": today, "service_detail": "", "device_sn": device_sn.unwrap_or_default(), "device_ip": device_ip.unwrap_or_default(),
+        "trial_days": if line == "NETWORK" { "7" } else { "0" }
+    });
+    create_child(state, "BAA", Some(&ba), ba.customer_id, ba.quotation_id, &line, extra, Some(actor)).await
+}
+
+async fn ensure_bast(state: &AppState, ba: &ServiceDoc, actor: (Uuid, &str)) -> AppResult<Option<Uuid>> {
+    let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+    let extra = serde_json::json!({ "handover_date": "", "trial_notes": "", "serial_numbers": "" });
+    create_child(state, "BAST", Some(ba), ba.customer_id, ba.quotation_id, &line, extra, Some(actor)).await
+}
+
+async fn ensure_pks(state: &AppState, customer_id: Uuid, quotation_id: Option<Uuid>, root: Option<&ServiceDoc>, line: &str, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+    let today = Utc::now().date_naive().format("%Y-%m-%d").to_string();
+    let extra = serde_json::json!({ "contract_months": "12", "start_date": today });
+    create_child(state, "PKS", root, customer_id, quotation_id, line, extra, actor).await
+}
+
+/// BAA, BAST and PKS details, filled in by staff. With `submit` they go to the approver of that document.
+async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &CurrentUser, back: &str) -> AppResult<bool> {
+    if doc.status != "DRAFT" {
+        return Err(AppError::flash(back, "This form can no longer be changed."));
+    }
+    let allowed = match doc.doc_kind.as_str() {
+        "PKS" => actor.caps.legal || actor.caps.approve,
+        _ => actor.caps.noc || actor.caps.approve,
+    };
+    if !allowed {
+        return Err(AppError::flash(back, "You cannot fill in this document."));
+    }
+    let submit = f.submit.is_some();
+    let clip = |s: &str, n: usize| s.trim().chars().take(n).collect::<String>();
+    let date_ok = |d: &str| d.is_empty() || NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok();
+    let mut fields: Vec<(&str, String)> = vec![("notes", clip(&f.notes, 1000))];
+    match doc.doc_kind.as_str() {
+        "BAA" => {
+            let d = f.activation_date.trim().to_string();
+            if !date_ok(&d) {
+                return Err(AppError::flash(back, "Check the dates and the time."));
+            }
+            if submit && d.is_empty() {
+                return Err(AppError::flash(back, "Fill in the activation date."));
+            }
+            fields.extend([("activation_date", d), ("service_detail", clip(&f.service_detail, 1000)), ("device_sn", clip(&f.device_sn, 200)), ("device_ip", clip(&f.device_ip, 200))]);
+        }
+        "BAST" => {
+            let d = f.handover_date.trim().to_string();
+            if !date_ok(&d) {
+                return Err(AppError::flash(back, "Check the dates and the time."));
+            }
+            if submit && d.is_empty() {
+                return Err(AppError::flash(back, "Fill in the handover date."));
+            }
+            if submit {
+                // Wise Network: the 7-day trial must be over (approvers may close it early; audited).
+                let trial_until: Option<NaiveDate> = sqlx::query_scalar(
+                    "SELECT (data->>'trial_until')::date FROM service_docs WHERE parent_id = $1 AND doc_kind = 'BAA' AND status = 'SIGNED' AND data->>'trial_until' <> '' LIMIT 1",
+                )
+                .bind(doc.parent_id)
+                .fetch_optional(&state.db)
+                .await?
+                .flatten();
+                if let Some(until) = trial_until {
+                    if Utc::now().date_naive() < until {
+                        if !actor.caps.approve {
+                            return Err(AppError::flash(back, format!("{} {}.", i18n::tr_in(&actor.language, "The trial runs until"), until.format("%d/%m/%Y"))));
+                        }
+                        audit(&state.db, Some(actor.id), Some(&actor.email), "doc.trial_closed_early", "service_doc", Some(doc.id), Some(serde_json::json!({ "trial_until": until }))).await?;
+                    }
+                }
+            }
+            fields.extend([("handover_date", d), ("trial_notes", clip(&f.trial_notes, 2000)), ("serial_numbers", clip(&f.serial_numbers, 2000))]);
+        }
+        _ => {
+            let months: i64 = f.contract_months.trim().parse().unwrap_or(0);
+            let d = f.start_date.trim().to_string();
+            if !date_ok(&d) || (!f.contract_months.trim().is_empty() && !(1..=120).contains(&months)) {
+                return Err(AppError::flash(back, "Contract length must be 1–120 months and the start date valid."));
+            }
+            if submit && (d.is_empty() || months == 0) {
+                return Err(AppError::flash(back, "Fill in the contract length and the start date."));
+            }
+            fields.extend([("contract_months", if months > 0 { months.to_string() } else { String::new() }), ("start_date", d)]);
+        }
+    }
+    let mut data = doc.data.0.clone();
+    if let Some(o) = data.as_object_mut() {
+        for (k, v) in fields {
+            o.insert(k.to_string(), serde_json::Value::String(v));
+        }
+    }
+    sqlx::query("UPDATE service_docs SET data = $2, status = $3, revision_note = CASE WHEN $4 THEN NULL ELSE revision_note END WHERE id = $1 AND status = 'DRAFT'")
+        .bind(doc.id)
+        .bind(sqlx::types::Json(data))
+        .bind(if submit { "PENDING_APPROVAL" } else { "DRAFT" })
+        .bind(submit)
+        .execute(&state.db)
+        .await?;
+    audit(&state.db, Some(actor.id), Some(&actor.email), if submit { "doc.submitted" } else { "doc.saved" }, "service_doc", Some(doc.id), None).await?;
+    if submit {
+        let number = doc.doc_number.clone().unwrap_or_default();
+        let roles: &[&str] = match doc.doc_kind.as_str() {
+            "PKS" => &["direktur"],
+            "BAA" => &["direktur", "cto", "manager"],
+            _ => &["direktur", "cto"],
+        };
+        notify_roles(state, roles, "Document awaiting approval", &format!("{number} · {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
+    }
+    Ok(submit)
+}
+
+/// Who approves: BAA the Manager (or CTO/Direktur), PKS the Direktur only, everything else the CTO or Direktur.
+pub fn can_approve(user: &CurrentUser, kind: &str) -> bool {
+    match kind {
+        "PKS" => user.is_superuser,
+        "BAA" => user.caps.noc || user.caps.approve,
+        _ => user.caps.approve,
+    }
+}
+
+/// Steps that follow a signature.
+async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -> AppResult<()> {
+    let a = (actor.id, actor.email.as_str());
+    let line = doc.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+    match doc.doc_kind.as_str() {
+        "FAB" => {
+            ensure_ba(state, doc, Some(a)).await?;
+        }
+        "BA" => {
+            create_otc_invoices(state, doc, "BA", actor).await?;
+            // Device sale without installation: straight to the handover (BAST barang).
+            if line == "MANAGED" && doc.field("with_install") == "0" {
+                ensure_bast(state, doc, a).await?;
+            }
+        }
+        "BAA" => {
+            let days: i64 = doc.field("trial_days").parse().unwrap_or(0);
+            if days > 0 {
+                let until = (Utc::now().date_naive() + Duration::days(days)).format("%Y-%m-%d").to_string();
+                sqlx::query("UPDATE service_docs SET data = jsonb_set(data, '{trial_until}', to_jsonb($2::text)) WHERE id = $1").bind(doc.id).bind(&until).execute(&state.db).await?;
+            }
+            if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
+                let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
+                if !exists {
+                    create_services(state, doc.customer_id, q, &line, true).await?;
+                }
+                let root = load(state, root_id).await?;
+                create_otc_invoices(state, &root, "BAA", actor).await?;
+                ensure_bast(state, &root, a).await?;
+            }
+        }
+        "BAST" => {
+            if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
+                let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
+                if !exists {
+                    create_services(state, doc.customer_id, q, &line, true).await?;
+                }
+                // Monthly billing starts at the BAST (pro-rata to the next 1st).
+                let start = NaiveDate::parse_from_str(&doc.field("handover_date"), "%Y-%m-%d").unwrap_or_else(|_| Utc::now().date_naive());
+                sqlx::query("UPDATE user_services SET next_invoice_date = $2, activated_at = COALESCE(activated_at, now()) WHERE quotation_id = $1 AND status = 'ACTIVE' AND next_invoice_date IS NULL")
+                    .bind(q)
+                    .bind(start)
+                    .execute(&state.db)
+                    .await?;
+                let root = load(state, root_id).await?;
+                create_otc_invoices(state, &root, "BAST", actor).await?;
+                if line == "MANAGED" {
+                    let due = Utc::now().date_naive() + chrono::Months::new(3);
+                    sqlx::query("INSERT INTO sales_followups (customer_id, source_doc_id, due_date, note) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING")
+                        .bind(doc.customer_id)
+                        .bind(doc.id)
+                        .bind(due)
+                        .bind(format!("{} — {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name))
+                        .execute(&state.db)
+                        .await?;
+                } else {
+                    ensure_pks(state, doc.customer_id, doc.quotation_id, Some(&root), &line, Some(a)).await?;
+                }
+            }
+        }
+        "PKS" => {
+            let months: i32 = doc.field("contract_months").parse().unwrap_or(12);
+            let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| Utc::now().date_naive());
+            let end = start + chrono::Months::new(months.max(1) as u32);
+            if let Some(q) = doc.quotation_id {
+                sqlx::query("UPDATE user_services SET contract_months = $2, contract_end = $3 WHERE quotation_id = $1").bind(q).bind(months as i16).bind(end).execute(&state.db).await?;
+            }
+        }
+        _ => {}
+    }
+    Ok(())
 }
 
 /// Saves the installation site; with `submit` the FAB goes to the CTO/Direktur for approval.
@@ -444,19 +852,14 @@ async fn sign(state: &AppState, doc: &ServiceDoc, f: &FormData, via: &str, actor
     audit(&state.db, Some(actor.id), Some(&actor.email), "doc.signed", "service_doc", Some(doc.id), Some(serde_json::json!({ "via": via, "name": name, "file": stored.as_ref().map(|s| s.1.clone()) })))
         .await?;
     let number = doc.doc_number.clone().unwrap_or_default();
-    let title = if doc.doc_kind == "BA" { "Berita Acara signed" } else { "Subscription form signed" };
+    let title = match doc.doc_kind.as_str() {
+        "BA" => "Berita Acara signed",
+        "FAB" => "Subscription form signed",
+        _ => "Document signed",
+    };
     notify_roles(state, &["direktur", "cto", "manager", "admin"], title, &format!("{number} · {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
     let signed = load(state, doc.id).await?;
-    match doc.doc_kind.as_str() {
-        "FAB" => {
-            ensure_ba(state, &signed, Some((actor.id, &actor.email))).await?;
-        }
-        "BA" => {
-            create_otc_invoices(state, &signed, actor).await?;
-        }
-        _ => {}
-    }
-    Ok(())
+    after_signed(state, &signed, actor).await
 }
 
 // ───────────── Staff ─────────────
@@ -501,13 +904,15 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     .await?;
     let invoices: Vec<_> = invoices.into_iter().map(|(id, number, status, total, due)| context! { id, number, status, total, due }).collect();
     let work_orders = super::spk::for_ba(&state, id).await?;
-    let technicians = if doc.doc_kind == "BA" && doc.status == "SIGNED" && user.caps.noc { super::spk::technicians(&state).await? } else { Vec::new() };
+    let installs = doc.field("with_install") != "0";
+    let technicians = if doc.doc_kind == "BA" && doc.status == "SIGNED" && user.caps.noc && installs { super::spk::technicians(&state).await? } else { Vec::new() };
+    let paid = if doc.doc_kind == "BA" { first_instalment_paid(&state, id).await? } else { true };
     page(
         &state,
         &headers,
         Some(&user),
         "doc_view.html",
-        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians },
+        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians, can_approve => can_approve(&user, &doc.doc_kind), paid },
     )
     .await
 }
@@ -529,10 +934,10 @@ pub struct ReviewForm {
 /// CTO or Direktur approves (PDF issued, customer asked to sign) or sends the form back with a note.
 pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReviewForm>) -> AppResult<Response> {
     let back = format!("/backend/docs/{id}");
-    if !user.caps.approve {
-        return Err(AppError::flash(back, "Documents are approved by the CTO or Direktur."));
-    }
     let doc = load(&state, id).await?;
+    if !can_approve(&user, &doc.doc_kind) {
+        return Err(AppError::flash(back, if doc.doc_kind == "PKS" { "The cooperation agreement is approved by the Direktur." } else { "Documents are approved by the CTO or Direktur." }));
+    }
     if doc.status != "PENDING_APPROVAL" {
         return Err(AppError::flash(back, "This document is not awaiting approval."));
     }
@@ -540,13 +945,18 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
     let number = doc.doc_number.clone().unwrap_or_default();
     match f.action.as_str() {
         "approve" => {
-            sqlx::query("UPDATE service_docs SET status = 'APPROVED', approved_by = $2, approved_at = now(), revision_note = NULL WHERE id = $1 AND status = 'PENDING_APPROVAL'")
+            sqlx::query("UPDATE service_docs SET status = 'APPROVED', approved_by = $2, approved_at = now(), approved_name = NULLIF($3, ''), revision_note = NULL WHERE id = $1 AND status = 'PENDING_APPROVAL'")
                 .bind(id)
                 .bind(user.id)
+                .bind(&user.full_name)
                 .execute(&state.db)
                 .await?;
             audit(&state.db, Some(user.id), Some(&user.email), "doc.approved", "service_doc", Some(id), None).await?;
-            let title = if doc.doc_kind == "BA" { "Berita Acara ready to sign" } else { "Subscription form ready to sign" };
+            let title = match doc.doc_kind.as_str() {
+                "BA" => "Berita Acara ready to sign",
+                "FAB" => "Subscription form ready to sign",
+                _ => "Document ready to sign",
+            };
             notify_user(&state, doc.customer_user_id, title, &number, &format!("/user/docs/{id}")).await?;
             Ok(redirect_ok(&back, "Approved. The customer has been asked to sign."))
         }
@@ -556,8 +966,8 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
             }
             sqlx::query("UPDATE service_docs SET status = 'DRAFT', revision_note = $2 WHERE id = $1 AND status = 'PENDING_APPROVAL'").bind(id).bind(&note).execute(&state.db).await?;
             audit(&state.db, Some(user.id), Some(&user.email), "doc.returned", "service_doc", Some(id), Some(serde_json::json!({ "note": note }))).await?;
-            if doc.doc_kind == "BA" {
-                notify_roles(&state, &["manager", "cto", "direktur"], "Berita Acara needs a correction", &format!("{number} · {note}"), &format!("/backend/docs/{id}")).await?;
+            if doc.doc_kind != "FAB" {
+                notify_roles(&state, &["manager", "cto", "direktur"], "Document needs a correction", &format!("{number} · {note}"), &format!("/backend/docs/{id}")).await?;
             } else {
                 notify_user(&state, doc.customer_user_id, "Subscription form needs a correction", &format!("{number} · {note}"), &format!("/user/docs/{id}")).await?;
             }
@@ -627,7 +1037,7 @@ pub async fn client_sign(State(state): State<AppState>, Client(user): Client, Pa
 /// Service documents listed on the customer's contracts page.
 pub async fn client_docs(state: &AppState, customer_id: Uuid) -> AppResult<Vec<ServiceDoc>> {
     Ok(sqlx::query_as(&format!("{DOC_SQL} WHERE s.customer_id = $1 AND s.status <> 'CANCELLED'
-        AND NOT (s.doc_kind = 'BA' AND s.status IN ('DRAFT', 'PENDING_APPROVAL')) ORDER BY s.created_at DESC")).bind(customer_id).fetch_all(&state.db).await?)
+        AND (s.doc_kind = 'FAB' OR s.status NOT IN ('DRAFT', 'PENDING_APPROVAL')) ORDER BY s.created_at DESC")).bind(customer_id).fetch_all(&state.db).await?)
 }
 
 // ───────────── Files ─────────────
@@ -678,6 +1088,25 @@ struct CustomerData {
     customer_code: String,
 }
 
+/// The approver's name and signature template (only printed on approved documents).
+async fn approver_signature(state: &AppState, doc_id: Uuid) -> AppResult<(Option<String>, Option<crate::signature::SigImage>)> {
+    let row: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT s.approved_name, NULLIF(u.full_name, ''), u.signature_path FROM service_docs s LEFT JOIN users u ON u.id = s.approved_by WHERE s.id = $1",
+    )
+    .bind(doc_id)
+    .fetch_optional(&state.db)
+    .await?;
+    let Some((approved_name, full_name, path)) = row else { return Ok((None, None)) };
+    let image = match path {
+        Some(p) => match state.storage.read(&p).await {
+            Ok(bytes) => tokio::task::spawn_blocking(move || crate::signature::decode_png(&bytes).ok()).await.ok().flatten(),
+            Err(_) => None,
+        },
+        None => None,
+    };
+    Ok((approved_name.or(full_name), image))
+}
+
 async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppResult<Vec<u8>> {
     let t = |s: &str| i18n::tr_in(lang, s);
     let c: CustomerData = sqlx::query_as(
@@ -698,7 +1127,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         None => Vec::new(),
     };
     let ent = c.customer_type == "ENT";
-    let ba = doc.doc_kind == "BA";
+    let kind = doc.doc_kind.as_str();
+    let ba = kind != "FAB";
     let opt = |v: &Option<String>| v.clone().unwrap_or_default();
     let mut customer_rows = vec![(t("Customer ID"), c.customer_code.clone())];
     if ba {
@@ -738,42 +1168,123 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     }
     sections.push((t("Installation site"), site_rows));
     let fab_no = doc.parent_number.clone().unwrap_or_default();
-    let mut ba_terms: Vec<String> = Vec::new();
-    if ba {
-        let dmy = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|_| "-".into());
-        let time = doc.field("install_time");
-        sections.push((
-            t("Installation schedule"),
-            vec![(t("Date"), dmy(&doc.field("install_date"))), (t("Time"), if time.is_empty() { "-".into() } else { format!("{time} WIB") })],
-        ));
-        let otc_total: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
-        let pcts = otc_percents(&doc.field("otc_terms"), &doc.field("otc_custom")).unwrap_or_else(|_| vec![100]);
-        let interval: i64 = doc.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
-        let first = NaiveDate::parse_from_str(&doc.field("otc_due_date"), "%Y-%m-%d").ok();
-        let mut rows = vec![(t("Installation fee (OTC)"), format!("{} {}", crate::render::format_idr(otc_total), if ent { t("before VAT") } else { String::new() }).trim().to_string())];
-        let n = pcts.len();
-        let mut used = 0_i64;
-        for (i, p) in pcts.iter().enumerate() {
-            let part = if i + 1 == n { otc_total - used } else { (otc_total * p + 50) / 100 };
-            used += part;
-            let due = first.map(|d| (d + Duration::days(interval * i as i64)).format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
-            let label = if n == 1 { t("Paid in full") } else { format!("{} {}/{} ({p}%)", t("Instalment"), i + 1, n) };
-            rows.push((label, format!("{} · {} {due}", crate::render::format_idr(part), t("due"))));
+    let dmy = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|_| "-".into());
+    let line_name = match doc.service_line.as_deref() {
+        Some("CLOUD") => "Wise Cloud",
+        Some("MANAGED") => "Wise Managed",
+        _ => "Wise Network",
+    };
+    let mut kind_terms: Vec<String>;
+    let mut show_items = false;
+    match kind {
+        "BA" => {
+            let time = doc.field("install_time");
+            sections.push((t("Installation schedule"), vec![(t("Date"), dmy(&doc.field("install_date"))), (t("Time"), if time.is_empty() { "-".into() } else { format!("{time} WIB") })]));
+            let otc_total: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
+            let plan = termin_plan(&doc.field("otc_terms"), &doc.field("otc_custom"));
+            let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
+            let parts = split_amount(otc_total, &pcts);
+            let interval: i64 = doc.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
+            let first = NaiveDate::parse_from_str(&doc.field("otc_due_date"), "%Y-%m-%d").ok();
+            let managed = doc.service_line.as_deref() == Some("MANAGED");
+            let fee_label = if managed { t("Project value") } else { t("Installation fee (OTC)") };
+            let mut rows = vec![(fee_label, format!("{} {}", crate::render::format_idr(otc_total), if ent { t("before VAT") } else { String::new() }).trim().to_string())];
+            let n = plan.len();
+            let mut k = 0_i64;
+            for (i, ((p, when), part)) in plan.iter().zip(parts.iter()).enumerate() {
+                let due = match *when {
+                    "BA" => {
+                        let d = first.map(|d| (d + Duration::days(interval * k)).format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
+                        k += 1;
+                        format!("{} {d}", t("due"))
+                    }
+                    "BAA" => t("after the activation report (BAA)"),
+                    _ => t("after the handover report (BAST)"),
+                };
+                let label = if n == 1 { t("Paid in full") } else { format!("{} {}/{} ({p}%)", t("Instalment"), i + 1, n) };
+                rows.push((label, format!("{} · {due}", crate::render::format_idr(*part))));
+            }
+            if managed {
+                rows.push((t("Scope"), if doc.field("with_install") == "0" { t("Goods only (handover without work order)") } else { t("Goods and/or work with installation") }));
+            }
+            sections.push((if managed { t("Project payment") } else { t("Installation payment") }, rows));
+            let mut refs = vec![(t("Quotation"), quote_no.clone())];
+            if !fab_no.is_empty() {
+                refs.insert(0, (t("Subscription form"), fab_no.clone()));
+            }
+            sections.push((t("Reference"), refs));
+            kind_terms = if managed {
+                vec![
+                    format!("{} {}.", t("This Berita Acara records the payment of quotation"), quote_no),
+                    t("Work starts after the first payment (full payment or down payment) is received."),
+                    t("Serial numbers and warranty of delivered goods are recorded in the handover report (BAST)."),
+                    t("Changes to the schedule are agreed in writing by both parties."),
+                ]
+            } else {
+                vec![
+                    format!("{} {}.", t("This Berita Acara follows subscription form"), fab_no),
+                    t("Installation takes place on the schedule above; the customer gives the team access to the site."),
+                    t("The installation fee (OTC) is invoiced per the instalments above; monthly fees (MRC) are invoiced after the handover report (BAST) is signed."),
+                    t("Changes to the schedule are agreed in writing by both parties."),
+                ]
+            };
         }
-        sections.push((t("Installation payment"), rows));
-        sections.push((t("Reference"), vec![(t("Subscription form"), fab_no.clone()), (t("Quotation"), quote_no.clone())]));
-        let notes = doc.field("notes");
-        ba_terms = vec![
-            format!("{} {}.", t("This Berita Acara follows subscription form"), fab_no),
-            t("Installation takes place on the schedule above; the customer gives the team access to the site."),
-            t("The installation fee (OTC) is invoiced per the instalments above; monthly fees (MRC) are invoiced after the handover report (BAST) is signed."),
-            t("Changes to the schedule are agreed in writing by both parties."),
-        ];
-        if !notes.is_empty() {
-            ba_terms.push(format!("{} {notes}", t("Note:")));
+        "BAA" => {
+            let mut rows = vec![(t("Activation date"), dmy(&doc.field("activation_date"))), (t("Service line"), line_name.to_string())];
+            let trial: i64 = doc.field("trial_days").parse().unwrap_or(0);
+            if trial > 0 {
+                let until = doc.field("trial_until");
+                rows.push((t("Trial"), if until.is_empty() { format!("{trial} {}", t("days")) } else { format!("{trial} {} · {} {}", t("days"), t("until"), dmy(&until)) }));
+            }
+            rows.extend([(t("Service details"), doc.field("service_detail")), (t("Device serial number"), doc.field("device_sn")), (t("Device IP"), doc.field("device_ip"))]);
+            sections.push((t("Activation"), rows));
+            sections.push((t("Reference"), vec![(t("Berita Acara"), doc.parent_number.clone().unwrap_or_default()), (t("Quotation"), quote_no.clone())]));
+            kind_terms = vec![t("The work has been completed and the service is declared active on the date above.")];
+            if trial > 0 {
+                kind_terms.push(t("A 7-day trial follows; adjustments during the trial are recorded and the handover report (BAST) is signed afterwards."));
+            }
+            kind_terms.push(t("Monthly fees start from the date of the handover report (BAST)."));
         }
-    } else {
-        sections.push((t("Service"), vec![(t("Quotation"), quote_no.clone()), (t("Service line"), "Wise Network".to_string())]));
+        "BAST" => {
+            sections.push((
+                t("Handover"),
+                vec![(t("Handover date"), dmy(&doc.field("handover_date"))), (t("Service line"), line_name.to_string()), (t("Trial notes"), doc.field("trial_notes").replace('\n', "; ")), (t("Serial numbers & warranty"), doc.field("serial_numbers").replace('\n', "; "))],
+            ));
+            sections.push((t("Reference"), vec![(t("Berita Acara"), doc.parent_number.clone().unwrap_or_default()), (t("Quotation"), quote_no.clone())]));
+            kind_terms = vec![
+                t("The customer has received the service and/or goods above in good condition."),
+                t("Monthly fees (MRC) are invoiced from the handover date, every 1st of the month."),
+                t("Warranty claims follow the serial numbers and warranty terms above."),
+            ];
+        }
+        "PKS" => {
+            let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
+            let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
+            let end = start.map(|d| (d + chrono::Months::new(months.max(1) as u32)).format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
+            sections.push((
+                t("Agreement"),
+                vec![(t("Service line"), line_name.to_string()), (t("Contract length"), format!("{months} {}", t("months"))), (t("Start date"), dmy(&doc.field("start_date"))), (t("End date"), end)],
+            ));
+            sections.push((t("Reference"), vec![(t("Quotation"), quote_no.clone())]));
+            show_items = true;
+            kind_terms = vec![
+                t("Services are billed in advance on the 1st of every month; the first invoice includes the pro-rata days."),
+                t("Invoices are due within the days stated on each invoice; enterprise invoices include PPN."),
+                t("Services may be suspended when three months of invoices remain unpaid without a payment commitment."),
+                t("Terminating before the end of the contract incurs a penalty of 50% of the monthly fee for each remaining month."),
+                t("The agreement is extended automatically unless either party gives written notice 30 days before it ends."),
+            ];
+        }
+        _ => {
+            sections.push((t("Service"), vec![(t("Quotation"), quote_no.clone()), (t("Service line"), line_name.to_string())]));
+            show_items = true;
+            kind_terms = vec![
+                format!("{} {}.", t("This form is part of quotation"), quote_no),
+                t("The customer confirms that the data above is correct."),
+                t("Monthly fees (MRC) are invoiced after the handover report (BAST) is signed; installation (OTC) is paid on the date set in the Berita Acara."),
+                t("The service is activated according to the schedule agreed in the Berita Acara (BA)."),
+            ];
+        }
     }
     let mut totals = Vec::new();
     if let Some(q) = &quote {
@@ -791,34 +1302,56 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         "PERANGKAT" => "Perangkat",
         _ => "-",
     };
+    let pdf_items: Vec<_> = if show_items {
+        items
+            .iter()
+            .filter(|i| kind != "PKS" || i.line_kind == "MRC")
+            .map(|i| (kind_name(&i.line_kind).to_string(), i.description.clone(), i.quantity.normalize().to_string(), i.unit_price, i.amount))
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let approved = matches!(doc.status.as_str(), "APPROVED" | "SIGNED");
+    let (internal_caption, internal_role) = match kind {
+        "BAA" => (t("Sincerely,"), "Manager"),
+        "PKS" => (t("Sincerely,"), "Direktur"),
+        _ => (t("Sincerely,"), "CTO"),
+    };
+    let (approver_name, image) = if approved { approver_signature(state, doc.id).await? } else { (None, None) };
+    let personal_note = if ent {
+        None
+    } else if let (Some(name), Some(at)) = (doc.signed_name.clone(), doc.signed_at) {
+        Some(format!("{} {name} · {}", t("Approved electronically by"), at.format("%d/%m/%Y %H:%M UTC")))
+    } else {
+        Some(t("Approved with the Agree button in the Wise Zone portal."))
+    };
+    let title_base = match kind {
+        "BA" => t("BERITA ACARA"),
+        "BAA" => t("ACTIVATION REPORT"),
+        "BAST" => t("HANDOVER REPORT"),
+        "PKS" => t("COOPERATION AGREEMENT"),
+        _ => t("SUBSCRIPTION FORM"),
+    };
     let fdoc = FormDoc {
-        title: {
-            let base = if ba { t("BERITA ACARA") } else { t("SUBSCRIPTION FORM") };
-            if matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL") { format!("{base} (DRAFT)") } else { base }
-        },
+        title: if approved { title_base } else { format!("{title_base} (DRAFT)") },
         number: doc.doc_number.clone().unwrap_or_default(),
-        line: Some("NETWORK".into()),
+        line: doc.service_line.clone().or_else(|| Some("NETWORK".into())),
         issue_date: doc.approved_at.unwrap_or(doc.created_at).date_naive(),
         sections,
-        // The BA carries the schedule and the OTC instalments; the full price list stays on the FAB and the quotation.
-        items: if ba { Vec::new() } else { items.iter().map(|i| (kind_name(&i.line_kind).to_string(), i.description.clone(), i.quantity.normalize().to_string(), i.unit_price, i.amount)).collect() },
-        totals: if ba { Vec::new() } else { totals },
-        terms: if ba { ba_terms } else { vec![
-            format!("{} {}.", t("This form is part of quotation"), quote_no),
-            t("The customer confirms that the data above is correct."),
-            t("Monthly fees (MRC) are invoiced after the handover report (BAST) is signed; installation (OTC) is paid on the date set in the Berita Acara."),
-            t("The service is activated according to the schedule agreed in the Berita Acara (BA)."),
-        ] },
+        items: pdf_items,
+        totals: if show_items && kind == "FAB" { totals } else { Vec::new() },
+        terms: kind_terms,
         signers: vec![
             Signer {
                 caption: t("Customer,"),
                 org: doc.customer_name.clone(),
                 name: doc.signed_name.clone().unwrap_or_else(|| if ent { opt(&c.director_name) } else { opt(&c.full_name) }),
                 role: if ent { t("Director") } else { String::new() },
-                stamp: ent,
-                note: (!ent).then(|| t("Approved with the Agree button in the Wise Zone portal.")),
+                stamp: ent && matches!(kind, "FAB" | "PKS"),
+                note: personal_note,
+                image: None,
             },
-            Signer { caption: t("Sincerely,"), org: BRAND_LEGAL.to_string(), name: String::new(), role: "CTO".into(), stamp: false, note: None },
+            Signer { caption: internal_caption, org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: internal_role.into(), stamp: false, note: None, image },
         ],
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
