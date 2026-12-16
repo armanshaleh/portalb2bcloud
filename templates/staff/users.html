@@ -17,7 +17,7 @@
         <div class="end">
           <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
             <form method="post" action="/backend/users/{{ s.id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=staff">
-              <div><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
+              <div><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
             <form method="post" action="/backend/users/{{ s.id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Email reset link") }}</button></form>
             {% if s.totp %}<form method="post" action="/backend/users/{{ s.id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ s.email }}?"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>{% endif %}
           </details>
@@ -37,7 +37,7 @@
       </div>
     {% endfor %}
   </div>
-  <div class="card glass">
+  <div class="card glass" data-collapse-mobile>
     <h2>{{ t("Add staff") }}</h2>
     <p class="small muted">{{ t("The account is active immediately. Share the password securely.") }}</p>
     <form method="post" action="/backend/users/staff">
@@ -47,7 +47,7 @@
         {% for r in role_options %}{% if r != "direktur" or me.is_superuser %}<label class="check"><input type="checkbox" name="roles" value="{{ r }}" {{ 'checked' if r == 'manager' }}> {{ ui.role_label(r) }} <span class="small muted">— {{ t({"direktur": "everything", "cto": "sales, finance, procurement, NOC", "manager": "sales, NOC, work orders", "admin": "customers, legal, finance", "teknisi": "work orders only"}[r]) }}</span></label>{% endif %}{% endfor %}
         <p class="hint">{{ t("Several roles can be combined; access adds up.") }}</p>
       </fieldset>
-      <div class="field"><label>{{ t("Initial password") }}</label><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div>
+      <div class="field"><label>{{ t("Initial password") }}</label><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div>
       <button class="btn block" type="submit">{{ t("Create account") }}</button>
     </form>
   </div>
@@ -85,7 +85,7 @@
       {% if not c.archived_at %}
         <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
           <form method="post" action="/backend/users/{{ c.user_id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=customers">
-            <div><input name="password" value="{{ suggested_password }}" minlength="10" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
+            <div><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
           <form method="post" action="/backend/users/{{ c.user_id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Email reset link") }}</button></form>
           <form method="post" action="/backend/users/{{ c.user_id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ c.verified_email }}?"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>
         </details>

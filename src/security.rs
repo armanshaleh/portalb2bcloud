@@ -93,7 +93,13 @@ pub fn verify_token(secret: &str, token: &str) -> Option<String> {
 pub fn generate_password() -> String {
     const CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789#@!";
     let mut rng = rand::thread_rng();
-    (0..14).map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char).collect()
+    loop {
+        let p: String = (0..14).map(|_| CHARS[rng.gen_range(0..CHARS.len())] as char).collect();
+        // Always satisfies the password rule (upper, lower, digit).
+        if crate::util::password_problem(&p).is_none() {
+            return p;
+        }
+    }
 }
 
 const CODE_CHARS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";

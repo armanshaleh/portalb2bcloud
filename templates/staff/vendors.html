@@ -11,7 +11,7 @@
     </a>
     {% else %}<p class="empty">{{ t("No vendors yet. Add one with the form on the right.") }}</p>{% endfor %}
   </div>
-  <div class="card glass">
+  <div class="card glass" {{ "" if edit else "data-collapse-mobile" }}>
     <h2>{{ edit.name if edit else t("Add a vendor") }}</h2>
     <form method="post" action="{{ '/backend/procurement/vendors/' ~ edit.id if edit else '/backend/procurement/vendors' }}">
       <div class="field"><label for="vn">{{ t("Vendor name") }}</label><input id="vn" name="name" maxlength="160" required value="{{ edit.name if edit else '' }}"></div>

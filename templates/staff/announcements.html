@@ -2,7 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="grid g3">
-  <div class="card glass">
+  <div class="card glass" data-collapse-mobile>
     <h2>{{ t("New announcement") }}</h2>
     <form method="post" action="/backend/announcements">
       <div class="field"><label>{{ t("Category") }}</label><select name="category"><option value="GENERAL">{{ t("General info") }}</option><option value="MAINTENANCE">{{ t("Scheduled maintenance") }}</option><option value="NETWORK_UPGRADE">{{ t("Network upgrade") }}</option><option value="INCIDENT">{{ t("Emergency incident") }}</option></select></div>

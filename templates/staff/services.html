@@ -35,7 +35,7 @@
       </a>
     {% else %}<p class="empty">{{ t("No services") }}{% if search or filter != "ALL" %} {{ t("match this filter") }}{% endif %}.</p>{% endfor %}
   </div>
-  <div class="card glass">
+  <div class="card glass" data-collapse-mobile>
     <h2>{{ t("Add service") }}</h2>
     <p class="small muted">{{ t("Leave the price empty to use the customer's private price or the catalogue price.") }}</p>
     <form method="post" action="/backend/services">

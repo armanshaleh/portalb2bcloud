@@ -316,8 +316,8 @@ pub struct ResetForm {
 
 pub async fn reset(State(state): State<AppState>, Form(f): Form<ResetForm>) -> AppResult<Response> {
     let back = format!("/reset-password?token={}", f.token);
-    if f.password.chars().count() < 8 || f.password.len() > 72 {
-        return Err(AppError::flash(back, "Password must be 8–72 characters."));
+    if let Some(m) = crate::util::password_problem(&f.password) {
+        return Err(AppError::flash(back, m));
     }
     if f.password != f.confirm {
         return Err(AppError::flash(back, "Passwords do not match."));
@@ -403,8 +403,8 @@ struct Contact {
 
 fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
     let pw = f.fields.get("password").cloned().unwrap_or_default();
-    if pw.chars().count() < 8 || pw.len() > 72 {
-        return Err("Password must be 8–72 characters.".into());
+    if let Some(m) = crate::util::password_problem(&pw) {
+        return Err(m.into());
     }
     if pw != f.fields.get("confirm").cloned().unwrap_or_default() {
         return Err("Passwords do not match.".into());

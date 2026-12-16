@@ -443,8 +443,8 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
         return Err(AppError::flash(back, "Enter a name and a valid email."));
     }
     let roles = checked_roles(&user, &f.roles, back)?;
-    if f.password.chars().count() < 10 || f.password.len() > 72 {
-        return Err(AppError::flash(back, "Password must be at least 10 characters."));
+    if let Some(m) = crate::util::password_problem(&f.password) {
+        return Err(AppError::flash(back, m));
     }
     let hash = security::hash_password(f.password).await?;
     let mut tx = state.db.begin().await?;
@@ -538,8 +538,8 @@ pub struct SetPasswordForm {
 pub async fn set_password(State(state): State<AppState>, Staff(user): Staff, Path(target): Path<Uuid>, Form(f): Form<SetPasswordForm>) -> AppResult<Response> {
     let back = f.back.filter(|b| b.starts_with("/backend/")).unwrap_or_else(|| "/backend/users".into());
     guard_target(&state, &user, target, &back).await?;
-    if f.password.chars().count() < 10 || f.password.len() > 72 {
-        return Err(AppError::flash(back, "Password must be at least 10 characters."));
+    if let Some(m) = crate::util::password_problem(&f.password) {
+        return Err(AppError::flash(back, m));
     }
     let hash = security::hash_password(f.password).await?;
     sqlx::query("UPDATE users SET password_hash = $2 WHERE id = $1").bind(target).bind(hash).execute(&state.db).await?;

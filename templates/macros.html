@@ -81,6 +81,9 @@
   <div class="card glass" style="grid-column: span 2; margin:0">
     <div class="card-head"><div><h2>{% if staff %}{{ t("Invoiced vs paid") }}{% else %}{{ t("Your spending") }}{% endif %}</h2><div class="small muted">{{ t("Last 6 months · IDR") }}</div></div>
       <div class="legend"><span><i style="background:color-mix(in srgb, var(--primary) 35%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--primary)"></i>{{ t("Paid") }}</span></div></div>
+    {% if not (ov.months|selectattr("invoiced")|list) and not (ov.months|selectattr("paid")|list) %}
+    <p class="empty small" style="padding:18px 0">{{ t("No data yet.") }}</p>
+    {% else %}
     <div class="bars">
       {% for b in ov.months %}
       <div class="col"><div class="pair">
@@ -89,6 +92,7 @@
       </div><div class="m">{{ b.label }}</div></div>
       {% endfor %}
     </div>
+    {% endif %}
   </div>
   <div class="card glass" style="margin:0">
     <h2>{{ t("Tickets by category") }}</h2>

@@ -18,7 +18,7 @@
     <h2>{{ t("Change password") }}</h2>
     <form method="post" action="/account/password">
       <div class="field"><label>{{ t("Current password") }}</label><input type="password" name="current" autocomplete="current-password" required></div>
-      <div class="field"><label>{{ t("New password") }}</label><input type="password" name="password" minlength="{{ 10 if me.is_staff else 8 }}" maxlength="72" autocomplete="new-password" required></div>
+      <div class="field"><label>{{ t("New password") }}</label><input type="password" name="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
       <div class="field"><label>{{ t("Confirm new password") }}</label><input type="password" name="confirm" autocomplete="new-password" required></div>
       <button class="btn" type="submit">{{ t("Update password") }}</button>
       <p class="hint">{{ t("Other devices are signed out after the change.") }}</p>

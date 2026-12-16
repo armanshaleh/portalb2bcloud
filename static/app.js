@@ -106,7 +106,7 @@
   $$(".toast").forEach(function (t) {
     var close = function () { t.remove(); };
     var b = $("button", t); if (b) b.addEventListener("click", close);
-    setTimeout(close, t.classList.contains("error") ? 9000 : 5000);
+    if (!t.classList.contains("error")) setTimeout(close, 4000);
   });
 
   // Confirmation for destructive actions: an accessible <dialog> (Escape / Cancel keep the form unsent).
@@ -517,4 +517,150 @@
 
   // Print buttons.
   $$("[data-print]").forEach(function (b) { b.addEventListener("click", function () { window.print(); }); });
+
+  var useEl = $("svg use");
+  var sprite = useEl ? (useEl.getAttribute("href") || "").split("#")[0] : "/static/icons.svg";
+  var iconSvg = function (name) { return '<svg class="i" aria-hidden="true" focusable="false"><use href="' + sprite + "#" + name + '"></use></svg>'; };
+  var lang = document.documentElement.lang || "en";
+  var L = function (en, id) { return lang === "id" ? id : en; };
+
+  // Errors appear inside the form that caused them, right above its button, and stay until fixed.
+  var lastKey = "wz-last-form";
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (!f || (f.getAttribute("method") || "get").toLowerCase() !== "post") return;
+    var action = f.getAttribute("action") || "";
+    var same = $$("form").filter(function (x) { return (x.getAttribute("action") || "") === action; });
+    session.set(lastKey, JSON.stringify({ p: location.pathname, a: action, i: same.indexOf(f) }));
+  });
+  (function () {
+    var info = null;
+    try { info = JSON.parse(session.get(lastKey) || "null"); } catch (e) { info = null; }
+    session.set(lastKey, "");
+    var toast = $(".toast.error");
+    if (!toast || !info || info.p !== location.pathname) return;
+    var forms = $$("form").filter(function (x) { return (x.getAttribute("action") || "") === info.a; });
+    var form = forms[info.i] || forms[0];
+    if (!form || form.offsetParent === null) return;
+    var box = document.createElement("div");
+    box.className = "form-error"; box.setAttribute("role", "alert");
+    box.textContent = ($(".msg-text", toast) || toast).textContent.replace(/×$/, "").trim();
+    var btns = $$("button[type=submit], button:not([type])", form);
+    var btn = btns[btns.length - 1];
+    var anchor = btn ? (btn.closest(".form-row") || btn.closest("p") || btn) : null;
+    if (anchor && form.contains(anchor)) anchor.parentNode.insertBefore(box, anchor); else form.appendChild(box);
+    toast.remove();
+    box.scrollIntoView({ block: "center" });
+  })();
+
+  // Money fields: "Rp" prefix and thousands dots while typing (the server accepts the dotted form).
+  var moneyName = /(^|_)(price|fee|amount|total)$/;
+  $$("input").forEach(function (i) {
+    var t = (i.getAttribute("type") || "text").toLowerCase();
+    if (t !== "text" || !(i.hasAttribute("data-money") || moneyName.test(i.name || ""))) return;
+    if (i.closest(".money")) return;
+    var wrap = document.createElement("span"); wrap.className = "money";
+    i.parentNode.insertBefore(wrap, i); wrap.appendChild(i);
+    var rp = document.createElement("span"); rp.className = "rp"; rp.textContent = "Rp"; wrap.insertBefore(rp, i);
+    i.setAttribute("inputmode", "numeric"); i.setAttribute("autocomplete", "off");
+    var fmt = function () {
+      var digits = i.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+      var before = i.value.slice(0, i.selectionStart || 0).replace(/\D/g, "").length;
+      var out = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      i.value = out;
+      if (document.activeElement === i) {
+        var pos = 0, seen = 0;
+        while (pos < out.length && seen < before) { if (/\d/.test(out[pos])) seen++; pos++; }
+        try { i.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+      }
+    };
+    i.addEventListener("input", fmt);
+    if (i.value) fmt();
+  });
+
+  // Password fields: tap the eye to see the password for a few seconds; new passwords get a live checklist.
+  $$("input[type=password]").forEach(function (i) {
+    var wrap = document.createElement("span"); wrap.className = "pw-wrap";
+    i.parentNode.insertBefore(wrap, i); wrap.appendChild(i);
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "pw-peek"; b.setAttribute("aria-label", L("Show password", "Lihat password")); b.innerHTML = iconSvg("eye");
+    wrap.appendChild(b);
+    var timer = null;
+    b.addEventListener("click", function () {
+      i.type = "text"; clearTimeout(timer);
+      timer = setTimeout(function () { i.type = "password"; }, 2500);
+    });
+    if (i.form) i.form.addEventListener("submit", function () { i.type = "password"; });
+    if ((i.getAttribute("autocomplete") || "") !== "new-password" || i.name === "confirm") return;
+    var rules = [
+      ["len", L("8+ characters", "8+ karakter"), function (v) { return v.length >= 8; }],
+      ["up", L("Uppercase", "Huruf besar"), function (v) { return /[A-Z]/.test(v); }],
+      ["low", L("Lowercase", "Huruf kecil"), function (v) { return /[a-z]/.test(v); }],
+      ["num", L("Number", "Angka"), function (v) { return /\d/.test(v); }],
+      ["sym", L("Symbol (recommended)", "Simbol (dianjurkan)"), function (v) { return /[^A-Za-z0-9]/.test(v); }]
+    ];
+    var ul = document.createElement("ul"); ul.className = "pw-rules";
+    rules.forEach(function (r) { var li = document.createElement("li"); li.textContent = r[1]; li.dataset.rule = r[0]; ul.appendChild(li); });
+    var meter = document.createElement("div"); meter.className = "pw-strength";
+    wrap.parentNode.insertBefore(ul, wrap.nextSibling);
+    ul.parentNode.insertBefore(meter, ul.nextSibling);
+    var check = function () {
+      var v = i.value, req = 0;
+      rules.forEach(function (r, k) { var ok = r[2](v); $("[data-rule=" + r[0] + "]", ul).classList.toggle("ok", ok); if (ok && k < 4) req++; });
+      var sym = rules[4][2](v);
+      if (!v) { meter.textContent = ""; meter.className = "pw-strength"; i.setCustomValidity(""); return; }
+      var level = req < 4 ? "weak" : (sym || v.length >= 12 ? "strong" : "fair");
+      meter.className = "pw-strength " + level;
+      meter.textContent = { weak: L("Weak", "Lemah"), fair: L("Fair", "Cukup"), strong: L("Strong", "Kuat") }[level];
+      i.setCustomValidity(req < 4 ? L("Use 8+ characters with uppercase, lowercase and a number.", "Gunakan 8+ karakter dengan huruf besar, huruf kecil dan angka.") : "");
+    };
+    i.addEventListener("input", check); check();
+  });
+
+  // File pickers: one consistent control that shows what was chosen.
+  $$("input[type=file]").forEach(function (i) {
+    if (i.closest(".file-pick")) return;
+    var label = document.createElement("label"); label.className = "file-pick";
+    i.parentNode.insertBefore(label, i); label.appendChild(i);
+    var btn = document.createElement("span"); btn.className = "fp-btn"; btn.innerHTML = iconSvg("upload") + (i.multiple ? L("Choose files", "Pilih file") : L("Choose file", "Pilih file"));
+    var name = document.createElement("span"); name.className = "fp-name"; name.textContent = L("No file chosen", "Belum ada file");
+    label.appendChild(btn); label.appendChild(name);
+    i.addEventListener("change", function () {
+      var n = i.files ? i.files.length : 0;
+      label.classList.toggle("has-file", n > 0);
+      name.textContent = n === 0 ? L("No file chosen", "Belum ada file") : n === 1 ? i.files[0].name : n + " " + L("files", "file");
+    });
+  });
+
+  // Phones: long "Add …" forms below a list fold into a "+ Add …" button at the top right; errors keep them open.
+  if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+    $$(".card[data-collapse-mobile]").forEach(function (card) {
+      var h = $("h2", card); if (!h) return;
+      var content = $("main.content") || card.parentNode;
+      var d = document.createElement("details"); d.className = "collapse-add";
+      var sum = document.createElement("summary"); sum.className = "btn sm"; sum.innerHTML = iconSvg("plus") + h.textContent.trim();
+      d.appendChild(sum);
+      var tb = $(".toolbar", content);
+      var anchor = tb && tb.parentNode === content ? tb.nextSibling : content.firstChild;
+      content.insertBefore(d, anchor);
+      d.appendChild(card);
+      if ($(".form-error", card)) d.open = true;
+    });
+  }
+
+  // Phones: secondary toolbar buttons fold into a "⋯" menu; the main action stays on the right.
+  if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+    $$(".toolbar .group").forEach(function (g) {
+      var items = Array.prototype.slice.call(g.children).filter(function (el) {
+        var b = el.matches(".btn") ? el : $(".btn", el);
+        return b && b.classList.contains("outline") && !el.matches("input, select") && !$("input:not([type=hidden]), select", el);
+      });
+      if (items.length < 2) return;
+      var d = document.createElement("details"); d.className = "more-actions dd";
+      d.innerHTML = '<summary class="btn outline sm" aria-label="' + L("More actions", "Aksi lain") + '">⋯</summary><div class="panel"></div>';
+      var panel = $(".panel", d);
+      g.insertBefore(d, items[0]);
+      items.forEach(function (el) { panel.appendChild(el); });
+    });
+  }
 })();

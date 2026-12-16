@@ -136,3 +136,22 @@ mod contact_tests {
         assert!(clean_address("a b c d e f\n2\n3\n4\n5").is_none());
     }
 }
+
+/// Password rule for every account: 8–72 characters with an uppercase letter, a lowercase letter and a digit
+/// (a symbol is recommended, not required).
+pub fn password_problem(p: &str) -> Option<&'static str> {
+    let ok = p.chars().count() >= 8 && p.len() <= 72 && p.chars().any(|c| c.is_uppercase()) && p.chars().any(|c| c.is_lowercase()) && p.chars().any(|c| c.is_ascii_digit());
+    (!ok).then_some("Password must be at least 8 characters with an uppercase letter, a lowercase letter and a number.")
+}
+
+#[cfg(test)]
+mod password_tests {
+    #[test]
+    fn rule() {
+        assert!(super::password_problem("Abcdef12").is_none());
+        assert!(super::password_problem("abcdef12").is_some());
+        assert!(super::password_problem("ABCDEF12").is_some());
+        assert!(super::password_problem("Abcdefgh").is_some());
+        assert!(super::password_problem("Ab1").is_some());
+    }
+}

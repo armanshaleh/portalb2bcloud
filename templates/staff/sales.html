@@ -34,7 +34,7 @@
     {% else %}<p class="empty">{{ t("No prospects here. Add one with the form on the right.") }}</p>{% endfor %}
   </div>
   <div>
-    <div class="card glass">
+    <div class="card glass" data-collapse-mobile>
       <h2>{{ t("New prospect") }}</h2>
       <p class="small muted">{{ t("Only what is needed for a quotation. The full data comes later through the invitation.") }}</p>
       <form method="post" action="/backend/sales/prospects">

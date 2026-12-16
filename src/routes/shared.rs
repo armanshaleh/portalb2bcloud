@@ -711,9 +711,8 @@ pub struct PasswordForm {
 }
 
 pub async fn account_password(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser, Form(f): Form<PasswordForm>) -> AppResult<Response> {
-    let min = if user.is_staff { 10 } else { 8 };
-    if f.password.chars().count() < min || f.password.len() > 72 {
-        return Err(AppError::flash("/account", format!("New password must be {min}–72 characters.")));
+    if let Some(m) = crate::util::password_problem(&f.password) {
+        return Err(AppError::flash("/account", m));
     }
     if f.password != f.confirm {
         return Err(AppError::flash("/account", "Passwords do not match."));

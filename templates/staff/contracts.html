@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="grid g3">
-  <div class="card glass">
+  <div class="card glass" data-collapse-mobile>
     <h2>{{ t("Upload contract") }}</h2>
     <form method="post" action="/backend/contracts" enctype="multipart/form-data">
       <div class="field"><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>

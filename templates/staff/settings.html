@@ -42,17 +42,17 @@
 
   <section class="card glass">
     <h2>{{ t("Payment accounts") }}</h2>
-    <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only superusers can see this page.") }}</p>
+    <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.") }}</p>
     <div class="grid g2">
       <div class="field"><label for="payment_info">{{ t("Enterprise (with tax invoice)") }}</label><textarea id="payment_info" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="hint">{{ t("Company accounts.") }}</p></div>
       <div class="field"><label for="payment_info_personal">{{ t("Personal (without tax invoice)") }}</label><textarea id="payment_info_personal" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="hint">{{ t("The director's personal accounts.") }}</p></div>
     </div>
   </section>
 
-  <div class="form-row" style="align-items:center;margin-bottom:16px">
-    <button class="btn shrink" type="submit">{{ icon("check") }}{{ t("Save settings") }}</button>
+  <div class="save-bar">
     {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
     {% else %}<span class="small muted">{{ t("Not saved yet: showing the values from the server configuration.") }}</span>{% endif %}
+    <button class="btn" type="submit">{{ icon("check") }}{{ t("Save settings") }}</button>
   </div>
 </form>
 
@@ -90,7 +90,7 @@
         <option value="none" {{ 'selected' if m.security == 'none' }}>{{ t("None (local relay)") }}</option></select></div>
       <div class="grid g2">
         <div class="field"><label for="u-{{ m.key }}">{{ t("Username") }}</label><input id="u-{{ m.key }}" name="username" value="{{ m.username }}" maxlength="255" placeholder="{{ m.address }}" autocomplete="off"></div>
-        <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="new-password" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
+        <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="off" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
       </div>
       {% if m.has_password %}<label class="check small"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the saved password") }}</label>{% endif %}
       <div class="form-row" style="margin-top:10px">

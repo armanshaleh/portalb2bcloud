@@ -213,8 +213,8 @@ async fn create_superuser(db: &sqlx::PgPool, email: &str, name: &str) -> Result<
             p
         }
     };
-    if password.chars().count() < 10 || password.len() > 72 {
-        bail!("password must be 10–72 characters");
+    if let Some(m) = util::password_problem(&password) {
+        bail!("{m}");
     }
     let hash = security::hash_password(password).await?;
     let mut tx = db.begin().await?;
