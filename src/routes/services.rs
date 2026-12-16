@@ -102,7 +102,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
         .collect();
     let customers = customer_options(&state.db, true).await?;
     let products: Vec<ProductOpt> =
-        sqlx::query_as("SELECT id, code, name, unit_price, setup_fee FROM products WHERE is_active ORDER BY code").fetch_all(&state.db).await?;
+        sqlx::query_as("SELECT id, code, name, unit_price, setup_fee FROM products WHERE is_active AND charge_type = 'MONTHLY' ORDER BY code").fetch_all(&state.db).await?;
     page(
         &state,
         &headers,

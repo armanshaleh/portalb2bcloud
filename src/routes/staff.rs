@@ -661,6 +661,7 @@ struct ProductRow {
     category: String,
     category_id: Uuid,
     service_line: String,
+    charge_type: String,
     unit_price: i64,
     setup_fee: i64,
     is_active: bool,
@@ -701,7 +702,7 @@ pub struct ProrataQuery {
 pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ProrataQuery>) -> AppResult<Response> {
     let products: Vec<ProductRow> =
         sqlx::query_as(
-            "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.unit_price, p.setup_fee, p.is_active
+            "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.charge_type::text AS charge_type, p.unit_price, p.setup_fee, p.is_active
              FROM products p JOIN product_categories pc ON pc.id = p.category_id ORDER BY p.service_line, pc.name, p.code",
         )
         .fetch_all(&state.db)
@@ -733,6 +734,8 @@ pub struct ProductForm {
     code: String,
     name: String,
     category_id: Option<Uuid>,
+    #[serde(default)]
+    charge_type: String,
     unit_price: String,
     setup_fee: String,
 }
@@ -811,10 +814,17 @@ pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, F
     let Some(line) = line else {
         return Err(AppError::flash(back, "Code (max 10), name and category are required."));
     };
+    let charge = match f.charge_type.as_str() {
+        "" | "MONTHLY" => "MONTHLY",
+        "PER_ACTION" => "PER_ACTION",
+        "ONE_TIME" => "ONE_TIME",
+        _ => return Err(AppError::flash(back, "Choose how the product is charged.")),
+    };
     let price = parse_money(&f.unit_price).unwrap_or(0);
     let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(back, "Invalid setup fee."))? };
     let res = sqlx::query_scalar::<_, Uuid>(
-        "INSERT INTO products (code, name, category_id, unit_price, setup_fee, service_line) VALUES ($1, $2, $3, $4, $5, $6::service_line) RETURNING id",
+        "INSERT INTO products (code, name, category_id, unit_price, setup_fee, service_line, charge_type)
+         VALUES ($1, $2, $3, $4, $5, $6::service_line, $7::charge_type) RETURNING id",
     )
     .bind(&code)
     .bind(f.name.trim())
@@ -822,6 +832,7 @@ pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, F
     .bind(price)
     .bind(setup)
     .bind(&line)
+    .bind(charge)
     .fetch_one(&state.db)
     .await;
     match res {

@@ -250,7 +250,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     let products: Vec<ProductOption> = sqlx::query_as(
         "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee
          FROM products p LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $1
-         WHERE p.is_active ORDER BY p.name",
+         WHERE p.is_active AND p.charge_type = 'MONTHLY' ORDER BY p.name",
     )
     .bind(c.id)
     .fetch_all(&state.db)
@@ -281,7 +281,7 @@ pub async fn create_order(State(state): State<AppState>, Client(user): Client, F
     if !(1..=1000).contains(&f.quantity) || !matches!(f.billing_cycle.as_str(), "MONTHLY" | "QUARTERLY" | "ANNUALLY") {
         return Err(AppError::flash(back, "Choose a service and a quantity between 1 and 1000."));
     }
-    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND is_active)").bind(f.product_id).fetch_one(&state.db).await?;
+    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND is_active AND charge_type = 'MONTHLY')").bind(f.product_id).fetch_one(&state.db).await?;
     if !active {
         return Err(AppError::flash(back, "That service is not available."));
     }

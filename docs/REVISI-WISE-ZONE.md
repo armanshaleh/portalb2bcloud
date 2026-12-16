@@ -11,7 +11,7 @@ Logo: `docs/brand/`. Contoh dokumen asli tidak disimpan di repo (berisi data cus
   - **Wise Cloud**: colocation, dedicated server (produk katalog).
   - **Wise Network**: internet fiber optik, bandwidth, IP transit, content.
   - **Wise Managed**: cakupan luas — **jual perangkat** dan semua **pekerjaan fisik** (setup jaringan kantor,
-    setup router provider, instalasi, dll.).
+    setup router provider, instalasi, dll.), juga **remote hands** dan **managed service**.
 - **Wise Cloud Retail** (hosting, VPS, VPN; tagihan ikut tanggal beli, tanpa pro-rata) ada di **WHMCS**:
   sama sekali terpisah, tanpa tautan/integrasi, masih wacana. Customer retail yang naik ke dedicated/colocation
   = prospek baru di Wise Zone.
@@ -93,6 +93,11 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Upgrade/downgrade lewat **BA Perubahan Layanan** (lama → baru, tanggal efektif, harga baru).
 
 **Wise Managed:** SPH → bayar **Nilai Proyek** (bukan OTC) → SPK → BAA → BAST.
+- Cara tagih produk (diatur per produk di katalog):
+  - **Bulanan** (mis. Remote Hands Professional, Managed Service): jadi layanan berulang, ditagih tgl 1 bersama
+    invoice Wise Managed (jatuh tempo 21 hari), baris **MRC**.
+  - **Per tindakan** (mis. Remote Hands per panggilan): ditagih setelah pekerjaan dilakukan, baris **Biaya Jasa**.
+  - **Sekali bayar** (penjualan perangkat, jasa setup/instalasi): lewat SPH dan Nilai Proyek seperti di bawah.
 - Termasuk **penjualan perangkat** (disetujui):
   - Barang saja → SPH → bayar → PO ke vendor → kirim barang → **BAST barang** (tanpa SPK/BAA).
   - Barang + pemasangan → alur lengkap (SPH → bayar → SPK → BAA → BAST).

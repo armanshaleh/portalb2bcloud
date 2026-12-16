@@ -9,13 +9,14 @@
     <div style="flex:1.4"><label>{{ t("Category") }}</label><select name="category_id" required><option value="">{{ t("Choose a category") }}</option>
       {% for line in ["CLOUD", "NETWORK", "MANAGED"] %}<optgroup label="{{ ui.line_name(line) }}">{% for c in categories if c.service_line == line %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</optgroup>{% endfor %}
     </select></div>
-    <div><label>{{ t("Monthly price (IDR)") }}</label><input name="unit_price" inputmode="numeric" placeholder="1.500.000"></div>
+    <div><label>{{ t("Charged") }}</label><select name="charge_type"><option value="MONTHLY">{{ t("Monthly") }}</option><option value="PER_ACTION">{{ t("Per action") }}</option><option value="ONE_TIME">{{ t("One time") }}</option></select></div>
+    <div><label>{{ t("Price (IDR)") }}</label><input name="unit_price" inputmode="numeric" placeholder="1.500.000"></div>
     <div><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric" placeholder="0"></div>
     <div class="shrink"><button class="btn" type="submit">{{ icon("plus") }}{{ t("Add product") }}</button></div>
   </form>
   {% for p in products %}
     <div class="row-item"><div><span class="mono strong">{{ p.code }}</span> · {{ p.name }} {{ ui.line_badge(p.service_line) }} <span class="meta">{{ p.category }}</span></div>
-      <div class="end"><span class="small">{{ p.unit_price|idr }} {{ t("/ mo · setup") }} {{ p.setup_fee|idr }}</span>
+      <div class="end"><span class="small">{{ p.unit_price|idr }} {% if p.charge_type == "MONTHLY" %}{{ t("/ mo") }}{% elif p.charge_type == "PER_ACTION" %}{{ t("/ action") }}{% else %}{{ t("one time") }}{% endif %}{% if p.setup_fee %} {{ t("· setup") }} {{ p.setup_fee|idr }}{% endif %}</span>
         <form method="post" action="/backend/products/{{ p.id }}/toggle" class="inline-form"><button class="badge {{ 'success' if p.is_active else 'outline' }}" style="cursor:pointer" type="submit" title="{{ t("Toggle") }}">{{ ("Active" if p.is_active else "Inactive")|t }}</button></form></div></div>
   {% else %}<p class="small muted">{{ t("No products yet.") }}</p>{% endfor %}
 </div>
