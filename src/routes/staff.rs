@@ -659,6 +659,7 @@ struct ProductRow {
     code: String,
     name: String,
     category: String,
+    category_id: Uuid,
     service_line: String,
     unit_price: i64,
     setup_fee: i64,
@@ -699,7 +700,13 @@ pub struct ProrataQuery {
 
 pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ProrataQuery>) -> AppResult<Response> {
     let products: Vec<ProductRow> =
-        sqlx::query_as("SELECT id, code, name, category::text AS category, service_line::text AS service_line, unit_price, setup_fee, is_active FROM products ORDER BY service_line, code").fetch_all(&state.db).await?;
+        sqlx::query_as(
+            "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.unit_price, p.setup_fee, p.is_active
+             FROM products p JOIN product_categories pc ON pc.id = p.category_id ORDER BY p.service_line, pc.name, p.code",
+        )
+        .fetch_all(&state.db)
+        .await?;
+    let categories = categories(&state.db).await?;
     let prices: Vec<PriceRow> = sqlx::query_as(
         "SELECT cp.id, c.customer_code, p.name AS product_name, cp.unit_price, cp.setup_fee
          FROM customer_prices cp JOIN customers c ON c.id = cp.customer_id JOIN products p ON p.id = cp.product_id ORDER BY cp.updated_at DESC",
@@ -716,7 +723,7 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/products.html",
-        context! { title => "Products & pricing", subtitle => "Catalogue · private prices · pro-rata", products, prices, customers, prorata, monthly => q.monthly, date => q.date },
+        context! { title => "Products & pricing", subtitle => "Catalogue · categories · private prices · pro-rata", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date },
     )
     .await
 }
@@ -725,31 +732,96 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
 pub struct ProductForm {
     code: String,
     name: String,
-    category: String,
-    service_line: String,
+    category_id: Option<Uuid>,
     unit_price: String,
     setup_fee: String,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct CategoryRow {
+    id: Uuid,
+    service_line: String,
+    name: String,
+    products: i64,
+}
+
+async fn categories(db: &sqlx::PgPool) -> AppResult<Vec<CategoryRow>> {
+    Ok(sqlx::query_as(
+        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products
+         FROM product_categories pc LEFT JOIN products p ON p.category_id = pc.id
+         GROUP BY pc.id ORDER BY pc.service_line, pc.name",
+    )
+    .fetch_all(db)
+    .await?)
+}
+
+#[derive(Deserialize)]
+pub struct CategoryForm {
+    service_line: String,
+    name: String,
+}
+
+/// Adds a product category under a service line (e.g. Wise Network → IP Transit).
+pub async fn create_category(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<CategoryForm>) -> AppResult<Response> {
+    let back = "/backend/products";
+    let name = f.name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !len_between(&name, 2, 60) || !matches!(f.service_line.as_str(), "CLOUD" | "NETWORK" | "MANAGED") {
+        return Err(AppError::flash(back, "Choose a service line and enter a category name."));
+    }
+    let res = sqlx::query_scalar::<_, Uuid>("INSERT INTO product_categories (service_line, name) VALUES ($1::service_line, $2) RETURNING id")
+        .bind(&f.service_line)
+        .bind(&name)
+        .fetch_one(&state.db)
+        .await;
+    match res {
+        Ok(id) => {
+            audit(&state.db, Some(user.id), Some(&user.email), "category.created", "product_category", Some(id), Some(serde_json::json!({ "line": f.service_line, "name": name }))).await?;
+            Ok(redirect_ok(back, "Category added."))
+        }
+        Err(e) => {
+            let e: AppError = e.into();
+            Err(if e.is_unique_violation() { AppError::flash(back, "That category already exists in this service line.") } else { e })
+        }
+    }
+}
+
+/// Removes an unused category; categories with products stay.
+pub async fn delete_category(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let back = "/backend/products";
+    let used: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE category_id = $1)").bind(id).fetch_one(&state.db).await?;
+    if used {
+        return Err(AppError::flash(back, "This category still has products."));
+    }
+    sqlx::query("DELETE FROM product_categories WHERE id = $1").bind(id).execute(&state.db).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "category.deleted", "product_category", Some(id), None).await?;
+    Ok(redirect_ok(back, "Category removed."))
 }
 
 pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<ProductForm>) -> AppResult<Response> {
     let back = "/backend/products";
     let code = f.code.trim().to_uppercase();
-    if !len_between(&code, 1, 10) || !len_between(&f.name, 1, 150) || !matches!(f.category.as_str(), "COLOCATION" | "DEDICATED_INTERNET" | "CLOUD_SERVER" | "OTHER")
-        || !matches!(f.service_line.as_str(), "CLOUD" | "NETWORK" | "MANAGED")
-    {
-        return Err(AppError::flash(back, "Code (max 10), name, service line and category are required."));
+    if !len_between(&code, 1, 10) || !len_between(&f.name, 1, 150) {
+        return Err(AppError::flash(back, "Code (max 10), name and category are required."));
     }
+    // The category decides the service line.
+    let line: Option<String> = match f.category_id {
+        Some(cid) => sqlx::query_scalar("SELECT service_line::text FROM product_categories WHERE id = $1").bind(cid).fetch_optional(&state.db).await?,
+        None => None,
+    };
+    let Some(line) = line else {
+        return Err(AppError::flash(back, "Code (max 10), name and category are required."));
+    };
     let price = parse_money(&f.unit_price).unwrap_or(0);
     let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(back, "Invalid setup fee."))? };
     let res = sqlx::query_scalar::<_, Uuid>(
-        "INSERT INTO products (code, name, category, unit_price, setup_fee, service_line) VALUES ($1, $2, $3::product_category, $4, $5, $6::service_line) RETURNING id",
+        "INSERT INTO products (code, name, category_id, unit_price, setup_fee, service_line) VALUES ($1, $2, $3, $4, $5, $6::service_line) RETURNING id",
     )
     .bind(&code)
     .bind(f.name.trim())
-    .bind(&f.category)
+    .bind(f.category_id)
     .bind(price)
     .bind(setup)
-    .bind(&f.service_line)
+    .bind(&line)
     .fetch_one(&state.db)
     .await;
     match res {

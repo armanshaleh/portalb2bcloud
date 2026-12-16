@@ -350,6 +350,8 @@ select[multiple] { height: auto; padding: 6px; background-image: none; }
   color: var(--ink); cursor: pointer; line-height: 1.35;
 }
 .sel-opt.active { background: var(--surface-hover); }
+.sel-group { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-3); text-transform: none; letter-spacing: normal; }
+.sel-group:not(:first-child) { margin-top: 4px; }
 .sel-opt[aria-selected=true] { color: var(--primary-text); font-weight: 600; }
 .sel-opt[aria-selected=true]::after {
   content: ""; position: absolute; right: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px;

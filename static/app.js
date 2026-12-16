@@ -310,8 +310,16 @@
           search.setAttribute("aria-label", search.placeholder);
           list.appendChild(search);
         }
-        var opts = [];
+        var opts = [], heads = [], group = null;
         Array.prototype.forEach.call(sel.options, function (o, i) {
+          // <optgroup> → a non-selectable heading above its options.
+          var g = o.parentNode && o.parentNode.tagName === "OPTGROUP" ? o.parentNode : null;
+          if (g && g !== group) {
+            var hd = document.createElement("div");
+            hd.className = "sel-group"; hd.setAttribute("role", "presentation"); hd.textContent = g.label;
+            list.appendChild(hd); heads.push(hd);
+          }
+          group = g;
           var d = document.createElement("div");
           d.className = "sel-opt"; d.setAttribute("role", "option"); d.id = list.id + "-" + i;
           d.textContent = o.textContent;
@@ -358,6 +366,7 @@
           search.addEventListener("input", function () {
             var q = search.value.toLowerCase();
             opts.forEach(function (o) { o.hidden = q && o.textContent.toLowerCase().indexOf(q) < 0; });
+            heads.forEach(function (hd) { hd.hidden = !!q; });
             setActive(visible()[0] || null);
           });
           search.addEventListener("keydown", function (e) { keys(e); });

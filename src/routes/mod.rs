@@ -145,6 +145,8 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
         .route("/backend/products", get(staff::products).post(staff::create_product))
         .route("/backend/products/{id}/toggle", post(staff::toggle_product))
+        .route("/backend/categories", post(staff::create_category))
+        .route("/backend/categories/{id}/delete", post(staff::delete_category))
         .route("/backend/prices", post(staff::save_price))
         .route("/backend/prices/{id}/delete", post(staff::delete_price))
         .route("/backend/orders", get(staff::orders))
