@@ -124,8 +124,8 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 - **Personal selalu non-faktur**: Bill To atas nama customer sendiri, tanpa PPN/faktur pajak, pembayaran ke
   **rekening pribadi Direktur** (disimpan di konfigurasi server, bukan di kode).
 - PPN tampil dengan hitungan **DPP**: DPP = 11/12 × subtotal, PPN 12% × DPP.
-- **Meterai** hanya pada **bukti lunas** (invoice berstatus LUNAS / kuitansi) **enterprise dengan nilai > Rp5 jt**
-  (mengikuti UU 10/2020). Invoice tagihan **tidak** bermeterai. Personal tidak pernah.
+- **Meterai** hanya pada **bukti lunas** (invoice berstatus LUNAS / kuitansi) **enterprise dengan nilai > Rp10 jt**
+  (kebijakan perusahaan). Invoice tagihan **tidak** bermeterai. Personal tidak pernah.
   Saat ini **meterai tempel**; integrasi **e-Meterai** menyusul.
 - **Customer personal tidak memakai meterai sama sekali** (termasuk FAB dan PKS) **dan tidak perlu tanda tangan
   basah/upload**; persetujuan cukup klik **"Setuju"** di portal (disetujui). PDF mencantumkan "Disetujui secara
@@ -199,7 +199,7 @@ dokumen. Menggantikan `ENT-26-00001`.
 2. ✅ Kategori Cloud/Network/Managed, aturan faktur/non-faktur, meterai, jatuh tempo per kategori (selesai 16 Des 2026):
    kategori di produk, layanan & tagihan; jenis baris MRC/OTC/Biaya Jasa/Harga Perangkat; invoice terbit tgl 1
    (pro-rata sisa bulan + bulan berjalan), dipisah per kategori atau digabung per customer; jatuh tempo bawaan
-   Cloud 7 / Network 14 / Managed 21 / gabungan 7 hari; meterai hanya di bukti lunas enterprise > Rp5 jt; PDF baru
+   Cloud 7 / Network 14 / Managed 21 / gabungan 7 hari; meterai hanya di bukti lunas enterprise > Rp10 jt; PDF baru
    dengan logo per kategori, DPP/PPN untuk enterprise, rekening pribadi untuk personal; ID pelanggan ENT-0001.
    Tambahan: kop dokumen mengikuti KOP Surat asli (logo kiri, kontak + ikon kanan, 3 kantor bergaris pemisah,
    ornamen kanan bawah); kontak, NPWP, kantor, rekening dan jatuh tempo diatur superuser di menu **Pengaturan**

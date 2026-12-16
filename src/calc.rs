@@ -5,9 +5,9 @@ use chrono::{Datelike, NaiveDate};
 use rust_decimal::prelude::*;
 
 pub const VAT_PERCENT: i64 = 12;
-/// Bea meterai (UU 10/2020): a receipt acknowledging payment above Rp 5.000.000 carries a Rp 10.000 stamp.
+/// Bea meterai: company policy stamps paid receipts above Rp 10.000.000 (Rp 10.000 stamp).
 pub const STAMP_DUTY: i64 = 10_000;
-pub const STAMP_RECEIPT_THRESHOLD: i64 = 5_000_000;
+pub const STAMP_RECEIPT_THRESHOLD: i64 = 10_000_000;
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct Line {
@@ -48,7 +48,7 @@ pub fn compute_totals(items: &[Line], is_ent: bool) -> Totals {
     Totals { subtotal, dpp, vat, stamp_duty: 0, total: subtotal + vat }
 }
 
-/// Paid receipts of enterprise customers above Rp 5.000.000 get a stamp box; personal customers never do.
+/// Paid receipts of enterprise customers above Rp 10.000.000 get a stamp box; personal customers never do.
 pub fn receipt_needs_stamp(is_ent: bool, paid: bool, total: i64) -> bool {
     is_ent && paid && total > STAMP_RECEIPT_THRESHOLD
 }
@@ -170,9 +170,10 @@ mod tests {
         assert_eq!(t.total, 12_000_000 + 1_320_000);
     }
     #[test]
-    fn stamp_only_on_paid_enterprise_receipts_above_5_juta() {
-        assert!(receipt_needs_stamp(true, true, 5_000_001));
-        assert!(!receipt_needs_stamp(true, true, 5_000_000));
+    fn stamp_only_on_paid_enterprise_receipts_above_10_juta() {
+        assert!(receipt_needs_stamp(true, true, 10_000_001));
+        assert!(!receipt_needs_stamp(true, true, 10_000_000));
+        assert!(!receipt_needs_stamp(true, true, 7_500_000));
         assert!(!receipt_needs_stamp(true, false, 50_000_000));
         assert!(!receipt_needs_stamp(false, true, 50_000_000));
     }
