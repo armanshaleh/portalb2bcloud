@@ -75,10 +75,11 @@
   });
 
   // Sidebar collapse.
-  if (store.get("wc-sidebar") === "collapsed") document.body.classList.add("collapsed");
+  if (store.get("wc-sidebar") === "collapsed") document.documentElement.classList.add("collapsed");
+  requestAnimationFrame(function () { requestAnimationFrame(function () { document.documentElement.classList.remove("preload"); }); });
   $$("[data-collapse]").forEach(function (b) {
     b.addEventListener("click", function () {
-      var c = document.body.classList.toggle("collapsed");
+      var c = document.documentElement.classList.toggle("collapsed");
       store.set("wc-sidebar", c ? "collapsed" : "expanded");
     });
   });
@@ -99,7 +100,7 @@
 
   // Toasts.
   $$(".toast").forEach(function (t) {
-    var close = function () { t.remove(); };
+    var close = function () { if (t.classList.contains("out")) return; t.classList.add("out"); setTimeout(function () { t.remove(); }, 190); };
     var b = $("button", t); if (b) b.addEventListener("click", close);
     setTimeout(close, t.classList.contains("error") ? 5000 : 4000);
   });
@@ -852,4 +853,71 @@ document.addEventListener("click", (e) => {
 document.querySelectorAll(".tabs").forEach((row) => {
   const on = row.querySelector("a.on");
   if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+});
+
+// Tabs: a pill slides to the tapped tab (the page then loads as usual).
+document.querySelectorAll(".tabs").forEach((row) => {
+  const links = [...row.querySelectorAll("a")];
+  const on = row.querySelector("a.on");
+  if (!on || links.length < 2) return;
+  const pill = document.createElement("span");
+  pill.className = "tab-pill"; pill.setAttribute("aria-hidden", "true");
+  row.prepend(pill);
+  const place = (a) => { pill.style.width = a.offsetWidth + "px"; pill.style.transform = "translateX(" + a.offsetLeft + "px)"; };
+  pill.style.transition = "none"; place(on); row.classList.add("has-pill");
+  requestAnimationFrame(() => { pill.style.transition = ""; });
+  links.forEach((a) => a.addEventListener("click", (e) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    row.querySelectorAll("a.on").forEach((x) => x.classList.remove("on"));
+    a.classList.add("on"); place(a);
+  }));
+  window.addEventListener("resize", () => { const cur = row.querySelector("a.on"); if (cur) { pill.style.transition = "none"; place(cur); requestAnimationFrame(() => { pill.style.transition = ""; }); } });
+});
+// Things shown with data-toggle fade in.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-toggle]");
+  if (!b) return;
+  const el = document.querySelector(b.dataset.toggle);
+  if (el && !el.hidden) { el.classList.remove("reveal-in"); void el.offsetWidth; el.classList.add("reveal-in"); }
+});
+
+// Selects marked data-autosubmit apply right away (e.g. the report year).
+document.querySelectorAll("select[data-autosubmit]").forEach((sel) => sel.addEventListener("change", () => { const f = sel.form; if (f) (f.requestSubmit ? f.requestSubmit() : f.submit()); }));
+
+// Client-side panels (Settings): one shows at a time, the last one is remembered, links to an anchor open its panel.
+document.querySelectorAll(".tabs[data-panels]").forEach((row) => {
+  const key = "wc-panel-" + row.dataset.panels;
+  const links = [...row.querySelectorAll('a[href^="#"]')];
+  const panels = links.map((a) => document.getElementById(a.getAttribute("href").slice(1))).filter(Boolean);
+  if (!panels.length) return;
+  document.documentElement.classList.add("js-panels");
+  const show = (id, focus) => {
+    panels.forEach((p) => p.classList.toggle("on", p.id === id));
+    links.forEach((a) => a.classList.toggle("on", a.getAttribute("href") === "#" + id));
+    try { localStorage.setItem(key, id); } catch (_) {}
+    if (focus) row.querySelector("a.on")?.dispatchEvent(new Event("panel-shown"));
+  };
+  const fromHash = () => { const h = location.hash.slice(1); if (!h) return null; const el = document.getElementById(h); const p = el && panels.find((x) => x.contains(el)); return p ? p.id : null; };
+  let start = fromHash(); if (!start) { try { start = localStorage.getItem(key); } catch (_) {} }
+  if (!panels.some((p) => p.id === start)) start = panels[0].id;
+  show(start);
+  const target = location.hash && document.getElementById(location.hash.slice(1));
+  if (target && !panels.includes(target)) requestAnimationFrame(() => target.scrollIntoView({ block: "start" }));
+  links.forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); show(a.getAttribute("href").slice(1)); history.replaceState(null, "", location.pathname + location.search); }));
+  // A required field in a hidden panel: open that panel so the browser can point at it.
+  document.addEventListener("invalid", (e) => { const p = panels.find((x) => x.contains(e.target)); if (p && !p.classList.contains("on")) show(p.id); }, true);
+});
+
+// Save bars: an "Unsaved changes" bubble appears while the fields of that part differ from what was loaded.
+document.querySelectorAll("[data-save-bar]").forEach((bar) => {
+  const scope = bar.closest("[data-panel]") || bar.closest("form");
+  const form = bar.closest("form");
+  if (!scope || !form) return;
+  const dirtyBadge = bar.querySelector("[data-dirty]");
+  const fields = () => [...form.elements].filter((el) => el.name && scope.contains(el));
+  const changed = (el) => (el.type === "checkbox" || el.type === "radio") ? el.checked !== el.defaultChecked : (el.tagName === "SELECT" ? [...el.options].some((o) => o.selected !== o.defaultSelected) : el.value !== el.defaultValue);
+  const update = () => { if (dirtyBadge) dirtyBadge.hidden = !fields().some(changed); };
+  form.addEventListener("input", update); form.addEventListener("change", update);
+  form.addEventListener("submit", () => { form.dataset.submitting = "1"; });
+  window.addEventListener("beforeunload", (e) => { if (!form.dataset.submitting && fields().some(changed)) { e.preventDefault(); e.returnValue = ""; } });
 });

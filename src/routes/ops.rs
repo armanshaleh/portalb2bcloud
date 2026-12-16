@@ -655,6 +655,9 @@ async fn report_docs(state: &AppState, from: NaiveDate, to: NaiveDate) -> AppRes
 }
 
 pub async fn reports(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<RangeQuery>) -> AppResult<Response> {
+    if !(user.caps.finance || user.caps.investor) {
+        return Ok(crate::flash::redirect("/backend/reports/costs"));
+    }
     let (from, to) = range(&state, &q);
     let docs = report_docs(&state, from, to).await?;
     let totals = calc::report_totals(docs.iter().map(|d| (d.doc_type.as_str(), d.status.as_str(), d.total, d.vat)));
@@ -663,7 +666,7 @@ pub async fn reports(State(state): State<AppState>, headers: HeaderMap, Staff(us
         &headers,
         Some(&user),
         "staff/reports.html",
-        context! { title => "Reports", subtitle => "Revenue & receivables", docs, totals, from => from.to_string(), to => to.to_string() },
+        context! { title => "Reports", subtitle => "Revenue & receivables", report_tab => "revenue", docs, totals, from => from.to_string(), to => to.to_string() },
     )
     .await
 }

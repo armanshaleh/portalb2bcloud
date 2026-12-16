@@ -260,7 +260,7 @@ pub struct NoReplyTestForm {
     to: String,
 }
 
-/// Sends a test email through the no-reply server (SMTP_* in Easypanel) to any address, bypassing the queue.
+/// Sends a test email through the no-reply server (SMTP_* in the server environment) to any address, bypassing the queue.
 pub async fn test_noreply(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<NoReplyTestForm>) -> AppResult<Response> {
     let back = "/backend/settings#smtp";
     let to = f.to.trim().to_lowercase();
@@ -268,7 +268,7 @@ pub async fn test_noreply(State(state): State<AppState>, Superuser(user): Superu
         return Err(AppError::flash(back, "Enter a valid email address."));
     }
     let Some(smtp) = state.cfg.smtp.clone() else {
-        return Err(AppError::flash(back, "No-reply is not configured (SMTP_* in Easypanel)."));
+        return Err(AppError::flash(back, "No-reply is not configured (SMTP_* in the server environment)."));
     };
     let body = format!("Halo,\n\nIni email uji dari server no-reply portal Wise Zone, dikirim oleh {}.\n\n— Wise Zone", user.email);
     match crate::mail::send_now(&state, Some(&smtp), "no-reply", &to, "Email uji no-reply Wise Zone / Wise Zone no-reply test", body, (user.id, &user.email)).await {

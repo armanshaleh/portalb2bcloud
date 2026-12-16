@@ -2,7 +2,7 @@
 {%- if s == "VERIFIED" %}<span class="badge success">{{ t("Verified") }}</span>
 {%- elif s == "PENDING_VERIFICATION" %}<span class="badge warning">{{ t("Pending verification") }}</span>
 {%- elif s == "SUSPENDED" %}<span class="badge danger">{{ t("Suspended") }}</span>
-{%- elif s == "REJECTED" %}<span class="badge secondary">{{ t("Rejected") }}</span>
+{%- elif s == "REJECTED" %}<span class="badge danger">{{ t("Rejected") }}</span>
 {%- else %}<span class="badge outline">{{ s|label }}</span>{% endif -%}
 {%- endmacro %}
 
@@ -67,8 +67,8 @@
 {%- endmacro %}
 
 {% macro announcement_badge(c) -%}
-{%- set labels = {"MAINTENANCE": "Scheduled maintenance", "NETWORK_UPGRADE": "Network upgrade", "INCIDENT": "Emergency incident", "GENERAL": "General info"} -%}
-<span class="badge {% if c == 'INCIDENT' %}danger{% elif c == 'MAINTENANCE' %}warning{% else %}success{% endif %}">{{ t(labels[c]) }}</span>
+{%- set labels = {"MAINTENANCE": "Scheduled Maintenance", "NETWORK_UPGRADE": "Network Upgrade", "INCIDENT": "Emergency Incident", "GENERAL": "General Info"} -%}
+<span class="badge {% if c == 'INCIDENT' %}danger{% elif c == 'MAINTENANCE' %}warning{% elif c == 'NETWORK_UPGRADE' %}info{% else %}success{% endif %}">{{ t(labels[c]) }}</span>
 {%- endmacro %}
 
 {% macro monitor_status(s) -%}

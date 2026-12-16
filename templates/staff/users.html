@@ -13,7 +13,8 @@
     {% for s in staff %}
       <div class="row-item">
         <div><div class="staff-line"><span class="badge lvl lvl-{{ s.staff_level }}">{{ ui.level_label(s.staff_level) }}</span>{% for d in s.divisions %}<span class="badge div div-{{ d }}">{{ ui.division_label(d) }}</span>{% endfor %}<span class="strong">{{ s.full_name or s.email }}</span>{% if s.disabled %}<span class="badge danger">{{ t("Disabled") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
-          <div class="meta">{{ s.email }} {{ t("· last sign-in") }} {{ (s.last_sign_in_at|datetime if s.last_sign_in_at else "never")|t }}</div></div>
+          <div class="meta">{{ s.email }}</div>
+          <div class="meta-sub">{% if s.last_sign_in_at %}{{ t("Last sign-in") }} {{ s.last_sign_in_at|datetime }}{% else %}{{ t("Never signed in") }}{% endif %}</div></div>
         <div class="end">
           <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
             <form method="post" action="/backend/users/{{ s.id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=staff">
@@ -79,7 +80,9 @@
   <div class="card-head"><h2>{{ ("Archived Customers" if view == "archived" else "Customers")|t }}</h2><span class="small muted">{{ customers|length }} {{ t("customers") }}</span></div>
   {% for c in customers %}
     <div class="row-item">
-      <div><div class="strong"><span class="mono small">{{ c.customer_code }}</span> {{ c.name }}</div><div class="meta">{{ c.verified_email }} · {{ (("archived " ~ (c.archived_at|datetime)) if c.archived_at else (c.status|label))|t }}</div></div>
+      <div><div class="staff-line">{% if c.archived_at %}<span class="badge secondary">{{ t("Archived") }}</span>{% else %}{{ ui.customer_status(c.status) }}{% endif %}<span class="mono">{{ c.customer_code }}</span><span class="strong">{{ c.name }}</span></div>
+        <div class="meta">{{ c.verified_email }}</div>
+        <div class="meta-sub">{% if c.archived_at %}{{ t("Archived") }} {{ c.archived_at|datetime }}{% elif c.last_sign_in_at %}{{ t("Last sign-in") }} {{ c.last_sign_in_at|datetime }}{% else %}{{ t("Never signed in") }}{% endif %}</div></div>
       <div class="end">
       {% if not c.archived_at %}
         <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>

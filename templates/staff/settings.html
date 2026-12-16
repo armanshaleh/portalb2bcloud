@@ -1,6 +1,10 @@
 {% extends "layout.html" %}
 {% block content %}
-<form method="post" action="/backend/settings">
+<div class="toolbar glass"><nav class="tabs" data-panels="settings">
+  <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a>
+</nav></div>
+<form method="post" action="/backend/settings" id="settings-form">
+<div data-panel="company" id="company">
   <div class="grid g2">
     <section class="card glass">
       <h2>{{ t("Letterhead") }}</h2>
@@ -16,30 +20,27 @@
       <div class="field"><label for="npwp">{{ t("Company NPWP") }}</label><input id="npwp" name="npwp" value="{{ s.npwp }}" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"><p class="hint">{{ t("Shown under the payment accounts on enterprise invoices.") }}</p></div>
     </section>
     <section class="card glass">
-      <h2>{{ t("Payment Terms") }}</h2>
-      <p class="hint">{{ t("Days from the issue date until an invoice is due.") }}</p>
-      <div class="grid g2">
-        <div class="field"><label for="due_cloud">Wise Cloud</label><input id="due_cloud" name="due_cloud" type="number" min="1" max="90" value="{{ s.due_cloud }}" required></div>
-        <div class="field"><label for="due_network">Wise Network</label><input id="due_network" name="due_network" type="number" min="1" max="90" value="{{ s.due_network }}" required></div>
-        <div class="field"><label for="due_managed">Wise Managed</label><input id="due_managed" name="due_managed" type="number" min="1" max="90" value="{{ s.due_managed }}" required></div>
-        <div class="field"><label for="due_merged">{{ t("Merged Invoice") }}</label><input id="due_merged" name="due_merged" type="number" min="1" max="90" value="{{ s.due_merged }}" required></div>
-      </div>
-    </section>
-  </div>
-
-  <section class="card glass">
     <h2>{{ t("Offices") }}</h2>
-    <p class="hint">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave a column empty to hide it.") }}</p>
-    <div class="grid g3">
+    <p class="hint">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave an office empty to hide it.") }}</p>
+    <div class="office-list">
       {% for o in offices %}
       <div>
         <div class="field"><label for="ol{{ loop.index }}">{{ t("Office Name") }}</label><input id="ol{{ loop.index }}" name="office_label" value="{{ o.label }}" maxlength="40"></div>
-        <div class="field"><label for="oa{{ loop.index }}">{{ t("Address") }}</label><textarea id="oa{{ loop.index }}" name="office_address" rows="4" maxlength="300">{{ o.address }}</textarea></div>
+        <div class="field"><label for="oa{{ loop.index }}">{{ t("Address") }}</label><textarea id="oa{{ loop.index }}" name="office_address" rows="3" maxlength="300">{{ o.address }}</textarea></div>
       </div>
       {% endfor %}
     </div>
   </section>
 
+  </div>
+  <div class="card glass save-bar" data-save-bar>
+    {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
+    {% else %}<span class="badge warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
+    <span class="badge warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
+    <button class="btn" type="submit">{{ icon("check") }}{{ t("Save Settings") }}</button>
+  </div>
+</div>
+<div data-panel="payments" id="payments">
   <section class="card glass">
     <h2>{{ t("Payment Accounts") }}</h2>
     <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.") }}</p>
@@ -49,28 +50,40 @@
     </div>
   </section>
 
-  <div class="save-bar">
+  <section class="card glass">
+      <h2>{{ t("Payment Terms") }}</h2>
+      <p class="hint">{{ t("Days from the issue date until an invoice is due.") }}</p>
+      <div class="grid g4 terms-grid">
+        <div class="field"><label for="due_cloud">Wise Cloud</label><div class="input-group"><input id="due_cloud" name="due_cloud" type="number" min="1" max="90" value="{{ s.due_cloud }}" required><span class="suffix">{{ t("days") }}</span></div></div>
+        <div class="field"><label for="due_network">Wise Network</label><div class="input-group"><input id="due_network" name="due_network" type="number" min="1" max="90" value="{{ s.due_network }}" required><span class="suffix">{{ t("days") }}</span></div></div>
+        <div class="field"><label for="due_managed">Wise Managed</label><div class="input-group"><input id="due_managed" name="due_managed" type="number" min="1" max="90" value="{{ s.due_managed }}" required><span class="suffix">{{ t("days") }}</span></div></div>
+        <div class="field"><label for="due_merged">{{ t("Merged Invoice") }}</label><div class="input-group"><input id="due_merged" name="due_merged" type="number" min="1" max="90" value="{{ s.due_merged }}" required><span class="suffix">{{ t("days") }}</span></div></div>
+      </div>
+  </section>
+  <div class="card glass save-bar" data-save-bar>
     {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
-    {% else %}<span class="small muted">{{ t("Not saved yet: showing the values from the server configuration.") }}</span>{% endif %}
+    {% else %}<span class="badge warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
+    <span class="badge warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
     <button class="btn" type="submit">{{ icon("check") }}{{ t("Save Settings") }}</button>
   </div>
+</div>
 </form>
-
+<div data-panel="email" id="email">
 <section class="card glass" id="smtp">
   <div class="card-head"><h2>{{ t("Email Accounts (SMTP)") }}</h2></div>
   {% if noreply %}
-  <div class="banner info small"><span class="title">{{ t("No-reply (Easypanel)") }}</span> {{ noreply.from }} · {{ noreply.host }}:{{ noreply.port }} — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
+  <div class="banner info small"><span class="title">{{ t("No-reply") }}</span> <span class="tip" tabindex="0" title="{{ noreply.host }}:{{ noreply.port }}">{{ noreply.from }}</span> — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
   <div class="grid g2" style="margin:14px 0">
   <form method="post" action="/backend/settings/noreply/test" class="panel">
     <label for="nr-to">{{ t("Test No-reply: Send to") }}</label>
     <div class="input-group"><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required>
       <button class="btn outline" type="submit">{{ icon("send") }}{{ t("Send Test") }}</button></div>
-    <p class="hint">{{ t("Sends a short test email through the Easypanel no-reply account.") }}</p>
+    <p class="hint">{{ t("Sends a short test email through the no-reply account.") }}</p>
   </form>
   {% include "staff/_email_interval.html" %}
   </div>
   {% else %}
-  <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in Easypanel. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
+  <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
   {% endif %}
   {% if not noreply %}<div style="margin:14px 0">{% include "staff/_email_interval.html" %}</div>{% endif %}
   <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
@@ -78,8 +91,9 @@
     {% for m in mailboxes %}
     <form method="post" action="/backend/settings/smtp/{{ m.key }}" class="doc" id="smtp-{{ m.key }}" style="padding:16px 18px">
       <div class="card-head" style="margin-bottom:6px"><h3 style="margin:0">{{ {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] }} <span class="small muted" style="font-weight:500">{{ m.address }}</span></h3>
-        <span class="badge {{ 'success' if m.active else 'outline' }}">{{ t("Own account") if m.active else t("Via no-reply") }}</span></div>
+        <span class="badge {{ 'success' if m.active else 'info' }}">{{ t("Own mailbox") if m.active else t("Via no-reply") }}</span></div>
       <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if m.enabled }}> {{ t("Send from this mailbox") }}</label>
+      <div class="smtp-fields">
       <div class="grid g3" style="margin-top:8px">
         <div class="field" style="grid-column: span 2"><label for="h-{{ m.key }}">{{ t("Host") }}</label><input id="h-{{ m.key }}" name="host" value="{{ m.host }}" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off"></div>
         <div class="field"><label for="p-{{ m.key }}">{{ t("Port") }}</label><input id="p-{{ m.key }}" name="port" type="number" min="1" max="65535" value="{{ m.port }}"></div>
@@ -93,9 +107,10 @@
         <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="off" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
       </div>
       {% if m.has_password %}<label class="check small"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the Saved Password") }}</label>{% endif %}
-      <div class="form-row" style="margin-top:10px">
-        <button class="btn sm shrink" type="submit">{{ icon("check") }}{{ t("Save") }}</button>
-        <button class="btn outline sm shrink" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ icon("send") }}{{ t("Send a Test Email to Me") }}</button>
+      </div>
+      <div class="actions-end" style="margin-top:12px">
+        <button class="btn outline sm" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ icon("send") }}{{ t("Send Test Email") }}</button>
+        <button class="btn sm" type="submit">{{ icon("check") }}{{ t("Save") }}</button>
       </div>
     </form>
     {% endfor %}
@@ -112,4 +127,5 @@
     </tbody>
   </table></div>
 </section>
+</div>
 {% endblock %}

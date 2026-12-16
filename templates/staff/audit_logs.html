@@ -4,7 +4,7 @@
   <div class="form-row" style="flex:1">
     <div><label>{{ t("From") }}</label><input type="date" name="from" value="{{ from }}"></div>
     <div><label>{{ t("To") }}</label><input type="date" name="to" value="{{ to }}"></div>
-    <div><label>{{ t("Type") }}</label><select name="type"><option value="ALL">{{ t("All types") }}</option>{% for it in types %}<option value="{{ it }}" {% if kind == it %}selected{% endif %}>{{ it }}</option>{% endfor %}</select></div>
+    <div><label>{{ t("Type") }}</label><select name="type"><option value="ALL">{{ t("All Types") }}</option>{% for it in types %}<option value="{{ it }}" {% if kind == it %}selected{% endif %}>{{ it|label }}</option>{% endfor %}</select></div>
     <div style="flex:2"><label>{{ t("Search") }}</label><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Action, email, id…") }}"></div>
     <div class="shrink"><button class="btn" type="submit">{{ t("Filter") }}</button></div>
   </div>

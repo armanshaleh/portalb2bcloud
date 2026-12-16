@@ -40,7 +40,7 @@ mod tests {
         let inv = caps("INVESTOR", &[]);
         assert!(inv.investor && inv.dashboard && !inv.customers && !inv.finance);
         assert!(super::area_allowed(&inv, &Method::GET, "/backend/reports"));
-        assert!(super::area_allowed(&inv, &Method::GET, "/backend/procurement/report"));
+        assert!(super::area_allowed(&inv, &Method::GET, "/backend/reports/costs"));
         assert!(!super::area_allowed(&inv, &Method::GET, "/backend/billing"));
         assert!(!super::area_allowed(&inv, &Method::POST, "/backend/reports"));
     }
@@ -175,6 +175,11 @@ pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
     } else if under("/backend/billing") {
         // Sales see quotations only; the handlers keep invoices to finance.
         c.finance || c.sales
+    } else if under("/backend/reports/costs") {
+        c.procurement
+    } else if path == "/backend/reports" {
+        // Revenue tab; procurement-only staff are sent on to the Costs tab by the handler.
+        c.finance || c.procurement
     } else if under("/backend/reports") {
         c.finance
     } else if under("/backend/services") || under("/backend/tickets") || under("/backend/monitors") || under("/backend/announcements") {

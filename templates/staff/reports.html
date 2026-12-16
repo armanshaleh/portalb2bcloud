@@ -1,11 +1,12 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
+<div class="toolbar glass">{% include "staff/_reports_tabs.html" %}</div>
 <form method="get" class="toolbar glass">
   <div class="form-row" style="flex:1;max-width:420px"><div><label>{{ t("From") }}</label><input type="date" name="from" value="{{ from }}"></div><div><label>{{ t("To") }}</label><input type="date" name="to" value="{{ to }}"></div></div>
   <div class="group report-actions"><a class="btn outline" href="/backend/reports/export.xlsx?from={{ from }}&to={{ to }}">{{ icon("download") }}{{ t("Export Excel") }}</a><button class="btn" type="submit">{{ t("Apply") }}</button></div>
 </form>
-<div class="grid g4" style="margin-bottom:16px">
+<div class="grid g4">
   <div class="stat glass"><div class="k">{{ t("Invoiced") }}</div><div class="v">{{ totals.invoiced|idr }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Paid") }}</div><div class="v">{{ totals.paid|idr }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Outstanding") }}</div><div class="v">{{ totals.outstanding|idr }}</div></div>

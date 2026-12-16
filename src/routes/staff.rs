@@ -329,6 +329,7 @@ struct ManagedCustomer {
     verified_email: String,
     status: String,
     archived_at: Option<DateTime<Utc>>,
+    last_sign_in_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -361,8 +362,9 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
     .await?;
     let view = q.view.unwrap_or_else(|| "active".into());
     let customers: Vec<ManagedCustomer> = sqlx::query_as(
-        "SELECT id, user_id, customer_code, COALESCE(company_name, full_name, '-') AS name, verified_email, status::text AS status, archived_at
-         FROM customers WHERE (archived_at IS NOT NULL) = $1 ORDER BY created_at DESC",
+        "SELECT c.id, c.user_id, c.customer_code, COALESCE(c.company_name, c.full_name, '-') AS name, c.verified_email, c.status::text AS status, c.archived_at,
+                u.last_sign_in_at
+         FROM customers c LEFT JOIN users u ON u.id = c.user_id WHERE (c.archived_at IS NOT NULL) = $1 ORDER BY c.created_at DESC",
     )
     .bind(view == "archived")
     .fetch_all(&state.db)
@@ -565,7 +567,7 @@ pub async fn send_reset_link(State(state): State<AppState>, Staff(user): Staff, 
     guard_target(&state, &user, target, &back).await?;
     let email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(target).fetch_one(&state.db).await?;
     if !crate::settings::noreply_configured(&state) {
-        return Err(AppError::flash(back, "Email is not configured (SMTP_* in Easypanel). Set a password directly instead."));
+        return Err(AppError::flash(back, "Email is not configured (SMTP_* in the server environment). Set a password directly instead."));
     }
     if super::public::issue_reset(&state, &email).await? {
         Ok(redirect_ok(&back, "Reset link sent."))

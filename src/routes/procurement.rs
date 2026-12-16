@@ -845,10 +845,23 @@ struct CostRow {
     amount: i64,
 }
 
+/// The cost report now lives under Reports → Costs.
+pub async fn report_redirect(Query(q): Query<ReportQuery>) -> Response {
+    crate::flash::redirect(&match q.year { Some(y) => format!("/backend/reports/costs?year={y}"), None => "/backend/reports/costs".into() })
+}
+
 /// CAPEX / OPEX / HPP per month, per vendor and per service line (amounts before VAT, approved POs only), the running
 /// monthly OPEX commitment, and margins per customer project (quotation) and per service.
 pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ReportQuery>) -> AppResult<Response> {
     let year = q.year.unwrap_or_else(|| Utc::now().year()).clamp(2020, 2100);
+    // Years that have purchase orders, plus this year, newest first.
+    let mut years: Vec<i32> = sqlx::query_scalar("SELECT DISTINCT extract(year FROM order_date)::int FROM purchase_orders WHERE status <> 'CANCELLED'").fetch_all(&state.db).await?;
+    for y in [Utc::now().year(), year] {
+        if !years.contains(&y) {
+            years.push(y);
+        }
+    }
+    years.sort_unstable_by(|a, b| b.cmp(a));
     let rows: Vec<CostRow> = sqlx::query_as(
         "SELECT p.order_date, v.name AS vendor, p.service_line::text AS line, i.cost_class, i.amount
          FROM po_items i JOIN purchase_orders p ON p.id = i.po_id JOIN vendors v ON v.id = p.vendor_id
@@ -915,7 +928,7 @@ pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(use
         Some(&user),
         "staff/procurement_report.html",
         context! {
-            title => "Cost Report", subtitle => "CAPEX · OPEX · HPP (before VAT)", year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
+            title => "Reports", subtitle => "CAPEX · OPEX · HPP from purchase orders (before VAT)", report_tab => "costs", years, year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
             totals => context! { capex => totals[0], opex => totals[1], hpp => totals[2], total => totals[0] + totals[1] + totals[2] }, commitment,
         },
     )
