@@ -306,7 +306,7 @@ pub async fn followup_done(State(state): State<AppState>, Staff(user): Staff, Pa
 
 /// Stage-4 housekeeping, run with the hourly lifecycle.
 pub async fn run_all(state: &AppState) -> AppResult<u32> {
-    Ok(run_suspend_tasks(state).await? + run_followups(state).await?)
+    Ok(super::docs::apply_pending_changes(state, None).await? + run_suspend_tasks(state).await? + run_followups(state).await?)
 }
 
 #[cfg(test)]

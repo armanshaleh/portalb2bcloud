@@ -176,6 +176,7 @@ pub fn router(state: AppState) -> Router {
         .route("/files/po/{id}/f/{fid}", get(procurement::file))
         .route("/backend/customers/{id}/promises", post(collections::add_promise))
         .route("/backend/services/tasks/{id}", post(collections::close_task))
+        .route("/backend/services/{id}/change", post(docs::change_from_service))
         .route("/backend/sales/followups/{id}/done", post(collections::followup_done))
         .route("/backend/spk/{id}", get(spk::view))
         .route("/backend/spk/{id}/status", post(spk::advance))

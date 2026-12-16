@@ -28,6 +28,7 @@
     </div>
   </div>
   <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add line") }}</button>
+  <div class="field" style="margin-top:12px"><label for="chg">{{ t("Change of an existing service (quotation only, optional)") }}</label><select id="chg" name="change_service_id"><option value="">—</option>{% for s in change_services %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select><div class="hint">{{ t("When accepted it becomes BA ke-2 (upgrade / downgrade): the first monthly line is the new service, other lines are one-time fees.") }}</div></div>
   <div class="field" style="margin-top:12px"><label>{{ t("Notes (optional)") }}</label><textarea name="notes" maxlength="2000"></textarea></div>
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>

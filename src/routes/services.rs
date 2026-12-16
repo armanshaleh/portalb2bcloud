@@ -238,7 +238,18 @@ pub async fn detail(State(state): State<AppState>, headers: HeaderMap, Staff(use
     // First-month pro-rata if the service were activated today (monthly services).
     let prorata = (s.status == "PENDING_ACTIVATION" && s.billing_cycle == "MONTHLY").then(|| calc::pro_rata(s.unit_price, local_today(&state)));
     let title = format!("{} · {}", s.service_code, s.service_name);
-    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata }).await
+    let pending: Option<(String, i64, chrono::NaiveDate)> =
+        sqlx::query_as("SELECT pending_name, pending_price, pending_from FROM user_services WHERE id = $1 AND pending_from IS NOT NULL").bind(id).fetch_optional(&state.db).await?;
+    let pending = pending.map(|(name, price, from)| context! { name, price, from });
+    let changes: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(
+        "SELECT id, COALESCE(doc_number, ''), status, data->>'new_name', data->>'effective_date' FROM service_docs
+         WHERE doc_kind = 'BA' AND data->>'change' = '1' AND data->>'service_id' = $1::text ORDER BY created_at DESC",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await?;
+    let changes: Vec<_> = changes.into_iter().map(|(id, number, status, new_name, effective)| context! { id, number, status, new_name, effective }).collect();
+    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes }).await
 }
 
 pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ServiceForm>) -> AppResult<Response> {

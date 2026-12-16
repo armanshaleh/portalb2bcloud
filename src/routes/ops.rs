@@ -114,6 +114,13 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     )
     .fetch_all(&state.db)
     .await?;
+    let change_services: Vec<(Uuid, String)> = sqlx::query_as(
+        "SELECT s.id, c.customer_code || ' · ' || s.service_code || ' · ' || s.service_name || ' · ' || s.unit_price FROM user_services s JOIN customers c ON c.id = s.customer_id
+         WHERE s.status = 'ACTIVE' ORDER BY c.customer_code, s.service_code LIMIT 500",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let change_services: Vec<_> = change_services.into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect();
     let selected = match (q.customer, q.prospect) {
         (Some(c), _) => format!("c:{c}"),
         (None, Some(p)) => format!("p:{p}"),
@@ -126,7 +133,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice },
+        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice, change_services },
     )
     .await
 }
@@ -149,6 +156,9 @@ pub struct NewDocForm {
     qty: Vec<String>,
     #[serde(default)]
     price: Vec<String>,
+    /// Quotation for a change (upgrade / downgrade) of an existing service: becomes BA ke-2 when accepted.
+    #[serde(default)]
+    change_service_id: String,
 }
 
 /// Validates line items, due date and notes shared by "new" and "revise".
@@ -296,6 +306,14 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     .fetch_one(&mut *tx)
     .await?;
     insert_items(&mut tx, id, &lines).await?;
+    if let (Ok(svc), "QUO", Some(c)) = (Uuid::parse_str(f.change_service_id.trim()), f.doc_type.as_str(), customer_id) {
+        sqlx::query("UPDATE billing_documents SET change_service_id = $2 WHERE id = $1 AND EXISTS (SELECT 1 FROM user_services WHERE id = $2 AND customer_id = $3 AND status = 'ACTIVE')")
+            .bind(id)
+            .bind(svc)
+            .bind(c)
+            .execute(&mut *tx)
+            .await?;
+    }
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.create", "billing_document", Some(id), Some(serde_json::json!({ "doc_number": number, "total": t.total }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created · awaiting approval")))

@@ -34,6 +34,28 @@
       {% endif %}
     </div>
   </div>
+  {% if s.status == "ACTIVE" or changes or pending %}
+  <div class="card glass" id="change">
+    <h2>{{ t("Service change (BA ke-2)") }}</h2>
+    {% if pending %}<div class="banner info small">{{ t("Scheduled change") }}: <b>{{ pending.name }}</b> · {{ pending.price|idr }} {{ t("from") }} {{ pending.from|date }}</div>{% endif %}
+    {% for c in changes %}<a class="row-item" href="/backend/docs/{{ c.id }}"><div><div class="strong mono">{{ c.number }}</div><div class="meta">→ {{ c.new_name }} · {{ t("effective") }} {{ c.effective|date }}</div></div><span class="end">{{ ui.service_doc_status(c.status) }}</span></a>{% endfor %}
+    {% if s.status == "ACTIVE" and (me.caps.noc or me.caps.sales) %}
+    <details class="disclosure" {{ 'open' if not changes }}>
+      <summary>{{ icon("plus") }}{{ t("Upgrade / downgrade") }}</summary>
+      <form method="post" action="/backend/services/{{ s.id }}/change">
+        <p class="small muted">{{ t("Now") }}: {{ s.service_name }} · {{ s.unit_price|idr }} / {{ t("month") }}. {{ t("An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.") }}</p>
+        <div class="grid g2">
+          <div class="field"><label for="cn">{{ t("New service") }}</label><input id="cn" name="new_name" maxlength="200" required placeholder="{{ t("e.g. Internet Dedicated 100 Mbps") }}"></div>
+          <div class="field"><label for="cp">{{ t("New monthly price") }}</label><input id="cp" name="new_price" inputmode="numeric" required></div>
+          <div class="field"><label for="co">{{ t("One-time fee (optional)") }}</label><input id="co" name="otc_amount" inputmode="numeric" placeholder="0"></div>
+          <div class="field"><label for="cd">{{ t("One-time fee description") }}</label><input id="cd" name="otc_desc" maxlength="200"></div>
+        </div>
+        <button class="btn" type="submit">{{ t("Create BA ke-2") }}</button>
+      </form>
+    </details>
+    {% endif %}
+  </div>
+  {% endif %}
   <div class="card glass">
     <h2>{{ t("Details & inventory") }}</h2>
     {% if s.status == "TERMINATED" %}

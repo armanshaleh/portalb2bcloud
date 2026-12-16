@@ -271,6 +271,8 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
     if (month - today).num_days() > state.cfg.recurring_lead_days {
         return Ok(0);
     }
+    // Service changes (BA ke-2) that start with the period about to be billed take effect first.
+    super::docs::apply_changes_before_billing(state).await?;
     let until = first_of_next_month(month);
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let customers: Vec<(Uuid, String, bool)> = sqlx::query_as(
