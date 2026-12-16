@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+
+/* Dark mode follows the `dark` class on <html> (set by /static/theme.js, same switch as the current app). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+@font-face {
+	font-family: 'Jakarta';
+	src: url('/static/fonts/jakarta.woff2') format('woff2');
+	font-weight: 200 800;
+	font-display: swap;
+}
+
+/* Brand tokens, identical to the current portal so both versions look alike while they run side by side. */
+:root {
+	--canvas: #eef3f9;
+	--ink: #0f1638;
+	--ink-2: #4a5677;
+	--ink-3: #6f7a98;
+	--line: rgb(15 22 56 / 0.09);
+	--line-strong: rgb(15 22 56 / 0.16);
+	--surface: #ffffff;
+	--surface-2: #f6f8fc;
+	--hover: rgb(15 22 56 / 0.05);
+	--primary: #1a6fbf;
+	--primary-hover: #155ea3;
+	--primary-ink: #ffffff;
+	--primary-soft: rgb(26 111 191 / 0.1);
+	--primary-text: #145a9e;
+	--success: #12805c;
+	--warning: #945d00;
+	--danger: #c4312f;
+	--info: #1a6fbf;
+}
+.dark {
+	--canvas: #070b22;
+	--ink: #e8edf8;
+	--ink-2: #a9b4cf;
+	--ink-3: #8691b0;
+	--line: rgb(255 255 255 / 0.08);
+	--line-strong: rgb(255 255 255 / 0.15);
+	--surface: #111838;
+	--surface-2: #0d1430;
+	--hover: rgb(255 255 255 / 0.06);
+	--primary: #4cc0ef;
+	--primary-hover: #73cff4;
+	--primary-ink: #04122a;
+	--primary-soft: rgb(76 192 239 / 0.14);
+	--primary-text: #7ccff3;
+	--success: #3fcf98;
+	--warning: #f2b54a;
+	--danger: #ff7a73;
+	--info: #4cc0ef;
+}
+
+@theme inline {
+	--font-sans: 'Jakarta', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+	--color-canvas: var(--canvas);
+	--color-ink: var(--ink);
+	--color-ink-2: var(--ink-2);
+	--color-ink-3: var(--ink-3);
+	--color-line: var(--line);
+	--color-line-strong: var(--line-strong);
+	--color-surface: var(--surface);
+	--color-surface-2: var(--surface-2);
+	--color-hover: var(--hover);
+	--color-primary: var(--primary);
+	--color-primary-hover: var(--primary-hover);
+	--color-primary-ink: var(--primary-ink);
+	--color-primary-soft: var(--primary-soft);
+	--color-primary-text: var(--primary-text);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-danger: var(--danger);
+	--color-info: var(--info);
+}
+
+@layer base {
+	html { -webkit-text-size-adjust: 100%; }
+	body {
+		@apply bg-canvas font-sans text-[14px] leading-normal text-ink antialiased;
+		font-variant-numeric: tabular-nums;
+	}
+	:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+	button, [role='button'] { -webkit-tap-highlight-color: transparent; }
+	@media (prefers-reduced-motion: reduce) {
+		*, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+	}
+}

@@ -1,4 +1,5 @@
 pub mod api;
+pub mod api_v1;
 pub mod collections;
 pub mod billing_pdf;
 pub mod jobs;
@@ -60,6 +61,8 @@ async fn client_ip(State(state): State<AppState>, mut req: Request, next: Next) 
     next.run(req).await
 }
 
+pub const CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'";
+
 async fn security_headers(req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
@@ -69,10 +72,10 @@ async fn security_headers(req: Request, next: Next) -> Response {
     if !h.contains_key(header::X_FRAME_OPTIONS) {
         h.insert(header::X_FRAME_OPTIONS, HeaderValue::from_static("SAMEORIGIN"));
     }
-    h.insert(
-        header::CONTENT_SECURITY_POLICY,
-        HeaderValue::from_static("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"),
-    );
+    // The SvelteKit entry page sets its own policy (same rules plus the hashes of its bootstrap script).
+    if !h.contains_key(header::CONTENT_SECURITY_POLICY) {
+        h.insert(header::CONTENT_SECURITY_POLICY, HeaderValue::from_static(CSP));
+    }
     let html = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/html"));
     if html {
         // Prefetch sidebar links on hover / touch (Chromium); the rules file keeps CSP free of inline scripts.
@@ -257,10 +260,16 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/monitors/{id}/access", post(ops::monitor_access))
         .route("/backend/monitors/{id}/delete", post(ops::delete_monitor))
         // Machine endpoints
+        .route("/api/v1/me", get(api_v1::me))
+        .route("/api/v1/i18n", get(api_v1::i18n))
+        .route("/api/v1/users", get(api_v1::users))
+        .route("/app", get(api_v1::app_files))
+        .route("/app/{*path}", get(api_v1::app_files))
         .route("/api/public/cron/billing-lifecycle", post(api::cron_lifecycle))
         .route("/api/public/uptime/webhook", post(api::uptime_webhook))
         .layer(DefaultBodyLimit::max(MB))
         .merge(uploads)
+        .layer(middleware::from_fn(api_v1::json_actions))
         .layer(middleware::from_fn_with_state(state.clone(), same_origin))
         .layer(middleware::from_fn_with_state(state.clone(), client_ip))
         .layer(middleware::from_fn(security_headers))

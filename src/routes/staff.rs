@@ -13,7 +13,7 @@ use crate::state::AppState;
 use crate::util::{audit, len_between, parse_date, parse_money, read_multipart};
 use axum::extract::{Multipart, Path, Query, State};
 use axum::http::HeaderMap;
-use axum::response::Response;
+use axum::response::{IntoResponse, Response};
 use axum::Form;
 use chrono::{DateTime, Duration, NaiveDate, Utc};
 use minijinja::context;
@@ -308,7 +308,7 @@ pub async fn customer_note(State(state): State<AppState>, Staff(user): Staff, Pa
 // ───────────── Users, staff, archive, invitations ─────────────
 
 #[derive(Serialize, sqlx::FromRow)]
-struct StaffRow {
+pub struct StaffRow {
     id: Uuid,
     email: String,
     full_name: String,
@@ -321,7 +321,7 @@ struct StaffRow {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct ManagedCustomer {
+pub struct ManagedCustomer {
     id: Uuid,
     user_id: Uuid,
     customer_code: String,
@@ -333,7 +333,7 @@ struct ManagedCustomer {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct InvitationRow {
+pub struct InvitationRow {
     id: Uuid,
     email: String,
     customer_type: String,
@@ -350,7 +350,15 @@ pub struct UsersQuery {
     view: Option<String>,
 }
 
-pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<UsersQuery>) -> AppResult<Response> {
+/// Everything the Users page shows, for the HTML page and the JSON API alike.
+pub struct UsersData {
+    pub staff: Vec<StaffRow>,
+    pub customers: Vec<ManagedCustomer>,
+    pub invitations: Vec<InvitationRow>,
+    pub view: String,
+}
+
+pub async fn users_data(state: &AppState, view: Option<String>) -> AppResult<UsersData> {
     let staff: Vec<StaffRow> = sqlx::query_as(
         "SELECT u.id, u.email, u.full_name, COALESCE(array_agg(r.role::text ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles, u.staff_level, u.divisions,
                 u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at
@@ -360,7 +368,7 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
     )
     .fetch_all(&state.db)
     .await?;
-    let view = q.view.unwrap_or_else(|| "active".into());
+    let view = view.unwrap_or_else(|| "active".into());
     let customers: Vec<ManagedCustomer> = sqlx::query_as(
         "SELECT c.id, c.user_id, c.customer_code, COALESCE(c.company_name, c.full_name, '-') AS name, c.verified_email, c.status::text AS status, c.archived_at,
                 u.last_sign_in_at
@@ -381,6 +389,11 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
     )
     .fetch_all(&state.db)
     .await?;
+    Ok(UsersData { staff, customers, invitations, view })
+}
+
+pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<UsersQuery>) -> AppResult<Response> {
+    let UsersData { staff, customers, invitations, view } = users_data(&state, q.view.clone()).await?;
     // Staff accounts: Direktur & CTO; customers & invitations: Direktur, CTO, Admin.
     let tab = match q.tab.as_deref() {
         Some("staff") if user.caps.manage_staff => "staff".to_string(),
@@ -673,6 +686,12 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
     }
     let name = f.display_name.trim();
     let (link, email_sent, email_error) = issue_invitation(&state, &email, &f.customer_type, name, None, None, Some(user.id), Some(&user.email)).await?;
+    if super::api_v1::wants_json(&headers) {
+        return Ok(axum::Json(serde_json::json!({
+            "ok": true, "message": "Invitation created.", "link": link, "email": email, "email_sent": email_sent, "email_error": email_error,
+        }))
+        .into_response());
+    }
     page(
         &state,
         &headers,
