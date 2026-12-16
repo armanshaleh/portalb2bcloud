@@ -292,7 +292,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     // ── Parties: bill to (left), document facts (right)
     let mut y = 246.0;
     pen.color(MUTED);
-    pen.text(&t("Bill to"), 7.5, left, y, true);
+    pen.text(&t(if doc.doc_type == "QUO" { "To" } else { "Bill to" }), 7.5, left, y, true);
     pen.color(INK);
     pen.text(&doc.customer_name, 11.5, left, y - 5.5, true);
     let mut by = y - 10.5;
@@ -325,10 +325,12 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     if !contact.is_empty() {
         info(contact.join("  |  "));
     }
+    // Quotations without an explicit validity are valid for 14 days.
+    let valid_until = doc.due_date.unwrap_or(doc.issue_date + chrono::Duration::days(14));
     let facts: Vec<(String, String)> = [
         Some((t("Issue date"), fmt(doc.issue_date))),
         doc.due_date.filter(|_| doc.doc_type == "INV").map(|d| (t("Due date"), fmt(d))),
-        doc.due_date.filter(|_| doc.doc_type == "QUO").map(|d| (t("Valid until"), fmt(d))),
+        (doc.doc_type == "QUO").then(|| (t("Valid until"), fmt(valid_until))),
         Some((t("Service"), line_name(doc.service_line.as_deref()).to_string())),
         Some((t("Tax"), if ent { t("With tax invoice (PPN)") } else { t("Without tax invoice") })),
     ]
@@ -427,56 +429,134 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }
     }
 
-    // ── Payment & notes (left), signature (right)
-    let mut ly = totals_bottom - 4.0;
-    let payment = head.payment_lines(ent);
-    if doc.doc_type != "PO" && !payment.is_empty() {
-        pen.color(MUTED);
-        pen.text(&t("Payment"), 7.5, left, ly, true);
-        ly -= 4.6;
-        pen.color(INK);
-        let mut lines: Vec<String> = payment.iter().flat_map(|l| wrap_mm(l, 8.3, 98.0)).collect();
-        if ent && !head.npwp.is_empty() {
-            lines.push(format!("NPWP {} {}", BRAND_LEGAL, head.npwp));
+    if doc.doc_type == "QUO" {
+        // ── Quotation: terms, notes, then approval (customer, left) and Admin (right).
+        let kinds: Vec<&str> = items.iter().map(|i| i.line_kind.as_str()).collect();
+        let mut terms = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
+        terms.push(t(if ent {
+            "Prices are in Rupiah; PPN 12% is calculated from DPP (11/12 of the subtotal) and a tax invoice is issued."
+        } else {
+            "Prices are in Rupiah and are not subject to PPN (no tax invoice)."
+        }));
+        if kinds.contains(&"MRC") {
+            terms.push(t("Monthly fees (MRC) are invoiced in advance on the 1st of each month; the first invoice includes the pro-rated days from activation."));
         }
-        for l in lines.iter().take(8) {
-            pen.text(l, 8.3, left, ly, false);
-            ly -= 4.0;
+        if kinds.iter().any(|k| matches!(*k, "OTC" | "JASA" | "PERANGKAT")) {
+            terms.push(t("One-time fees (installation, services and devices) are paid before the work starts; instalments can be agreed in the Berita Acara."));
+        }
+        terms.push(format!("{} {} {}", t("Invoices are due"), head.due_days(doc.service_line.as_deref()), t("days after the issue date.")));
+        terms.push(t(if ent {
+            "This quotation becomes binding once signed by both parties."
+        } else {
+            "This quotation becomes binding once you approve it in the Wise Zone portal."
+        }));
+        let term_lines: Vec<(usize, Vec<String>)> = terms.iter().enumerate().map(|(i, x)| (i + 1, wrap_mm(x, 8.3, right - left - 6.0))).collect();
+        let note_lines: Vec<String> = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map(|n| wrap_mm(n, 8.3, right - left)).unwrap_or_default().into_iter().take(6).collect();
+        let needed = 6.0 + term_lines.iter().map(|(_, l)| l.len() as f32 * 4.0 + 0.8).sum::<f32>() + if note_lines.is_empty() { 0.0 } else { 7.0 + note_lines.len() as f32 * 4.0 } + 44.0;
+        let mut ly = totals_bottom - 4.0;
+        if ly - needed < 47.0 {
+            footer(&pen);
+            let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
+            pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+            pen.color(INK);
+            pen.text(&format!("{label} {number}"), 9.0, left, 284.0, true);
+            ly = 270.0;
         }
         pen.color(MUTED);
-        pen.text(&t("Please include the document number in the transfer note."), 7.3, left, ly - 0.5, false);
-        ly -= 7.0;
-    }
-    if let Some(n) = doc.notes.as_deref().filter(|n| !n.trim().is_empty()) {
-        pen.color(MUTED);
-        pen.text(&t("Notes"), 7.5, left, ly, true);
-        ly -= 4.6;
-        pen.color(INK);
-        for l in wrap_mm(n, 8.3, 98.0).into_iter().take(6) {
-            if ly < 34.0 {
-                break;
+        pen.text(&t("Terms & conditions"), 7.5, left, ly, true);
+        ly -= 4.8;
+        for (n, lines) in &term_lines {
+            pen.color(MUTED);
+            pen.text(&format!("{n}."), 8.3, left, ly, false);
+            pen.color(INK);
+            for l in lines {
+                pen.text(l, 8.3, left + 5.0, ly, false);
+                ly -= 4.0;
             }
-            pen.text(&l, 8.3, left, ly, false);
-            ly -= 4.0;
+            ly -= 0.8;
         }
-    }
-
-    // Signature block right-aligned to the page margin.
-    let sy = totals_bottom - 6.0;
-    pen.color(MUTED);
-    pen.right(&t("Sincerely,"), 8.3, right, sy, false);
-    pen.color(INK);
-    pen.right(BRAND_LEGAL, 8.5, right, sy - 4.5, true);
-    if calc::receipt_needs_stamp(ent, doc.status == "PAID", doc.total) {
-        pen.frame(right - 26.0, sy - 31.0, 26.0, 20.0, 0.62);
+        if !note_lines.is_empty() {
+            ly -= 2.2;
+            pen.color(MUTED);
+            pen.text(&t("Notes"), 7.5, left, ly, true);
+            ly -= 4.6;
+            pen.color(INK);
+            for l in &note_lines {
+                pen.text(l, 8.3, left, ly, false);
+                ly -= 4.0;
+            }
+        }
+        let sy = ly - 6.0;
+        // Customer approval (left).
         pen.color(MUTED);
-        pen.right(&t("Stamp duty"), 6.8, right - 3.0, sy - 20.0, false);
-        pen.right(&format_idr(calc::STAMP_DUTY), 6.8, right - 3.0, sy - 23.5, false);
+        pen.text(&t("Approved by,"), 8.3, left, sy, false);
+        pen.color(INK);
+        pen.text(&doc.customer_name, 8.5, left, sy - 4.5, true);
+        pen.color(MUTED);
+        if ent {
+            pen.text(&t("Name, position & company stamp"), 7.0, left, sy - 30.0, false);
+        } else {
+            pen.text(&t("Approved with the Agree button in the Wise Zone portal."), 7.0, left, sy - 30.0, false);
+        }
+        // Company (right).
+        pen.right(&t("Sincerely,"), 8.3, right, sy, false);
+        pen.color(INK);
+        pen.right(BRAND_LEGAL, 8.5, right, sy - 4.5, true);
+        pen.right(&t("Admin"), 8.3, right, sy - 26.0, true);
+        pen.color(MUTED);
+        pen.right(BRAND_TAGLINE, 7.0, right, sy - 30.0, false);
+    } else {
+        // ── Payment & notes (left), signature (right)
+        let mut ly = totals_bottom - 4.0;
+        let payment = head.payment_lines(ent);
+        if doc.doc_type != "PO" && !payment.is_empty() {
+            pen.color(MUTED);
+            pen.text(&t("Payment"), 7.5, left, ly, true);
+            ly -= 4.6;
+            pen.color(INK);
+            let mut lines: Vec<String> = payment.iter().flat_map(|l| wrap_mm(l, 8.3, 98.0)).collect();
+            if ent && !head.npwp.is_empty() {
+                lines.push(format!("NPWP {} {}", BRAND_LEGAL, head.npwp));
+            }
+            for l in lines.iter().take(8) {
+                pen.text(l, 8.3, left, ly, false);
+                ly -= 4.0;
+            }
+            pen.color(MUTED);
+            pen.text(&t("Please include the document number in the transfer note."), 7.3, left, ly - 0.5, false);
+            ly -= 7.0;
+        }
+        if let Some(n) = doc.notes.as_deref().filter(|n| !n.trim().is_empty()) {
+            pen.color(MUTED);
+            pen.text(&t("Notes"), 7.5, left, ly, true);
+            ly -= 4.6;
+            pen.color(INK);
+            for l in wrap_mm(n, 8.3, 98.0).into_iter().take(6) {
+                if ly < 34.0 {
+                    break;
+                }
+                pen.text(&l, 8.3, left, ly, false);
+                ly -= 4.0;
+            }
+        }
+
+        // Signature block right-aligned to the page margin.
+        let sy = totals_bottom - 6.0;
+        pen.color(MUTED);
+        pen.right(&t("Sincerely,"), 8.3, right, sy, false);
+        pen.color(INK);
+        pen.right(BRAND_LEGAL, 8.5, right, sy - 4.5, true);
+        if calc::receipt_needs_stamp(ent, doc.status == "PAID", doc.total) {
+            pen.frame(right - 26.0, sy - 31.0, 26.0, 20.0, 0.62);
+            pen.color(MUTED);
+            pen.right(&t("Stamp duty"), 6.8, right - 3.0, sy - 20.0, false);
+            pen.right(&format_idr(calc::STAMP_DUTY), 6.8, right - 3.0, sy - 23.5, false);
+        }
+        pen.color(INK);
+        pen.right(&t("Finance"), 8.3, right, sy - 40.5, true);
+        pen.color(MUTED);
+        pen.right(BRAND_TAGLINE, 7.0, right, sy - 44.5, false);
     }
-    pen.color(INK);
-    pen.right(&t("Finance"), 8.3, right, sy - 40.5, true);
-    pen.color(MUTED);
-    pen.right(BRAND_TAGLINE, 7.0, right, sy - 44.5, false);
 
     footer(&pen);
     pdf.save_to_bytes()
