@@ -192,6 +192,8 @@ body.collapsed .main { padding-left: 92px; }
 .dark .theme-ico-light { display: none; }
 .content { padding: 20px 12px 48px 0; }
 .content p, .content .hint { max-width: 80ch; }
+/* Centered text (empty states, centered cards) keeps its width centered too. */
+.content .empty, .content .empty p, .content [style*="text-align:center"] p, .content .center p, .content p.center { max-width: none; margin-inline: auto; }
 .mobile-menu { display: none; }
 
 @media (max-width: 900px) {
