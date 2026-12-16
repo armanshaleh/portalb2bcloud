@@ -1,17 +1,18 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/procurement">{{ icon("arrow-left") }}{{ t("Procurement") }}</a></div>
 <div class="grid g3">
   <div class="card glass" style="grid-column: span 2">
-    <h2>{{ t("Vendors") }}</h2>
+    <div class="card-head" id="vendor-list"><h2>{{ t("Vendors") }} <span class="head-count">{{ vendors|length }}</span></h2></div>
     {% for v in vendors %}
     <a class="row-item" href="/backend/procurement/vendors/{{ v.id }}">
       <div><div class="strong">{{ v.name }} <span class="mono small muted">{{ v.vendor_code }}</span></div><div class="meta">{{ v.pic_name or "—" }} · {{ v.email or "—" }} · {{ v.phone or "—" }} · {{ t("Net") }} {{ v.payment_terms_days }} {{ t("days") }}</div></div>
       <span class="end">{% if v.archived_at %}<span class="badge outline">{{ t("Archived") }}</span>{% elif v.is_pkp %}<span class="badge info">PKP</span>{% endif %}</span>
     </a>
-    {% else %}<p class="empty">{{ t("No vendors yet. Add one with the form on the right.") }}</p>{% endfor %}
+    {% else %}{{ ui.empty("truck-delivery", "No vendors yet", "Add the suppliers you buy from to raise purchase orders.") }}{% endfor %}
   </div>
-  <div class="card glass" {{ "" if edit else "data-collapse-mobile" }}>
+  <div class="card glass" {% if not edit %}data-collapse-mobile="#vendor-list"{% endif %}>
     <h2>{{ edit.name if edit else t("Add a Vendor") }}</h2>
     <form method="post" action="{{ '/backend/procurement/vendors/' ~ edit.id if edit else '/backend/procurement/vendors' }}">
       <div class="field"><label for="vn">{{ t("Vendor Name") }}</label><input id="vn" name="name" maxlength="160" required value="{{ edit.name if edit else '' }}"></div>

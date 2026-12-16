@@ -9,7 +9,7 @@ use crate::security::valid_email;
 use crate::state::AppState;
 use crate::storage::clean_name;
 use crate::util::{audit, len_between, read_multipart};
-use axum::extract::{Multipart, Path, State};
+use axum::extract::{Multipart, Path, Query, State};
 use axum::http::HeaderMap;
 use axum::response::Response;
 use axum::Form;
@@ -302,16 +302,45 @@ pub async fn contract_view(State(state): State<AppState>, headers: HeaderMap, Cl
 
 const RELEASED: &str = "d.status IN ('APPROVED','SENT','PAID')";
 
-pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct BillingTab {
+    tab: Option<String>,
+}
+
+pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Query(q): Query<BillingTab>) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
-    let docs: Vec<BillingDoc> =
+    let all: Vec<BillingDoc> =
         sqlx::query_as(&format!("{DOC_SELECT} WHERE d.customer_id = $1 AND {RELEASED} ORDER BY d.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
-    let unpaid: Vec<&BillingDoc> = docs.iter().filter(|d| d.doc_type == "INV" && d.status != "PAID").collect();
+    let is_unpaid = |d: &BillingDoc| d.doc_type == "INV" && d.status != "PAID" && d.status != "CANCELLED";
+    let unpaid: Vec<&BillingDoc> = all.iter().filter(|d| is_unpaid(d)).collect();
     let outstanding: i64 = unpaid.iter().map(|d| d.total).sum();
     let unpaid_count = unpaid.len();
     let next_due = unpaid.iter().filter_map(|d| d.due_date).min();
+    let paid_count = all.iter().filter(|d| d.doc_type == "INV" && d.status == "PAID").count();
+    let quote_count = all.iter().filter(|d| d.doc_type == "QUO").count();
+    let tab = match q.tab.as_deref() {
+        Some(t @ ("unpaid" | "paid" | "quotes" | "all")) => t.to_string(),
+        _ if unpaid_count > 0 => "unpaid".into(),
+        _ => "all".into(),
+    };
+    let docs: Vec<BillingDoc> = all
+        .into_iter()
+        .filter(|d| match tab.as_str() {
+            "unpaid" => is_unpaid(d),
+            "paid" => d.doc_type == "INV" && d.status == "PAID",
+            "quotes" => d.doc_type == "QUO",
+            _ => true,
+        })
+        .collect();
     let labels: Vec<&str> = docs.iter().map(|d| doc_label(&d.doc_type)).collect();
-    page(&state, &headers, Some(&user), "client/billing.html", context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding, unpaid_count, next_due }).await
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/billing.html",
+        context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding, unpaid_count, next_due, paid_count, quote_count, tab },
+    )
+    .await
 }
 
 async fn my_doc(state: &AppState, user_id: Uuid, id: Uuid) -> AppResult<BillingDoc> {

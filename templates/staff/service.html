@@ -22,17 +22,11 @@
       <span>{{ t("Next Invoice Period") }}</span><span>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</span>
     </div>
     {% if prorata is not none %}<p class="small" style="margin-top:12px">{{ t("If activated today, the first-month pro-rata charge is") }} <b>{{ prorata|idr }}</b>.</p>{% endif %}
-    <div class="form-row" style="margin-top:14px">
-      {% if s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}
-        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink"><input type="hidden" name="action" value="activate"><button class="btn" type="submit">{{ ("Re-activate" if s.status == "SUSPENDED" else "Activate")|t }}</button></form>
-      {% endif %}
-      {% if s.status == "ACTIVE" %}
-        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink" data-confirm="Suspend {{ s.service_code }}? The customer is notified."><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend") }}</button></form>
-      {% endif %}
-      {% if s.status != "TERMINATED" %}
-        <form method="post" action="/backend/services/{{ s.id }}/status" class="shrink" data-confirm="Terminate {{ s.service_code }}? This cannot be undone."><input type="hidden" name="action" value="terminate"><button class="btn ghost" type="submit">{{ t("Terminate") }}</button></form>
-      {% endif %}
-    </div>
+    {% if s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}<div class="action-bar"><form method="post" action="/backend/services/{{ s.id }}/status" class="inline-form"><input type="hidden" name="action" value="activate"><button class="btn" type="submit">{{ ("Re-activate" if s.status == "SUSPENDED" else "Activate")|t }}</button></form></div>{% endif %}
+    {% if s.status != "TERMINATED" %}<div class="danger-zone"><span class="dz-label">{{ t("Danger zone") }}</span>
+      {% if s.status == "ACTIVE" %}<form method="post" action="/backend/services/{{ s.id }}/status" class="inline-form" data-confirm="Suspend {{ s.service_code }}? The customer is notified."><input type="hidden" name="action" value="suspend"><button class="btn sm danger-ghost" type="submit">{{ icon("ban") }}{{ t("Suspend") }}</button></form>{% endif %}
+      <form method="post" action="/backend/services/{{ s.id }}/status" class="inline-form" data-confirm="Terminate {{ s.service_code }}? This cannot be undone."><input type="hidden" name="action" value="terminate"><button class="btn sm danger-ghost" type="submit">{{ icon("x") }}{{ t("Terminate") }}</button></form>
+    </div>{% endif %}
   </div>
   {% if s.status == "ACTIVE" or changes or pending %}
   <div class="card glass" id="change">

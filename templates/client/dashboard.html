@@ -8,7 +8,6 @@
 </div>
 {% else %}
   {% if customer.status == "VERIFIED" %}
-    <div class="banner success"><span class="title">{{ t("Account verified & active") }}</span> {{ t("· Customer ID") }} <span class="mono">{{ customer.customer_code }}</span> {{ t("· Full portal access granted.") }}</div>
     {{ ui.overview_charts(ov, false) }}
   {% elif customer.status == "PENDING_VERIFICATION" %}
     <div class="banner warning"><div class="title">{{ t("Your account is under verification") }}</div>

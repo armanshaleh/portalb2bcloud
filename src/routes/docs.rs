@@ -454,7 +454,7 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str,
     let plan = termin_plan(&ba.field("otc_terms"), &ba.field("otc_custom"));
     let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
     let portions: Vec<Vec<i64>> = items.iter().map(|it| split_amount(it.amount, &pcts)).collect();
-    let today = Utc::now().date_naive();
+    let today = super::staff::local_today(state);
     let first_due = NaiveDate::parse_from_str(&ba.field("otc_due_date"), "%Y-%m-%d").unwrap_or(today);
     let interval: i64 = ba.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
@@ -600,7 +600,7 @@ pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>
         return Ok(None);
     }
     let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
-    let today = Utc::now().date_naive().format("%Y-%m-%d").to_string();
+    let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
     let extra = serde_json::json!({
         "activation_date": today, "service_detail": "", "device_sn": device_sn.unwrap_or_default(), "device_ip": device_ip.unwrap_or_default(),
         "trial_days": if line == "NETWORK" { "7" } else { "0" }
@@ -615,7 +615,7 @@ async fn ensure_bast(state: &AppState, ba: &ServiceDoc, actor: (Uuid, &str)) -> 
 }
 
 async fn ensure_pks(state: &AppState, customer_id: Uuid, quotation_id: Option<Uuid>, root: Option<&ServiceDoc>, line: &str, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
-    let today = Utc::now().date_naive().format("%Y-%m-%d").to_string();
+    let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
     let extra = serde_json::json!({ "contract_months": "12", "start_date": today });
     create_child(state, "PKS", root, customer_id, quotation_id, line, extra, actor).await
 }
@@ -665,7 +665,7 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
                 .await?
                 .flatten();
                 if let Some(until) = trial_until {
-                    if Utc::now().date_naive() < until {
+                    if super::staff::local_today(state) < until {
                         if !actor.caps.approve {
                             return Err(AppError::flash(back, format!("{} {}.", i18n::tr_in(&actor.language, "The trial runs until"), until.format("%d/%m/%Y"))));
                         }
@@ -736,7 +736,7 @@ async fn create_change_ba(state: &AppState, service_id: Uuid, new_name: &str, ne
     .fetch_optional(&state.db)
     .await?;
     let Some((customer_id, code, old_name, old_price, line)) = svc else { return Ok(None) };
-    let today = Utc::now().date_naive();
+    let today = super::staff::local_today(state);
     let upgrade = new_price >= old_price;
     let data = serde_json::json!({
         "change": "1", "service_id": service_id, "service_code": code, "old_name": old_name, "old_price": old_price.to_string(),
@@ -826,7 +826,7 @@ async fn save_change_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: 
     let old: i64 = doc.field("old_price").parse().unwrap_or(0);
     let upgrade = price >= old;
     let effective = NaiveDate::parse_from_str(f.effective_date.trim(), "%Y-%m-%d").map_err(|_| AppError::flash(back, "Choose the effective date."))?;
-    let earliest = earliest_effective(Utc::now().date_naive(), upgrade);
+    let earliest = earliest_effective(super::staff::local_today(state), upgrade);
     if effective < earliest {
         return Err(AppError::flash(
             back,
@@ -885,7 +885,7 @@ pub const CHANGE_DIREKTUR_FROM: i64 = 10_000_000;
 async fn apply_or_schedule_change(state: &AppState, doc: &ServiceDoc, actor: Option<(Uuid, &str)>) -> AppResult<()> {
     let Ok(service_id) = Uuid::parse_str(&doc.field("service_id")) else { return Ok(()) };
     let price: i64 = doc.field("new_price").parse().unwrap_or(0);
-    let effective = NaiveDate::parse_from_str(&doc.field("effective_date"), "%Y-%m-%d").unwrap_or_else(|_| Utc::now().date_naive());
+    let effective = NaiveDate::parse_from_str(&doc.field("effective_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
     sqlx::query("UPDATE user_services SET pending_name = $2, pending_price = $3, pending_from = $4, pending_doc_id = $5 WHERE id = $1")
         .bind(service_id)
         .bind(doc.field("new_name"))
@@ -911,7 +911,7 @@ pub async fn apply_changes_before_billing(state: &AppState) -> AppResult<u32> {
 }
 
 async fn apply_changes(state: &AppState, actor: Option<(Uuid, &str)>, with_next_period: bool) -> AppResult<u32> {
-    let today = Utc::now().date_naive();
+    let today = super::staff::local_today(state);
     #[derive(sqlx::FromRow)]
     struct Pending {
         id: Uuid,
@@ -1054,7 +1054,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
         "BAA" => {
             let days: i64 = doc.field("trial_days").parse().unwrap_or(0);
             if days > 0 {
-                let until = (Utc::now().date_naive() + Duration::days(days)).format("%Y-%m-%d").to_string();
+                let until = (super::staff::local_today(state) + Duration::days(days)).format("%Y-%m-%d").to_string();
                 sqlx::query("UPDATE service_docs SET data = jsonb_set(data, '{trial_until}', to_jsonb($2::text)) WHERE id = $1").bind(doc.id).bind(&until).execute(&state.db).await?;
             }
             if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
@@ -1074,7 +1074,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
                     create_services(state, doc.customer_id, q, &line, true).await?;
                 }
                 // Monthly billing starts at the BAST (pro-rata to the next 1st).
-                let start = NaiveDate::parse_from_str(&doc.field("handover_date"), "%Y-%m-%d").unwrap_or_else(|_| Utc::now().date_naive());
+                let start = NaiveDate::parse_from_str(&doc.field("handover_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
                 sqlx::query("UPDATE user_services SET next_invoice_date = $2, activated_at = COALESCE(activated_at, now()) WHERE quotation_id = $1 AND status = 'ACTIVE' AND next_invoice_date IS NULL")
                     .bind(q)
                     .bind(start)
@@ -1083,7 +1083,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
                 let root = load(state, root_id).await?;
                 create_otc_invoices(state, &root, "BAST", actor).await?;
                 if line == "MANAGED" {
-                    let due = Utc::now().date_naive() + chrono::Months::new(3);
+                    let due = super::staff::local_today(state) + chrono::Months::new(3);
                     sqlx::query("INSERT INTO sales_followups (customer_id, source_doc_id, due_date, note) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING")
                         .bind(doc.customer_id)
                         .bind(doc.id)
@@ -1098,7 +1098,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
         }
         "PKS" => {
             let months: i32 = doc.field("contract_months").parse().unwrap_or(12);
-            let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| Utc::now().date_naive());
+            let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
             let end = start + chrono::Months::new(months.max(1) as u32);
             if let Some(q) = doc.quotation_id {
                 sqlx::query("UPDATE user_services SET contract_months = $2, contract_end = $3 WHERE quotation_id = $1").bind(q).bind(months as i16).bind(end).execute(&state.db).await?;

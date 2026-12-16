@@ -1,10 +1,23 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
-<div class="toolbar glass"><span class="strong">{{ t("All notifications") }}</span>
-  <form method="post" action="/notifications/read-all" class="inline-form"><button class="btn outline sm" type="submit">{{ t("Mark All Read") }}</button></form></div>
-<div class="card glass">
+<div class="card glass notif-page">
+  <div class="list-head">
+    <nav class="tabs">
+      <a href="/notifications" class="{{ 'on' if not unread_only }}">{{ t("All") }}</a>
+      <a href="/notifications?tab=unread" class="{{ 'on' if unread_only }}">{{ t("Unread") }}{% if unread_total %} <span class="new-count">{{ unread_total if unread_total < 100 else "99+" }}</span>{% endif %}</a>
+    </nav>
+    {% if unread_total %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm mark-all" type="submit">{{ icon("check") }}{{ t("Mark All Read") }}</button></form>{% endif %}
+  </div>
   {% for n in all %}
-    <div class="row-item"><div><div class="strong">{{ n.title|t|title_words }}{% if not n.read_at %} <span class="badge info">{{ t("New") }}</span>{% endif %}</div>{% if n.body %}<div class="meta">{{ n.body|status_words }}</div>{% endif %}</div><span class="meta nowrap">{{ n.created_at|datetime }}</span></div>
-  {% else %}<p class="empty">{{ t("No notifications yet.") }}</p>{% endfor %}
+    <a class="notif-row{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}">
+      <span class="notif-dot" aria-hidden="true"></span>
+      <span class="notif-text"><span class="t">{{ n.title|t|title_words }}</span>{% if not n.read_at %}<span class="sr-only"> ({{ t("Unread") }})</span>{% endif %}
+        {% if n.body %}<span class="b">{{ n.body|status_words }}</span>{% endif %}
+        <span class="tm">{{ n.created_at|datetime }}</span></span>
+    </a>
+  {% else %}
+    {{ ui.empty("bell", "You're all caught up" if unread_only else "No notifications yet", "New updates about your documents and tickets appear here.") }}
+  {% endfor %}
 </div>
 {% endblock %}

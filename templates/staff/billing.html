@@ -13,6 +13,6 @@
     <a class="row-item" href="/backend/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}{% if d.is_recurring %} <span class="badge info">{{ t("recurring") }}</span>{% endif %}</div><div class="meta">{{ t(labels[loop.index0]) }} · {{ d.customer_name }} ({{ d.customer_code or t("prospect") }}) · {{ d.issue_date|date }}</div>
       {% if d.status == "REJECTED" and d.revision_note %}<div class="small danger-text">{{ t("Revision:") }} {{ d.revision_note }}</div>{% endif %}</div>
       <span class="end">{% if proofs[loop.index0] %}<span class="badge info">{{ proofs[loop.index0] }} {{ t("proof") }}{{ "s" if proofs[loop.index0] > 1 }} {{ t("to verify") }}</span>{% endif %}<span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>
-  {% else %}<p class="empty">{{ t("No documents.") }}</p>{% endfor %}
+  {% else %}{{ ui.empty("receipt-2", "No documents here", "Try another tab, or create a quotation or invoice.") }}{% endfor %}
 </div>
 {% endblock %}

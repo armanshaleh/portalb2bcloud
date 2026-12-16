@@ -5,9 +5,20 @@
   <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
   <div class="group"><span class="badge outline">{{ t(category) }}</span>{{ ui.ticket_status(ticket.status) }}<span class="small muted">{{ ticket.created_at|datetime }}</span></div>
 </div>
-<div class="grid g3">
-  <div style="grid-column: span 2">
+{% set has_epass = ticket.epass_code and ticket.status == "APPROVED" %}
+<div class="{{ 'grid g3' if has_epass else '' }}">
+  <div{% if has_epass %} style="grid-column: span 2"{% endif %}>
     <div class="card glass">
+      {% if staff and ticket.status != "CLOSED" %}
+      <div class="ticket-actions">
+        <details class="more-menu"><summary class="btn ghost sm" aria-label="{{ t('More actions') }}" title="{{ t('More actions') }}">⋯</summary><div class="menu-pop">
+          <form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Close this ticket? Closed tickets accept no replies.") }}"><input type="hidden" name="status" value="CLOSED"><button class="menu-row danger-text" type="submit">{{ icon("x") }}{{ t("Close Ticket") }}</button></form>
+        </div></details>
+        {% if ticket.status != "REJECTED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="REJECTED"><button class="btn outline sm" type="submit">{{ t("Reject") }}</button></form>{% endif %}
+        {% if ticket.status == "OPEN" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="IN_PROGRESS"><button class="btn outline sm" type="submit">{{ t("Start") }}</button></form>{% endif %}
+        {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="APPROVED"><button class="btn sm" type="submit">{{ ("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve")|t }}</button></form>{% endif %}
+      </div>
+      {% elif staff %}<p class="small muted">{{ t("Closed tickets cannot change status.") }}</p>{% endif %}
       {% if staff %}<p class="small muted"><a href="/backend/customers/{{ ticket.customer_id }}">{{ ticket.customer_code }} · {{ ticket.customer_name }}</a></p>{% endif %}
       {% if ticket.service_id %}<p class="small">{{ icon("server-2") }} {{ t("Service") }}: {% if staff %}<a href="/backend/services/{{ ticket.service_id }}">{{ ticket.service_code }} · {{ ticket.service_name }}</a>{% else %}<b>{{ ticket.service_code }} · {{ ticket.service_name }}</b>{% endif %}</p>{% endif %}
       {% if ticket.description %}<p style="white-space:pre-wrap">{{ ticket.description }}</p>{% else %}<p class="muted small">{{ t("No description.") }}</p>{% endif %}
@@ -29,21 +40,8 @@
       {% else %}<p class="small muted">{{ t("This ticket is closed.") }}</p>{% endif %}
     </div>
   </div>
-  <div>
-    {% if ticket.epass_code and ticket.status == "APPROVED" %}
-    <div class="epass card"><div class="small">{{ t("E-Pass code (show at DC security)") }}</div><div class="code">{{ ticket.epass_code }}</div></div>
-    {% endif %}
-    {% if staff %}
-    <div class="card glass">
-      <h2>{{ t("Status") }}</h2>
-      {% if ticket.status != "CLOSED" %}
-        {% if ticket.status == "OPEN" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="IN_PROGRESS"><button class="btn outline block" type="submit">{{ t("Start") }}</button></form><br>{% endif %}
-        {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="APPROVED"><div class="actions-end"><button class="btn" type="submit">{{ ("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve")|t }}</button></div></form>{% endif %}
-        {% if ticket.status != "REJECTED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="REJECTED"><button class="btn outline block" type="submit">{{ t("Reject") }}</button></form><br>{% endif %}
-        <form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Close this ticket? Closed tickets accept no replies.") }}"><input type="hidden" name="status" value="CLOSED"><button class="btn ghost block" type="submit">{{ t("Close") }}</button></form>
-      {% else %}<p class="small muted">{{ t("Closed tickets cannot change status.") }}</p>{% endif %}
-    </div>
-    {% endif %}
-  </div>
+  {% if has_epass %}
+  <div><div class="epass card"><div class="small">{{ t("E-Pass code (show at DC security)") }}</div><div class="code">{{ ticket.epass_code }}</div></div></div>
+  {% endif %}
 </div>
 {% endblock %}

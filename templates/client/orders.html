@@ -21,7 +21,7 @@
     <h2>{{ t("My Orders") }}</h2>
     {% for o in orders %}
       <div class="row-item"><div><div class="strong">{{ o.product_name }} × {{ o.quantity }}</div><div class="meta">{{ o.billing_cycle|lower }} · {{ o.created_at|date }}{% if o.review_note %} · {{ o.review_note }}{% endif %}{% if o.doc_number %} {{ t("· quotation") }} <span class="mono">{{ o.doc_number }}</span>{% endif %}</div></div>{{ ui.order_status(o.status) }}</div>
-    {% else %}<p class="empty">{{ t("No orders yet.") }}</p>{% endfor %}
+    {% else %}{{ ui.empty("shopping-cart", "No orders yet", "Order a service with the form above.") }}{% endfor %}
   </div>
 </div>
 {% endblock %}

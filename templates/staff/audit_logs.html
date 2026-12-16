@@ -11,7 +11,7 @@
     <div class="shrink"><button class="btn" type="submit">{{ t("Filter") }}</button></div>
   </div>
 </form>
-<div class="card glass"><div class="table-wrap"><table class="audit-table">
+<div class="card glass"><div class="table-wrap"><table class="audit-table stack-sm">
   <colgroup><col class="c-time"><col class="c-actor"><col class="c-action"><col class="c-target"><col class="c-det"></colgroup>
   <thead><tr>{{ ui.sort_th("Time", "time", pager) }}{{ ui.sort_th("Actor", "actor", pager) }}{{ ui.sort_th("Action", "action", pager) }}{{ ui.sort_th("Target", "target", pager) }}<th class="num">{{ t("Details") }}</th></tr></thead>
   <tbody>

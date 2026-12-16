@@ -10,8 +10,9 @@
     <div class="shrink"><button class="btn outline" type="button" data-reveal="wh-token">{{ t("Show") }}</button></div>{% if token %}<div class="shrink"><button class="btn outline" type="button" data-copy="wh-token">{{ t("Copy") }}</button></div>{% endif %}</div>
 </div>
 {% endif %}
-<details class="card glass"><summary class="btn sm">{{ icon("plus") }}{{ t("Add Monitor") }}</summary>
-  <form method="post" action="/backend/monitors" class="grid g2" style="margin-top:12px">
+<div class="card glass" id="add-monitor" hidden>
+  <h2>{{ t("Add Monitor") }}</h2>
+  <form method="post" action="/backend/monitors" class="grid g2">
     <div><label>{{ t("Name") }}</label><input name="name" placeholder="{{ t("Core Switch DC-1") }}" maxlength="120" required></div>
     <div><label>{{ t("Location") }}</label><input name="location" placeholder="{{ t("DC-1 Jakarta") }}" maxlength="120"></div>
     <div><label>{{ t("Category") }}</label><select name="category"><option value="FACILITY">{{ t("Facility / global") }}</option><option value="DEDICATED">{{ t("Dedicated (client)") }}</option><option value="TRANSIT">{{ t("Transit / peering") }}</option></select></div>
@@ -19,8 +20,10 @@
     <div><label class="check"><input type="checkbox" name="is_active" value="1" checked> {{ t("Active") }}</label></div>
     <div><button class="btn" type="submit">{{ t("Save Monitor") }}</button></div>
   </form>
-</details>
-{% if not monitors %}<div class="card glass empty">{{ t("No monitors yet. Add one (e.g. \"Core Switch DC-1\") and link its Uptime Kuma ID.") }}</div>{% endif %}
+</div>
+<div class="list-head list-head-bare"><h2>{{ t("Monitors") }} <span class="head-count">{{ monitors|length }}</span></h2>
+  <button type="button" class="btn sm" data-toggle="#add-monitor" aria-expanded="false" aria-controls="add-monitor">{{ icon("plus") }}{{ t("Add Monitor") }}</button></div>
+{% if not monitors %}<div class="card glass">{{ ui.empty("activity", "No monitors yet", "Add one (for example Core Switch DC-1) and link its Uptime Kuma ID.") }}</div>{% endif %}
 <div class="grid g2">
 {% for m in monitors %}
   {% call ui.monitor_card(m) %}

@@ -699,21 +699,43 @@ function wzBoot(ROOT, again) {
     });
   });
 
-  // Phones: long "Add …" forms below a list fold into a "+ Add …" button at the top right; errors keep them open.
-  if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+  // Phones and tablets: an "Add …" form that sits below its list folds away; its button goes into the list's heading
+  // (data-collapse-mobile="#heading"), so there is no lone button above the list. Errors keep the form open.
+  if (window.matchMedia && window.matchMedia("(max-width: 1000px)").matches) {
     $$(".card[data-collapse-mobile]").forEach(function (card) {
       var h = $("h2", card); if (!h) return;
-      var content = $("main.content") || card.parentNode;
-      var d = document.createElement("details"); d.className = "collapse-add";
-      var sum = document.createElement("summary"); sum.className = "btn sm"; sum.innerHTML = iconSvg("plus") + h.textContent.trim();
-      d.appendChild(sum);
-      var tb = $(".toolbar", content);
-      var anchor = tb && tb.parentNode === content ? tb.nextSibling : content.firstChild;
-      content.insertBefore(d, anchor);
-      d.appendChild(card);
-      if ($(".form-error", card)) d.open = true;
+      var sel = card.getAttribute("data-collapse-mobile");
+      var head = sel ? document.querySelector(sel) : null;
+      var btn = document.createElement("button");
+      btn.type = "button"; btn.className = "btn sm"; btn.innerHTML = iconSvg("plus") + h.textContent.trim();
+      btn.setAttribute("aria-expanded", "false");
+      if (!card.id) card.id = "fold-" + Math.random().toString(36).slice(2, 8);
+      btn.setAttribute("aria-controls", card.id);
+      var open = !!$(".form-error", card);
+      if (head) {
+        head.classList.add("list-head");
+        head.appendChild(btn);
+        var listCard = head.closest(".card") || head;
+        listCard.parentNode.insertBefore(card, listCard);
+        if (card.parentNode.classList.contains("grid")) card.style.gridColumn = "1 / -1";
+      } else {
+        var content = $("main.content") || card.parentNode;
+        var wrap = document.createElement("div"); wrap.className = "list-head list-head-bare fold-only";
+        wrap.appendChild(btn);
+        var tb = $(".toolbar", content);
+        content.insertBefore(wrap, tb && tb.parentNode === content ? tb.nextSibling : content.firstChild);
+        wrap.parentNode.insertBefore(card, wrap.nextSibling);
+      }
+      card.hidden = !open; btn.setAttribute("aria-expanded", String(open));
+      btn.addEventListener("click", function () {
+        card.hidden = !card.hidden;
+        btn.setAttribute("aria-expanded", String(!card.hidden));
+        if (!card.hidden) { card.classList.remove("reveal-in"); void card.offsetWidth; card.classList.add("reveal-in"); var f = $("input:not([type=hidden]),select,textarea", card); if (f) f.focus({ preventScroll: true }); card.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+      });
     });
   }
+  // Forms hidden behind a button open by themselves when the server sent back an error.
+  $$("[hidden]").forEach(function (el) { if (el.classList.contains("card") && $(".form-error", el)) el.hidden = false; });
 
   // Sheets (mobile): one open at a time, above the bottom bar; backdrop, Escape and the close button dismiss them.
   var backdrop = $(".sheet-backdrop");
@@ -771,23 +793,63 @@ function wzBoot(ROOT, again) {
     });
   }
 
-  // Phones and tablets: "← Back" goes into the header next to the title.
-  if (mobile) {
-    var backUse = $('.content .toolbar a.btn.ghost use[href$="#arrow-left"]');
-    var backA = backUse && backUse.closest("a");
+  // Detail pages: the toolbar's "← Back", status bubbles and PDF/Print move into the header (status next to the title,
+  // PDF/Print as icon buttons), so no thin card is left holding them. A title like "TCK-1 · Subject" shows the code small.
+  if (!again) (function () {
     var bar = document.querySelector(".topbar .bar");
-    var oldBack = again && bar && bar.querySelector(".top-back");
-    if (oldBack) oldBack.remove();
-    if (backA && bar) {
-      var tb = backA.closest(".toolbar");
-      var top = document.createElement("a");
-      top.className = "icon-btn top-back"; top.href = backA.getAttribute("href");
-      top.setAttribute("aria-label", backA.textContent.trim() || L("Back", "Kembali"));
-      top.innerHTML = iconSvg("arrow-left");
-      bar.insertBefore(top, bar.firstChild);
-      if (tb && tb.children.length === 1) tb.classList.add("hide-mobile"); else backA.classList.add("hide-mobile");
+    var tw = bar && bar.querySelector(".title-wrap");
+    var h1 = tw && tw.querySelector("h1");
+    if (!bar || !tw || !h1) return;
+    var txt = h1.textContent.trim(), cut = txt.indexOf(" · ");
+    if (cut > 0 && /\d/.test(txt.slice(0, cut)) && txt.slice(0, cut).indexOf(" ") < 0) {
+      var code = txt.slice(0, cut);
+      h1.textContent = txt.slice(cut + 3);
+      var tc = document.createElement("div"); tc.className = "title-code"; tc.textContent = code;
+      tw.insertBefore(tc, h1);
+      var sub = tw.querySelector(".sub");
+      if (sub) sub.textContent = code + " · " + sub.textContent; else { sub = document.createElement("div"); sub.className = "sub"; sub.textContent = code; tw.appendChild(sub); }
+      h1.title = txt;
     }
-  }
+    var backUse = $('main.content > .toolbar:first-child a.btn.ghost use[href$="#arrow-left"]');
+    var backA = backUse && backUse.closest("a");
+    if (!backA) return;
+    var tb = backA.closest(".toolbar");
+    var top = document.createElement("a");
+    top.className = "icon-btn top-back"; top.href = backA.getAttribute("href");
+    top.setAttribute("aria-label", backA.textContent.trim() || L("Back", "Kembali")); top.title = top.getAttribute("aria-label");
+    top.innerHTML = iconSvg("arrow-left");
+    bar.insertBefore(top, bar.firstChild);
+    backA.remove();
+    var tbadges = document.createElement("span"); tbadges.className = "title-badges";
+    $$(".badge", tb).forEach(function (b) { if (b.textContent.trim().length <= 32 && !b.closest("form")) tbadges.appendChild(b); });
+    if (tbadges.children.length) h1.insertAdjacentElement("afterend", tbadges);
+    var acts = document.createElement("span"); acts.className = "head-actions";
+    $$("a.btn, button.btn", tb).forEach(function (b) {
+      var u = b.querySelector("use"); var ic = u && (u.getAttribute("href") || "");
+      if (b.closest("form") || b.matches(".btn:not(.outline):not(.ghost)") || !/#(download|printer|paperclip|external-link)$/.test(ic)) return;
+      var label = b.textContent.trim();
+      b.classList.add("icon-only"); b.setAttribute("aria-label", label); b.title = label;
+      acts.appendChild(b);
+    });
+    if (acts.children.length) tw.insertAdjacentElement("afterend", acts);
+    $$(".small.muted", tb).forEach(function (m) {
+      if (m.closest("form") || m.textContent.trim().length > 60) return;
+      var sub = tw.querySelector(".sub");
+      if (!sub) { sub = document.createElement("div"); sub.className = "sub"; tw.appendChild(sub); }
+      sub.textContent = (sub.textContent ? sub.textContent + " · " : "") + m.textContent.trim();
+      m.remove();
+    });
+    $$("a:not(.btn)", tb).forEach(function (l) {
+      if (l.closest("form")) return;
+      var sub = tw.querySelector(".sub"), lt = l.textContent.trim();
+      if (sub && sub.textContent.indexOf(lt) >= 0) { l.remove(); return; }
+      if (!sub) { sub = document.createElement("div"); sub.className = "sub"; tw.appendChild(sub); }
+      if (sub.textContent) sub.appendChild(document.createTextNode(" · "));
+      sub.appendChild(l);
+    });
+    $$(".group", tb).forEach(function (g) { if (!g.children.length && !g.textContent.trim()) g.remove(); });
+    if (!tb.children.length && !tb.textContent.trim()) tb.remove();
+  })();
 
   // Keyboard open on phones: hide the bottom bar while typing.
   if (mobile) {
@@ -1035,6 +1097,7 @@ document.addEventListener("toggle", (e) => {
   if (!d.classList || !d.classList.contains("det-pop")) return;
   const cell = d.closest("td"), table = d.closest("table"), box = d.querySelector(".det-box");
   if (!cell || !table || !box) return;
+  if (window.matchMedia("(max-width: 640px)").matches) { cell.style.paddingBottom = ""; box.style.top = ""; return; }
   if (d.open) {
     const w = Math.min(table.clientWidth - 24, 640);
     box.style.setProperty("--det-w", w + "px");
@@ -1045,3 +1108,52 @@ document.addEventListener("toggle", (e) => {
     cell.style.paddingBottom = "";
   }
 }, true);
+
+// "⋯" menus: close on outside tap or Escape.
+document.addEventListener("click", (e) => { document.querySelectorAll("details.more-menu[open]").forEach((d) => { if (!d.contains(e.target)) d.open = false; }); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelectorAll("details.more-menu[open]").forEach((d) => { d.open = false; }); });
+
+// Tables marked stack-sm become one small card per row on phones; each cell is labelled from its column heading.
+function wzStackTables(root) {
+  (root || document).querySelectorAll("table.stack-sm").forEach((tb) => {
+    const heads = [...tb.querySelectorAll("thead th")].map((th) => th.textContent.replace(/[↑↓↕]/g, "").trim());
+    tb.querySelectorAll("tbody tr").forEach((tr) => { [...tr.children].forEach((td, i) => { if (!td.hasAttribute("data-label") && heads[i] && !td.hasAttribute("colspan")) td.setAttribute("data-label", heads[i]); }); });
+  });
+}
+wzStackTables(document);
+(() => { const r = window.wzReboot; window.wzReboot = (root) => { r(root); wzStackTables(root); }; })();
+
+// Copies of a live value (e.g. the total in a sticky form footer) follow the original.
+document.querySelectorAll("[data-mirror]").forEach((m) => {
+  const src = document.querySelector(m.getAttribute("data-mirror"));
+  if (!src) return;
+  const sync = () => { m.textContent = src.textContent; };
+  sync();
+  new MutationObserver(sync).observe(src, { childList: true, characterData: true, subtree: true });
+});
+
+// Date fields: the browser's picker stays, but the value reads "08 Jan 2027" everywhere instead of the device's
+// own format (mm/dd/yyyy on many phones).
+function wzDates(root) {
+  const id = (document.documentElement.lang || "en") === "id";
+  const MON = id ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"] : ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  (root || document).querySelectorAll('input[type="date"]:not([data-date-ok])').forEach((inp) => {
+    inp.dataset.dateOk = "1";
+    const wrap = document.createElement("span"); wrap.className = "date-wrap";
+    inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+    const out = document.createElement("span"); out.className = "date-text"; out.setAttribute("aria-hidden", "true");
+    wrap.appendChild(out);
+    const u = document.querySelector('use[href*="icons.svg"]');
+    if (u) { const base = u.getAttribute("href").split("#")[0]; wrap.insertAdjacentHTML("beforeend", '<svg class="i date-ico" aria-hidden="true" focusable="false"><use href="' + base + '#calendar"></use></svg>'); }
+    const fmt = () => {
+      const v = inp.value;
+      if (!v) { out.textContent = id ? "Pilih tanggal" : "Choose a date"; out.classList.add("ph"); return; }
+      const [y, m, d] = v.split("-");
+      out.textContent = d + " " + MON[parseInt(m, 10) - 1] + " " + y; out.classList.remove("ph");
+    };
+    inp.addEventListener("input", fmt); inp.addEventListener("change", fmt); fmt();
+    inp.addEventListener("click", () => { try { if (inp.showPicker) inp.showPicker(); } catch (_) { /* not allowed here */ } });
+  });
+}
+wzDates(document);
+(() => { const r = window.wzReboot; window.wzReboot = (root) => { r(root); wzDates(root); }; })();

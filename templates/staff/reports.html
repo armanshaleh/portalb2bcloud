@@ -12,7 +12,7 @@
   <div class="stat glass"><div class="k">{{ t("Outstanding") }}</div><div class="v">{{ totals.outstanding|idr }}</div></div>
   <div class="stat glass"><div class="k">{{ t("VAT Collected") }}</div><div class="v">{{ totals.vat|idr }}</div></div>
 </div>
-<div class="card glass"><div class="table-wrap"><table>
+<div class="card glass"><div class="table-wrap"><table class="stack-sm">
   <thead><tr><th>{{ t("Number") }}</th><th>{{ t("Customer") }}</th><th>{{ t("Status") }}</th><th class="num">{{ t("Total") }}</th><th>{{ t("Created") }}</th></tr></thead>
   <tbody>
   {% for d in docs %}<tr><td class="mono small">{{ d.doc_number }}</td><td class="small">{{ d.customer_code or t("prospect") }} · {{ d.customer_name }}</td><td>{{ ui.doc_status(d.status) }}</td><td class="num">{{ d.total|idr }}</td><td class="small nowrap">{{ d.created_at|date }}</td></tr>

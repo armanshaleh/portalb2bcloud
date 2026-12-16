@@ -25,6 +25,7 @@
 </div>
 <div class="grid g3">
   <div class="card glass" style="grid-column: span 2">
+    <div class="card-head" id="service-list"><h2>{{ t("Services") }} <span class="head-count">{{ shown|length }}</span></h2></div>
     {% for s in shown %}
       <a class="row-item" href="/backend/services/{{ s.id }}">
         <div><div class="strong"><span class="mono small">{{ s.service_code }}</span> {{ s.service_name }} {{ ui.line_badge(s.service_line) }}</div>
@@ -33,9 +34,9 @@
           {% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} {{ t("· VLAN") }} {{ s.vlan }}{% endif %}</div></div>
         {{ svc_status(s.status) }}
       </a>
-    {% else %}<p class="empty">{{ t("No services") }}{% if search or filter != "ALL" %} {{ t("match this filter") }}{% endif %}.</p>{% endfor %}
+    {% else %}{{ ui.empty("server-2", "No services match this filter" if search or filter != "ALL" else "No services yet", "Try another tab or search." if search or filter != "ALL" else "Add a service for a verified customer.") }}{% endfor %}
   </div>
-  <div class="card glass" data-collapse-mobile>
+  <div class="card glass" data-collapse-mobile="#service-list">
     <h2>{{ t("Add Service") }}</h2>
     <p class="small muted">{{ t("Leave the price empty to use the customer's private price or the catalogue price.") }}</p>
     <form method="post" action="/backend/services">

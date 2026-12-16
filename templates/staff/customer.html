@@ -36,10 +36,12 @@
         <span class="end"><span class="badge {{ 'success' if d.status == 'VERIFIED' else ('danger' if d.status == 'REJECTED' else 'warning') }}">{{ d.status|label }}</span></span>
         {% if d.review_note %}<div class="small danger-text" style="flex-basis:100%">{{ d.review_note }}</div>{% endif %}
         {% if not c.archived_at %}
-        <div class="form-row" style="flex-basis:100%;margin-top:6px">
-          {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="shrink"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
-          {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must the customer fix?") }}" maxlength="500" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("Ask Re-upload") }}</button></div></form>{% endif %}
+        <div class="action-bar" style="flex-basis:100%">
+          {% if d.status != "REJECTED" %}<button type="button" class="btn outline sm" data-toggle="#reup-{{ d.id }}" aria-expanded="false" aria-controls="reup-{{ d.id }}">{{ t("Ask Re-upload") }}</button>{% endif %}
+          {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="inline-form"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
         </div>
+        {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" id="reup-{{ d.id }}" class="reveal-form" hidden style="flex-basis:100%"><input type="hidden" name="action" value="reject">
+          <div class="input-group"><input name="note" placeholder="{{ t("What must the customer fix?") }}" aria-label="{{ t("What must the customer fix?") }}" maxlength="500" required><button class="btn outline sm" type="submit">{{ t("Send") }}</button></div></form>{% endif %}
         {% endif %}
       </div>
     {% else %}<p class="small muted">{{ t("No documents uploaded.") }}</p>{% endfor %}
@@ -58,7 +60,7 @@
       {% elif c.status == "REJECTED" %}
         <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("Verify After Revision") }}</button></form>
       {% elif c.status == "VERIFIED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status" data-confirm="Suspend {{ c.customer_code }}?"><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend Customer") }}</button></form>
+        <div class="danger-zone"><span class="dz-label">{{ t("Account") }}</span><form method="post" action="/backend/customers/{{ c.id }}/status" class="inline-form" data-confirm="Suspend {{ c.customer_code }}? Their services stop and they are notified."><input type="hidden" name="action" value="suspend"><button class="btn sm danger-ghost" type="submit">{{ icon("ban") }}{{ t("Suspend Customer") }}</button></form></div>
       {% elif c.status == "SUSPENDED" %}
         <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reactivate"><button class="btn outline" type="submit">{{ t("Re-activate Customer") }}</button></form>
       {% endif %}

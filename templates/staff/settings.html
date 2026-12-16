@@ -133,7 +133,7 @@
       <input type="search" name="q" value="{{ qsearch }}" placeholder="{{ t('Search recipient or subject') }}" aria-label="{{ t('Search recipient or subject') }}">
     </form>
   </div>
-  <div class="table-wrap"><table>
+  <div class="table-wrap"><table class="stack-sm">
     <thead><tr>{{ ui.sort_th("Time", "time", qpager) }}{{ ui.sort_th("To", "to", qpager) }}{{ ui.sort_th("Subject", "subject", qpager) }}{{ ui.sort_th("Account", "account", qpager) }}{{ ui.sort_th("Status", "status", qpager) }}</tr></thead>
     <tbody>
     {% for q in queue %}<tr><td class="nowrap small">{{ q.created_at|datetime }}</td><td class="small">{{ q.to_addr }}</td><td class="small">{{ q.subject }}</td><td class="small nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>

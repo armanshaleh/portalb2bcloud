@@ -179,3 +179,15 @@
   </span>
 </nav>
 {%- endmacro %}
+
+{# Empty list: icon, title, one line and (optionally) the action that fills it. #}
+{% macro empty(ic, title, text="", href="", action="") -%}
+<div class="empty-state">{{ icon(ic) }}<p class="es-title">{{ t(title) }}</p>{% if text %}<p class="es-text">{{ t(text) }}</p>{% endif %}{% if href %}<a class="btn sm" href="{{ href }}">{{ icon("plus") }}{{ t(action) }}</a>{% endif %}</div>
+{%- endmacro %}
+
+{# Card heading with the list's main action on the right (instead of a lone button above the card). #}
+{% macro card_head(title, count="", href="", action="", toggle="") -%}
+<div class="card-head list-head"><h2>{{ t(title) }}{% if count != "" %} <span class="head-count">{{ count }}</span>{% endif %}</h2>
+  {%- if toggle %}<button type="button" class="btn sm" data-toggle="{{ toggle }}" aria-expanded="false">{{ icon("plus") }}{{ t(action) }}</button>
+  {%- elif href %}<a class="btn sm" href="{{ href }}">{{ icon("plus") }}{{ t(action) }}</a>{% endif %}</div>
+{%- endmacro %}

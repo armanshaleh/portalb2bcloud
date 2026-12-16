@@ -28,7 +28,7 @@
       <h3>{{ ui.line_badge(line) }}</h3>
       {% for c in categories if c.service_line == line %}
         <div class="row-item"><span>{{ c.name }} <span class="meta">· {{ c.products }} {{ t("products") }}</span></span>
-          <span class="end">{% if c.products == 0 %}<form method="post" action="/backend/categories/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this category?") }}"><button class="btn ghost sm" type="submit" aria-label="{{ t("Remove") }}">{{ icon("trash") }}</button></form>{% endif %}</span></div>
+          <span class="end">{% if c.products == 0 %}<form method="post" action="/backend/categories/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this category?") }}"><button class="btn sm danger-ghost" type="submit" aria-label="{{ t("Remove") }}">{{ icon("trash") }}</button></form>{% endif %}</span></div>
       {% else %}<p class="small muted">{{ t("No categories yet.") }}</p>{% endfor %}
     </div>
     {% endfor %}
@@ -51,7 +51,7 @@
     </form>
     {% for p in prices %}
       <div class="row-item"><span>{{ p.customer_code }} · {{ p.product_name }}</span><span class="end"><span class="small">{{ p.unit_price|idr }} {{ t("· setup") }} {{ p.setup_fee|idr }}</span>
-        <form method="post" action="/backend/prices/{{ p.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this private price?") }}"><button class="btn ghost sm" type="submit">{{ icon("trash") }}</button></form></span></div>
+        <form method="post" action="/backend/prices/{{ p.id }}/delete" class="inline-form" data-confirm="{{ t("Remove this private price?") }}"><button class="btn sm danger-ghost" type="submit">{{ icon("trash") }}</button></form></span></div>
     {% else %}<p class="small muted">{{ t("No private prices.") }}</p>{% endfor %}
   </div>
   <div class="card glass">

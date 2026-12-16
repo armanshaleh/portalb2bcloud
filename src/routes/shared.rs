@@ -378,7 +378,7 @@ pub async fn overview(db: &PgPool, customer: Option<Uuid>) -> AppResult<Overview
     .fetch_one(db)
     .await?;
 
-    let today = Utc::now().date_naive();
+    let today = (Utc::now() + chrono::Duration::hours(7)).date_naive();
     let mut months: Vec<(i32, u32, MonthBar)> = (0..6)
         .map(|i| {
             let back = 5 - i;
@@ -564,20 +564,38 @@ pub async fn contract_viewer(state: &AppState, headers: &HeaderMap, user: &Curre
 
 // ───────────── Notifications ─────────────
 
-pub async fn notifications_page(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct NotifQuery {
+    tab: Option<String>,
+}
+
+pub async fn notifications_page(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser, Query(q): Query<NotifQuery>) -> AppResult<Response> {
     #[derive(Serialize, sqlx::FromRow)]
     struct N {
+        id: Uuid,
         title: String,
         body: Option<String>,
         link: Option<String>,
         read_at: Option<DateTime<Utc>>,
         created_at: DateTime<Utc>,
     }
-    let all: Vec<N> = sqlx::query_as("SELECT title, body, link, read_at, created_at FROM notifications WHERE user_id = $1 ORDER BY created_at DESC LIMIT 200")
-        .bind(user.id)
-        .fetch_all(&state.db)
-        .await?;
-    page(&state, &headers, Some(&user), "notifications.html", context! { all, title => "Notifications", subtitle => "Latest 200 updates" }).await
+    let unread_only = q.tab.as_deref() == Some("unread");
+    let all: Vec<N> = sqlx::query_as(
+        "SELECT id, title, body, link, read_at, created_at FROM notifications WHERE user_id = $1 AND (NOT $2 OR read_at IS NULL) ORDER BY created_at DESC LIMIT 200",
+    )
+    .bind(user.id)
+    .bind(unread_only)
+    .fetch_all(&state.db)
+    .await?;
+    let unread_total: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "notifications.html",
+        context! { all, unread_only, unread_total, title => "Notifications", subtitle => "Latest 200 updates" },
+    )
+    .await
 }
 
 pub async fn notifications_read_all(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser) -> AppResult<Response> {

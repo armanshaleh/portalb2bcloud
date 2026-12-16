@@ -24,17 +24,17 @@
 </div>
 <div class="grid g3">
   <div class="card glass" style="grid-column: span 2">
-    <div class="card-head"><h2>{{ t("Prospects") }}</h2><span class="small muted">{{ prospects|length }} {{ t("shown") }}</span></div>
+    <div class="card-head" id="prospect-list"><h2>{{ t("Prospects") }} <span class="head-count">{{ prospects|length }}</span></h2></div>
     {% for p in prospects %}
       <a class="row-item" href="/backend/sales/prospects/{{ p.id }}">
         <div><div class="strong">{{ icon("building" if p.customer_type == "ENT" else "user") }} {{ p.name }}</div>
           <div class="meta">{{ p.email }} · {{ p.phone }} · {{ p.quotes }} {{ t("quotation(s)") }}{% if p.accepted %} · {{ t("accepted") }}{% endif %} · {{ p.created_at|date }}</div></div>
         <span class="end">{{ ui.prospect_status(p.status) }}</span>
       </a>
-    {% else %}<p class="empty">{{ t("No prospects here. Add one with the form on the right.") }}</p>{% endfor %}
+    {% else %}{{ ui.empty("target", "No prospects here", "Add a prospect to start a quotation.") }}{% endfor %}
   </div>
   <div>
-    <div class="card glass" data-collapse-mobile>
+    <div class="card glass" data-collapse-mobile="#prospect-list">
       <h2>{{ t("New Prospect") }}</h2>
       <p class="small muted">{{ t("Only what is needed for a quotation. The full data comes later through the invitation.") }}</p>
       <form method="post" action="/backend/sales/prospects">

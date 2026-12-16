@@ -11,8 +11,14 @@
   {% endif %}
 </div>
 <div class="card glass">
+  <nav class="tabs list-tabs">
+    <a href="/user/billing?tab=unpaid" class="{{ 'on' if tab == 'unpaid' }}">{{ t("Unpaid") }} <span class="count">{{ unpaid_count }}</span></a>
+    <a href="/user/billing?tab=paid" class="{{ 'on' if tab == 'paid' }}">{{ t("Paid") }} <span class="count">{{ paid_count }}</span></a>
+    <a href="/user/billing?tab=quotes" class="{{ 'on' if tab == 'quotes' }}">{{ t("Quotations") }} <span class="count">{{ quote_count }}</span></a>
+    <a href="/user/billing?tab=all" class="{{ 'on' if tab == 'all' }}">{{ t("All") }}</a>
+  </nav>
   {% for d in docs %}
     <a class="row-item" href="/user/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }}</div><div class="meta">{{ t(labels[loop.index0]) }} {{ t("· issued") }} {{ d.issue_date|date }}{% if d.due_date %} {{ t("· due") }} {{ d.due_date|date }}{% endif %}</div></div><span class="end"><span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>
-  {% else %}<p class="empty">{{ t("No billing documents yet.") }}</p>{% endfor %}
+  {% else %}{{ ui.empty("circle-check" if tab == "unpaid" else "receipt-2", "No unpaid invoices" if tab == "unpaid" else "Nothing here yet", "You're all paid up." if tab == "unpaid" else "Your quotations and invoices appear here.") }}{% endfor %}
 </div>
 {% endblock %}

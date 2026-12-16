@@ -146,6 +146,30 @@ pub fn action_label(s: &str) -> String {
     title_words(&words.join(" "))
 }
 
+/// Every status bubble reads in Title Case ("Pending approval", "recurring", "OPEN" → "Pending Approval", "Recurring",
+/// "Open"), whichever template drew it. Only plain-text bubbles are touched; codes such as "MSA" or "PKP" stay as they are.
+pub fn badge_case(html: &str) -> String {
+    const OPEN: &str = "<span class=\"badge";
+    let mut out = String::with_capacity(html.len());
+    let mut rest = html;
+    while let Some(i) = rest.find(OPEN) {
+        let Some(gt) = rest[i..].find('>') else { break };
+        let text_start = i + gt + 1;
+        out.push_str(&rest[..text_start]);
+        rest = &rest[text_start..];
+        let end = rest.find('<').unwrap_or(rest.len());
+        let text = &rest[..end];
+        if rest[end..].starts_with("</span>") && !text.trim().is_empty() {
+            out.push_str(&title_words(text));
+        } else {
+            out.push_str(text);
+        }
+        rest = &rest[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 pub fn format_idr(n: i64) -> String {
     let neg = n < 0;
     let digits = n.unsigned_abs().to_string();
@@ -304,7 +328,7 @@ pub async fn page(state: &AppState, headers: &HeaderMap, user: Option<&CurrentUs
         .get_template(template)
         .and_then(|t| t.render(full))
         .map_err(|e| anyhow::anyhow!("template {template}: {e:#}"))?;
-    let mut res = Html(html).into_response();
+    let mut res = Html(badge_case(&html)).into_response();
     if fl.is_some() {
         res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static(flash::clear_cookie()));
     }
@@ -319,6 +343,13 @@ mod tests {
         assert_eq!(format_idr(0), "Rp 0");
         assert_eq!(format_idr(1_320_000), "Rp 1.320.000");
         assert_eq!(format_idr(-5000), "-Rp 5.000");
+    }
+    #[test]
+    fn badges_read_in_title_case() {
+        let h = r#"<p>keep me lower</p><span class="badge warning">Pending approval</span><span class="badge info">recurring</span><span class="badge">OPEN</span><span class="badge outline">MSA</span><span class="badge x"><b>x</b> y</span>"#;
+        let o = badge_case(h);
+        assert!(o.contains(">Pending Approval<") && o.contains(">Recurring<") && o.contains(">Open<") && o.contains(">MSA<"));
+        assert!(o.contains("keep me lower") && o.contains("<b>x</b> y"));
     }
     #[test]
     fn all_templates_parse() {

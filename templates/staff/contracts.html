@@ -1,4 +1,5 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass">
   <div class="tabs">
@@ -13,7 +14,7 @@
   </div>
 </div>
 <div class="grid g3">
-  <div class="card glass" data-collapse-mobile>
+  <div class="card glass" data-collapse-mobile="#contract-list">
     <h2>{{ t("Upload Document") }}</h2>
     <p class="small muted">{{ t("Signed agreements and other files from outside the portal (MSA, SLA, NDA, addendum). The customer can view them.") }}</p>
     <form method="post" action="/backend/contracts" enctype="multipart/form-data">
@@ -26,11 +27,11 @@
     </form>
   </div>
   <div class="card glass" style="grid-column: span 2">
-    <h2>{{ t("Other Documents") }}</h2>
+    <div class="card-head" id="contract-list"><h2>{{ t("Other Documents") }} <span class="head-count">{{ rows|length }}</span></h2></div>
     {% for c in rows %}
       <div class="row-item"><a href="/backend/contracts/{{ c.id }}" style="color:inherit"><div class="strong">{{ c.title }}</div><div class="meta">{{ c.customer_code }} · {{ c.customer_name }} · {{ c.start_date|date }} – {{ c.end_date|date }}</div></a>
-        <span class="end"><span class="badge secondary">{{ c.contract_type }}</span><form method="post" action="/backend/contracts/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Delete this contract and its file?") }}"><button class="btn ghost sm" type="submit">{{ icon("trash") }}</button></form></span></div>
-    {% else %}<p class="empty">{{ t("No documents uploaded yet.") }}</p>{% endfor %}
+        <span class="end"><span class="badge secondary">{{ c.contract_type }}</span><form method="post" action="/backend/contracts/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Delete this contract and its file?") }}"><button class="btn sm danger-ghost" type="submit">{{ icon("trash") }}</button></form></span></div>
+    {% else %}{{ ui.empty("file-text", "No documents uploaded yet", "Upload signed agreements such as an MSA, SLA or NDA.") }}{% endfor %}
   </div>
 </div>
 {% endblock %}

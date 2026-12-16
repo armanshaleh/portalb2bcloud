@@ -7,7 +7,7 @@
   {% for d in docs %}
     <a class="row-item" href="/user/docs/{{ d.id }}"><div><div class="strong">{{ t({"FAB": "Subscription form (FAB)", "BA": "Activation agreement (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }}</div>
       <div class="meta mono">{{ d.doc_number }}{% if d.quotation_number %} · {{ d.quotation_number }}{% endif %}</div></div>
-      <span class="end">{{ ui.service_doc_status(d.status) }}{% if d.status == "DRAFT" %} <span class="badge warning">{{ t("Action needed") }}</span>{% elif d.status == "APPROVED" %} <span class="badge warning">{{ t("Please sign") }}</span>{% endif %}</span></a>
+      <span class="end">{{ ui.service_doc_status(d.status) }}{% if d.status == "DRAFT" %} <span class="badge warning">{{ t("Action needed") }}</span>{% endif %}</span></a>
   {% endfor %}
 </div>
 {% endif %}
@@ -15,6 +15,6 @@
 <div class="card glass">
   {% for c in rows %}
     <a class="row-item" href="/user/contracts/{{ c.id }}"><div><div class="strong">{{ c.title }}</div><div class="meta">{{ c.start_date|date }} – {{ c.end_date|date }}</div></div><span class="badge secondary">{{ c.contract_type }}</span></a>
-  {% else %}<p class="empty">{{ t("No contracts yet.") }}</p>{% endfor %}
+  {% else %}{{ ui.empty("file-text", "No contracts yet", "Agreements shared by Wise Zone appear here.") }}{% endfor %}
 </div>
 {% endblock %}

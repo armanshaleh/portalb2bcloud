@@ -19,6 +19,6 @@
         <div class="meta">{{ t({"FAB": "Subscription form (FAB)", "BA": "Berita Acara (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }} · {{ d.customer_name }} ({{ d.customer_code }}){% if d.quotation_number %} · {{ d.quotation_number }}{% endif %} · {{ d.created_at|date }}</div></div>
       <span class="end">{{ ui.service_doc_status(d.status) }}</span>
     </a>
-  {% else %}<p class="empty">{{ t("No documents here.") }}</p>{% endfor %}
+  {% else %}{{ ui.empty("file-text", "No documents here", "Berita Acara and agreements appear here once a quotation is accepted.") }}{% endfor %}
 </div>
 {% endblock %}

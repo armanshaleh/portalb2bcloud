@@ -37,6 +37,6 @@
     <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
     <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
   </dl></div>
-  <div class="actions-end" style="margin-top:14px"><button class="btn" type="submit">{{ t("Save Revision & Resubmit") }}</button></div>
+  <div class="form-foot"><div class="ff-total"><span>{{ t("Total") }}</span><b data-mirror="#t-total">{{ t("Rp 0") }}</b></div><button class="btn" type="submit">{{ icon("send") }}{{ t("Save Revision & Resubmit") }}</button></div>
 </form>
 {% endblock %}
