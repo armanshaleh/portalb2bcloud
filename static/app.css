@@ -670,7 +670,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .copy-wrap input { flex: 1; min-width: 0; font-variant-numeric: tabular-nums; font-weight: 600; letter-spacing: .02em; }
 
 /* ───── Liquid glass (header, bottom bar, sheets): clear glass, a bright rim, readable text on top ───── */
-.lg {
+.lglass {
   background: rgb(255 255 255 / 0.30);
   -webkit-backdrop-filter: blur(14px) saturate(190%) brightness(1.04);
   backdrop-filter: blur(14px) saturate(190%) brightness(1.04);
@@ -682,7 +682,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
     0 10px 30px -12px rgb(15 22 56 / 0.30);
   text-shadow: 0 1px 1px rgb(255 255 255 / 0.55);
 }
-.dark .lg {
+.dark .lglass {
   background: rgb(16 22 50 / 0.34);
   border-color: rgb(255 255 255 / 0.16);
   box-shadow:
@@ -692,7 +692,7 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
     0 12px 32px -12px rgb(0 0 0 / 0.65);
   text-shadow: 0 1px 2px rgb(0 0 0 / 0.55);
 }
-.lg .badge, .lg .btn, .lg .count { text-shadow: none; }
+.lglass .badge, .lglass .btn, .lglass .count { text-shadow: none; }
 
 /* ───── Mobile: floating capsule bar + sheets that open above it ───── */
 .bottom-nav, .sheet, .sheet-backdrop, .top-back { display: none; }

@@ -758,7 +758,7 @@
       trigger.setAttribute("aria-expanded", "false"); trigger.setAttribute("aria-controls", id);
       g.insertBefore(trigger, items[0]);
       var sheet = document.createElement("div");
-      sheet.className = "sheet lg sheet-more"; sheet.id = id; sheet.hidden = true;
+      sheet.className = "sheet lglass sheet-more"; sheet.id = id; sheet.hidden = true;
       sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
       sheet.innerHTML = '<div class="sheet-head"><strong></strong><button type="button" class="icon-btn" data-sheet-close>' + iconSvg("x") + '</button></div><div class="sheet-body"></div>';
       $(".sheet-head strong", sheet).textContent = L("More Actions", "Aksi Lain");
