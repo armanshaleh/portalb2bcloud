@@ -83,21 +83,51 @@ pub struct Outgoing<'a> {
     pub attachment: Option<(String, Vec<u8>, &'a str)>,
     /// Who caused the email (for the audit log); `None` = the system.
     pub actor: Option<(uuid::Uuid, &'a str)>,
+    /// Queue order, lower first: 1 password reset, 2 invitation, 3 business documents, 9 notifications.
+    pub priority: i16,
 }
 
-/// Sends through the mailbox's own SMTP account (else the no-reply server) and records every email in the audit
-/// log: recipient, subject, account, attachment name and result — never the body. Returns whether it was sent.
+/// Queues an email. The background sender delivers it through the mailbox's own SMTP account (else no-reply),
+/// at most one per account every N seconds, and records the result in the audit log. Returns `Ok(true)` once queued.
 pub async fn deliver(state: &crate::state::AppState, m: Outgoing<'_>) -> anyhow::Result<bool> {
-    let (smtp, via) = crate::settings::smtp_route(state, m.mailbox).await;
-    let attachment_name = m.attachment.as_ref().map(|a| a.0.clone());
-    let result = send_with(smtp.as_ref(), m.to, m.subject, m.body, m.reply_to, m.attachment).await;
+    let (name, bytes, mime) = match m.attachment {
+        Some((n, b, t)) => (Some(n), Some(b), Some(t.to_string())),
+        None => (None, None, None),
+    };
+    let id: uuid::Uuid = sqlx::query_scalar(
+        "INSERT INTO email_outbox (mailbox, to_addr, subject, body, reply_to, attachment_name, attachment_mime, attachment, actor_id, actor_email, priority)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
+    )
+    .bind(m.mailbox.map(|b| b.key()))
+    .bind(m.to)
+    .bind(m.subject)
+    .bind(&m.body)
+    .bind(m.reply_to)
+    .bind(&name)
+    .bind(&mime)
+    .bind(&bytes)
+    .bind(m.actor.map(|a| a.0))
+    .bind(m.actor.map(|a| a.1))
+    .bind(m.priority)
+    .fetch_one(&state.db)
+    .await?;
+    let details = serde_json::json!({ "to": m.to, "subject": m.subject, "via": m.mailbox.map(|b| b.key()).unwrap_or("no-reply"), "attachment": name, "error": null });
+    if let Err(e) = crate::util::audit(&state.db, m.actor.map(|a| a.0), m.actor.map(|a| a.1), "email.queued", "email", Some(id), Some(details)).await {
+        tracing::error!(error = %e, "could not write the email audit entry");
+    }
+    Ok(true)
+}
+
+/// Sends immediately (test buttons), bypassing the queue, and audits the result.
+pub async fn send_now(state: &crate::state::AppState, smtp: Option<&SmtpConfig>, via: &str, to: &str, subject: &str, body: String, actor: (uuid::Uuid, &str)) -> anyhow::Result<bool> {
+    let result = send_with(smtp, to, subject, body, None, None).await;
     let (action, error) = match &result {
         Ok(true) => ("email.sent", None),
-        Ok(false) => ("email.not_sent", Some("SMTP not configured".to_string())),
+        Ok(false) => ("email.failed", Some("SMTP not configured".to_string())),
         Err(e) => ("email.failed", Some(e.to_string())),
     };
-    let details = serde_json::json!({ "to": m.to, "subject": m.subject, "via": via, "attachment": attachment_name, "error": error });
-    if let Err(e) = crate::util::audit(&state.db, m.actor.map(|a| a.0), m.actor.map(|a| a.1), action, "email", None, Some(details)).await {
+    let details = serde_json::json!({ "to": to, "subject": subject, "via": via, "attachment": null, "error": error });
+    if let Err(e) = crate::util::audit(&state.db, Some(actor.0), Some(actor.1), action, "email", None, Some(details)).await {
         tracing::error!(error = %e, "could not write the email audit entry");
     }
     result

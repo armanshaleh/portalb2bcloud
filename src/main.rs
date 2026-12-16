@@ -126,10 +126,26 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
             let _ = sqlx::query("DELETE FROM sessions WHERE expires_at < now()").execute(&bg.db).await;
             let _ = sqlx::query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'").execute(&bg.db).await;
             let _ = sqlx::query("DELETE FROM captcha_nonces WHERE expires_at < now()").execute(&bg.db).await;
+            // The audit log keeps the history; the queue itself only needs recent rows.
+            let _ = sqlx::query("DELETE FROM email_outbox WHERE status <> 'QUEUED' AND created_at < now() - interval '90 days'").execute(&bg.db).await;
             let _ = sqlx::query("DELETE FROM password_resets WHERE expires_at < now() - interval '7 days'").execute(&bg.db).await;
         }
     });
 
+    // Email queue: send due emails every second, at most one per account every N seconds (Settings).
+    {
+        let outbox = state.clone();
+        tokio::spawn(async move {
+            let mut last = std::collections::HashMap::new();
+            let mut tick = tokio::time::interval(Duration::from_secs(1));
+            loop {
+                tick.tick().await;
+                if let Err(e) = routes::jobs::run_outbox(&outbox, &mut last).await {
+                    tracing::error!(error = %e, "email queue run failed");
+                }
+            }
+        });
+    }
     // Email delivery of notifications, every minute, through the no-reply server (SMTP_*).
     if state.cfg.smtp.is_none() {
         tracing::warn!("SMTP_* (no-reply) is not configured: invitations, password resets and notifications cannot be emailed");

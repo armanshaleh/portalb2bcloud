@@ -37,6 +37,25 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         })
         .collect();
     let noreply = state.cfg.smtp.as_ref().map(|e| context! { host => e.host, port => e.port, from => e.from });
+    #[derive(serde::Serialize, sqlx::FromRow)]
+    struct QueueRow {
+        to_addr: String,
+        subject: String,
+        mailbox: Option<String>,
+        via: Option<String>,
+        status: String,
+        attempts: i32,
+        last_error: Option<String>,
+        created_at: chrono::DateTime<chrono::Utc>,
+        sent_at: Option<chrono::DateTime<chrono::Utc>>,
+    }
+    let queue: Vec<QueueRow> = sqlx::query_as(
+        "SELECT to_addr, subject, mailbox, via, status, attempts, last_error, created_at, sent_at FROM email_outbox ORDER BY created_at DESC LIMIT 50",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM email_outbox WHERE status = 'QUEUED'").fetch_one(&state.db).await?;
+    let interval_secs = profiles.interval_secs;
     // Always offer three office rows on the form.
     let mut offices = s.offices.clone();
     offices.resize(3, Office { label: String::new(), address: String::new() });
@@ -46,7 +65,7 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         Some(&user),
         "staff/settings.html",
         context! { title => "Company settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
-                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply },
+                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs },
     )
     .await
 }
@@ -224,22 +243,52 @@ pub async fn save_smtp(State(state): State<AppState>, Superuser(user): Superuser
 pub async fn test_smtp(State(state): State<AppState>, Superuser(user): Superuser, Path(key): Path<String>) -> AppResult<Response> {
     let m = Mailbox::parse(&key).ok_or(AppError::NotFound)?;
     let back = format!("/backend/settings#smtp-{key}");
-    let (_, via) = crate::settings::smtp_route(&state, Some(m)).await;
+    let (smtp, via) = crate::settings::smtp_route(&state, Some(m)).await;
     if via != m.key() {
         return Err(AppError::flash(back, "This account is off or not set up, so its emails go out through no-reply."));
     }
     let body = format!("Halo {},\n\nIni email uji dari akun {} portal Wise Zone. Jika email ini sampai, pengaturan SMTP-nya sudah benar.\n\n— Wise Zone", user.full_name, m.key());
-    let out = crate::mail::Outgoing {
-        mailbox: Some(m),
-        to: &user.email,
-        subject: "Email uji Wise Zone / Wise Zone test email",
-        body,
-        reply_to: None,
-        attachment: None,
-        actor: Some((user.id, &user.email)),
-    };
-    match crate::mail::deliver(&state, out).await {
+    // Tests skip the queue so the result (or the SMTP error) shows right away.
+    match crate::mail::send_now(&state, smtp.as_ref(), via, &user.email, "Email uji Wise Zone / Wise Zone test email", body, (user.id, &user.email)).await {
         Ok(_) => Ok(redirect_ok(&back, &format!("Test email sent to {}.", user.email))),
         Err(e) => Err(AppError::flash(back, format!("Test email failed: {e}"))),
     }
+}
+
+#[derive(Deserialize)]
+pub struct NoReplyTestForm {
+    to: String,
+}
+
+/// Sends a test email through the no-reply server (SMTP_* in Easypanel) to any address, bypassing the queue.
+pub async fn test_noreply(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<NoReplyTestForm>) -> AppResult<Response> {
+    let back = "/backend/settings#smtp";
+    let to = f.to.trim().to_lowercase();
+    if !valid_email(&to) {
+        return Err(AppError::flash(back, "Enter a valid email address."));
+    }
+    let Some(smtp) = state.cfg.smtp.clone() else {
+        return Err(AppError::flash(back, "No-reply is not configured (SMTP_* in Easypanel)."));
+    };
+    let body = format!("Halo,\n\nIni email uji dari server no-reply portal Wise Zone, dikirim oleh {}.\n\n— Wise Zone", user.email);
+    match crate::mail::send_now(&state, Some(&smtp), "no-reply", &to, "Email uji no-reply Wise Zone / Wise Zone no-reply test", body, (user.id, &user.email)).await {
+        Ok(_) => Ok(redirect_ok(back, &format!("Test email sent to {to}."))),
+        Err(e) => Err(AppError::flash(back, format!("Test email failed: {e}"))),
+    }
+}
+
+#[derive(Deserialize)]
+pub struct IntervalForm {
+    interval_secs: String,
+}
+
+/// Seconds between two emails from the same account (1–60).
+pub async fn save_interval(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<IntervalForm>) -> AppResult<Response> {
+    let back = "/backend/settings#smtp";
+    let secs: u64 = f.interval_secs.trim().parse().ok().filter(|s| (1..=60).contains(s)).ok_or_else(|| AppError::flash(back, "The interval must be between 1 and 60 seconds."))?;
+    let mut profiles = SmtpProfiles::load(&state.db).await?;
+    profiles.interval_secs = secs;
+    profiles.save(&state.db, user.id).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "settings.email_interval", "settings", None, Some(serde_json::json!({ "seconds": secs }))).await?;
+    Ok(redirect_ok(back, "Email sending speed saved."))
 }

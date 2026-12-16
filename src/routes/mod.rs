@@ -169,6 +169,8 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/announcements/{id}/delete", post(staff::delete_announcement))
         .route("/backend/audit-logs", get(staff::audit_logs))
         .route("/backend/settings", get(settings_page::show).post(settings_page::save))
+        .route("/backend/settings/email-interval", post(settings_page::save_interval))
+        .route("/backend/settings/noreply/test", post(settings_page::test_noreply))
         .route("/backend/settings/smtp/{mailbox}", post(settings_page::save_smtp))
         .route("/backend/settings/smtp/{mailbox}/test", post(settings_page::test_smtp))
         .route("/backend/billing", get(ops::billing).post(ops::billing_create))

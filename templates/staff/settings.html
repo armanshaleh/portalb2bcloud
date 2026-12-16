@@ -60,9 +60,18 @@
   <div class="card-head"><h2>{{ t("Email accounts (SMTP)") }}</h2></div>
   {% if noreply %}
   <div class="banner info small"><span class="title">{{ t("No-reply (Easypanel)") }}</span> {{ noreply.from }} · {{ noreply.host }}:{{ noreply.port }} — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
+  <form method="post" action="/backend/settings/noreply/test" class="form-row" style="margin-bottom:12px">
+    <div style="flex:2"><label for="nr-to">{{ t("Test no-reply: send to") }}</label><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required></div>
+    <div class="shrink"><button class="btn outline sm" type="submit">{{ icon("send") }}{{ t("Send test") }}</button></div>
+  </form>
   {% else %}
   <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in Easypanel. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
   {% endif %}
+  <form method="post" action="/backend/settings/email-interval" class="form-row" style="margin-bottom:12px">
+    <div><label for="iv">{{ t("Seconds between emails (per account)") }}</label><input id="iv" name="interval_secs" type="number" min="1" max="60" value="{{ interval_secs }}" required></div>
+    <div class="shrink"><button class="btn outline sm" type="submit">{{ t("Save speed") }}</button></div>
+    <div style="flex:3"><p class="hint" style="margin:0">{{ t("Every email waits in a queue and goes out at most one per account every this many seconds (1–60). Failed emails are retried up to 5 times.") }}</p></div>
+  </form>
   <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
   <div class="grid g2">
     {% for m in mailboxes %}
@@ -91,5 +100,15 @@
     {% endfor %}
   </div>
   <p class="hint" style="margin-top:10px">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
+  <hr>
+  <div class="card-head"><h3 style="margin:0">{{ t("Email queue") }}</h3><span class="small muted">{{ queued }} {{ t("waiting") }} · {{ t("last 50") }}</span></div>
+  <div class="table-wrap"><table>
+    <thead><tr><th>{{ t("Time") }}</th><th>{{ t("To") }}</th><th>{{ t("Subject") }}</th><th>{{ t("Account") }}</th><th>{{ t("Status") }}</th></tr></thead>
+    <tbody>
+    {% for q in queue %}<tr><td class="nowrap small">{{ q.created_at|datetime }}</td><td class="small">{{ q.to_addr }}</td><td class="small">{{ q.subject }}</td><td class="small nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>
+      <td class="small"><span class="badge {{ 'success' if q.status == 'SENT' else ('danger' if q.status == 'FAILED' else 'warning') }}">{{ {"SENT": "Sent", "FAILED": "Failed", "QUEUED": "Queued"}[q.status]|t }}</span>{% if q.attempts and q.status != "SENT" %} <span class="muted">· {{ q.attempts }}×</span>{% endif %}{% if q.last_error and q.status != "SENT" %}<div class="danger-text">{{ q.last_error }}</div>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5" class="small muted">{{ t("No emails yet.") }}</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
 </section>
 {% endblock %}

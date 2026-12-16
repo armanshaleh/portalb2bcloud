@@ -80,7 +80,7 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         let subject = format!("[Wise Zone] {title}");
         let mut ok = true;
         for rcpt in &to {
-            let out = crate::mail::Outgoing { mailbox: None, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None };
+            let out = crate::mail::Outgoing { mailbox: None, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None, priority: 9 };
             if let Err(e) = crate::mail::deliver(state, out).await {
                 tracing::warn!(error = %e, to = %rcpt, "notification email failed");
                 ok = false;
@@ -92,6 +92,99 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         } else {
             sqlx::query("UPDATE notifications SET email_attempts = email_attempts + 1 WHERE id = $1").bind(n.id).execute(&state.db).await?;
         }
+    }
+    Ok(sent)
+}
+
+// ───────────── Email queue ─────────────
+
+#[derive(sqlx::FromRow)]
+struct QueuedEmail {
+    id: Uuid,
+    mailbox: Option<String>,
+    to_addr: String,
+    subject: String,
+    body: String,
+    reply_to: Option<String>,
+    attachment_name: Option<String>,
+    attachment_mime: Option<String>,
+    attachment: Option<Vec<u8>>,
+    actor_id: Option<Uuid>,
+    actor_email: Option<String>,
+    attempts: i32,
+}
+
+/// Maximum delivery attempts before an email is marked FAILED (retries wait 1, 2, 3, 4 minutes).
+const EMAIL_MAX_ATTEMPTS: i32 = 5;
+
+/// Sends due queued emails through each mailbox's own account (else no-reply), never faster than one email per
+/// account every `interval_secs`. `last` remembers when each account last sent. Returns how many were sent.
+pub async fn run_outbox(state: &AppState, last: &mut std::collections::HashMap<&'static str, std::time::Instant>) -> AppResult<u32> {
+    use crate::settings::{CompanySettings, Mailbox, SmtpProfiles};
+    let rows: Vec<QueuedEmail> = sqlx::query_as(
+        "SELECT id, mailbox, to_addr, subject, body, reply_to, attachment_name, attachment_mime, attachment, actor_id, actor_email, attempts
+         FROM email_outbox WHERE status = 'QUEUED' AND next_attempt_at <= now() ORDER BY priority, created_at LIMIT 100",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    if rows.is_empty() {
+        return Ok(0);
+    }
+    let profiles = SmtpProfiles::load(&state.db).await?;
+    let company = CompanySettings::load(&state.db, &state.cfg).await?;
+    let interval = std::time::Duration::from_secs(profiles.interval_secs.clamp(1, 60));
+    let mut sent = 0;
+    for r in rows {
+        let own = r.mailbox.as_deref().and_then(Mailbox::parse).and_then(|m| profiles.own(m, &company, &state.cfg.app_secret).map(|c| (c, m.key())));
+        let (smtp, via) = match own {
+            Some((c, v)) => (Some(c), v),
+            None => (state.cfg.smtp.clone(), "no-reply"),
+        };
+        if last.get(via).is_some_and(|t| t.elapsed() < interval) {
+            continue;
+        }
+        last.insert(via, std::time::Instant::now());
+        let attachment = match (&r.attachment_name, r.attachment, &r.attachment_mime) {
+            (Some(n), Some(b), Some(m)) => Some((n.clone(), b, m.as_str())),
+            _ => None,
+        };
+        let result = crate::mail::send_with(smtp.as_ref(), &r.to_addr, &r.subject, r.body, r.reply_to.as_deref(), attachment).await;
+        let error = match result {
+            Ok(true) => None,
+            Ok(false) => Some("SMTP not configured".to_string()),
+            Err(e) => Some(e.to_string()),
+        };
+        let details = serde_json::json!({ "to": r.to_addr, "subject": r.subject, "via": via, "attachment": r.attachment_name, "error": error });
+        let action = match &error {
+            None => {
+                sqlx::query("UPDATE email_outbox SET status = 'SENT', via = $2, sent_at = now(), body = '', attachment = NULL, last_error = NULL WHERE id = $1")
+                    .bind(r.id)
+                    .bind(via)
+                    .execute(&state.db)
+                    .await?;
+                sent += 1;
+                "email.sent"
+            }
+            Some(e) => {
+                let attempts = r.attempts + 1;
+                let failed = attempts >= EMAIL_MAX_ATTEMPTS;
+                sqlx::query(
+                    "UPDATE email_outbox SET attempts = $2, last_error = $3, via = $4, status = CASE WHEN $5 THEN 'FAILED' ELSE 'QUEUED' END,
+                            next_attempt_at = now() + make_interval(mins => $2), attachment = CASE WHEN $5 THEN NULL ELSE attachment END, body = CASE WHEN $5 THEN '' ELSE body END
+                     WHERE id = $1",
+                )
+                .bind(r.id)
+                .bind(attempts)
+                .bind(e)
+                .bind(via)
+                .bind(failed)
+                .execute(&state.db)
+                .await?;
+                tracing::warn!(error = %e, to = %r.to_addr, attempts, "email delivery failed");
+                if failed { "email.failed" } else { "email.retry" }
+            }
+        };
+        crate::util::audit(&state.db, r.actor_id, r.actor_email.as_deref(), action, "email", Some(r.id), Some(details)).await?;
     }
     Ok(sent)
 }

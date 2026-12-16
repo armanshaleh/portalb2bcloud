@@ -186,8 +186,18 @@ pub struct SmtpProfile {
     pub password_enc: String,
 }
 
-#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+fn default_interval() -> u64 {
+    DEFAULT_EMAIL_INTERVAL_SECS
+}
+
+/// Seconds between two emails from the same account (1–60).
+pub const DEFAULT_EMAIL_INTERVAL_SECS: u64 = 3;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct SmtpProfiles {
+    /// Seconds between two emails sent through the same account (each mailbox and no-reply separately).
+    #[serde(default = "default_interval")]
+    pub interval_secs: u64,
     #[serde(default)]
     pub billing: Option<SmtpProfile>,
     #[serde(default)]
@@ -196,6 +206,12 @@ pub struct SmtpProfiles {
     pub finance: Option<SmtpProfile>,
     #[serde(default)]
     pub procurement: Option<SmtpProfile>,
+}
+
+impl Default for SmtpProfiles {
+    fn default() -> Self {
+        Self { interval_secs: DEFAULT_EMAIL_INTERVAL_SECS, billing: None, sales: None, finance: None, procurement: None }
+    }
 }
 
 impl SmtpProfiles {

@@ -662,6 +662,7 @@ pub async fn issue_invitation(
             reply_to: None,
             attachment: None,
             actor: by.zip(by_email),
+            priority: 2,
         };
         match crate::mail::deliver(state, out).await {
             Ok(sent) => (sent, None),

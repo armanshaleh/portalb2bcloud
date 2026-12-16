@@ -276,6 +276,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
             reply_to: Some(&reply_to),
             attachment: Some((format!("{file}.pdf"), pdf, "application/pdf")),
             actor: Some((user.id, &user.email)),
+            priority: 3,
         };
         match crate::mail::deliver(&state, out).await {
             Ok(sent) => (sent, None),
