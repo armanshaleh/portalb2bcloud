@@ -64,13 +64,6 @@
     var f = e.target;
     if (f && (f.getAttribute("method") || "get").toLowerCase() === "get") rememberScroll(f.action || location.href);
   });
-  var sheetMenu = $("#sheet-menu");
-  if (sheetMenu) sheetMenu.addEventListener("toggle", function (e) {
-    if (e.newState === "open" && !sheetMenu.dataset.kept) {
-      sheetMenu.dataset.kept = "1";
-      keepScroll(sheetMenu, "wz-mnav-scroll", "a.active");
-    }
-  });
 
   // Theme toggle (light default).
   $$("[data-theme-toggle]").forEach(function (b) {
@@ -108,7 +101,7 @@
   $$(".toast").forEach(function (t) {
     var close = function () { t.remove(); };
     var b = $("button", t); if (b) b.addEventListener("click", close);
-    if (!t.classList.contains("error")) setTimeout(close, 4000);
+    setTimeout(close, t.classList.contains("error") ? 5000 : 4000);
   });
 
   // Confirmation for destructive actions: an accessible <dialog> (Escape / Cancel keep the form unsent).
@@ -169,40 +162,72 @@
     });
   });
 
-  // Client-side upload hardening (server re-validates everything): extension/size check and
-  // image compression (max 1600 px, JPEG q0.85) before anything leaves the browser.
-  var compressImage = function (file) {
-    return new Promise(function (resolve) {
-      if (!/^image\/(jpeg|png)$/.test(file.type) || !window.createImageBitmap || !window.DataTransfer) return resolve(file);
-      createImageBitmap(file).then(function (bmp) {
-        var scale = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
-        if (scale === 1 && file.size < 1.5 * 1024 * 1024) { bmp.close && bmp.close(); return resolve(file); }
+  // Uploads (the server re-checks everything): JPG/PNG/PDF only, photos shrunk in the browser to at most 3 MB
+  // (2 MB for signatures), PDFs up to 10 MB (the server compresses them), at most data-max-files files.
+  var MB = 1024 * 1024;
+  var toBlob = function (c, type, q) { return new Promise(function (r) { c.toBlob(r, type, q); }); };
+  var shrinkImage = function (file, maxBytes, keepPng) {
+    if (!/^image\/(jpeg|png)$/.test(file.type) || !window.createImageBitmap) return Promise.resolve(file);
+    if (file.size <= maxBytes) return Promise.resolve(file);
+    return createImageBitmap(file).then(function (bmp) {
+      var asPng = keepPng;
+      var side = Math.min(2560, Math.max(bmp.width, bmp.height));
+      var attempt = function (maxSide, q) {
+        var scale = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
         var c = document.createElement("canvas");
-        c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+        c.width = Math.max(1, Math.round(bmp.width * scale)); c.height = Math.max(1, Math.round(bmp.height * scale));
         var ctx = c.getContext("2d");
-        ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height);
+        if (!asPng) { ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, c.width, c.height); }
         ctx.drawImage(bmp, 0, 0, c.width, c.height);
+        return toBlob(c, asPng ? "image/png" : "image/jpeg", q).then(function (blob) {
+          if (blob && blob.size <= maxBytes) return blob;
+          if (maxSide < 500) return blob;
+          if (!asPng && q > 0.55) return attempt(maxSide, q - 0.1);
+          return attempt(Math.round(maxSide * 0.8), asPng ? undefined : 0.8);
+        });
+      };
+      return attempt(side, 0.85).then(function (blob) {
         bmp.close && bmp.close();
-        c.toBlob(function (blob) {
-          if (!blob || blob.size >= file.size) return resolve(file);
-          resolve(new File([blob], file.name.replace(/\.[^.]+$/, "") + ".jpg", { type: "image/jpeg" }));
-        }, "image/jpeg", 0.85);
-      }).catch(function () { resolve(file); });
-    });
+        if (!blob) return file;
+        var base = file.name.replace(/\.[^.]+$/, "");
+        return new File([blob], base + (asPng ? ".png" : ".jpg"), { type: asPng ? "image/png" : "image/jpeg" });
+      });
+    }).catch(function () { return file; });
   };
   $$("input[type=file]").forEach(function (inp) {
     inp.addEventListener("change", function () {
-      var f = inp.files && inp.files[0];
-      if (!f) return;
-      if (!/\.(jpe?g|png|pdf)$/i.test(f.name)) { window.alert(document.documentElement.lang === "en" ? "Only JPG, PNG or PDF files are allowed." : "Hanya file JPG, PNG atau PDF yang diperbolehkan."); inp.value = ""; return; }
-      compressImage(f).then(function (out) {
-        if (out.size > 10 * 1024 * 1024) { window.alert(document.documentElement.lang === "en" ? "This file exceeds the 10 MB limit." : "File melebihi batas 10 MB."); inp.value = ""; return; }
-        if (out !== f) {
-          var dt = new DataTransfer(); dt.items.add(out); inp.files = dt.files;
-          var hint = document.createElement("div"); hint.className = "hint";
-          hint.textContent = (document.documentElement.lang === "en" ? "Compressed to " : "Dikompres menjadi ") + Math.round(out.size / 1024) + " KB";
-          var old = inp.parentNode.querySelector(".compress-hint"); if (old) old.remove();
-          hint.classList.add("compress-hint"); inp.parentNode.appendChild(hint);
+      var list = inp.files ? Array.prototype.slice.call(inp.files) : [];
+      if (!list.length) return;
+      var accept = (inp.getAttribute("accept") || ".jpg,.jpeg,.png,.pdf").toLowerCase();
+      var allowJpg = /jpe?g/.test(accept);
+      var maxFiles = parseInt(inp.getAttribute("data-max-files") || "0", 10);
+      var maxImg = parseFloat(inp.getAttribute("data-max-image-mb") || "3") * MB;
+      var fail = function (msg) { window.alert(msg); inp.value = ""; inp.dispatchEvent(new Event("change")); };
+      if (maxFiles && list.length > maxFiles) return fail(L("Choose at most " + maxFiles + " files.", "Pilih maksimal " + maxFiles + " file."));
+      var ext = new RegExp("\\.(" + accept.replace(/\./g, "").split(",").map(function (e) { return e.trim(); }).filter(Boolean).join("|") + ")$", "i");
+      for (var k = 0; k < list.length; k++) {
+        if (!ext.test(list[k].name)) return fail(L("This file type is not allowed here.", "Jenis file ini tidak diperbolehkan di sini."));
+      }
+      if (inp.dataset.busy) return;
+      Promise.all(list.map(function (f) {
+        if (/\.pdf$/i.test(f.name)) return Promise.resolve(f);
+        return shrinkImage(f, maxImg, !allowJpg);
+      })).then(function (out) {
+        for (var k = 0; k < out.length; k++) {
+          var pdf = /\.pdf$/i.test(out[k].name);
+          if (pdf && out[k].size > 10 * MB) return fail(L("PDF files can be at most 10 MB.", "File PDF maksimal 10 MB."));
+          if (!pdf && out[k].size > maxImg) return fail(L("This image is still too large after compression.", "Gambar ini masih terlalu besar setelah dikompres."));
+        }
+        var changed = out.some(function (f, k) { return f !== list[k]; });
+        if (changed && window.DataTransfer) {
+          var dt = new DataTransfer(); out.forEach(function (f) { dt.items.add(f); });
+          inp.dataset.busy = "1"; inp.files = dt.files; inp.dispatchEvent(new Event("change")); delete inp.dataset.busy;
+          var saved = list.reduce(function (a, f) { return a + f.size; }, 0) - out.reduce(function (a, f) { return a + f.size; }, 0);
+          var host = inp.closest(".field") || inp.parentNode;
+          var old = $(".compress-hint", host); if (old) old.remove();
+          var hint = document.createElement("div"); hint.className = "hint compress-hint";
+          hint.textContent = L("Photos compressed, ", "Foto dikompres, ") + Math.round(saved / 1024) + L(" KB smaller.", " KB lebih kecil.");
+          host.appendChild(hint);
         }
       });
     });
@@ -526,7 +551,7 @@
   var lang = document.documentElement.lang || "en";
   var L = function (en, id) { return lang === "id" ? id : en; };
 
-  // Errors appear inside the form that caused them, right above its button, and stay until fixed.
+  // Errors appear inside the form that caused them, right above its button; they fade after 5 s or once the user types.
   var lastKey = "wz-last-form";
   document.addEventListener("submit", function (e) {
     var f = e.target;
@@ -553,45 +578,81 @@
     if (anchor && form.contains(anchor)) anchor.parentNode.insertBefore(box, anchor); else form.appendChild(box);
     toast.remove();
     box.scrollIntoView({ block: "center" });
+    var gone = false;
+    var hide = function () {
+      if (gone) return; gone = true;
+      box.style.transition = "opacity .25s"; box.style.opacity = "0";
+      setTimeout(function () { box.remove(); }, 260);
+    };
+    setTimeout(hide, 5000);
+    form.addEventListener("input", hide, { once: true });
   })();
 
   // Money fields: "Rp" prefix and thousands dots while typing (the server accepts the dotted form).
-  var moneyName = /(^|_)(price|fee|amount|total)$/;
-  $$("input").forEach(function (i) {
+  var moneyName = /(^|_)(price|fee|amount|total|monthly|cost|dp|otc|budget|paid)$/;
+  var moneyLabel = /\b(IDR|Rp)\b/;
+  var labelOf = function (i) {
+    var l = (i.id && $('label[for="' + i.id + '"]')) || (i.closest(".field, div") && $("label", i.closest(".field, div")));
+    return l ? l.textContent : "";
+  };
+  var moneyFmt = function (i) {
+    var digits = i.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+    var before = i.value.slice(0, i.selectionStart || 0).replace(/\D/g, "").length;
+    var out = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    i.value = out;
+    if (document.activeElement === i) {
+      var pos = 0, seen = 0;
+      while (pos < out.length && seen < before) { if (/\d/.test(out[pos])) seen++; pos++; }
+      try { i.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
+    }
+  };
+  var moneyInit = function (i) {
     var t = (i.getAttribute("type") || "text").toLowerCase();
-    if (t !== "text" || !(i.hasAttribute("data-money") || moneyName.test(i.name || ""))) return;
-    if (i.closest(".money")) return;
-    var wrap = document.createElement("span"); wrap.className = "money";
-    i.parentNode.insertBefore(wrap, i); wrap.appendChild(i);
-    var rp = document.createElement("span"); rp.className = "rp"; rp.textContent = "Rp"; wrap.insertBefore(rp, i);
-    i.setAttribute("inputmode", "numeric"); i.setAttribute("autocomplete", "off");
-    var fmt = function () {
-      var digits = i.value.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
-      var before = i.value.slice(0, i.selectionStart || 0).replace(/\D/g, "").length;
-      var out = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-      i.value = out;
-      if (document.activeElement === i) {
-        var pos = 0, seen = 0;
-        while (pos < out.length && seen < before) { if (/\d/.test(out[pos])) seen++; pos++; }
-        try { i.setSelectionRange(pos, pos); } catch (e) { /* ignore */ }
-      }
-    };
-    i.addEventListener("input", fmt);
-    if (i.value) fmt();
-  });
+    if (i.hasAttribute("data-no-money") || t !== "text") return;
+    if (!(i.hasAttribute("data-money") || moneyName.test(i.name || "") || moneyLabel.test(labelOf(i)))) return;
+    if (!i.closest(".money")) {
+      var wrap = document.createElement("span"); wrap.className = "money";
+      i.parentNode.insertBefore(wrap, i); wrap.appendChild(i);
+      var rp = document.createElement("span"); rp.className = "rp"; rp.textContent = "Rp"; wrap.insertBefore(rp, i);
+    }
+    i.setAttribute("inputmode", "numeric"); i.setAttribute("autocomplete", "off"); i.dataset.moneyOn = "1";
+    if (i.value) moneyFmt(i);
+  };
+  $$("input").forEach(moneyInit);
+  // Rows added later (billing and PO lines) get the same treatment.
+  document.addEventListener("input", function (e) { var i = e.target; if (i && i.dataset && i.dataset.moneyOn) moneyFmt(i); });
+  if (window.MutationObserver) new MutationObserver(function (muts) {
+    muts.forEach(function (m) { m.addedNodes.forEach(function (n) {
+      if (n.nodeType !== 1) return;
+      (n.matches("input") ? [n] : $$("input", n)).forEach(function (i) { if (!i.dataset.moneyOn) moneyInit(i); else if (!i.closest(".money")) { delete i.dataset.moneyOn; moneyInit(i); } });
+    }); });
+  }).observe(document.body, { childList: true, subtree: true });
 
-  // Password fields: tap the eye to see the password for a few seconds; new passwords get a live checklist.
+  // Password fields: tap the eye for a quick glance, hold it to keep looking; new passwords get a live checklist once typing starts.
   $$("input[type=password]").forEach(function (i) {
     var wrap = document.createElement("span"); wrap.className = "pw-wrap";
     i.parentNode.insertBefore(wrap, i); wrap.appendChild(i);
     var b = document.createElement("button");
     b.type = "button"; b.className = "pw-peek"; b.setAttribute("aria-label", L("Show password", "Lihat password")); b.innerHTML = iconSvg("eye");
     wrap.appendChild(b);
-    var timer = null;
-    b.addEventListener("click", function () {
-      i.type = "text"; clearTimeout(timer);
-      timer = setTimeout(function () { i.type = "password"; }, 2500);
+    // Tap: a quick glance (about 1 s). Press and hold: visible while held, hidden on release.
+    var timer = null, holdTimer = null, held = false;
+    var show = function () { clearTimeout(timer); i.type = "text"; };
+    var hide = function () { clearTimeout(timer); i.type = "password"; };
+    b.addEventListener("pointerdown", function (e) {
+      e.preventDefault(); held = false; show();
+      holdTimer = setTimeout(function () { held = true; }, 350);
+      try { b.setPointerCapture(e.pointerId); } catch (x) { /* ignore */ }
     });
+    var release = function () {
+      clearTimeout(holdTimer);
+      if (held) hide(); else timer = setTimeout(hide, 1000);
+      held = false;
+    };
+    b.addEventListener("pointerup", release);
+    b.addEventListener("pointercancel", release);
+    b.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+    b.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); show(); timer = setTimeout(hide, 1000); } });
     if (i.form) i.form.addEventListener("submit", function () { i.type = "password"; });
     if ((i.getAttribute("autocomplete") || "") !== "new-password" || i.name === "confirm") return;
     var rules = [
@@ -606,8 +667,10 @@
     var meter = document.createElement("div"); meter.className = "pw-strength";
     wrap.parentNode.insertBefore(ul, wrap.nextSibling);
     ul.parentNode.insertBefore(meter, ul.nextSibling);
+    ul.hidden = true; meter.hidden = true;
     var check = function () {
       var v = i.value, req = 0;
+      ul.hidden = !v; meter.hidden = !v;
       rules.forEach(function (r, k) { var ok = r[2](v); $("[data-rule=" + r[0] + "]", ul).classList.toggle("ok", ok); if (ok && k < 4) req++; });
       var sym = rules[4][2](v);
       if (!v) { meter.textContent = ""; meter.className = "pw-strength"; i.setCustomValidity(""); return; }
@@ -624,7 +687,7 @@
     if (i.closest(".file-pick")) return;
     var label = document.createElement("label"); label.className = "file-pick";
     i.parentNode.insertBefore(label, i); label.appendChild(i);
-    var btn = document.createElement("span"); btn.className = "fp-btn"; btn.innerHTML = iconSvg("upload") + (i.multiple ? L("Choose files", "Pilih file") : L("Choose file", "Pilih file"));
+    var btn = document.createElement("span"); btn.className = "fp-btn"; btn.innerHTML = iconSvg("upload") + (i.multiple ? L("Choose Files", "Pilih File") : L("Choose File", "Pilih File"));
     var name = document.createElement("span"); name.className = "fp-name"; name.textContent = L("No file chosen", "Belum ada file");
     label.appendChild(btn); label.appendChild(name);
     i.addEventListener("change", function () {
@@ -650,21 +713,97 @@
     });
   }
 
-  // Phones: secondary toolbar buttons fold into a "⋯" menu; the main action stays on the right.
-  if (window.matchMedia && window.matchMedia("(max-width: 640px)").matches) {
+  // Sheets (mobile): one open at a time, above the bottom bar; backdrop, Escape and the close button dismiss them.
+  var backdrop = $(".sheet-backdrop");
+  var openSheet = null;
+  var closeSheet = function () {
+    if (!openSheet) return;
+    openSheet.hidden = true;
+    $$('[data-sheet="' + openSheet.id + '"]').forEach(function (b) { b.setAttribute("aria-expanded", "false"); });
+    openSheet = null;
+    if (backdrop) backdrop.hidden = true;
+  };
+  var showSheet = function (sheet) {
+    if (openSheet === sheet) { closeSheet(); return; }
+    closeSheet();
+    openSheet = sheet; sheet.hidden = false;
+    $$('[data-sheet="' + sheet.id + '"]').forEach(function (b) { b.setAttribute("aria-expanded", "true"); });
+    if (backdrop) backdrop.hidden = false;
+    if (sheet.id === "sheet-menu" && !sheet.dataset.kept) { sheet.dataset.kept = "1"; keepScroll($(".sheet-body", sheet), "wz-mnav-scroll", "a.active"); }
+  };
+  document.addEventListener("click", function (e) {
+    var t = e.target.closest && e.target.closest("[data-sheet]");
+    if (t) { var sh = document.getElementById(t.getAttribute("data-sheet")); if (sh) showSheet(sh); return; }
+    if (e.target.closest && e.target.closest("[data-sheet-close]")) closeSheet();
+  });
+  if (backdrop) backdrop.addEventListener("click", closeSheet);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") closeSheet(); });
+
+  var phone = window.matchMedia && window.matchMedia("(max-width: 640px)").matches;
+  var mobile = window.matchMedia && window.matchMedia("(max-width: 900px)").matches;
+
+  // Phones: secondary toolbar buttons move into a "⋯" sheet; the main action stays on the right.
+  if (phone) {
+    var nMore = 0;
     $$(".toolbar .group").forEach(function (g) {
       var items = Array.prototype.slice.call(g.children).filter(function (el) {
         var b = el.matches(".btn") ? el : $(".btn", el);
         return b && b.classList.contains("outline") && !el.matches("input, select") && !$("input:not([type=hidden]), select", el);
       });
       if (items.length < 2) return;
-      var d = document.createElement("details"); d.className = "more-actions dd";
-      d.innerHTML = '<summary class="btn outline sm" aria-label="' + L("More actions", "Aksi lain") + '">⋯</summary><div class="panel"></div>';
-      var panel = $(".panel", d);
-      g.insertBefore(d, items[0]);
-      items.forEach(function (el) { panel.appendChild(el); });
+      var id = "sheet-more-" + (++nMore);
+      var trigger = document.createElement("button");
+      trigger.type = "button"; trigger.className = "btn outline sm"; trigger.textContent = "⋯";
+      trigger.setAttribute("aria-label", L("More actions", "Aksi lain")); trigger.setAttribute("data-sheet", id);
+      trigger.setAttribute("aria-expanded", "false"); trigger.setAttribute("aria-controls", id);
+      g.insertBefore(trigger, items[0]);
+      var sheet = document.createElement("div");
+      sheet.className = "sheet lg sheet-more"; sheet.id = id; sheet.hidden = true;
+      sheet.setAttribute("role", "dialog"); sheet.setAttribute("aria-modal", "true");
+      sheet.innerHTML = '<div class="sheet-head"><strong></strong><button type="button" class="icon-btn" data-sheet-close>' + iconSvg("x") + '</button></div><div class="sheet-body"></div>';
+      $(".sheet-head strong", sheet).textContent = L("More Actions", "Aksi Lain");
+      $("[data-sheet-close]", sheet).setAttribute("aria-label", L("Close", "Tutup"));
+      var body = $(".sheet-body", sheet);
+      items.forEach(function (el) { body.appendChild(el); });
+      document.body.appendChild(sheet);
     });
   }
+
+  // Phones and tablets: "← Back" goes into the header next to the title.
+  if (mobile) {
+    var backUse = $('.content .toolbar a.btn.ghost use[href$="#arrow-left"]');
+    var backA = backUse && backUse.closest("a");
+    var bar = $(".topbar .bar");
+    if (backA && bar) {
+      var tb = backA.closest(".toolbar");
+      var top = document.createElement("a");
+      top.className = "icon-btn top-back"; top.href = backA.getAttribute("href");
+      top.setAttribute("aria-label", backA.textContent.trim() || L("Back", "Kembali"));
+      top.innerHTML = iconSvg("arrow-left");
+      bar.insertBefore(top, bar.firstChild);
+      if (tb && tb.children.length === 1) tb.classList.add("hide-mobile"); else backA.classList.add("hide-mobile");
+    }
+  }
+
+  // Keyboard open on phones: hide the bottom bar while typing.
+  if (mobile) {
+    var typing = function (el) { return el && el.matches && el.matches("input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=submit]):not([type=button]), textarea, select"); };
+    document.addEventListener("focusin", function (e) { if (typing(e.target)) document.body.classList.add("kb-open"); });
+    document.addEventListener("focusout", function () {
+      setTimeout(function () { if (!typing(document.activeElement)) document.body.classList.remove("kb-open"); }, 120);
+    });
+  }
+
+  // Phones: tabs that fit share the row evenly; longer rows scroll sideways.
+  var fitTabs = function () {
+    $$(".tabs").forEach(function (row) {
+      row.classList.remove("fit");
+      if (!phone) return;
+      if (row.scrollWidth <= row.clientWidth + 1) row.classList.add("fit");
+    });
+  };
+  fitTabs();
+  window.addEventListener("resize", fitTabs);
 })();
 
 // Copy buttons: <button data-copy="#input">

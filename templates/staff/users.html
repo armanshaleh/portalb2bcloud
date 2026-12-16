@@ -12,7 +12,7 @@
     <div class="card-head"><h2>{{ t("Internal Team") }}</h2><span class="small muted">{{ staff|length }} {{ t("accounts") }}</span></div>
     {% for s in staff %}
       <div class="row-item">
-        <div><div class="strong">{{ s.full_name or s.email }} <span class="badge info">{{ ui.level_label(s.staff_level) }}</span> {% for d in s.divisions %}<span class="badge outline">{{ ui.division_label(d) }}</span> {% endfor %}{% if s.disabled %}<span class="badge danger">{{ t("Disabled") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
+        <div><div class="staff-line"><span class="badge lvl lvl-{{ s.staff_level }}">{{ ui.level_label(s.staff_level) }}</span>{% for d in s.divisions %}<span class="badge div div-{{ d }}">{{ ui.division_label(d) }}</span>{% endfor %}<span class="strong">{{ s.full_name or s.email }}</span>{% if s.disabled %}<span class="badge danger">{{ t("Disabled") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
           <div class="meta">{{ s.email }} {{ t("· last sign-in") }} {{ (s.last_sign_in_at|datetime if s.last_sign_in_at else "never")|t }}</div></div>
         <div class="end">
           <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
@@ -69,7 +69,7 @@
       <div class="field"><label>{{ t("Account Type") }}</label><select name="customer_type"><option value="ENT">{{ t("Corporate (ENT)") }}</option><option value="IND">{{ t("Individual (IND)") }}</option></select></div>
       <div class="field"><label>{{ t("Company / Full Name") }}</label><input name="display_name" maxlength="200" required></div>
       <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
-      <button class="btn block" type="submit">{{ t("Create Invitation Link") }}</button>
+      <div class="actions-end"><button class="btn" type="submit">{{ t("Create Invitation Link") }}</button></div>
     </form>
   </div>
 </div>

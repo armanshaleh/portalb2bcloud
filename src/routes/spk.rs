@@ -389,6 +389,9 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
     if photos.is_empty() && reports.is_empty() {
         return Err(AppError::flash(back, "Choose at least one file."));
     }
+    if photos.len() > 10 {
+        return Err(AppError::flash(back, "Upload at most 10 photos at a time."));
+    }
     if wo.photo_count + photos.len() as i64 > MAX_PHOTOS {
         return Err(AppError::flash(back, "A work order holds at most 30 photos."));
     }

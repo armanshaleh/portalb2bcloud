@@ -16,8 +16,8 @@
   ("/backend/products", "Products & Pricing", "package", "Services & Sales", "sales"),
   ("/backend/docs", "Service Documents", "file-text", "Services & Sales", "docs"),
   ("/backend/billing", "Billing", "receipt-2", "Finance", "billing"),
-  ("/backend/reports", "Reports", "chart-bar", "Finance", "reports"),
   ("/backend/procurement", "Procurement", "truck-delivery", "Finance", "procurement"),
+  ("/backend/reports", "Reports", "chart-bar", "Finance", "reports"),
   ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC", "noc"),
   ("/backend/monitors", "Network Monitor", "activity", "Operations & NOC", "noc"),
   ("/backend/announcements", "Announcements", "speakerphone", "Operations & NOC", "noc"),
@@ -63,13 +63,13 @@
 </aside>
 <div class="main">
   <header class="topbar">
-    <div class="bar glass">
+    <div class="bar glass lg">
       <div class="title-wrap">
         <h1>{{ title|t }}</h1>
         {% if subtitle %}<div class="sub">{{ subtitle|t }}</div>{% endif %}
       </div>
       <div class="right-side">
-        <button type="button" class="icon-btn hide-mobile" data-theme-toggle aria-label="{{ t("Light / dark") }}" title="{{ t("Light / dark") }}"><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span></button>
+        <button type="button" class="icon-btn hide-mobile" data-theme-toggle aria-label="{{ t("Light / Dark") }}" title="{{ t("Light / Dark") }}"><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span></button>
         <details class="dd">
           <summary class="icon-btn" aria-label="{{ t("Notifications") }}" title="{{ t("Notifications") }}">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</summary>
           <div class="panel">
@@ -81,15 +81,15 @@
               </a>
             {% else %}<p class="empty small">{{ t("No notifications yet.") }}</p>{% endfor %}
             <div class="menu-sep"></div>
-            <a class="menu-item" href="/notifications">{{ t("See all") }}</a>
+            <a class="menu-item" href="/notifications">{{ t("See All") }}</a>
           </div>
         </details>
         <details class="dd">
-          <summary class="icon-btn" aria-label="{{ t("My account") }}" title="{{ me.full_name or me.email }}"><span class="avatar">{{ (me.full_name or me.email)[:1]|upper }}</span></summary>
+          <summary class="icon-btn" aria-label="{{ t("My Account") }}" title="{{ me.full_name or me.email }}"><span class="avatar">{{ (me.full_name or me.email)[:1]|upper }}</span></summary>
           <div class="panel menu">
             <div class="menu-who"><div class="n">{{ me.full_name or me.email }}</div><div class="e">{{ me.email }}</div></div>
             <div class="menu-sep"></div>
-            <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My account") }}</a>
+            <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My Account") }}</a>
             <a class="menu-item" href="/lang/{{ 'en' if lang == 'id' else 'id' }}">{{ icon("language") }}{{ "English" if lang == "id" else "Bahasa Indonesia" }}</a>
             <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / Dark") }}</button>
             <div class="menu-sep"></div>
@@ -116,35 +116,39 @@
 {% endif %}
 {% set bn = namespace(items=[]) %}
 {% for p in pref %}{% for href, label, ico, section, cap in nav %}{% if href == p and href != home and bn.items|length < n_short and can_see(cap) == "1" %}{% set bn.items = bn.items + [(href, label, ico)] %}{% endif %}{% endfor %}{% endfor %}
-{% set home_item = [(home, "Overview", "layout-dashboard")] if "dashboard" in home else [(home, "Work orders", "clipboard-check")] %}
-<nav class="bottom-nav glass" aria-label="{{ t("Quick navigation") }}">
-  {% for href, label, ico in home_item + bn.items %}<a href="{{ href }}" data-bn>{{ icon(ico) }}<span>{{ t({"Users & clients": "Customers", "Work orders (SPK)": "SPK", "Billing & invoices": "Billing", "Support & DC tickets": "Tickets"}[label] or label) }}</span></a>{% endfor %}
-  {% if not me.caps.investor %}<button type="button" popovertarget="sheet-notif">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}<span>{{ t("Alerts") }}</span></button>{% endif %}
-  <button type="button" popovertarget="sheet-menu">{{ icon("menu-2") }}<span>{{ t("Menu") }}</span></button>
+{% set home_item = [(home, "Overview", "layout-dashboard")] if "dashboard" in home else [(home, "SPK", "clipboard-check")] %}
+{% set short = {"/backend/users": "Customers", "/backend/spk": "SPK", "/user/billing": "Billing", "/user/tickets": "Tickets", "/user/orders": "Order", "/user/contracts": "Contracts"} %}
+<nav class="bottom-nav lg" aria-label="{{ t("Quick navigation") }}">
+  {% for href, label, ico in home_item + bn.items %}<a href="{{ href }}" data-bn>{{ icon(ico) }}<span>{{ t(short[href] or label) }}</span></a>{% endfor %}
+  {% if not me.caps.investor %}<button type="button" data-sheet="sheet-notif" aria-expanded="false" aria-controls="sheet-notif">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}<span>{{ t("Alerts") }}</span></button>{% endif %}
+  <button type="button" data-sheet="sheet-menu" aria-expanded="false" aria-controls="sheet-menu">{{ icon("menu-2") }}<span>{{ t("Menu") }}</span></button>
 </nav>
-<div id="sheet-menu" class="sheet glass" popover>
-  <div class="sheet-head"><div class="menu-who"><div class="n">{{ me.full_name or me.email }}</div><div class="e">{{ me.email }}</div></div><button type="button" class="icon-btn" popovertarget="sheet-menu" popovertargetaction="hide" aria-label="{{ t("Close") }}">×</button></div>
-  <nav class="sheet-nav">
+<div class="sheet-backdrop" hidden></div>
+<div id="sheet-menu" class="sheet lg" role="dialog" aria-modal="true" aria-label="{{ t("Menu") }}" hidden>
+  <div class="sheet-head"><div class="menu-who"><div class="n">{{ me.full_name or me.email }}</div><div class="e">{{ me.email }}</div></div><button type="button" class="icon-btn" data-sheet-close aria-label="{{ t("Close") }}">{{ icon("x") }}</button></div>
+  <nav class="sheet-body sheet-nav">
     {% set ns2 = namespace(section="") %}
     {% for href, label, ico, section, cap in nav %}{% if can_see(cap) == "1" %}
       {% if section and section != ns2.section %}<div class="section">{{ t(section) }}</div>{% endif %}{% set ns2.section = section %}
       <a class="menu-item" href="{{ href }}">{{ icon(ico) }}{{ t(label) }}</a>
     {% endif %}{% endfor %}
     <div class="section">{{ t("Account") }}</div>
-    <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My account") }}</a>
+    <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My Account") }}</a>
     <a class="menu-item" href="/lang/{{ 'en' if lang == 'id' else 'id' }}">{{ icon("language") }}{{ "English" if lang == "id" else "Bahasa Indonesia" }}</a>
     <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / Dark") }}</button>
     <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon("logout") }}{{ t("Sign Out") }}</button></form>
   </nav>
 </div>
 {% if not me.caps.investor %}
-<div id="sheet-notif" class="sheet glass" popover>
+<div id="sheet-notif" class="sheet lg" role="dialog" aria-modal="true" aria-label="{{ t("Notifications") }}" hidden>
   <div class="sheet-head"><strong>{{ t("Notifications") }}{% if unread %} <span class="badge info">{{ unread }} {{ t("new") }}</span>{% endif %}</strong>
-    <span class="end">{% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark All Read") }}</button></form>{% endif %}<button type="button" class="icon-btn" popovertarget="sheet-notif" popovertargetaction="hide" aria-label="{{ t("Close") }}">×</button></span></div>
+    <span class="end">{% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark All Read") }}</button></form>{% endif %}<button type="button" class="icon-btn" data-sheet-close aria-label="{{ t("Close") }}">{{ icon("x") }}</button></span></div>
+  <div class="sheet-body">
   {% for n in notifications %}
     <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}"><div class="t">{{ n.title|t }}</div>{% if n.body %}<div class="b">{{ n.body }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div></a>
   {% else %}<p class="empty small">{{ t("No notifications yet.") }}</p>{% endfor %}
-  <a class="btn outline block" href="/notifications" style="margin-top:8px">{{ t("See All") }}</a>
+  <div class="actions-end"><a class="btn outline" href="/notifications">{{ t("See All") }}</a></div>
+  </div>
 </div>
 {% endif %}
 {% if flash %}<div class="toast {{ flash.kind }}" role="status"><span class="msg-text">{{ flash.msg }}</span><button type="button" aria-label="{{ t("Close") }}">×</button></div>{% endif %}

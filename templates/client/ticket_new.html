@@ -26,7 +26,7 @@
       </div>
     </div>
     {% endfor %}
-    <div class="field" id="goods-out-file" hidden><label>{{ t("Authorization Letter *") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB)") }}</span></label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf"></div>
+    <div class="field" id="goods-out-file" hidden><label>{{ t("Authorization Letter *") }} <span class="small muted">{{ t("(photo max 3 MB · PDF max 10 MB)") }}</span></label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf"></div>
     <div class="field"><label for="description">{{ t("Description") }}</label><textarea id="description" name="description" rows="4" maxlength="4000"></textarea></div>
     <div class="actions-end"><button class="btn" type="submit">{{ t("Submit Ticket") }}</button></div>
   </form>

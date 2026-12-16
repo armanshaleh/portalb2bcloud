@@ -102,7 +102,6 @@ pub fn router(state: AppState) -> Router {
                 .route("/user/billing/{id}/accept", post(sales::client_accept))
                 .route("/backend/billing/{id}/accept", post(sales::staff_accept))
                 .route("/backend/docs/{id}/sign", post(docs::staff_sign))
-                .route("/backend/spk/{id}/files", post(spk::upload))
                 .route("/account/signature", post(shared::signature_upload))
                 .route("/backend/procurement/{id}/step/{action}", post(procurement::step))
                 .route("/user/docs/{id}/sign", post(docs::client_sign))
@@ -111,7 +110,11 @@ pub fn router(state: AppState) -> Router {
                 .route("/user/tickets", get(client::tickets).post(client::ticket_create))
                 .route("/backend/contracts", get(staff::contracts).post(staff::upload_contract))
                 .layer(DefaultBodyLimit::max(11 * MB)),
-        );
+        )
+        // Up to 10 photos (3 MB each after compression) plus a report PDF.
+        .merge(Router::new().route("/backend/spk/{id}/files", post(spk::upload)).layer(DefaultBodyLimit::max(45 * MB)))
+        // An announcement with up to 5 attachments.
+        .merge(Router::new().route("/backend/announcements", get(staff::announcements).post(staff::create_announcement)).layer(DefaultBodyLimit::max(52 * MB)));
 
     Router::new()
         // Public
@@ -144,6 +147,7 @@ pub fn router(state: AppState) -> Router {
         .route("/files/attachment/{id}", get(shared::file_attachment))
         .route("/files/ticket/{id}", get(shared::file_ticket))
         .route("/files/contract/{id}", get(shared::file_contract))
+        .route("/files/announcement/{id}", get(shared::file_announcement))
         .route("/files/billing/{id}/pdf", get(billing_pdf::billing_pdf))
         // Customer
         .route("/user/dashboard", get(client::dashboard))
@@ -221,7 +225,6 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/orders/{id}/review", post(staff::review_order))
         .route("/backend/contracts/{id}", get(staff::contract_view))
         .route("/backend/contracts/{id}/delete", post(staff::delete_contract))
-        .route("/backend/announcements", get(staff::announcements).post(staff::create_announcement))
         .route("/backend/announcements/{id}/toggle", post(staff::toggle_announcement))
         .route("/backend/announcements/{id}/delete", post(staff::delete_announcement))
         .route("/backend/audit-logs", get(staff::audit_logs))

@@ -11,7 +11,7 @@ COPY assets ./assets
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates && rm -rf /var/lib/apt/lists/* \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates ghostscript && rm -rf /var/lib/apt/lists/* \
  && useradd --system --uid 10001 --home /app portal && mkdir -p /app/storage && chown portal /app/storage
 COPY --from=build /src/target/release/wisecloud-portal /usr/local/bin/wisecloud-portal
 USER portal

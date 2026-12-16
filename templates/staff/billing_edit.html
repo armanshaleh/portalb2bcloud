@@ -17,7 +17,7 @@
       <div style="flex:1.4;min-width:150px">{{ ui.kind_select(i.line_kind) }}</div>
       <div style="flex:4"><input name="desc" value="{{ i.description }}" maxlength="300" aria-label="{{ t("Description") }}"></div>
       <div style="flex:.7;min-width:80px"><input name="qty" value="{{ i.quantity|num }}" inputmode="decimal" aria-label="{{ t("Qty") }}"></div>
-      <div style="flex:2"><input name="price" value="{{ i.unit_price }}" inputmode="numeric" aria-label="{{ t("Unit price (IDR)") }}"></div>
+      <div style="flex:2"><input name="price" value="{{ i.unit_price }}" inputmode="numeric" aria-label="{{ t("Unit Price") }}"></div>
       <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% else %}
@@ -25,7 +25,7 @@
       <div style="flex:1.4;min-width:150px">{{ ui.kind_select("OTHER") }}</div>
       <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300" aria-label="{{ t("Description") }}"></div>
       <div style="flex:.7;min-width:80px"><input name="qty" value="1" inputmode="decimal" placeholder="{{ t("Qty") }}" aria-label="{{ t("Qty") }}"></div>
-      <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}" aria-label="{{ t("Unit price (IDR)") }}"></div>
+      <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit Price") }}" aria-label="{{ t("Unit Price") }}"></div>
       <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
     </div>
     {% endfor %}
@@ -37,6 +37,6 @@
     <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
     <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
   </dl></div>
-  <p style="margin-top:14px"><button class="btn" type="submit">{{ t("Save Revision & Resubmit") }}</button></p>
+  <div class="actions-end" style="margin-top:14px"><button class="btn" type="submit">{{ t("Save Revision & Resubmit") }}</button></div>
 </form>
 {% endblock %}

@@ -6,6 +6,7 @@
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">{{ ui.announcement_badge(a.category) }}<span class="small muted">{{ a.created_at|datetime }}</span></div>
   <h3 style="margin-top:8px">{{ a.title }}</h3>
   <p style="white-space:pre-wrap">{{ a.body }}</p>
+  {{ ui.attachments(a.files) }}
 </article>
 {% else %}<div class="card glass empty">{{ t("No announcements yet.") }}</div>{% endfor %}
 {% endblock %}

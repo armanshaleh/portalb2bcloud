@@ -6,6 +6,8 @@ use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
 pub const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
+/// Photos are compressed in the browser first; the server still refuses anything larger.
+pub const MAX_IMAGE_BYTES: usize = 3 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct Upload {
@@ -39,7 +41,7 @@ impl Kind {
     }
 }
 
-/// Accepts only JPG/PNG/PDF whose extension and content signature agree, max 10 MB.
+/// Accepts only JPG/PNG/PDF whose extension and content signature agree: PDF up to 10 MB, images up to 3 MB.
 pub fn validate(file_name: &str, bytes: &[u8]) -> Result<Kind, String> {
     if bytes.is_empty() || bytes.len() > MAX_UPLOAD_BYTES {
         return Err("Invalid file size; maximum is 10 MB.".into());
@@ -51,7 +53,49 @@ pub fn validate(file_name: &str, bytes: &[u8]) -> Result<Kind, String> {
         "jpg" | "jpeg" if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) => Kind::Jpeg,
         _ => return Err("File content does not match an allowed JPG, PNG or PDF.".into()),
     };
+    if kind != Kind::Pdf && bytes.len() > MAX_IMAGE_BYTES {
+        return Err("Images must be at most 3 MB.".into());
+    }
     Ok(kind)
+}
+
+/// A PDF carrying a digital signature or e-Meterai: rewriting it would break the signature.
+pub fn pdf_is_signed(bytes: &[u8]) -> bool {
+    let has = |needle: &[u8]| bytes.windows(needle.len()).any(|w| w == needle);
+    has(b"/ByteRange") || has(b"/Type /Sig") || has(b"/Type/Sig") || has(b"/FT /Sig") || has(b"/FT/Sig")
+}
+
+/// Shrinks a PDF with Ghostscript (`/ebook`, about 150 dpi images). Keeps the original when Ghostscript is
+/// missing, fails, takes too long, the file is signed, or the result is not at least 10% smaller.
+pub async fn compress_pdf(bytes: &[u8]) -> Vec<u8> {
+    if pdf_is_signed(bytes) {
+        return bytes.to_vec();
+    }
+    let dir = std::env::temp_dir().join(format!("wz-pdf-{}", Uuid::new_v4()));
+    if tokio::fs::create_dir_all(&dir).await.is_err() {
+        return bytes.to_vec();
+    }
+    let (inp, out) = (dir.join("in.pdf"), dir.join("out.pdf"));
+    let mut result = bytes.to_vec();
+    if tokio::fs::write(&inp, bytes).await.is_ok() {
+        let run = tokio::process::Command::new("gs")
+            .args(["-sDEVICE=pdfwrite", "-dCompatibilityLevel=1.5", "-dPDFSETTINGS=/ebook", "-dNOPAUSE", "-dQUIET", "-dBATCH", "-dSAFER"])
+            .arg(format!("-sOutputFile={}", out.display()))
+            .arg(&inp)
+            .kill_on_drop(true)
+            .status();
+        if let Ok(Ok(st)) = tokio::time::timeout(std::time::Duration::from_secs(60), run).await {
+            if st.success() {
+                if let Ok(small) = tokio::fs::read(&out).await {
+                    if small.starts_with(b"%PDF-") && small.len() * 10 < bytes.len() * 9 {
+                        result = small;
+                    }
+                }
+            }
+        }
+    }
+    let _ = tokio::fs::remove_dir_all(&dir).await;
+    result
 }
 
 pub fn clean_name(name: &str) -> String {
@@ -92,8 +136,10 @@ impl Storage {
         if let Some(dir) = full.parent() {
             tokio::fs::create_dir_all(dir).await.map_err(|_| "Upload failed.".to_string())?;
         }
-        tokio::fs::write(&full, &upload.bytes).await.map_err(|_| "Upload failed.".to_string())?;
-        Ok(Stored { path: rel, size: upload.bytes.len() as i64, kind })
+        // Only the smaller version is kept (signed PDFs stay untouched).
+        let data = if kind == Kind::Pdf { compress_pdf(&upload.bytes).await } else { upload.bytes.clone() };
+        tokio::fs::write(&full, &data).await.map_err(|_| "Upload failed.".to_string())?;
+        Ok(Stored { path: rel, size: data.len() as i64, kind })
     }
 
     pub async fn read(&self, rel: &str) -> AppResult<Vec<u8>> {
@@ -129,6 +175,19 @@ mod tests {
     #[test]
     fn rejects_forged_pdf() {
         assert!(validate("test.pdf", b"notapdf!").is_err());
+    }
+    #[test]
+    fn images_limited_to_3mb() {
+        let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
+        png.resize(MAX_IMAGE_BYTES + 1, 0);
+        assert!(validate("a.png", &png).is_err());
+        png.truncate(MAX_IMAGE_BYTES);
+        assert!(validate("a.png", &png).is_ok());
+    }
+    #[test]
+    fn detects_signed_pdf() {
+        assert!(pdf_is_signed(b"%PDF-1.7 << /Type /Sig /ByteRange [0 1 2 3] >>"));
+        assert!(!pdf_is_signed(b"%PDF-1.7 plain"));
     }
     #[test]
     fn enforces_size_limit() {

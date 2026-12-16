@@ -41,7 +41,7 @@
         <div class="field"><label for="company_phone">{{ t("Company Phone") }}</label><input id="company_phone" name="company_phone" type="tel" maxlength="32" autocomplete="tel" value="{{ phone or "" }}" required></div>
       </div>
       <hr>
-      <h3>{{ t("Legal Documents") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB each)") }}</span></h3>
+      <h3>{{ t("Legal Documents") }} <span class="small muted">{{ t("(photos max 3 MB, PDF max 10 MB each)") }}</span></h3>
       <div class="grid g2">
         <div class="field"><label>{{ t("Akta Pendirian *") }}</label><input type="file" name="AKTA" accept=".jpg,.jpeg,.png,.pdf" required></div>
         <div class="field"><label>{{ t("Director's KTP *") }}</label><input type="file" name="KTP_DIRECTOR" accept=".jpg,.jpeg,.png,.pdf" required></div>
@@ -77,14 +77,14 @@
         <div class="field"><label for="phone">{{ t("Mobile Phone") }}</label><input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel" value="{{ phone or "" }}" required></div>
       </div>
       <hr>
-      <div class="field"><label>{{ t("KTP *") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB)") }}</span></label><input type="file" name="KTP" accept=".jpg,.jpeg,.png,.pdf" required></div>
+      <div class="field"><label>{{ t("KTP *") }} <span class="small muted">{{ t("(photo max 3 MB · PDF max 10 MB)") }}</span></label><input type="file" name="KTP" accept=".jpg,.jpeg,.png,.pdf" required></div>
     </div>
     {% endif %}
 
     <div class="card glass">
       {% include "auth/captcha.html" %}
-      <button class="btn block" type="submit">{{ t("Submit Registration") }}</button>
-      <p class="small muted center" style="margin-top:10px">{{ t("By submitting you confirm the documents are authentic. All registrations start as PENDING VERIFICATION.") }}</p>
+      <p class="small muted" style="margin-top:10px">{{ t("By submitting you confirm the documents are authentic. All registrations start as PENDING VERIFICATION.") }}</p>
+      <div class="actions-end"><button class="btn" type="submit">{{ t("Submit Registration") }}</button></div>
     </div>
   </form>
 </div>

@@ -641,6 +641,26 @@ ltid = re.search(rb'/backend/tickets/([0-9a-f-]{36})', staff.get("/backend/ticke
 check("staff ticket view links the service", f"/backend/services/{svc_id}" in page_ok(staff, f"/backend/tickets/{ltid}"))
 check("service page shows its ticket history", "Link down on rack" in page_ok(staff, f"/backend/services/{svc_id}"))
 
+print("8b. Announcements with attachments")
+PNG1 = b"\x89PNG\r\n\x1a\n" + b"0" * 64
+s, h, _ = staff.multipart("/backend/announcements", {"category": "GENERAL", "title": "Jadwal maintenance", "body": "Detail terlampir.", "publish": "1"},
+                          [("files", ("jadwal.pdf", PDF)), ("files", ("peta.png", PNG1))])
+check("announcement published with attachments", "published" in staff.flash(h), staff.flash(h))
+body = page_ok(cust, "/user/announcements")
+afid = re.search(r'/files/announcement/([0-9a-f-]{36})', body)
+check("customer sees the attachments", afid is not None and "jadwal.pdf" in body and "peta.png" in body)
+check("customer opens an attachment", afid is not None and cust.get(f"/files/announcement/{afid.group(1)}")[0] == 200)
+s, h, _ = staff.multipart("/backend/announcements", {"category": "GENERAL", "title": "Foto", "body": "x x x", "publish": "1"}, [("files", ("a.jpg", b"\xff\xd8\xff" + b"0" * 10))])
+check("JPG attachments refused", "PDF or PNG" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.multipart("/backend/announcements", {"category": "GENERAL", "title": "Banyak", "body": "x x x", "publish": "1"}, [("files", (f"f{n}.pdf", PDF)) for n in range(6)])
+check("more than 5 attachments refused", "at most 5" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.multipart("/backend/announcements", {"category": "GENERAL", "title": "Draf rahasia", "body": "x x x", "publish": "0"}, [("files", ("draft.pdf", PDF))])
+dfid = re.findall(r'/files/announcement/([0-9a-f-]{36})', page_ok(staff, "/backend/announcements"))
+check("draft attachment hidden from customers", all(x.encode() not in cust.get("/user/announcements")[2] for x in dfid[:1]) and cust.get(f"/files/announcement/{dfid[0]}")[0] == 404 if dfid else False)
+BIGPNG = b"\x89PNG\r\n\x1a\n" + b"0" * (3 * 1024 * 1024 + 10)
+s, h, _ = staff.multipart("/backend/announcements", {"category": "GENERAL", "title": "Besar", "body": "x x x", "publish": "0"}, [("files", ("big.png", BIGPNG))])
+check("images above 3 MB refused", "3 MB" in staff.flash(h), staff.flash(h))
+
 print("9. Contracts & file isolation")
 s, h, _ = staff.multipart("/backend/contracts", {"customer_id": cid, "title": "Master Service Agreement", "contract_type": "MSA", "start_date": "2026-01-01", "end_date": "2026-12-31"}, {"file": ("msa.pdf", PDF)})
 check("contract uploaded", "uploaded" in staff.flash(h).lower(), staff.flash(h))

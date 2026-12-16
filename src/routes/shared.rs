@@ -506,6 +506,21 @@ pub async fn file_ticket(State(state): State<AppState>, user: CurrentUser, Path(
     serve_file(&state, &path, &mime, &format!("{}-attachment", no.unwrap_or_default()), true).await
 }
 
+/// Announcement attachment: staff always; customers only once the announcement is published.
+pub async fn file_announcement(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let (path, mime, name, published): (String, String, String, bool) = sqlx::query_as(
+        "SELECT f.file_path, f.mime_type, f.original_name, a.is_published FROM announcement_files f JOIN announcements a ON a.id = f.announcement_id WHERE f.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    if !(user.is_staff && !user.caps.investor) && !(!user.is_staff && published) {
+        return Err(AppError::NotFound);
+    }
+    serve_file(&state, &path, &mime, &name, true).await
+}
+
 pub async fn file_contract(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let (customer_id, path, mime): (Uuid, String, String) = sqlx::query_as("SELECT customer_id, file_path, mime_type FROM contracts WHERE id = $1")
         .bind(id)
@@ -598,8 +613,8 @@ pub struct AccountQuery {
 }
 
 pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser, Query(q): Query<AccountQuery>) -> AppResult<Response> {
-    let (secret, email_notifications, recovery_left): (Option<String>, bool, i64) = sqlx::query_as(
-        "SELECT totp_secret, email_notifications, (SELECT count(*) FROM user_recovery_codes r WHERE r.user_id = u.id AND r.used_at IS NULL) FROM users u WHERE id = $1",
+    let (secret, email_notifications, recovery_left, totp_since): (Option<String>, bool, i64, Option<chrono::DateTime<chrono::Utc>>) = sqlx::query_as(
+        "SELECT totp_secret, email_notifications, (SELECT count(*) FROM user_recovery_codes r WHERE r.user_id = u.id AND r.used_at IS NULL), totp_enabled_at FROM users u WHERE id = $1",
     )
     .bind(user.id)
     .fetch_one(&state.db)
@@ -619,7 +634,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
         Some(&user),
         "account.html",
         context! {
-            title => "My Account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature,
+            title => "My Account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature, totp_since,
             smtp => crate::settings::noreply_configured(&state), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
         },
     )

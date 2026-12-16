@@ -1,6 +1,6 @@
 {# Purchase order fields, shared by the new form and the draft edit form. `po` may be none. #}
 <div class="grid g3">
-  <div class="field"><label for="vendor">{{ t("Vendor") }}</label><select id="vendor" name="vendor_id" required><option value="">{{ t("Choose a vendor") }}</option>
+  <div class="field"><label for="vendor">{{ t("Vendor") }}</label><select id="vendor" name="vendor_id" required><option value="">{{ t("Choose a vendor…") }}</option>
     {% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if po and po.vendor_id == v.id }}>{{ v.vendor_code }} · {{ v.name }}</option>{% endfor %}</select>
     <p class="hint"><a href="/backend/procurement/vendors">{{ t("Add a vendor") }}</a></p></div>
   <div class="field"><label for="attn">Attn</label><input id="attn" name="attn" maxlength="120" value="{{ po.attn if po and po.attn else '' }}"></div>
@@ -18,7 +18,7 @@
     <div style="flex:1.2;min-width:120px"><select name="class" aria-label="{{ t("Cost type") }}">{% for c in ["OPEX", "CAPEX", "HPP"] %}<option value="{{ c }}" {{ 'selected' if it and it.cost_class == c }}>{{ c }}</option>{% endfor %}</select></div>
     <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300" aria-label="{{ t("Description") }}" value="{{ it.description if it else '' }}"></div>
     <div style="flex:.7;min-width:70px"><input name="qty" value="{{ it.quantity|num if it else 1 }}" inputmode="decimal" aria-label="{{ t("Qty") }}"></div>
-    <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit price (IDR)") }}" aria-label="{{ t("Unit price (IDR)") }}" value="{{ it.unit_price if it else '' }}"></div>
+    <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit Price") }}" aria-label="{{ t("Unit Price") }}" value="{{ it.unit_price if it else '' }}"></div>
     <div style="flex:1.3;min-width:120px"><select name="monthly" aria-label="{{ t("Repeats") }}"><option value="0">{{ t("One-off") }}</option><option value="1" {{ 'selected' if it and it.monthly }}>{{ t("Monthly (OPEX)") }}</option></select></div>
     <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
   </div>

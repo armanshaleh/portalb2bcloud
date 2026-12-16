@@ -293,14 +293,14 @@
   <form method="post" action="{{ base }}/sign" enctype="multipart/form-data">
     <div class="form-row">
       <div class="field"><label for="cn">{{ t("Name of the Person Signing") }}</label><input id="cn" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
-      {% if doc.customer_type == "ENT" %}<div class="field"><label for="cf">{{ t("Signed & stamped scan (PDF, JPG or PNG · max 10 MB)") }}</label><input id="cf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>{% endif %}
+      {% if doc.customer_type == "ENT" %}<div class="field"><label for="cf">{{ t("Signed & Stamped Scan (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input id="cf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>{% endif %}
     </div>
     {% if doc.customer_type == "ENT" %}
       <p class="hint">{% if doc.doc_kind in ["FAB", "PKS"] %}{{ t("Download the PDF, sign it, put a Rp 10.000 stamp duty (meterai) and the company seal on it, then upload the scan.") }}{% else %}{{ t("Download the PDF, sign it with the company seal, then upload the scan.") }}{% endif %}</p>
       <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload Signed Form") if doc.doc_kind == "FAB" else t("Upload Signed Document") }}</button>
     {% else %}
       <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this subscription form.") if doc.doc_kind == "FAB" else t("I agree to this document.") }}</label>
-      <p><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></p>
+      <div class="actions-end"><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></div>
     {% endif %}
   </form>
 </div>

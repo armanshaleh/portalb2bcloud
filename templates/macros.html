@@ -26,6 +26,10 @@
 </div>
 {%- endmacro %}
 
+{% macro attachments(files) -%}
+{% if files %}<div class="attach-list">{% for f in files %}<a class="attach" href="/files/announcement/{{ f.id }}" target="_blank" rel="noopener">{{ icon("file-text" if f.mime_type == "application/pdf" else "paperclip") }}<span class="attach-name">{{ f.original_name }}</span><span class="tiny muted">{{ f.file_size|filesize }}</span></a>{% endfor %}</div>{% endif %}
+{%- endmacro %}
+
 {% macro level_label(l) -%}
 {{ ({"ADMINISTRATOR": "Administrator", "CLEVEL": "C Level", "MANAGER": "Manager", "STAFF": "Staff", "INVESTOR": "Investor"}[l] or l)|t }}
 {%- endmacro %}

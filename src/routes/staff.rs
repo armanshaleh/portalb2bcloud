@@ -1263,34 +1263,54 @@ pub async fn contract_view(State(state): State<AppState>, headers: HeaderMap, St
 pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
     let rows: Vec<AnnouncementRow> =
         sqlx::query_as("SELECT id, title, body, category::text AS category, is_published, created_at FROM announcements ORDER BY created_at DESC").fetch_all(&state.db).await?;
+    let rows = super::client::with_files(&state.db, rows).await?;
     page(&state, &headers, Some(&user), "staff/announcements.html", context! { title => "Announcements", subtitle => "Broadcast official updates to customers", rows }).await
 }
 
-#[derive(Deserialize)]
-pub struct AnnouncementForm {
-    title: String,
-    body: String,
-    category: String,
-    publish: Option<String>,
-}
+/// Announcement attachments: up to 5 files, PDF or PNG only.
+pub const ANNOUNCEMENT_MAX_FILES: usize = 5;
 
-pub async fn create_announcement(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<AnnouncementForm>) -> AppResult<Response> {
+pub async fn create_announcement(State(state): State<AppState>, Staff(user): Staff, mp: axum::extract::Multipart) -> AppResult<Response> {
     let back = "/backend/announcements";
-    if !len_between(&f.title, 3, 150) || !len_between(&f.body, 3, 4000) || !matches!(f.category.as_str(), "MAINTENANCE" | "NETWORK_UPGRADE" | "INCIDENT" | "GENERAL") {
+    let f = crate::util::read_multipart(mp, back).await?;
+    let (title, body, category) = (f.text("title"), f.text("body"), f.text("category"));
+    if !len_between(&title, 3, 150) || !len_between(&body, 3, 4000) || !matches!(category.as_str(), "MAINTENANCE" | "NETWORK_UPGRADE" | "INCIDENT" | "GENERAL") {
         return Err(AppError::flash(back, "Title and message are required."));
     }
-    let publish = f.publish.as_deref() == Some("1");
+    let files: Vec<&crate::storage::Upload> = f.files.iter().filter(|u| u.field == "files").collect();
+    if files.len() > ANNOUNCEMENT_MAX_FILES {
+        return Err(AppError::flash(back, "Attach at most 5 files."));
+    }
+    let mut kinds = Vec::new();
+    for u in &files {
+        match crate::storage::validate(&u.file_name, &u.bytes).map_err(|m| AppError::flash(back, m))? {
+            crate::storage::Kind::Jpeg => return Err(AppError::flash(back, "Attachments must be PDF or PNG.")),
+            k => kinds.push(k),
+        }
+    }
+    let publish = f.text("publish") == "1";
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO announcements (title, body, category, is_published, author_id) VALUES ($1, $2, $3::announcement_category, $4, $5) RETURNING id",
     )
-    .bind(f.title.trim())
-    .bind(f.body.trim())
-    .bind(&f.category)
+    .bind(title.trim())
+    .bind(body.trim())
+    .bind(&category)
     .bind(publish)
     .bind(user.id)
     .fetch_one(&state.db)
     .await?;
-    audit(&state.db, Some(user.id), Some(&user.email), "announcement.created", "announcement", Some(id), Some(serde_json::json!({ "published": publish }))).await?;
+    for u in &files {
+        let stored = state.storage.save(id, u).await.map_err(|m| AppError::flash(back, m))?;
+        sqlx::query("INSERT INTO announcement_files (announcement_id, file_path, mime_type, original_name, file_size) VALUES ($1, $2, $3, $4, $5)")
+            .bind(id)
+            .bind(&stored.path)
+            .bind(stored.kind.mime())
+            .bind(crate::storage::clean_name(&u.file_name))
+            .bind(stored.size)
+            .execute(&state.db)
+            .await?;
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "announcement.created", "announcement", Some(id), Some(serde_json::json!({ "published": publish, "files": files.len() }))).await?;
     Ok(redirect_ok(back, if publish { "Announcement published to all verified customers." } else { "Saved as draft." }))
 }
 
@@ -1301,7 +1321,9 @@ pub async fn toggle_announcement(State(state): State<AppState>, Staff(user): Sta
 }
 
 pub async fn delete_announcement(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let paths: Vec<String> = sqlx::query_scalar("SELECT file_path FROM announcement_files WHERE announcement_id = $1").bind(id).fetch_all(&state.db).await?;
     sqlx::query("DELETE FROM announcements WHERE id = $1").bind(id).execute(&state.db).await?;
+    state.storage.remove_all(&paths).await;
     audit(&state.db, Some(user.id), Some(&user.email), "announcement.deleted", "announcement", Some(id), None).await?;
     Ok(redirect_ok("/backend/announcements", "Announcement deleted."))
 }

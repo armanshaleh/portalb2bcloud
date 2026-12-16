@@ -4,12 +4,13 @@
 <div class="grid g3">
   <div class="card glass" data-collapse-mobile>
     <h2>{{ t("New Announcement") }}</h2>
-    <form method="post" action="/backend/announcements">
+    <form method="post" action="/backend/announcements" enctype="multipart/form-data">
       <div class="field"><label>{{ t("Category") }}</label><select name="category"><option value="GENERAL">{{ t("General info") }}</option><option value="MAINTENANCE">{{ t("Scheduled maintenance") }}</option><option value="NETWORK_UPGRADE">{{ t("Network upgrade") }}</option><option value="INCIDENT">{{ t("Emergency incident") }}</option></select></div>
       <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="3" maxlength="150" required></div>
       <div class="field"><label>{{ t("Message") }}</label><textarea name="body" rows="6" minlength="3" maxlength="4000" required></textarea></div>
-      <div class="form-row"><button class="btn shrink" type="submit" name="publish" value="1">{{ t("Publish") }}</button><button class="btn outline shrink" type="submit" name="publish" value="0">{{ t("Save Draft") }}</button></div>
+      <div class="field"><label for="an-files">{{ t("Attachments (Optional)") }}</label><input id="an-files" type="file" name="files" accept=".pdf,.png" multiple data-max-files="5" data-only="pdf,png"><p class="hint">{{ t("Up to 5 files · PDF or PNG · PDF max 10 MB, PNG max 3 MB.") }}</p></div>
       <p class="hint">{{ t("Publishing notifies every verified customer.") }}</p>
+      <div class="actions-end"><button class="btn outline" type="submit" name="publish" value="0">{{ t("Save Draft") }}</button><button class="btn" type="submit" name="publish" value="1">{{ t("Publish") }}</button></div>
     </form>
   </div>
   <div style="grid-column: span 2">
@@ -17,6 +18,7 @@
     <article class="card glass">
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">{{ ui.announcement_badge(a.category) }}{% if not a.is_published %}<span class="badge outline">{{ t("Draft") }}</span>{% endif %}<span class="small muted">{{ a.created_at|datetime }}</span></div>
       <h3 style="margin-top:8px">{{ a.title }}</h3><p style="white-space:pre-wrap">{{ a.body }}</p>
+      {{ ui.attachments(a.files) }}
       <div class="form-row"><form method="post" action="/backend/announcements/{{ a.id }}/toggle" class="shrink"><button class="btn outline sm" type="submit">{{ ("Unpublish" if a.is_published else "Publish")|t }}</button></form>
         <form method="post" action="/backend/announcements/{{ a.id }}/delete" class="shrink" data-confirm="Delete “{{ a.title }}”?"><button class="btn ghost sm" type="submit">{{ icon("trash") }}{{ t("Delete") }}</button></form></div>
     </article>

@@ -38,7 +38,7 @@
       <h2>{{ t("Status") }}</h2>
       {% if ticket.status != "CLOSED" %}
         {% if ticket.status == "OPEN" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="IN_PROGRESS"><button class="btn outline block" type="submit">{{ t("Start") }}</button></form><br>{% endif %}
-        {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="APPROVED"><button class="btn block" type="submit">{{ ("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve")|t }}</button></form><br>{% endif %}
+        {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="APPROVED"><div class="actions-end"><button class="btn" type="submit">{{ ("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve")|t }}</button></div></form>{% endif %}
         {% if ticket.status != "REJECTED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="REJECTED"><button class="btn outline block" type="submit">{{ t("Reject") }}</button></form><br>{% endif %}
         <form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Close this ticket? Closed tickets accept no replies.") }}"><input type="hidden" name="status" value="CLOSED"><button class="btn ghost block" type="submit">{{ t("Close") }}</button></form>
       {% else %}<p class="small muted">{{ t("Closed tickets cannot change status.") }}</p>{% endif %}

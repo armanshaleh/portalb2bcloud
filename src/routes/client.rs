@@ -306,9 +306,12 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(u
     let c = require_customer(&state, user.id).await?;
     let docs: Vec<BillingDoc> =
         sqlx::query_as(&format!("{DOC_SELECT} WHERE d.customer_id = $1 AND {RELEASED} ORDER BY d.created_at DESC")).bind(c.id).fetch_all(&state.db).await?;
-    let outstanding: i64 = docs.iter().filter(|d| d.doc_type == "INV" && d.status != "PAID").map(|d| d.total).sum();
+    let unpaid: Vec<&BillingDoc> = docs.iter().filter(|d| d.doc_type == "INV" && d.status != "PAID").collect();
+    let outstanding: i64 = unpaid.iter().map(|d| d.total).sum();
+    let unpaid_count = unpaid.len();
+    let next_due = unpaid.iter().filter_map(|d| d.due_date).min();
     let labels: Vec<&str> = docs.iter().map(|d| doc_label(&d.doc_type)).collect();
-    page(&state, &headers, Some(&user), "client/billing.html", context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding }).await
+    page(&state, &headers, Some(&user), "client/billing.html", context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding, unpaid_count, next_due }).await
 }
 
 async fn my_doc(state: &AppState, user_id: Uuid, id: Uuid) -> AppResult<BillingDoc> {
@@ -534,6 +537,32 @@ pub struct AnnouncementRow {
     pub category: String,
     pub is_published: bool,
     pub created_at: DateTime<Utc>,
+    #[sqlx(skip)]
+    pub files: Vec<AnnouncementFile>,
+}
+
+#[derive(Serialize, sqlx::FromRow, Clone)]
+pub struct AnnouncementFile {
+    pub id: Uuid,
+    pub announcement_id: Uuid,
+    pub original_name: String,
+    pub mime_type: String,
+    pub file_size: i64,
+}
+
+/// Fills in the attachments of each announcement.
+pub async fn with_files(db: &sqlx::PgPool, mut rows: Vec<AnnouncementRow>) -> AppResult<Vec<AnnouncementRow>> {
+    let ids: Vec<Uuid> = rows.iter().map(|r| r.id).collect();
+    let files: Vec<AnnouncementFile> = sqlx::query_as(
+        "SELECT id, announcement_id, original_name, mime_type, file_size FROM announcement_files WHERE announcement_id = ANY($1) ORDER BY created_at",
+    )
+    .bind(&ids)
+    .fetch_all(db)
+    .await?;
+    for r in rows.iter_mut() {
+        r.files = files.iter().filter(|f| f.announcement_id == r.id).cloned().collect();
+    }
+    Ok(rows)
 }
 
 pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
@@ -542,5 +571,6 @@ pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Cl
     )
     .fetch_all(&state.db)
     .await?;
+    let rows = with_files(&state.db, rows).await?;
     page(&state, &headers, Some(&user), "client/announcements.html", context! { title => "Announcements", subtitle => "Official updates from Wise Zone", rows }).await
 }

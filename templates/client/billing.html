@@ -1,8 +1,16 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
-<div class="grid g3"><div class="stat glass"><div class="k">{{ t("Outstanding Invoices") }}</div><div class="v">{{ outstanding|idr }}</div></div></div>
-<div class="card glass" style="margin-top:16px">
+<div class="card glass billing-sum">
+  {% if unpaid_count %}
+    <div class="k">{{ t("Outstanding") }}</div>
+    <div class="v">{{ outstanding|idr }}</div>
+    <div class="billing-sum-meta"><span><b>{{ unpaid_count }}</b> {{ t("unpaid invoice(s)") }}</span>{% if next_due %}<span>{{ t("Next due") }} <b>{{ next_due|date }}</b></span>{% endif %}</div>
+  {% else %}
+    <div class="all-paid">{{ icon("circle-check") }}<div><div class="strong">{{ t("All Paid") }}</div><div class="small muted">{{ t("No unpaid invoices.") }}</div></div></div>
+  {% endif %}
+</div>
+<div class="card glass">
   {% for d in docs %}
     <a class="row-item" href="/user/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }}</div><div class="meta">{{ t(labels[loop.index0]) }} {{ t("· issued") }} {{ d.issue_date|date }}{% if d.due_date %} {{ t("· due") }} {{ d.due_date|date }}{% endif %}</div></div><span class="end"><span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>
   {% else %}<p class="empty">{{ t("No billing documents yet.") }}</p>{% endfor %}

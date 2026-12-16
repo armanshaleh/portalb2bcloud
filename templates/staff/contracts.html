@@ -17,11 +17,11 @@
     <h2>{{ t("Upload Document") }}</h2>
     <p class="small muted">{{ t("Signed agreements and other files from outside the portal (MSA, SLA, NDA, addendum). The customer can view them.") }}</p>
     <form method="post" action="/backend/contracts" enctype="multipart/form-data">
-      <div class="field"><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Choose a customer…") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
       <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="2" maxlength="200" required></div>
       <div class="field"><label>{{ t("Type") }}</label><select name="contract_type">{% for it in ["MSA","SLA","NDA","ADDENDUM","OTHER"] %}<option>{{ it }}</option>{% endfor %}</select></div>
       <div class="grid g2"><div class="field"><label>{{ t("Start") }}</label><input type="date" name="start_date"></div><div class="field"><label>{{ t("End") }}</label><input type="date" name="end_date"></div></div>
-      <div class="field"><label>{{ t("File (PDF/JPG/PNG, Max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
+      <div class="field"><label>{{ t("File (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
       <div class="actions-end"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button></div>
     </form>
   </div>
