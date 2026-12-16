@@ -67,10 +67,11 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 | Akun | Profil perusahaan, PIC, ajukan perubahan data, 2FA, bahasa, notifikasi email |
 
 ## 4. Sales & onboarding (semua kategori)
-1. Sales buat **prospek**: enterprise = nama PT + email; personal = nama lengkap + email pribadi.
+1. Sales buat **prospek**: enterprise = nama PT + email + telepon; personal = nama lengkap + email pribadi + nomor HP
+   (telepon wajib).
 2. Sales buat **SPH** (quotation). Approval internal: **< Rp10 jt CTO**, **≥ Rp10 jt Direktur**.
    PDF dikirim via email; bisa untuk calon customer yang belum terdaftar.
-   Untuk calon customer yang belum terdaftar, blok **Kepada** hanya berisi nama + email: alamat, telepon,
+   Untuk calon customer yang belum terdaftar, blok **Kepada** berisi nama, telepon dan email; alamat,
    ID pelanggan dan NPWP dikosongkan (baru terisi setelah registrasi / diisi staff).
 3. Customer setuju (TTD basah, upload) → **link undangan** otomatis.
 4. Customer registrasi lengkap + KYC (field mengikuti Formulir Berlangganan).
