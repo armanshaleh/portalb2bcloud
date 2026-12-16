@@ -409,12 +409,6 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
     if pw != f.fields.get("confirm").cloned().unwrap_or_default() {
         return Err("Passwords do not match.".into());
     }
-    for (k, max) in [("bank_name", 120), ("bank_account_number", 64), ("bank_account_name", 160)] {
-        let v = f.text(k);
-        if v.is_empty() || v.chars().count() > max {
-            return Err("Fill in the complete bank account details.".into());
-        }
-    }
     let phone_key = if ctype == "ENT" { "company_phone" } else { "phone" };
     if !crate::util::valid_phone(&f.text(phone_key)) {
         return Err("Enter a valid phone number.".into());
@@ -586,14 +580,6 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
                 .execute(&mut *tx)
                 .await?;
         }
-        sqlx::query("INSERT INTO bank_accounts (customer_id, account_type, bank_name, account_number, account_name) VALUES ($1, $2::bank_account_type, $3, $4, $5)")
-            .bind(customer_id)
-            .bind(if ent { "CORPORATE" } else { "PERSONAL" })
-            .bind(f.text("bank_name"))
-            .bind(f.text("bank_account_number"))
-            .bind(f.text("bank_account_name"))
-            .execute(&mut *tx)
-            .await?;
         audit(
             &mut *tx,
             Some(user_id),

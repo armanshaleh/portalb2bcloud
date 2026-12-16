@@ -9,6 +9,7 @@
   <div style="grid-column: span 2">
     <div class="card glass">
       {% if staff %}<p class="small muted"><a href="/backend/customers/{{ ticket.customer_id }}">{{ ticket.customer_code }} · {{ ticket.customer_name }}</a></p>{% endif %}
+      {% if ticket.service_id %}<p class="small">{{ icon("server-2") }} {{ t("Service") }}: {% if staff %}<a href="/backend/services/{{ ticket.service_id }}">{{ ticket.service_code }} · {{ ticket.service_name }}</a>{% else %}<b>{{ ticket.service_code }} · {{ ticket.service_name }}</b>{% endif %}</p>{% endif %}
       {% if ticket.description %}<p style="white-space:pre-wrap">{{ ticket.description }}</p>{% else %}<p class="muted small">{{ t("No description.") }}</p>{% endif %}
       {% if details %}<div class="kv" style="margin-top:12px">{% for k, v in details %}<span>{{ t(k) }}</span><span>{{ v or "—" }}</span>{% endfor %}</div>{% endif %}
       {% if ticket.has_attachment %}<p style="margin-top:12px"><a class="btn outline sm" href="/files/ticket/{{ ticket.id }}" target="_blank" rel="noopener">{{ icon("paperclip") }}{{ t("View attachment") }}</a></p>{% endif %}

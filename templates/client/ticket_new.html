@@ -9,6 +9,8 @@
         <option value="GENERAL">{{ t("General") }}</option><option value="TECHNICAL">{{ t("Technical support") }}</option><option value="VISIT_DC">{{ t("Visit Datacenter") }}</option>
         <option value="GOODS_IN">{{ t("Goods In") }}</option><option value="GOODS_OUT">{{ t("Goods Out") }}</option><option value="REACTIVATION">{{ t("Re-activation") }}</option><option value="BILLING">{{ t("Billing") }}</option>
       </select></div>
+    {% if services %}<div class="field"><label for="ticket-service">{{ t("Related Service") }} <span class="small muted">{{ t("(optional)") }}</span></label>
+      <select id="ticket-service" name="service_id"><option value="">{{ t("Not about a specific service") }}</option>{% for id, code, name in services %}<option value="{{ id }}">{{ code }} · {{ name }}</option>{% endfor %}</select></div>{% endif %}
     <div class="field"><label for="subject">{{ t("Subject") }}</label><input id="subject" name="subject" minlength="3" maxlength="200" required></div>
     {% for cat, keys in fields %}
     <div data-cat="{{ cat }}" hidden>
@@ -26,7 +28,7 @@
     {% endfor %}
     <div class="field" id="goods-out-file" hidden><label>{{ t("Authorization letter *") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB)") }}</span></label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf"></div>
     <div class="field"><label for="description">{{ t("Description") }}</label><textarea id="description" name="description" rows="4" maxlength="4000"></textarea></div>
-    <button class="btn" type="submit">{{ t("Submit ticket") }}</button>
+    <div class="actions-end"><button class="btn" type="submit">{{ t("Submit Ticket") }}</button></div>
   </form>
 </div>
 {% endblock %}

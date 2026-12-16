@@ -160,13 +160,6 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
         position: Option<String>,
     }
     #[derive(Serialize, sqlx::FromRow)]
-    struct Bank {
-        account_type: String,
-        bank_name: String,
-        account_number: String,
-        account_name: String,
-    }
-    #[derive(Serialize, sqlx::FromRow)]
     struct Doc {
         id: Uuid,
         doc_type: String,
@@ -186,10 +179,6 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
             .bind(id)
             .fetch_all(&state.db)
             .await?;
-    let banks: Vec<Bank> = sqlx::query_as("SELECT account_type::text AS account_type, bank_name, account_number, account_name FROM bank_accounts WHERE customer_id = $1")
-        .bind(id)
-        .fetch_all(&state.db)
-        .await?;
     let documents: Vec<Doc> = sqlx::query_as(
         "SELECT id, doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note FROM legal_documents WHERE customer_id = $1 ORDER BY created_at",
     )
@@ -208,7 +197,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
         &headers,
         Some(&user),
         "staff/customer.html",
-        context! { title, subtitle => c.verified_email.clone(), c, contacts, banks, documents, notes, services, promises => super::collections::promises_for(&state, id).await? },
+        context! { title, subtitle => c.verified_email.clone(), c, contacts, documents, notes, services, promises => super::collections::promises_for(&state, id).await? },
     )
     .await
 }
@@ -1204,7 +1193,7 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
 pub async fn contracts(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
     let rows: Vec<ContractRow> = sqlx::query_as(&format!("{CONTRACT_SELECT} ORDER BY k.created_at DESC")).fetch_all(&state.db).await?;
     let customers = customer_options(&state.db, false).await?;
-    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Contracts", subtitle => "Confidential agreements", rows, customers }).await
+    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Service documents", subtitle => "Other documents (upload)", rows, customers }).await
 }
 
 pub async fn upload_contract(State(state): State<AppState>, Staff(user): Staff, mp: Multipart) -> AppResult<Response> {

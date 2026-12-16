@@ -10,9 +10,11 @@
 
   // Active navigation item.
   var path = location.pathname;
-  $$(".nav a[href], .mobile-menu a.menu-item[href]").forEach(function (a) {
+  // Pages that live under another menu item.
+  var navPath = path.indexOf("/backend/contracts") === 0 ? "/backend/docs" : path;
+  $$(".nav a[href], .sheet-nav a.menu-item[href]").forEach(function (a) {
     var href = a.getAttribute("href");
-    if (href !== "/" && (path === href || path.indexOf(href + "/") === 0)) a.classList.add("active");
+    if (href !== "/" && (navPath === href || navPath.indexOf(href + "/") === 0)) a.classList.add("active");
   });
 
   // Keep the menu where it was: remember its scroll position across page loads (desktop sidebar and mobile menu),
@@ -62,11 +64,11 @@
     var f = e.target;
     if (f && (f.getAttribute("method") || "get").toLowerCase() === "get") rememberScroll(f.action || location.href);
   });
-  var mobileMenu = $("details.mobile-menu");
-  if (mobileMenu) mobileMenu.addEventListener("toggle", function () {
-    if (mobileMenu.open && !mobileMenu.dataset.kept) {
-      mobileMenu.dataset.kept = "1";
-      keepScroll($(".panel", mobileMenu), "wz-mnav-scroll", "a.active");
+  var sheetMenu = $("#sheet-menu");
+  if (sheetMenu) sheetMenu.addEventListener("toggle", function (e) {
+    if (e.newState === "open" && !sheetMenu.dataset.kept) {
+      sheetMenu.dataset.kept = "1";
+      keepScroll(sheetMenu, "wz-mnav-scroll", "a.active");
     }
   });
 
@@ -687,7 +689,7 @@ document.querySelectorAll("[data-level-select]").forEach((sel) => {
 
 // Bottom bar: mark the current section.
 (() => {
-  const path = location.pathname;
+  const path = location.pathname.indexOf("/backend/contracts") === 0 ? "/backend/docs" : location.pathname;
   let best = null;
   document.querySelectorAll(".bottom-nav a[data-bn]").forEach((a) => {
     const h = a.getAttribute("href");
@@ -695,3 +697,14 @@ document.querySelectorAll("[data-level-select]").forEach((sel) => {
   });
   if (best) best.setAttribute("aria-current", "page");
 })();
+
+// <button data-toggle="#id"> shows/hides an inline form.
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-toggle]");
+  if (!b) return;
+  const el = document.querySelector(b.dataset.toggle);
+  if (!el) return;
+  el.hidden = !el.hidden;
+  b.setAttribute("aria-expanded", String(!el.hidden));
+  if (!el.hidden) el.querySelector("input,select,textarea")?.focus();
+});

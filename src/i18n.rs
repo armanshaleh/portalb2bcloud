@@ -48,10 +48,10 @@ pub fn tr(s: &str) -> String {
     tr_in(current(), s)
 }
 
-/// Language for a request: the signed-in user's preference, else the cookie, else Indonesian.
+/// Language for a request: the signed-in user's preference, else the cookie, else English.
 pub fn resolve(headers: &HeaderMap, user_lang: Option<&str>) -> &'static str {
     let pick = user_lang.map(str::to_string).or_else(|| crate::auth::cookie(headers, LANG_COOKIE));
-    if pick.as_deref() == Some("en") { "en" } else { "id" }
+    if pick.as_deref() == Some("id") { "id" } else { "en" }
 }
 
 pub fn lang_cookie(lang: &str) -> String {

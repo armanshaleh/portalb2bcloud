@@ -34,14 +34,6 @@ struct ContactRow {
 }
 
 #[derive(Serialize, sqlx::FromRow)]
-struct BankRow {
-    account_type: String,
-    bank_name: String,
-    account_number: String,
-    account_name: String,
-}
-
-#[derive(Serialize, sqlx::FromRow)]
 struct DocRow {
     id: Uuid,
     doc_type: String,
@@ -76,12 +68,6 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             .bind(c.id)
             .fetch_all(&state.db)
             .await?;
-            let banks: Vec<BankRow> = sqlx::query_as(
-                "SELECT account_type::text AS account_type, bank_name, account_number, account_name FROM bank_accounts WHERE customer_id = $1",
-            )
-            .bind(c.id)
-            .fetch_all(&state.db)
-            .await?;
             let documents: Vec<DocRow> = sqlx::query_as(
                 "SELECT id, doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note FROM legal_documents WHERE customer_id = $1 ORDER BY created_at",
             )
@@ -102,7 +88,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             context! {
                 title => "Overview",
                 subtitle => format!("{} · Wise Zone", c.customer_code),
-                customer => c, contacts => &contacts, billing, technical, banks, documents, services, ov,
+                customer => c, contacts => &contacts, billing, technical, documents, services, ov,
             }
         }
     };
@@ -401,12 +387,13 @@ pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Client(u
 pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
     let fields: Vec<(&str, Vec<(&str, &str)>)> = TICKET_FIELDS.iter().map(|(cat, keys)| (*cat, keys.iter().map(|k| (*k, field_label(k))).collect())).collect();
+    let services = linkable_services(&state, c.id).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "client/ticket_new.html",
-        context! { title => "New ticket", subtitle => "Support & datacenter operations", fields, verified => c.status == "VERIFIED" },
+        context! { title => "New Ticket", subtitle => "Support & datacenter operations", fields, services, verified => c.status == "VERIFIED" },
     )
     .await
 }
@@ -433,6 +420,16 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
         }
         details.insert((*k).to_string(), serde_json::Value::String(v.chars().take(1000).collect()));
     }
+    let service_id = match f.text("service_id").as_str() {
+        "" => None,
+        v => {
+            let id = Uuid::parse_str(v).map_err(|_| AppError::flash(back, "Choose one of your active services."))?;
+            if !linkable_services(&state, c.id).await?.iter().any(|(sid, _, _)| *sid == id) {
+                return Err(AppError::flash(back, "Choose one of your active services."));
+            }
+            Some(id)
+        }
+    };
     let file = f.file("file");
     if category == "GOODS_OUT" && file.is_none() {
         return Err(AppError::flash(back, "Goods Out requires an authorization letter."));
@@ -442,8 +439,8 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
         None => None,
     };
     let res: Result<String, sqlx::Error> = sqlx::query_scalar(
-        "INSERT INTO tickets (customer_id, created_by, category, subject, description, details, attachment_path, attachment_mime)
-         VALUES ($1, $2, $3::ticket_category, $4, $5, $6, $7, $8) RETURNING ticket_no",
+        "INSERT INTO tickets (customer_id, created_by, category, subject, description, details, attachment_path, attachment_mime, service_id)
+         VALUES ($1, $2, $3::ticket_category, $4, $5, $6, $7, $8, $9) RETURNING ticket_no",
     )
     .bind(c.id)
     .bind(user.id)
@@ -453,6 +450,7 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
     .bind(serde_json::Value::Object(details))
     .bind(stored.as_ref().map(|s| s.path.clone()))
     .bind(stored.as_ref().map(|s| s.kind.mime()))
+    .bind(service_id)
     .fetch_one(&state.db)
     .await;
     match res {
@@ -464,6 +462,14 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
             Err(guard_to_flash(e.into(), back))
         }
     }
+}
+
+/// Services a ticket can be linked to: the customer's running (active or suspended) services.
+async fn linkable_services(state: &AppState, customer_id: Uuid) -> AppResult<Vec<(Uuid, String, String)>> {
+    Ok(sqlx::query_as("SELECT id, service_code, service_name FROM user_services WHERE customer_id = $1 AND status IN ('ACTIVE', 'SUSPENDED') ORDER BY service_code")
+        .bind(customer_id)
+        .fetch_all(&state.db)
+        .await?)
 }
 
 async fn my_ticket(state: &AppState, user_id: Uuid, id: Uuid) -> AppResult<Ticket> {

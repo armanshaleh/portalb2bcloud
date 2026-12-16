@@ -46,9 +46,7 @@
   </div>
   <div class="card glass">
     <h2>{{ t("Contacts") }}</h2>
-    {% for ct in contacts %}<div class="row-item"><div><span class="badge outline">{{ ct.contact_type }}</span> {{ ct.name }} · {{ ct.position or "—" }}<div class="meta">{{ ct.email }}{% if ct.phone %} · {{ ct.phone }}{% endif %}</div></div></div>{% endfor %}
-    <h3 style="margin-top:12px">{{ t("Bank accounts") }}</h3>
-    {% for b in banks %}<p class="small">{{ b.account_type }} · {{ b.bank_name }} · {{ b.account_number }} ({{ b.account_name }})</p>{% endfor %}
+    {% for ct in contacts %}{{ ui.contact(ct) }}{% else %}<p class="small muted">{{ t("No contacts recorded.") }}</p>{% endfor %}
     <hr>
     {% if not c.archived_at %}
       {% if c.status == "PENDING_VERIFICATION" %}

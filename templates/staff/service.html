@@ -89,4 +89,9 @@
     {% endif %}
   </div>
 </div>
+<div class="card glass">
+  <div class="card-head"><h2>{{ t("Ticket History") }}</h2><span class="small muted">{{ tickets|length }}</span></div>
+  {% for tk in tickets %}<a class="row-item" href="/backend/tickets/{{ tk.id }}"><div><div class="strong">{{ tk.subject }}</div><div class="meta"><span class="mono">{{ tk.no or "—" }}</span> · {{ tk.created_at|datetime }}</div></div><span class="end">{{ ui.ticket_status(tk.status) }}</span></a>
+  {% else %}<p class="small muted">{{ t("No tickets linked to this service yet.") }}</p>{% endfor %}
+</div>
 {% endblock %}

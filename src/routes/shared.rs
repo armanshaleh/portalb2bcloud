@@ -148,12 +148,16 @@ pub struct Ticket {
     pub customer_id: Uuid,
     pub customer_code: String,
     pub customer_name: String,
+    pub service_id: Option<Uuid>,
+    pub service_code: Option<String>,
+    pub service_name: Option<String>,
 }
 
 pub const TICKET_SELECT: &str = "SELECT t.id, t.ticket_no, t.category::text AS category, t.subject, t.description, t.details,
         t.attachment_path IS NOT NULL AS has_attachment, t.status::text AS status, t.epass_code, t.created_at,
-        c.id AS customer_id, c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name
-     FROM tickets t JOIN customers c ON c.id = t.customer_id";
+        c.id AS customer_id, c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name,
+        t.service_id, s.service_code, s.service_name
+     FROM tickets t JOIN customers c ON c.id = t.customer_id LEFT JOIN user_services s ON s.id = t.service_id";
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct TicketMessage {
