@@ -230,7 +230,7 @@ check("pre-order submitted", "submitted" in cust.flash(h), cust.flash(h))
 oid = re.search(rb'/backend/orders/([0-9a-f-]{36})/review', staff.get("/backend/orders")[2]).group(1).decode()
 s, h, _ = staff.post(f"/backend/orders/{oid}/review", {"action": "approve"})
 fl = staff.flash(h)
-check("approval creates quotation", "QUO-ENT/ATT/" in fl, fl)
+check("approval creates quotation", re.search(r"QUO-ENT/ATT/\d{2}/[IVX]+/\d{4}", fl) is not None, fl)
 
 print("6b. Services & inventory")
 s, h, _ = staff.post("/backend/services", {"customer_id": cid, "product_id": pid, "service_name": "", "billing_cycle": "MONTHLY", "unit_price": "", "setup_fee": "",

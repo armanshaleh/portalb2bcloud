@@ -158,7 +158,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 
 ## 8. Dokumen
 - Tata letak & penomoran **dibuat ulang** (seragam), contoh asli hanya acuan isi.
-- Nomor: `<JENIS>-<ENT|IND>/ATT/<tahun>/<bulan romawi>/<urut 4 digit>`, urut terpisah per jenis & tipe customer,
+- Nomor: `<JENIS>-<ENT|IND>/ATT/<tahun 2 digit>/<bulan romawi>/<urut 4 digit>` (mis. `INV-ENT/ATT/26/XII/0001`), urut terpisah per jenis & tipe customer,
   reset bulanan.
 - Dokumen dibuat **otomatis dari data customer terverifikasi**; PDF → TTD basah customer/vendor → scan diunggah →
   diverifikasi; langkah berikutnya terbuka setelah verifikasi.

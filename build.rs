@@ -15,6 +15,8 @@ fn collect(dir: &Path, base: &Path, out: &mut Vec<String>) {
 }
 
 fn main() {
+    // sqlx::migrate! embeds migrations/ at compile time; rebuild when a migration is added.
+    println!("cargo:rerun-if-changed=migrations");
     let root = Path::new(&env::var("CARGO_MANIFEST_DIR").unwrap()).to_path_buf();
     let mut code = String::new();
     for (name, kind) in [("templates", "str"), ("static", "bytes")] {
