@@ -40,13 +40,14 @@ pub struct SearchQuery {
 }
 
 pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<SearchQuery>) -> AppResult<Response> {
-    let customers: Vec<CustomerListRow> = sqlx::query_as(
+    // Investors see the overview only, never customer records.
+    let customers: Vec<CustomerListRow> = if user.caps.investor { Vec::new() } else { sqlx::query_as(
         "SELECT id, customer_code, customer_type::text AS customer_type, status::text AS status,
                 COALESCE(company_name, full_name, verified_email) AS name, verified_email, created_at
          FROM customers WHERE archived_at IS NULL ORDER BY created_at DESC",
     )
     .fetch_all(&state.db)
-    .await?;
+    .await? };
     let search = q.q.unwrap_or_default().trim().to_lowercase();
     let pending: Vec<&CustomerListRow> = customers.iter().filter(|c| c.status == "PENDING_VERIFICATION").collect();
     let count = |s: &str| customers.iter().filter(|c| c.status == s).count();
@@ -323,6 +324,8 @@ struct StaffRow {
     email: String,
     full_name: String,
     roles: Vec<String>,
+    staff_level: Option<String>,
+    divisions: Vec<String>,
     disabled: bool,
     totp: bool,
     last_sign_in_at: Option<DateTime<Utc>>,
@@ -359,9 +362,11 @@ pub struct UsersQuery {
 
 pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<UsersQuery>) -> AppResult<Response> {
     let staff: Vec<StaffRow> = sqlx::query_as(
-        "SELECT u.id, u.email, u.full_name, array_agg(r.role::text ORDER BY r.role) AS roles, u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at
-         FROM users u JOIN user_roles r ON r.user_id = u.id AND r.role <> 'client'
-         GROUP BY u.id ORDER BY u.email",
+        "SELECT u.id, u.email, u.full_name, COALESCE(array_agg(r.role::text ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles, u.staff_level, u.divisions,
+                u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at
+         FROM users u LEFT JOIN user_roles r ON r.user_id = u.id AND r.role <> 'client'
+         WHERE u.staff_level IS NOT NULL
+         GROUP BY u.id ORDER BY array_position(ARRAY['ADMINISTRATOR','CLEVEL','MANAGER','STAFF','INVESTOR'], u.staff_level), u.full_name, u.email",
     )
     .fetch_all(&state.db)
     .await?;
@@ -401,7 +406,7 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
         context! {
             title => "Users", subtitle => "Staff accounts · passwords · customer archive · invitations",
             staff, customers, invitations, tab, view, suggested_password => security::generate_password(),
-            role_options => auth::STAFF_ROLES,
+            levels => auth::LEVELS, divisions => auth::DIVISIONS,
         },
     )
     .await
@@ -412,28 +417,50 @@ pub struct NewStaffForm {
     name: String,
     email: String,
     #[serde(default)]
-    roles: Vec<String>,
+    level: String,
+    #[serde(default)]
+    divisions: Vec<String>,
     password: String,
 }
 
-/// Valid company roles from a form; only the Direktur can grant the Direktur role.
-fn checked_roles(user: &auth::CurrentUser, roles: &[String], back: &str) -> AppResult<Vec<String>> {
-    let mut out: Vec<String> = Vec::new();
-    for r in roles {
-        if !auth::STAFF_ROLES.contains(&r.as_str()) {
-            return Err(AppError::flash(back, "Unknown role."));
+/// Who may hand out a level: the Administrator any level; C Level only Manager and Staff.
+fn can_grant(user: &auth::CurrentUser, level: &str) -> bool {
+    user.is_superuser || (user.level.as_deref() == Some("CLEVEL") && matches!(level, "MANAGER" | "STAFF"))
+}
+
+/// A valid level with its divisions (required for Manager and Staff, dropped for the others).
+fn checked_level(user: &auth::CurrentUser, level: &str, divisions: &[String], back: &str) -> AppResult<(String, Vec<String>)> {
+    if !auth::LEVELS.iter().any(|(c, _)| *c == level) {
+        return Err(AppError::flash(back, "Choose a level."));
+    }
+    if !can_grant(user, level) {
+        return Err(AppError::flash(back, "Only the Administrator can give this level."));
+    }
+    let mut divs: Vec<String> = Vec::new();
+    if matches!(level, "MANAGER" | "STAFF") {
+        for d in divisions {
+            if !auth::DIVISIONS.iter().any(|(c, _)| c == d) {
+                return Err(AppError::flash(back, "Unknown division."));
+            }
+            if !divs.contains(d) {
+                divs.push(d.clone());
+            }
         }
-        if r == "direktur" && !user.is_superuser {
-            return Err(AppError::flash(back, "Only the Direktur can grant the Direktur role."));
-        }
-        if !out.contains(r) {
-            out.push(r.clone());
+        if divs.is_empty() {
+            return Err(AppError::flash(back, "Choose at least one division."));
         }
     }
-    if out.is_empty() {
-        return Err(AppError::flash(back, "Choose at least one role."));
+    Ok((level.to_string(), divs))
+}
+
+/// Saves level + divisions and the derived roles used for notifications.
+async fn store_level(tx: &mut sqlx::PgConnection, id: Uuid, level: &str, divisions: &[String]) -> AppResult<()> {
+    sqlx::query("UPDATE users SET staff_level = $2, divisions = $3 WHERE id = $1").bind(id).bind(level).bind(divisions).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1 AND role::text <> 'client'").bind(id).execute(&mut *tx).await?;
+    for r in auth::derived_roles(level, divisions) {
+        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role) ON CONFLICT DO NOTHING").bind(id).bind(r).execute(&mut *tx).await?;
     }
-    Ok(out)
+    Ok(())
 }
 
 pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager, axum_extra::extract::Form(f): axum_extra::extract::Form<NewStaffForm>) -> AppResult<Response> {
@@ -442,7 +469,7 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
     if !len_between(&f.name, 2, 100) || !valid_email(&email) {
         return Err(AppError::flash(back, "Enter a name and a valid email."));
     }
-    let roles = checked_roles(&user, &f.roles, back)?;
+    let (level, divisions) = checked_level(&user, &f.level, &f.divisions, back)?;
     if let Some(m) = crate::util::password_problem(&f.password) {
         return Err(AppError::flash(back, m));
     }
@@ -461,49 +488,42 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
             return Err(if e.is_unique_violation() { AppError::flash(back, "That email already has an account.") } else { e });
         }
     };
-    for r in &roles {
-        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role)").bind(id).bind(r).execute(&mut *tx).await?;
-    }
-    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email, "roles": roles }))).await?;
+    store_level(&mut tx, id, &level, &divisions).await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email, "level": level, "divisions": divisions }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(back, "Staff account created. Share the password securely."))
 }
 
 #[derive(Deserialize)]
-pub struct RolesForm {
+pub struct LevelForm {
     #[serde(default)]
-    roles: Vec<String>,
+    level: String,
+    #[serde(default)]
+    divisions: Vec<String>,
 }
 
-/// Changes a staff member's roles (Direktur & CTO). Nobody removes their own Direktur role, and the last Direktur stays.
-pub async fn set_roles(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, axum_extra::extract::Form(f): axum_extra::extract::Form<RolesForm>) -> AppResult<Response> {
+/// Changes a staff member's level and divisions. Nobody lowers their own Administrator level, and one active
+/// Administrator always remains.
+pub async fn set_roles(State(state): State<AppState>, Manager(user): Manager, Path(target): Path<Uuid>, axum_extra::extract::Form(f): axum_extra::extract::Form<LevelForm>) -> AppResult<Response> {
     let back = "/backend/users?tab=staff";
-    let old = guard_target(&state, &user, target, back).await?;
-    if !old.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str())) {
-        return Err(AppError::flash(back, "Roles are for staff accounts."));
-    }
-    let roles = checked_roles(&user, &f.roles, back)?;
-    let losing_direktur = old.iter().any(|r| r == "direktur") && !roles.iter().any(|r| r == "direktur");
-    if losing_direktur {
+    guard_target(&state, &user, target, back).await?;
+    let old: Option<(Option<String>, Vec<String>)> = sqlx::query_as("SELECT staff_level, divisions FROM users WHERE id = $1").bind(target).fetch_optional(&state.db).await?;
+    let Some((Some(old_level), old_divs)) = old else { return Err(AppError::flash(back, "Levels are for staff accounts.")) };
+    let (level, divisions) = checked_level(&user, &f.level, &f.divisions, back)?;
+    if old_level == "ADMINISTRATOR" && level != "ADMINISTRATOR" {
         if target == user.id {
-            return Err(AppError::flash(back, "You cannot remove your own Direktur role."));
+            return Err(AppError::flash(back, "You cannot lower your own Administrator level."));
         }
-        let others: i64 = sqlx::query_scalar("SELECT count(*) FROM user_roles r WHERE r.role = 'direktur' AND r.user_id <> $1 AND account_enabled(r.user_id)")
-            .bind(target)
-            .fetch_one(&state.db)
-            .await?;
+        let others: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE staff_level = 'ADMINISTRATOR' AND id <> $1 AND account_enabled(id)").bind(target).fetch_one(&state.db).await?;
         if others == 0 {
-            return Err(AppError::flash(back, "At least one active Direktur must remain."));
+            return Err(AppError::flash(back, "At least one active Administrator must remain."));
         }
     }
     let mut tx = state.db.begin().await?;
-    sqlx::query("DELETE FROM user_roles WHERE user_id = $1 AND role::text <> 'client'").bind(target).execute(&mut *tx).await?;
-    for r in &roles {
-        sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, $2::app_role)").bind(target).bind(r).execute(&mut *tx).await?;
-    }
-    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_ROLES", "user", Some(target), Some(serde_json::json!({ "from": old, "to": roles }))).await?;
+    store_level(&mut tx, target, &level, &divisions).await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_LEVEL", "user", Some(target), Some(serde_json::json!({ "from": [old_level, old_divs.join(",")], "to": [level, divisions.join(",")] }))).await?;
     tx.commit().await?;
-    Ok(redirect_ok(back, "Roles updated."))
+    Ok(redirect_ok(back, "Level updated."))
 }
 
 /// Staff accounts are managed by the Direktur & CTO (only the Direktur touches a Direktur account);
@@ -516,15 +536,18 @@ async fn guard_target(state: &AppState, user: &auth::CurrentUser, target: Uuid, 
             return Err(AppError::NotFound);
         }
     }
-    let is_staff_target = roles.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str()));
+    let target_level: Option<String> = sqlx::query_scalar("SELECT staff_level FROM users WHERE id = $1").bind(target).fetch_optional(&state.db).await?.flatten();
+    let is_staff_target = target_level.is_some();
     if is_staff_target && !user.caps.manage_staff {
-        return Err(AppError::flash(back, "Staff accounts are managed by the Direktur or CTO."));
+        return Err(AppError::flash(back, "Staff accounts are managed by the Administrator or C Level."));
+    }
+    if let Some(l) = target_level.as_deref() {
+        if target != user.id && !can_grant(user, l) {
+            return Err(AppError::flash(back, "Only the Administrator can manage this account."));
+        }
     }
     if !is_staff_target && !user.caps.customers {
         return Err(AppError::flash(back, "Customer accounts are managed by the Direktur, CTO or Admin."));
-    }
-    if !user.is_superuser && target != user.id && roles.iter().any(|r| r == "direktur") {
-        return Err(AppError::flash(back, "Only the Direktur can manage a Direktur account."));
     }
     Ok(roles)
 }

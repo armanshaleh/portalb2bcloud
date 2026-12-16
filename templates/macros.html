@@ -18,8 +18,24 @@
 <span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 
-{% macro role_label(r) -%}
-{{ {"direktur": "Direktur", "cto": "CTO", "manager": "Manager", "admin": "Admin", "teknisi": "Teknisi", "client": "Client"}[r] or r }}
+{% macro level_label(l) -%}
+{{ ({"ADMINISTRATOR": "Administrator", "CLEVEL": "C Level", "MANAGER": "Manager", "STAFF": "Staff", "INVESTOR": "Investor"}[l] or l)|t }}
+{%- endmacro %}
+
+{% macro division_label(d) -%}
+{{ ({"SALES": "Sales", "FINANCE": "Finance/Admin", "NOC": "NOC/Engineering", "PROCUREMENT": "Procurement", "LEGAL": "Legal"}[d] or d)|t }}
+{%- endmacro %}
+
+{% macro level_fields(levels, divisions, me, current, chosen) -%}
+<div class="field"><label>{{ t("Level") }}</label>
+  <select name="level" required data-level-select>
+    {% if not current %}<option value="" selected disabled>{{ t("Choose a level…") }}</option>{% endif %}
+    {% for code, label in levels %}{% if me.is_superuser or code in ["MANAGER", "STAFF"] %}<option value="{{ code }}" {{ 'selected' if code == current }}>{{ t(label) }}</option>{% endif %}{% endfor %}
+  </select></div>
+<fieldset class="field" data-divisions {% if current not in ["MANAGER", "STAFF"] %}hidden{% endif %}><legend>{{ t("Divisions") }}</legend>
+  {% for code, label in divisions %}<label class="check"><input type="checkbox" name="divisions" value="{{ code }}" {{ 'checked' if code in chosen }}> {{ t(label) }}</label>{% endfor %}
+  <p class="hint">{{ t("Managers and staff need at least one division; access adds up.") }}</p>
+</fieldset>
 {%- endmacro %}
 
 {% macro service_doc_status(s) -%}

@@ -205,7 +205,7 @@ async fn create_superuser(db: &sqlx::PgPool, email: &str, name: &str) -> Result<
     let password = match std::env::var("SUPERUSER_PASSWORD").ok().filter(|p| !p.is_empty()) {
         Some(p) => p,
         None => {
-            let p = rpassword::prompt_password("Password (min 10 chars): ")?;
+            let p = rpassword::prompt_password("Password (min 8 chars, upper, lower and digit): ")?;
             let c = rpassword::prompt_password("Repeat password: ")?;
             if p != c {
                 bail!("passwords do not match");
@@ -231,7 +231,9 @@ async fn create_superuser(db: &sqlx::PgPool, email: &str, name: &str) -> Result<
     if is_client {
         bail!("{email} belongs to a customer account; use a separate staff email");
     }
-    sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'direktur') ON CONFLICT DO NOTHING").bind(id).execute(&mut *tx).await?;
+    sqlx::query("UPDATE users SET staff_level = 'ADMINISTRATOR', divisions = '{}' WHERE id = $1").bind(id).execute(&mut *tx).await?;
+    sqlx::query("DELETE FROM user_roles WHERE user_id = $1").bind(id).execute(&mut *tx).await?;
+    sqlx::query("INSERT INTO user_roles (user_id, role) VALUES ($1, 'direktur')").bind(id).execute(&mut *tx).await?;
     util::audit(&mut *tx, None, Some("cli"), "SUPERUSER_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email }))).await?;
     tx.commit().await?;
     println!("Superuser {email} is ready.");

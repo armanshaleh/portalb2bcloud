@@ -1,10 +1,11 @@
 {% extends "layout.html" %}
+{% import "macros.html" as ui %}
 {% block content %}
 {% if require_2fa and not me.totp_enabled %}<div class="banner warning"><span class="title">{{ t("Two-factor authentication is required for staff.") }}</span> {{ t("Set it up below to continue to the backend.") }}</div>{% endif %}
 <div class="grid g2">
   <div class="card glass">
     <h2>{{ t("Profile") }}</h2>
-    <div class="kv"><span>{{ t("Email") }}</span><span>{{ me.email }}</span><span>{{ t("Name") }}</span><span>{{ me.full_name or "—" }}</span><span>{{ t("Roles") }}</span><span>{% for r in me.roles %}<span class="badge info">{{ r|capitalize }}</span> {% endfor %}</span></div>
+    <div class="kv"><span>{{ t("Email") }}</span><span>{{ me.email }}</span><span>{{ t("Name") }}</span><span>{{ me.full_name or "—" }}</span>{% if me.level %}<span>{{ t("Level") }}</span><span><span class="badge info">{{ ui.level_label(me.level) }}</span></span>{% if me.divisions %}<span>{{ t("Divisions") }}</span><span>{% for d in me.divisions %}<span class="badge outline">{{ ui.division_label(d) }}</span> {% endfor %}</span>{% endif %}{% endif %}</div>
     <hr>
     <h2>{{ t("Preferences") }}</h2>
     <form method="post" action="/account/preferences">

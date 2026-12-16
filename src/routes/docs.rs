@@ -361,8 +361,8 @@ async fn save_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curren
     if doc.status != "DRAFT" {
         return Err(AppError::flash(back, "This form can no longer be changed."));
     }
-    if !(actor.caps.sales || actor.caps.noc || actor.caps.approve) {
-        return Err(AppError::flash(back, "Only sales, NOC or approvers can fill in the Berita Acara."));
+    if !(actor.caps.sales || actor.caps.noc_manage || actor.caps.approve) {
+        return Err(AppError::flash(back, "Only sales, the NOC manager or approvers can fill in the Berita Acara."));
     }
     let submit = f.submit.is_some();
     let date = f.install_date.trim();
@@ -812,8 +812,8 @@ async fn save_change_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: 
     if doc.status != "DRAFT" {
         return Err(AppError::flash(back, "This form can no longer be changed."));
     }
-    if !(actor.caps.sales || actor.caps.noc || actor.caps.approve) {
-        return Err(AppError::flash(back, "Only sales, NOC or approvers can fill in the Berita Acara."));
+    if !(actor.caps.sales || actor.caps.noc_manage || actor.caps.approve) {
+        return Err(AppError::flash(back, "Only sales, the NOC manager or approvers can fill in the Berita Acara."));
     }
     let submit = f.submit.is_some();
     let name = f.new_name.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1027,7 +1027,7 @@ pub fn approval_kind(doc: &ServiceDoc) -> &str {
 pub fn can_approve(user: &CurrentUser, kind: &str) -> bool {
     match kind {
         "PKS" | "BA_DIREKTUR" => user.is_superuser,
-        "BAA" => user.caps.noc || user.caps.approve,
+        "BAA" => user.caps.noc_manage || user.caps.approve,
         _ => user.caps.approve,
     }
 }
@@ -1237,7 +1237,7 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     let invoices: Vec<_> = invoices.into_iter().map(|(id, number, status, total, due)| context! { id, number, status, total, due }).collect();
     let work_orders = super::spk::for_ba(&state, id).await?;
     let installs = doc.field("with_install") != "0";
-    let technicians = if doc.doc_kind == "BA" && doc.status == "SIGNED" && user.caps.noc && installs { super::spk::technicians(&state).await? } else { Vec::new() };
+    let technicians = if doc.doc_kind == "BA" && doc.status == "SIGNED" && user.caps.noc_manage && installs { super::spk::technicians(&state).await? } else { Vec::new() };
     let paid = if doc.doc_kind == "BA" { first_instalment_paid(&state, id).await? } else { true };
     page(
         &state,

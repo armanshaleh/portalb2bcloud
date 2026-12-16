@@ -148,9 +148,9 @@ const TWOFA_COOKIE: &str = "wc_2fa";
 
 async fn finish_login(state: &AppState, headers: &HeaderMap, id: Uuid, remember: bool) -> AppResult<Response> {
     let token = auth::create_session(&state.db, id, remember, headers).await?;
-    let roles = auth::load_roles(&state.db, id).await?;
-    let caps = auth::Caps::from_roles(&roles);
-    let staff = roles.iter().any(|r| auth::STAFF_ROLES.contains(&r.as_str()));
+    let (level, divisions): (Option<String>, Vec<String>) = sqlx::query_as("SELECT staff_level, divisions FROM users WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let caps = auth::Caps::from_level(level.as_deref(), &divisions);
+    let staff = level.is_some();
     let home = if !staff { "/user/dashboard" } else if caps.dashboard { "/backend/dashboard" } else { "/backend/spk" };
     let mut res = redirect(home);
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&auth::session_cookie(&token, remember, state.cfg.cookie_secure)).unwrap());

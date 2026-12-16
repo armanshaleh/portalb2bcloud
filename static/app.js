@@ -664,3 +664,23 @@
     });
   }
 })();
+
+// Copy buttons: <button data-copy="#input">
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-copy]");
+  if (!b) return;
+  const el = document.querySelector(b.dataset.copy);
+  if (!el) return;
+  const done = () => { const t = b.textContent; b.textContent = "✓"; setTimeout(() => (b.textContent = t), 1500); };
+  if (navigator.clipboard) navigator.clipboard.writeText(el.value || el.textContent).then(done, () => { el.select(); document.execCommand("copy"); done(); });
+  else { el.select(); document.execCommand("copy"); done(); }
+});
+
+// Level select: divisions only for Manager and Staff.
+document.querySelectorAll("[data-level-select]").forEach((sel) => {
+  const box = sel.closest("form").querySelector("[data-divisions]");
+  if (!box) return;
+  const sync = () => { box.hidden = !["MANAGER", "STAFF"].includes(sel.value); };
+  sel.addEventListener("change", sync);
+  sync();
+});

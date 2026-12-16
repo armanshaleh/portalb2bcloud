@@ -89,7 +89,7 @@ async fn is_assignee(state: &AppState, id: Uuid, user: Uuid) -> AppResult<bool> 
 async fn load_for(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult<(WorkOrder, bool)> {
     let wo = load(state, id).await?;
     let assigned = is_assignee(state, id, user.id).await?;
-    if !(user.caps.noc || user.caps.approve || assigned) {
+    if !(user.caps.noc_manage || user.caps.approve || assigned) {
         return Err(AppError::NotFound);
     }
     Ok((wo, assigned))
@@ -99,11 +99,11 @@ pub async fn for_ba(state: &AppState, ba_id: Uuid) -> AppResult<Vec<WorkOrder>> 
     Ok(sqlx::query_as(&format!("{WO_SQL} WHERE w.ba_id = $1 ORDER BY w.created_at")).bind(ba_id).fetch_all(&state.db).await?)
 }
 
-/// Enabled staff accounts with the teknisi role, for the assignment form.
+/// Enabled Staff accounts in the NOC/Engineering division, for the assignment form.
 pub async fn technicians(state: &AppState) -> AppResult<Vec<serde_json::Value>> {
     let rows: Vec<(Uuid, String, String)> = sqlx::query_as(
-        "SELECT u.id, u.full_name, u.email FROM users u JOIN user_roles r ON r.user_id = u.id
-         WHERE r.role = 'teknisi' AND account_enabled(u.id) ORDER BY u.full_name, u.email",
+        "SELECT u.id, u.full_name, u.email FROM users u
+         WHERE u.staff_level = 'STAFF' AND 'NOC' = ANY(u.divisions) AND account_enabled(u.id) ORDER BY u.full_name, u.email",
     )
     .fetch_all(&state.db)
     .await?;
@@ -150,7 +150,7 @@ pub struct ListQuery {
 }
 
 pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ListQuery>) -> AppResult<Response> {
-    let all = user.caps.noc || user.caps.approve;
+    let all = user.caps.noc_manage || user.caps.approve;
     let rows: Vec<WorkOrder> = if all {
         sqlx::query_as(&format!("{WO_SQL} ORDER BY w.created_at DESC LIMIT 500")).fetch_all(&state.db).await?
     } else {
@@ -192,7 +192,7 @@ pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user)
 
 /// Who may move the work order forward: its teknisi, or NOC (always for vendor work).
 fn can_work(wo: &WorkOrder, user: &CurrentUser, assigned: bool) -> bool {
-    matches!(wo.status.as_str(), "ASSIGNED" | "ON_THE_WAY" | "ON_SITE") && (user.caps.noc || (wo.executor == "TEKNISI" && assigned))
+    matches!(wo.status.as_str(), "ASSIGNED" | "ON_THE_WAY" | "ON_SITE") && (user.caps.noc_manage || (wo.executor == "TEKNISI" && assigned))
 }
 
 // ───────────── Create ─────────────
@@ -219,8 +219,8 @@ pub struct CreateForm {
 
 pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<CreateForm>) -> AppResult<Response> {
     let back = format!("/backend/docs/{}", f.ba_id);
-    if !user.caps.noc {
-        return Err(AppError::flash(back, "Work orders are issued by NOC or a manager."));
+    if !user.caps.noc_manage {
+        return Err(AppError::flash(back, "Work orders are issued by the NOC manager or C Level."));
     }
     let ba: Option<(Uuid, String, serde_json::Value, String)> =
         sqlx::query_as("SELECT customer_id, status, data, COALESCE(doc_number, '') FROM service_docs WHERE id = $1 AND doc_kind = 'BA'").bind(f.ba_id).fetch_optional(&state.db).await?;
@@ -249,7 +249,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
             if techs.is_empty() || techs.len() > 10 {
                 return Err(AppError::flash(back, "Choose at least one teknisi."));
             }
-            let valid: i64 = sqlx::query_scalar("SELECT count(DISTINCT user_id) FROM user_roles WHERE user_id = ANY($1) AND role = 'teknisi' AND account_enabled(user_id)")
+            let valid: i64 = sqlx::query_scalar("SELECT count(*) FROM users WHERE id = ANY($1) AND staff_level = 'STAFF' AND 'NOC' = ANY(divisions) AND account_enabled(id)")
                 .bind(&techs)
                 .fetch_one(&state.db)
                 .await?;
@@ -434,8 +434,8 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
 
 pub async fn cancel(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let back = format!("/backend/spk/{id}");
-    if !user.caps.noc {
-        return Err(AppError::flash(back, "Work orders are cancelled by NOC or a manager."));
+    if !user.caps.noc_manage {
+        return Err(AppError::flash(back, "Work orders are cancelled by the NOC manager or C Level."));
     }
     let res = sqlx::query("UPDATE work_orders SET status = 'CANCELLED' WHERE id = $1 AND status NOT IN ('DONE', 'CANCELLED')").bind(id).execute(&state.db).await?;
     if res.rows_affected() != 1 {

@@ -12,7 +12,7 @@
     <div class="card-head"><h2>{{ t("Internal team") }}</h2><span class="small muted">{{ staff|length }} {{ t("accounts") }}</span></div>
     {% for s in staff %}
       <div class="row-item">
-        <div><div class="strong">{{ s.full_name or s.email }} {% for r in s.roles %}<span class="badge info">{{ ui.role_label(r) }}</span> {% endfor %}{% if s.disabled %}<span class="badge danger">{{ t("DISABLED") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
+        <div><div class="strong">{{ s.full_name or s.email }} <span class="badge info">{{ ui.level_label(s.staff_level) }}</span> {% for d in s.divisions %}<span class="badge outline">{{ ui.division_label(d) }}</span> {% endfor %}{% if s.disabled %}<span class="badge danger">{{ t("Disabled") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
           <div class="meta">{{ s.email }} {{ t("· last sign-in") }} {{ (s.last_sign_in_at|datetime if s.last_sign_in_at else "never")|t }}</div></div>
         <div class="end">
           <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
@@ -21,15 +21,15 @@
             <form method="post" action="/backend/users/{{ s.id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Email reset link") }}</button></form>
             {% if s.totp %}<form method="post" action="/backend/users/{{ s.id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ s.email }}?"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>{% endif %}
           </details>
-          {% if me.is_superuser or "direktur" not in s.roles %}
-          <details><summary class="btn ghost sm">{{ icon("users") }}{{ t("Roles") }}</summary>
-            <form method="post" action="/backend/users/{{ s.id }}/roles" style="margin-top:8px;min-width:240px">
-              {% for r in role_options %}{% if r != "direktur" or me.is_superuser %}<label class="check"><input type="checkbox" name="roles" value="{{ r }}" {{ 'checked' if r in s.roles }}> {{ ui.role_label(r) }}</label>{% endif %}{% endfor %}
-              <button class="btn sm" type="submit" style="margin-top:6px">{{ t("Save roles") }}</button>
+          {% if me.is_superuser or s.staff_level in ["MANAGER", "STAFF"] %}
+          <details><summary class="btn ghost sm">{{ icon("users") }}{{ t("Level") }}</summary>
+            <form method="post" action="/backend/users/{{ s.id }}/roles" style="margin-top:8px;min-width:260px">
+              {{ ui.level_fields(levels, divisions, me, s.staff_level, s.divisions) }}
+              <div class="actions-end"><button class="btn sm" type="submit">{{ t("Save Level") }}</button></div>
             </form>
           </details>
           {% endif %}
-          {% if "direktur" not in s.roles and s.id != me.id %}
+          {% if s.staff_level != "ADMINISTRATOR" and s.id != me.id and (me.is_superuser or s.staff_level in ["MANAGER", "STAFF"]) %}
           <form method="post" action="/backend/users/{{ s.id }}/active" class="inline-form" {% if not s.disabled %}data-confirm="Disable {{ s.email }}? They are signed out immediately."{% endif %}>
             <input type="hidden" name="active" value="{{ 'true' if s.disabled else 'false' }}"><button class="btn ghost sm" type="submit">{{ ("Enable" if s.disabled else "Disable")|t }}</button></form>
           {% endif %}
@@ -39,16 +39,15 @@
   </div>
   <div class="card glass" data-collapse-mobile>
     <h2>{{ t("Add staff") }}</h2>
-    <p class="small muted">{{ t("The account is active immediately. Share the password securely.") }}</p>
+    <p class="small muted">{{ t("The account is active immediately.") }}</p>
     <form method="post" action="/backend/users/staff">
       <div class="field"><label>{{ t("Full name") }}</label><input name="name" minlength="2" maxlength="100" required></div>
       <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
-      <fieldset class="field"><legend>{{ t("Roles") }}</legend>
-        {% for r in role_options %}{% if r != "direktur" or me.is_superuser %}<label class="check"><input type="checkbox" name="roles" value="{{ r }}" {{ 'checked' if r == 'manager' }}> {{ ui.role_label(r) }} <span class="small muted">— {{ t({"direktur": "everything", "cto": "sales, finance, procurement, NOC", "manager": "sales, NOC, work orders", "admin": "customers, legal, finance", "teknisi": "work orders only"}[r]) }}</span></label>{% endif %}{% endfor %}
-        <p class="hint">{{ t("Several roles can be combined; access adds up.") }}</p>
-      </fieldset>
-      <div class="field"><label>{{ t("Initial password") }}</label><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div>
-      <button class="btn block" type="submit">{{ t("Create account") }}</button>
+      {{ ui.level_fields(levels, divisions, me, "", []) }}
+      <div class="field"><label>{{ t("Initial Password") }}</label>
+        <div class="copy-wrap"><input id="new-staff-pw" name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required autocomplete="off" spellcheck="false"><button class="btn outline sm" type="button" data-copy="#new-staff-pw">{{ t("Copy") }}</button></div>
+        <p class="hint">{{ t("Generated to meet the password rule. Share it securely.") }}</p></div>
+      <div class="actions-end"><button class="btn" type="submit">{{ t("Create Account") }}</button></div>
     </form>
   </div>
 </div>

@@ -21,25 +21,28 @@ const IDLE_HOURS: i64 = 4;
 #[cfg(test)]
 mod tests {
     #[test]
-    fn role_capabilities() {
+    fn level_capabilities() {
         use axum::http::Method;
-        let caps = |r: &[&str]| super::Caps::from_roles(&r.iter().map(|s| s.to_string()).collect::<Vec<_>>());
-        let tek = caps(&["teknisi"]);
-        assert!(tek.spk && !tek.dashboard && !tek.sales && !tek.finance);
+        let caps = |l: &str, d: &[&str]| super::Caps::from_level(Some(l), &d.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        let tek = caps("STAFF", &["NOC"]);
+        assert!(tek.spk && tek.noc && !tek.noc_manage && !tek.dashboard && !tek.sales && !tek.finance);
         assert!(!super::area_allowed(&tek, &Method::GET, "/backend/billing"));
         assert!(super::area_allowed(&tek, &Method::GET, "/backend/spk"));
-        let adm = caps(&["admin"]);
-        assert!(adm.finance && adm.customers && adm.legal && !adm.sales && !adm.noc && !adm.manage_staff);
-        assert!(!super::area_allowed(&adm, &Method::GET, "/backend/sales"));
-        let mgr = caps(&["manager"]);
-        assert!(mgr.sales && mgr.noc && mgr.spk && !mgr.finance);
-        assert!(super::area_allowed(&mgr, &Method::GET, "/backend/customers/x"));
-        assert!(!super::area_allowed(&mgr, &Method::POST, "/backend/customers/x/verify"));
-        let both = caps(&["admin", "teknisi"]);
-        assert!(both.finance && both.spk && both.dashboard);
-        let d = caps(&["direktur"]);
-        assert!(d.settings && d.manage_staff && d.procurement);
-        assert!(!caps(&["cto"]).settings && caps(&["cto"]).manage_staff);
+        let fin = caps("STAFF", &["FINANCE", "LEGAL"]);
+        assert!(fin.finance && fin.customers && fin.legal && !fin.sales && !fin.noc && !fin.manage_staff && !fin.approve);
+        assert!(!super::area_allowed(&fin, &Method::GET, "/backend/sales"));
+        let mgr = caps("MANAGER", &["SALES", "NOC"]);
+        assert!(mgr.sales && mgr.noc && mgr.noc_manage && mgr.spk && !mgr.finance && !mgr.approve);
+        let cl = caps("CLEVEL", &[]);
+        assert!(cl.approve && cl.manage_staff && cl.finance && cl.procurement && !cl.settings);
+        let d = caps("ADMINISTRATOR", &[]);
+        assert!(d.settings && d.manage_staff && d.procurement && d.approve);
+        let inv = caps("INVESTOR", &[]);
+        assert!(inv.investor && inv.dashboard && !inv.customers && !inv.finance);
+        assert!(super::area_allowed(&inv, &Method::GET, "/backend/reports"));
+        assert!(super::area_allowed(&inv, &Method::GET, "/backend/procurement/report"));
+        assert!(!super::area_allowed(&inv, &Method::GET, "/backend/billing"));
+        assert!(!super::area_allowed(&inv, &Method::POST, "/backend/reports"));
     }
 
     use super::*;
@@ -55,8 +58,37 @@ mod tests {
     }
 }
 
-/// Company roles (one account can hold several; access is the union).
-pub const STAFF_ROLES: [&str; 5] = ["direktur", "cto", "manager", "admin", "teknisi"];
+/// Staff levels, highest first: (code, label).
+pub const LEVELS: [(&str, &str); 5] = [
+    ("ADMINISTRATOR", "Administrator (Director)"),
+    ("CLEVEL", "Level 3 (C Level)"),
+    ("MANAGER", "Level 2 (Manager)"),
+    ("STAFF", "Level 1 (Staff)"),
+    ("INVESTOR", "Level 0 (Investor)"),
+];
+
+/// Divisions decide the menus of Managers and Staff: (code, label).
+pub const DIVISIONS: [(&str, &str); 5] = [("SALES", "Sales"), ("FINANCE", "Finance/Admin"), ("NOC", "NOC/Engineering"), ("PROCUREMENT", "Procurement"), ("LEGAL", "Legal")];
+
+/// Roles kept in user_roles for a level + divisions (notifications are addressed by these).
+pub fn derived_roles(level: &str, divisions: &[String]) -> Vec<&'static str> {
+    let has = |d: &str| divisions.iter().any(|x| x == d);
+    let mut out = Vec::new();
+    match level {
+        "ADMINISTRATOR" => out.push("direktur"),
+        "CLEVEL" => out.push("cto"),
+        "INVESTOR" => out.push("investor"),
+        "MANAGER" => out.push("manager"),
+        _ => out.push("staff"),
+    }
+    if matches!(level, "MANAGER" | "STAFF") && (has("FINANCE") || has("LEGAL")) {
+        out.push("admin");
+    }
+    if level == "STAFF" && has("NOC") {
+        out.push("teknisi");
+    }
+    out
+}
 
 /// What a staff member may use, derived from their roles:
 /// Direktur everything · CTO sales, finance, procurement, NOC · Manager sales, NOC, SPK ·
@@ -74,27 +106,43 @@ pub struct Caps {
     pub audit: bool,
     pub settings: bool,
     pub manage_staff: bool,
-    /// Approves documents up to the CTO limit (pre-orders, quotations/invoices < Rp10 jt).
+    /// Approves documents up to the C Level limit (pre-orders, quotations/invoices < Rp10 jt).
     pub approve: bool,
+    /// Issues work orders, sees every work order and approves the BAA (NOC managers and above).
+    pub noc_manage: bool,
+    /// Level 0: dashboard and reports only, read-only.
+    pub investor: bool,
 }
 
 impl Caps {
-    pub fn from_roles(roles: &[String]) -> Caps {
-        let has = |r: &str| roles.iter().any(|x| x == r);
-        let (d, cto, mgr, adm, tek) = (has("direktur"), has("cto"), has("manager"), has("admin"), has("teknisi"));
+    /// Administrator: everything · C Level: everything but Settings · Manager/Staff: the menus of their divisions
+    /// (Managers of NOC also issue work orders and approve the BAA) · Investor: dashboard and reports, read-only.
+    pub fn from_level(level: Option<&str>, divisions: &[String]) -> Caps {
+        let Some(level) = level else { return Caps::default() };
+        let has = |d: &str| divisions.iter().any(|x| x == d);
+        let top = matches!(level, "ADMINISTRATOR" | "CLEVEL");
+        let admin = level == "ADMINISTRATOR";
+        let mgr = level == "MANAGER";
+        let staffish = matches!(level, "MANAGER" | "STAFF");
+        let div = |d: &str| top || (staffish && has(d));
+        if level == "INVESTOR" {
+            return Caps { dashboard: true, investor: true, ..Caps::default() };
+        }
         Caps {
-            dashboard: d || cto || mgr || adm,
-            sales: d || cto || mgr,
-            customers: d || cto || adm,
-            legal: d || cto || adm,
-            finance: d || cto || adm,
-            noc: d || cto || mgr,
-            spk: d || cto || mgr || tek,
-            procurement: d || cto,
-            audit: d || cto,
-            settings: d,
-            manage_staff: d || cto,
-            approve: d || cto,
+            dashboard: top || (staffish && (has("SALES") || has("FINANCE") || has("PROCUREMENT") || has("LEGAL") || mgr)),
+            sales: div("SALES"),
+            customers: div("FINANCE"),
+            legal: div("LEGAL"),
+            finance: div("FINANCE"),
+            noc: div("NOC"),
+            spk: div("NOC"),
+            procurement: div("PROCUREMENT"),
+            audit: top,
+            settings: admin,
+            manage_staff: top,
+            approve: top,
+            noc_manage: top || (mgr && has("NOC")),
+            investor: false,
         }
     }
 }
@@ -103,6 +151,9 @@ impl Caps {
 pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
     let under = |x: &str| path == x || path.starts_with(&format!("{x}/"));
     let post = method == axum::http::Method::POST;
+    if c.investor {
+        return !post && (under("/backend/dashboard") || under("/backend/reports") || path == "/backend/procurement/report");
+    }
     if under("/backend/settings") {
         c.settings
     } else if under("/backend/audit-logs") {
@@ -147,6 +198,9 @@ pub struct CurrentUser {
     pub email: String,
     pub full_name: String,
     pub roles: Vec<String>,
+    /// Staff level (None for customers).
+    pub level: Option<String>,
+    pub divisions: Vec<String>,
     pub is_staff: bool,
     /// Direktur.
     pub is_superuser: bool,
@@ -252,6 +306,8 @@ struct SessionRow {
     enabled: bool,
     totp_enabled: bool,
     language: String,
+    staff_level: Option<String>,
+    divisions: Vec<String>,
 }
 
 async fn resolve(state: &AppState, headers: &HeaderMap) -> AppResult<Option<CurrentUser>> {
@@ -259,7 +315,7 @@ async fn resolve(state: &AppState, headers: &HeaderMap) -> AppResult<Option<Curr
     let hash = sha256_hex(&token);
     let row: Option<SessionRow> = sqlx::query_as(
         "SELECT s.user_id, s.remember, s.last_seen_at, u.email, u.full_name, account_enabled(u.id) AS enabled,
-                u.totp_enabled_at IS NOT NULL AS totp_enabled, u.language
+                u.totp_enabled_at IS NOT NULL AS totp_enabled, u.language, u.staff_level, u.divisions
          FROM sessions s JOIN users u ON u.id = s.user_id
          WHERE s.token_hash = $1 AND s.expires_at > now()",
     )
@@ -281,14 +337,16 @@ async fn resolve(state: &AppState, headers: &HeaderMap) -> AppResult<Option<Curr
             .await?;
     }
     let roles = load_roles(&state.db, row.user_id).await?;
-    let is_superuser = roles.iter().any(|r| r == "direktur");
-    let is_staff = roles.iter().any(|r| STAFF_ROLES.contains(&r.as_str()));
-    let caps = Caps::from_roles(&roles);
+    let is_superuser = row.staff_level.as_deref() == Some("ADMINISTRATOR");
+    let is_staff = row.staff_level.is_some();
+    let caps = Caps::from_level(row.staff_level.as_deref(), &row.divisions);
     Ok(Some(CurrentUser {
         id: row.user_id,
         email: row.email,
         full_name: row.full_name,
         roles,
+        level: row.staff_level,
+        divisions: row.divisions,
         is_staff,
         is_superuser,
         caps,
@@ -354,7 +412,7 @@ impl FromRequestParts<AppState> for Manager {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let u = Staff::from_request_parts(parts, state).await?.0;
         if !u.caps.manage_staff {
-            return Err(AppError::flash("/backend/dashboard", "Staff accounts are managed by the Direktur or CTO."));
+            return Err(AppError::flash("/backend/dashboard", "Staff accounts are managed by the Administrator or C Level."));
         }
         Ok(Manager(u))
     }
@@ -368,7 +426,7 @@ impl FromRequestParts<AppState> for Superuser {
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         let u = Staff::from_request_parts(parts, state).await?.0;
         if !u.is_superuser {
-            return Err(AppError::flash("/backend/dashboard", "Company settings are for the Direktur."));
+            return Err(AppError::flash("/backend/dashboard", "Company settings are for the Administrator."));
         }
         Ok(Superuser(u))
     }

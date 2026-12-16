@@ -663,3 +663,8 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .save-bar { display: flex; align-items: center; justify-content: flex-end; gap: 8px 14px; flex-wrap: wrap; margin-bottom: 16px; }
 .save-bar > .small { flex: 1 1 260px; }
 @media (max-width: 640px) { .save-bar > .small { flex-basis: 100%; text-align: right; } }
+
+/* Right-aligned action row (thumb-friendly) */
+.actions-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
+.copy-wrap { display: flex; gap: 8px; align-items: center; }
+.copy-wrap input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }

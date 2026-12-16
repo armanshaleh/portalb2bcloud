@@ -90,7 +90,7 @@
     {% endif %}
   </div>
 </div>
-{% if me.caps.noc and wo.status not in ["DONE", "CANCELLED"] %}
+{% if me.caps.noc_manage and wo.status not in ["DONE", "CANCELLED"] %}
 <form method="post" action="{{ base }}/cancel" class="no-print" data-confirm="{{ t("Cancel this work order?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel work order") }}</button></form>
 {% endif %}
 {% endblock %}

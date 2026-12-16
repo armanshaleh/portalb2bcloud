@@ -225,7 +225,7 @@
       <a class="row-item" href="/backend/spk/{{ w.id }}"><div><div class="strong mono">{{ w.wo_number }}</div><div class="meta">{{ (w.vendor_name ~ " (" ~ t("vendor") ~ ")") if w.executor == "VENDOR" else (w.assignees or "—") }}{% if w.scheduled_at %} · {{ w.scheduled_at|datetime }}{% endif %}</div></div><span class="end">{{ ui.spk_status(w.status) }}</span></a>
     {% endfor %}
     {% if technicians and not paid %}<div class="banner warning small">{{ t("The first invoice (DP or OTC) is not paid yet. Only the CTO or Direktur can issue the work order now.") }}</div>{% endif %}
-    {% if technicians is defined and doc.status == "SIGNED" and me.caps.noc and (technicians or not work_orders) %}
+    {% if technicians is defined and doc.status == "SIGNED" and me.caps.noc_manage and (technicians or not work_orders) %}
     <details class="disclosure" {{ 'open' if not work_orders }}>
       <summary>{{ icon("plus") }}{{ t("Issue a work order") }}</summary>
       <form method="post" action="/backend/spk">

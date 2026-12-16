@@ -2,6 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 {{ ui.overview_charts(ov, true) }}
+{% if not me.caps.investor %}
 <div class="grid g4" style="margin-bottom:16px">
   <div class="stat glass"><div class="k">{{ t("Pending verification") }}</div><div class="v">{{ n_pending }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Verified clients") }}</div><div class="v">{{ n_verified }}</div></div>
@@ -30,5 +31,6 @@
       {% endif %}</td></tr>
   {% else %}<tr><td colspan="7" class="empty">{{ t("No customers found.") }}</td></tr>{% endfor %}
   </tbody></table></div></div>
+{% endif %}
 {% endif %}
 {% endblock %}
