@@ -583,27 +583,64 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
     if exists {
         return Err(AppError::flash(back, "An account with this email already exists."));
     }
+    let name = f.display_name.trim();
+    let (link, email_sent, email_error) = issue_invitation(&state, &email, &f.customer_type, name, None, None, Some(user.id), Some(&user.email)).await?;
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/invite_ready.html",
+        context! {
+            title => "Invitation ready", subtitle => "Shown only once", link, email, name,
+            smtp_configured => state.cfg.smtp.is_some(), email_sent, email_error,
+        },
+    )
+    .await
+}
+
+/// Creates a single-use invitation (older open ones for the same email are revoked) and emails the link when SMTP
+/// is configured. Returns `(link, email_sent, email_error)`. Used by staff invitations and by accepted quotations.
+#[allow(clippy::too_many_arguments)]
+pub async fn issue_invitation(
+    state: &AppState,
+    email: &str,
+    customer_type: &str,
+    name: &str,
+    phone: Option<&str>,
+    prospect_id: Option<Uuid>,
+    by: Option<Uuid>,
+    by_email: Option<&str>,
+) -> AppResult<(String, bool, Option<String>)> {
     let token = security::random_hex(32);
     let mut tx = state.db.begin().await?;
     sqlx::query("UPDATE client_invitations SET revoked_at = now() WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL")
-        .bind(&email)
+        .bind(email)
         .execute(&mut *tx)
         .await?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO client_invitations (email, customer_type, display_name, token_hash, invited_by) VALUES ($1, $2::customer_type, $3, $4, $5) RETURNING id",
+        "INSERT INTO client_invitations (email, customer_type, display_name, token_hash, invited_by, phone, prospect_id)
+         VALUES ($1, $2::customer_type, $3, $4, $5, $6, $7) RETURNING id",
     )
-    .bind(&email)
-    .bind(&f.customer_type)
-    .bind(f.display_name.trim())
+    .bind(email)
+    .bind(customer_type)
+    .bind(name)
     .bind(sha256_hex(&token))
-    .bind(user.id)
+    .bind(by)
+    .bind(phone)
+    .bind(prospect_id)
     .fetch_one(&mut *tx)
     .await?;
-    audit(&mut *tx, Some(user.id), Some(&user.email), "invitation.created", "invitation", Some(id), Some(serde_json::json!({ "email": email }))).await?;
+    if let Some(pid) = prospect_id {
+        sqlx::query("UPDATE prospects SET status = 'INVITED', invitation_id = $2, updated_at = now() WHERE id = $1 AND status IN ('OPEN', 'INVITED')")
+            .bind(pid)
+            .bind(id)
+            .execute(&mut *tx)
+            .await?;
+    }
+    audit(&mut *tx, by, by_email, "invitation.created", "invitation", Some(id), Some(serde_json::json!({ "email": email, "prospect": prospect_id }))).await?;
     tx.commit().await?;
     let link = format!("{}/register?token={token}", state.cfg.app_url);
-    let name = f.display_name.trim();
-    // Email the link when SMTP is configured; the page still shows it so staff can resend by hand.
+    // Email the link when SMTP is configured; staff pages still show it so it can be resent by hand.
     let (email_sent, email_error) = if state.cfg.smtp.is_some() {
         let body = format!(
             "Halo {name},\n\n\
@@ -617,7 +654,7 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
              Open the link above to register. It can be used once and expires in 14 days.\n\n\
              Wise Zone — PT Arta Teletama Teknologi\n"
         );
-        match crate::mail::send(state.cfg.smtp.as_ref(), &email, "Undangan portal Wise Zone / Wise Zone portal invitation", body).await {
+        match crate::mail::send(state.cfg.smtp.as_ref(), email, "Undangan portal Wise Zone / Wise Zone portal invitation", body).await {
             Ok(sent) => (sent, None),
             Err(e) => {
                 tracing::error!(error = %e, %email, "could not send invitation email");
@@ -627,17 +664,7 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
     } else {
         (false, None)
     };
-    page(
-        &state,
-        &headers,
-        Some(&user),
-        "staff/invite_ready.html",
-        context! {
-            title => "Invitation ready", subtitle => "Shown only once", link, email, name,
-            smtp_configured => state.cfg.smtp.is_some(), email_sent, email_error,
-        },
-    )
-    .await
+    Ok((link, email_sent, email_error))
 }
 
 pub async fn revoke_invitation(State(state): State<AppState>, Manager(user): Manager, Path(id): Path<Uuid>) -> AppResult<Response> {

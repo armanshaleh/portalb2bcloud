@@ -4,6 +4,7 @@ pub mod jobs;
 pub mod client;
 pub mod ops;
 pub mod public;
+pub mod sales;
 pub mod services;
 pub mod settings_page;
 pub mod shared;
@@ -80,6 +81,9 @@ pub fn router(state: AppState) -> Router {
         .merge(
             Router::new()
                 .route("/user/billing/{id}/attachments", post(client::upload_attachment))
+                .route("/user/billing/{id}/accept", post(sales::client_accept))
+                .route("/backend/billing/{id}/accept", post(sales::staff_accept))
+                .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
                 .route("/user/tickets", get(client::tickets).post(client::ticket_create))
                 .route("/backend/contracts", get(staff::contracts).post(staff::upload_contract))
@@ -92,6 +96,8 @@ pub fn router(state: AppState) -> Router {
         .route("/healthz", get(public::healthz))
         .route("/static/{*path}", get(public::static_file))
         .route("/captcha.svg", get(public::captcha))
+        .route("/q/{token}", get(sales::public_quote))
+        .route("/q/{token}/pdf", get(sales::public_quote_pdf))
         .route("/auth", get(public::login_page).post(public::login))
         .route("/logout", post(public::logout))
         .route("/forgot-password", get(public::forgot_page).post(public::forgot))
@@ -143,6 +149,11 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/users/{id}/reset-2fa", post(staff::reset_2fa))
         .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
+        .route("/backend/sales", get(sales::sales))
+        .route("/backend/sales/prospects", post(sales::create_prospect))
+        .route("/backend/sales/prospects/{id}", get(sales::prospect).post(sales::update_prospect))
+        .route("/backend/sales/prospects/{id}/status", post(sales::prospect_status))
+        .route("/backend/billing/{id}/send-quote", post(sales::send_quotation))
         .route("/backend/products", get(staff::products).post(staff::create_product))
         .route("/backend/products/{id}/toggle", post(staff::toggle_product))
         .route("/backend/categories", post(staff::create_category))

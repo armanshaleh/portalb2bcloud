@@ -221,6 +221,32 @@
     });
     lines.addEventListener("input", recalc);
     $("#customer").addEventListener("change", recalc);
+    // Catalogue picker: fills the first empty line (or a new one); a setup fee becomes an extra OTC line.
+    var catalog = $("[data-catalog]");
+    var setLine = function (row, kind, desc, price) {
+      var k = $("select[name=kind]", row); if (k) { k.value = kind; k.dispatchEvent(new Event("change")); }
+      $("[name=desc]", row).value = desc; $("[name=qty]", row).value = "1";
+      $("[name=price]", row).value = String(price).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+    };
+    var freeLine = function () {
+      var empty = $$(".line", lines).filter(function (r) { return !$("[name=desc]", r).value.trim() && !$("[name=price]", r).value.trim(); })[0];
+      if (empty) return empty;
+      $("#add-line").click();
+      var all = $$(".line", lines); return all[all.length - 1];
+    };
+    if (catalog) catalog.addEventListener("change", function () {
+      var o = catalog.options[catalog.selectedIndex];
+      if (!o || !o.value) return;
+      setLine(freeLine(), o.getAttribute("data-kind"), o.getAttribute("data-name"), o.getAttribute("data-price"));
+      var setup = parseInt(o.getAttribute("data-setup") || "0", 10);
+      if (setup > 0) setLine(freeLine(), "OTC", "Setup / instalasi — " + o.getAttribute("data-name"), setup);
+      var sl = $("select[name=service_line]");
+      if (sl && !sl.dataset.touched) { sl.value = o.getAttribute("data-line"); sl.dispatchEvent(new Event("change")); }
+      catalog.value = ""; catalog.dispatchEvent(new Event("change"));
+      recalc();
+    });
+    var slSel = $("select[name=service_line]");
+    if (slSel) slSel.addEventListener("input", function () { slSel.dataset.touched = "1"; });
     recalc();
   }
 

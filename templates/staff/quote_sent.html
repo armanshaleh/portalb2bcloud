@@ -1,0 +1,12 @@
+{% extends "layout.html" %}
+{% block content %}
+<div class="card glass" style="max-width:720px">
+  <h2>{{ t("Quotation sent to") }} {{ email }}</h2>
+  {% if email_sent %}<div class="banner success">{{ t("The quotation PDF and the approval link were emailed to") }} <b>{{ email }}</b>.</div>
+  {% elif email_error %}<div class="banner danger">{{ t("The email could not be sent:") }} {{ email_error }}. {{ t("Copy the link below and send it manually.") }}</div>
+  {% elif not smtp_configured %}<div class="banner info">{{ t("Email is not configured (SMTP), so copy the link below and send it manually.") }}</div>{% endif %}
+  <p class="muted">{{ t("With this private link the customer can view, download and accept the quotation. Sending again replaces the link.") }}</p>
+  <div class="form-row"><div><input id="quote-link" type="text" value="{{ link }}" readonly></div><div class="shrink"><button class="btn outline" type="button" data-copy="quote-link">{{ t("Copy") }}</button></div></div>
+  <p style="margin-top:16px"><a class="btn" href="/backend/billing/{{ id }}">{{ t("Done") }}</a></p>
+</div>
+{% endblock %}

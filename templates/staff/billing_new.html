@@ -2,13 +2,20 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing">{{ icon("arrow-left") }}{{ t("Billing") }}</a><span class="small muted">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
-<script type="application/json" id="customer-types">{ {% for it in types %}"{{ it.id }}": "{{ it.customer_type }}"{% if not loop.last %}, {% endif %}{% endfor %} }</script>
 <form method="post" action="/backend/billing" class="card glass">
   <div class="grid g4">
-    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV">{{ t("Invoice") }}</option><option value="QUO">{{ t("Quotation") }}</option></select></div>
-    <div class="field"><label>{{ t("Customer (verified)") }}</label><select id="customer" name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
+    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option><option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>
+    <div class="field"><label for="customer">{{ t("Customer or prospect") }}</label><select id="customer" name="recipient" required><option value="">{{ t("Select customer or prospect") }}</option>
+      <optgroup label="{{ t("Customers (verified)") }}">{% for r in recipients if not r.prospect %}<option value="{{ r.value }}" data-ctype="{{ r.customer_type }}" {{ 'selected' if r.value == selected }}>{{ r.label }}</option>{% endfor %}</optgroup>
+      <optgroup label="{{ t("Prospects (quotation only)") }}">{% for r in recipients if r.prospect %}<option value="{{ r.value }}" data-ctype="{{ r.customer_type }}" {{ 'selected' if r.value == selected }}>{{ r.label }}</option>{% endfor %}</optgroup>
+    </select></div>
     <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", "CLOUD", merged=true) }}<div class="hint">{{ t("Sets the logo and the default payment term.") }}</div></div>
-    <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date"><div class="hint">{{ t("Empty: Cloud 7, Network 14, Managed 21, merged 7 days.") }}</div></div>
+    <div class="field"><label>{{ t("Due date / valid until") }}</label><input type="date" name="due_date"><div class="hint">{{ t("Invoice — empty: Cloud 7, Network 14, Managed 21, merged 7 days. Quotation: valid until (empty: 14 days).") }}</div></div>
+  </div>
+  <div class="form-row" style="align-items:flex-end;margin-bottom:10px">
+    <div style="flex:3"><label for="catalog">{{ t("Add from catalogue") }}</label><select id="catalog" data-catalog><option value="">{{ t("Choose a product to add it as a line") }}</option>
+      {% for line in ["CLOUD", "NETWORK", "MANAGED"] %}<optgroup label="{{ ui.line_name(line) }}">{% for p in catalog if p.service_line == line %}<option value="{{ p.code }}" data-name="{{ p.name }}" data-line="{{ p.service_line }}" data-price="{{ p.unit_price }}" data-setup="{{ p.setup_fee }}" data-kind="{% if p.charge_type == 'MONTHLY' %}MRC{% elif 'perangkat' in p.category|lower %}PERANGKAT{% elif p.charge_type == 'PER_ACTION' or p.service_line == 'MANAGED' %}JASA{% else %}OTC{% endif %}">{{ p.code }} · {{ p.name }} · {{ p.unit_price|idr }}{% if p.charge_type == "MONTHLY" %}{{ t("/ mo") }}{% elif p.charge_type == "PER_ACTION" %}{{ t("/ action") }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}
+    </select></div>
   </div>
   <label>{{ t("Line items") }}</label>
   <div id="lines">

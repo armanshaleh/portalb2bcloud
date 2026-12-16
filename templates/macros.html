@@ -18,6 +18,10 @@
 <span class="badge {% if s == 'APPROVED' %}success{% elif s == 'REJECTED' %}danger{% else %}warning{% endif %}">{{ s|label }}</span>
 {%- endmacro %}
 
+{% macro prospect_status(s) -%}
+<span class="badge {% if s == 'CONVERTED' %}success{% elif s == 'INVITED' %}info{% elif s == 'LOST' %}outline{% else %}warning{% endif %}">{{ {"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s]|t }}</span>
+{%- endmacro %}
+
 {% macro announcement_badge(c) -%}
 {%- set labels = {"MAINTENANCE": "Scheduled maintenance", "NETWORK_UPGRADE": "Network upgrade", "INCIDENT": "Emergency incident", "GENERAL": "General info"} -%}
 <span class="badge {% if c == 'INCIDENT' %}danger{% elif c == 'MAINTENANCE' %}warning{% else %}success{% endif %}">{{ t(labels[c]) }}</span>

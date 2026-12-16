@@ -67,23 +67,70 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
     .await
 }
 
-pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
-    let customers = customer_options(&state.db, true).await?;
+#[derive(Deserialize)]
+pub struct NewDocQuery {
+    customer: Option<Uuid>,
+    prospect: Option<Uuid>,
+    #[serde(rename = "type")]
+    doc_type: Option<String>,
+}
+
+pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<NewDocQuery>) -> AppResult<Response> {
     #[derive(Serialize, sqlx::FromRow)]
-    struct CType {
-        id: Uuid,
+    struct Recipient {
+        value: String,
+        label: String,
         customer_type: String,
+        prospect: bool,
     }
-    let types: Vec<CType> = sqlx::query_as("SELECT id, customer_type::text AS customer_type FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL")
-        .fetch_all(&state.db)
-        .await?;
-    page(&state, &headers, Some(&user), "staff/billing_new.html", context! { title => "New billing document", subtitle => "Starts as pending approval", customers, types }).await
+    let recipients: Vec<Recipient> = sqlx::query_as(
+        "SELECT 'c:' || id AS value, customer_code || ' · ' || COALESCE(company_name, full_name, customer_code) AS label, customer_type::text AS customer_type, false AS prospect
+           FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL
+         UNION ALL
+         SELECT 'p:' || id, name || ' · ' || email, customer_type::text, true FROM prospects WHERE status IN ('OPEN', 'INVITED')
+         ORDER BY prospect, label",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    #[derive(Serialize, sqlx::FromRow)]
+    struct CatalogItem {
+        code: String,
+        name: String,
+        category: String,
+        service_line: String,
+        charge_type: String,
+        unit_price: i64,
+        setup_fee: i64,
+    }
+    let catalog: Vec<CatalogItem> = sqlx::query_as(
+        "SELECT p.code, p.name, pc.name AS category, p.service_line::text AS service_line, p.charge_type::text AS charge_type, p.unit_price, p.setup_fee
+         FROM products p JOIN product_categories pc ON pc.id = p.category_id WHERE p.is_active ORDER BY p.service_line, pc.name, p.code",
+    )
+    .fetch_all(&state.db)
+    .await?;
+    let selected = match (q.customer, q.prospect) {
+        (Some(c), _) => format!("c:{c}"),
+        (None, Some(p)) => format!("p:{p}"),
+        _ => String::new(),
+    };
+    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() { "QUO" } else { "INV" };
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/billing_new.html",
+        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type },
+    )
+    .await
 }
 
 #[derive(Deserialize)]
 pub struct NewDocForm {
     doc_type: String,
-    customer_id: Uuid,
+    /// `c:<customer id>` or `p:<prospect id>` (prospects: quotations only).
+    #[serde(default)]
+    recipient: String,
+    customer_id: Option<Uuid>,
     service_line: Option<String>,
     due_date: Option<String>,
     notes: Option<String>,
@@ -184,11 +231,30 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     if !matches!(f.doc_type.as_str(), "QUO" | "INV") {
         return Err(AppError::flash(back, "Choose a document type."));
     }
-    let ctype: String = sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")
-        .bind(f.customer_id)
-        .fetch_optional(&state.db)
-        .await?
-        .ok_or_else(|| AppError::flash(back, "Choose a verified customer."))?;
+    let (customer_id, prospect_id) = match (f.recipient.split_once(':'), f.customer_id) {
+        (Some(("c", id)), _) => (Uuid::parse_str(id).ok(), None),
+        (Some(("p", id)), _) => (None, Uuid::parse_str(id).ok()),
+        (_, Some(c)) => (Some(c), None),
+        _ => (None, None),
+    };
+    let ctype: String = match (customer_id, prospect_id) {
+        (Some(c), _) => sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")
+            .bind(c)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::flash(back, "Choose a verified customer."))?,
+        (None, Some(p)) => {
+            if f.doc_type != "QUO" {
+                return Err(AppError::flash(back, "A prospect can only receive a quotation."));
+            }
+            sqlx::query_scalar("SELECT customer_type::text FROM prospects WHERE id = $1 AND status IN ('OPEN', 'INVITED')")
+                .bind(p)
+                .fetch_optional(&state.db)
+                .await?
+                .ok_or_else(|| AppError::flash(back, "Choose a verified customer or an open prospect."))?
+        }
+        _ => return Err(AppError::flash(back, "Choose a verified customer or an open prospect.")),
+    };
     let service_line = parse_service_line(&f.service_line, back)?;
     let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
@@ -201,11 +267,11 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
         (d, _) => d,
     };
     let (id, number): (Uuid, String) = sqlx::query_as(
-        "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line)
-         VALUES ($1::billing_doc_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::service_line) RETURNING id, doc_number",
+        "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line, prospect_id)
+         VALUES ($1::billing_doc_type, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::service_line, $13) RETURNING id, doc_number",
     )
     .bind(&f.doc_type)
-    .bind(f.customer_id)
+    .bind(customer_id)
     .bind(issue)
     .bind(due)
     .bind(notes)
@@ -216,6 +282,7 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     .bind(t.stamp_duty)
     .bind(t.total)
     .bind(service_line.as_deref())
+    .bind(prospect_id)
     .fetch_one(&mut *tx)
     .await?;
     insert_items(&mut tx, id, &lines).await?;
@@ -229,12 +296,16 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
     let items = doc_items(&state.db, id).await?;
     let attachments = doc_attachments(&state.db, id).await?;
     let label = doc_label(&doc.doc_type);
+    let can_approve = super::sales::can_approve(&user, &doc.doc_type, doc.total);
+    let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "CTO or Direktur" } else { "Direktur" };
+    let valid_until = super::sales::valid_until(&doc);
     page(
         &state,
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true },
+        context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
+                   can_approve, approver, valid_until },
     )
     .await
 }
@@ -248,13 +319,17 @@ pub struct TransitionForm {
 /// Approve/reject = superuser only. Send/paid/cancel = staff, only after approval.
 pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<TransitionForm>) -> AppResult<Response> {
     let back = format!("/backend/billing/{id}");
-    let status: String =
-        sqlx::query_scalar("SELECT status::text FROM billing_documents WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let (status, doc_type, total): (String, String, i64) = sqlx::query_as("SELECT status::text, doc_type::text, total FROM billing_documents WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or(AppError::NotFound)?;
     let note: String = f.note.unwrap_or_default().trim().chars().take(1000).collect();
     match f.action.as_str() {
         "approve" | "reject" => {
-            if !user.is_superuser {
-                return Err(AppError::flash(back, "Only a superuser can approve or reject."));
+            // Quotations below Rp10 jt: CTO (manager) or Direktur; everything else: Direktur (superuser).
+            if !super::sales::can_approve(&user, &doc_type, total) {
+                return Err(AppError::flash(back, "Only the Direktur can approve this document."));
             }
             if status != "PENDING_APPROVAL" && !(f.action == "approve" && status == "REJECTED") {
                 return Err(AppError::flash(back, "Document is not awaiting approval."));

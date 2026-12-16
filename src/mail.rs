@@ -27,16 +27,27 @@ pub fn parse_mailbox(raw: &str) -> anyhow::Result<Mailbox> {
 }
 
 pub async fn send(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String) -> anyhow::Result<bool> {
+    send_with(smtp, to, subject, body, None).await
+}
+
+/// Like [`send`], with one attachment `(file name, bytes, MIME type)`.
+pub async fn send_with(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String, attachment: Option<(String, Vec<u8>, &str)>) -> anyhow::Result<bool> {
     let Some(cfg) = smtp else {
         tracing::warn!(%to, %subject, "SMTP not configured; email not sent");
         return Ok(false);
     };
-    let msg = Message::builder()
+    let builder = Message::builder()
         .from(parse_mailbox(&cfg.from).map_err(|e| anyhow::anyhow!("invalid SMTP_FROM: {e}"))?)
         .to(parse_mailbox(to).map_err(|e| anyhow::anyhow!("invalid recipient: {e}"))?)
-        .subject(subject)
-        .header(ContentType::TEXT_PLAIN)
-        .body(body)?;
+        .subject(subject);
+    let msg = match attachment {
+        None => builder.header(ContentType::TEXT_PLAIN).body(body)?,
+        Some((name, bytes, mime)) => builder.multipart(
+            lettre::message::MultiPart::mixed()
+                .singlepart(lettre::message::SinglePart::plain(body))
+                .singlepart(lettre::message::Attachment::new(name).body(bytes, ContentType::parse(mime)?)),
+        )?,
+    };
     let builder = match cfg.security.as_str() {
         "tls" => AsyncSmtpTransport::<Tokio1Executor>::relay(&cfg.host)?,
         "none" => AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&cfg.host),

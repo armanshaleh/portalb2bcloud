@@ -1,0 +1,49 @@
+{% extends "layout.html" %}
+{% import "macros.html" as ui %}
+{% block content %}
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/sales">{{ icon("arrow-left") }}{{ t("Sales") }}</a>
+  <div class="group">{{ ui.prospect_status(p.status) }}
+    {% if p.status in ["OPEN", "INVITED"] %}<a class="btn sm" href="/backend/billing/new?prospect={{ p.id }}">{{ icon("plus") }}{{ t("New quotation") }}</a>{% endif %}
+    {% if p.customer_id %}<a class="btn outline sm" href="/backend/customers/{{ p.customer_id }}">{{ icon("user") }}{{ t("Open customer") }}</a>{% endif %}
+  </div>
+</div>
+<div class="grid g3">
+  <div class="card glass" style="grid-column: span 2">
+    <h2>{{ t("Quotations") }}</h2>
+    {% for d in quotes %}
+      <a class="row-item" href="/backend/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}</div>
+        <div class="meta">{{ d.total|idr }} · {{ d.issue_date|date }}{% if d.sent_at %} · {{ t("sent") }} {{ d.sent_at|date }}{% endif %}{% if d.accepted_at %} · {{ t("accepted") }} {{ d.accepted_at|date }}{% endif %}</div></div>
+        <span class="end">{% if d.accepted_at %}<span class="badge success">{{ t("Accepted by customer") }}</span>{% else %}{{ ui.doc_status(d.status) }}{% endif %}</span></a>
+    {% else %}<p class="empty">{{ t("No quotations yet.") }} {% if p.status == "OPEN" %}<a href="/backend/billing/new?prospect={{ p.id }}">{{ t("Create the first quotation") }}</a>{% endif %}</p>{% endfor %}
+    {% if invitation %}
+      <hr>
+      <p class="small">{{ icon("mail") }} {{ t("Invitation sent") }} {{ invitation[0]|datetime }} ·
+        {% if invitation[1] %}<span class="badge success">{{ t("Registered") }}</span>{% elif invitation[2] %}<span class="badge danger">{{ t("Expired") }}</span>{% else %}<span class="badge info">{{ t("Awaiting sign-up") }}</span>{% endif %}</p>
+    {% endif %}
+  </div>
+  <div class="card glass">
+    <h2>{{ t("Prospect") }}</h2>
+    {% if p.status in ["OPEN", "LOST"] %}
+    <form method="post" action="/backend/sales/prospects/{{ p.id }}">
+      <div class="field"><label for="p-type">{{ t("Type") }}</label><select id="p-type" name="customer_type"><option value="ENT" {{ 'selected' if p.customer_type == 'ENT' }}>{{ t("Enterprise (company)") }}</option><option value="IND" {{ 'selected' if p.customer_type == 'IND' }}>{{ t("Personal") }}</option></select></div>
+      <div class="field"><label for="p-name">{{ t("Company / full name") }}</label><input id="p-name" name="name" value="{{ p.name }}" minlength="2" maxlength="200" required></div>
+      <div class="field"><label for="p-email">{{ t("Email") }}</label><input id="p-email" name="email" type="email" value="{{ p.email }}" maxlength="255" required></div>
+      <div class="field"><label for="p-phone">{{ t("Phone") }}</label><input id="p-phone" name="phone" type="tel" value="{{ p.phone }}" maxlength="32" required></div>
+      <div class="field"><label for="p-notes">{{ t("Notes (optional)") }}</label><textarea id="p-notes" name="notes" rows="3" maxlength="2000">{{ p.notes or "" }}</textarea></div>
+      <button class="btn outline block" type="submit">{{ t("Save") }}</button>
+    </form>
+    {% else %}
+    <div class="kv">
+      <span>{{ t("Type") }}</span><span>{{ p.customer_type }}</span>
+      <span>{{ t("Email") }}</span><span>{{ p.email }}</span>
+      <span>{{ t("Phone") }}</span><span>{{ p.phone }}</span>
+      {% if p.notes %}<span>{{ t("Notes") }}</span><span style="white-space:pre-line">{{ p.notes }}</span>{% endif %}
+    </div>
+    {% endif %}
+    <form method="post" action="/backend/sales/prospects/{{ p.id }}/status" style="margin-top:12px" {% if p.status == "OPEN" %}data-confirm="{{ t("Mark this prospect as lost?") }}"{% endif %}>
+      {% if p.status == "OPEN" %}<input type="hidden" name="status" value="LOST"><button class="btn ghost block" type="submit">{{ t("Mark as lost") }}</button>
+      {% elif p.status == "LOST" %}<input type="hidden" name="status" value="OPEN"><button class="btn ghost block" type="submit">{{ t("Reopen") }}</button>{% endif %}
+    </form>
+  </div>
+</div>
+{% endblock %}

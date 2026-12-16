@@ -209,7 +209,13 @@ dokumen. Menggantikan `ENT-26-00001`.
    Tambahan: kop dokumen mengikuti KOP Surat asli (logo kiri, kontak + ikon kanan, 3 kantor bergaris pemisah,
    ornamen kanan bawah); kontak, NPWP, kantor, rekening dan jatuh tempo diatur superuser di menu **Pengaturan**
    (env hanya nilai awal).
-3. Sales: prospek, SPH (approval, PDF, email), undangan.
+3. ✅ Sales: prospek, SPH (approval, PDF, email), undangan (selesai 16 Des 2026):
+   menu **Sales** (prospek: nama + email + telepon; status Aktif → Diundang → Terdaftar / Batal);
+   quotation untuk pelanggan maupun prospek, baris dari katalog; approval < Rp10 jt CTO (role admin),
+   ≥ Rp10 jt Direktur (superuser) — role lengkap menyusul di tahap 4; kirim quotation via email (PDF + link
+   pribadi `/q/…`); customer setuju lewat link / portal (personal: tombol Setuju, enterprise: unggah scan bertanda
+   tangan & cap) atau staff mencatat persetujuan; prospek otomatis dapat undangan, data & quotation pindah ke
+   pelanggan setelah registrasi. Pengingat follow-up Managed 3 bulan setelah BAST menunggu BAST (tahap 4).
 4. Alur dokumen & legal: FAB, BA, SPK (login teknisi + foto), BAA, trial, BAST, PKS, termin OTC, BA perubahan.
 5. Procurement: vendor, PO + approval, PDF + email, penerimaan, tagihan vendor, laporan CAPEX/OPEX/HPP.
 6. Berikutnya (setelah semua di atas): **integrasi WhatsApp** (notifikasi) dan **e-Meterai**.

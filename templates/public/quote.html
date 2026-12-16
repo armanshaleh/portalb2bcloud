@@ -1,0 +1,43 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ t("Quotation") }}{% endblock %}
+{% block content %}
+{% if invalid %}
+  <h1 style="font-size:24px">{{ t("Link not valid") }}</h1>
+  <p class="muted">{{ t("This quotation link is not valid or has been replaced by a newer email. Contact our team for a new link.") }}</p>
+{% else %}
+  <h1 style="font-size:22px;margin-bottom:2px">{{ t("Quotation") }} <span class="mono" style="font-size:15px">{{ doc.doc_number }}</span></h1>
+  <p class="muted" style="margin-top:0">{{ t("For") }} <b>{{ doc.customer_name }}</b> · {{ t("valid until") }} {{ until|date }}</p>
+  <div class="doc" style="padding:14px 16px">
+    {% for i in items %}
+      <div class="row-item" style="padding:8px 0;border:0;background:none"><div><div>{{ i.description }}</div><div class="meta">{{ i.quantity|num }} × {{ i.unit_price|idr }}</div></div><span class="end strong">{{ i.amount|idr }}</span></div>
+    {% endfor %}
+    <dl style="margin:8px 0 0;max-width:none">
+      <div><dt>{{ t("Subtotal") }}</dt><dd>{{ doc.subtotal|idr }}</dd></div>
+      {% if doc.customer_type == "ENT" %}<div><dt>{{ t("PPN 12%") }}</dt><dd>{{ doc.vat|idr }}</dd></div>{% endif %}
+      <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ doc.total|idr }}</dd></div>
+    </dl>
+  </div>
+  <p><a class="btn outline block" href="/q/{{ token }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}{{ t("Download PDF") }}</a></p>
+  {% if doc.accepted_at %}
+    <div class="banner success"><span class="title">{{ t("Accepted") }}</span> {{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %}. {{ t("Thank you — our team will contact you for the next step.") }}</div>
+  {% elif doc.status == "CANCELLED" %}
+    <div class="banner danger">{{ t("This quotation has been cancelled.") }}</div>
+  {% elif expired %}
+    <div class="banner danger">{{ t("This quotation has expired. Contact our team for an updated quotation.") }}</div>
+  {% elif open %}
+    <form method="post" action="/q/{{ token }}/accept" enctype="multipart/form-data">
+      <div class="field"><label for="a-name">{{ t("Name of the person approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" autocomplete="name" required></div>
+      {% if doc.customer_type == "ENT" %}
+        <div class="field"><label for="a-file">{{ t("Signed & stamped quotation (PDF, JPG or PNG · max 10 MB)") }}</label><input id="a-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+          <p class="hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p></div>
+        <button class="btn block" type="submit">{{ icon("upload") }}{{ t("Upload & accept") }}</button>
+      {% else %}
+        <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
+        <button class="btn block" type="submit" style="margin-top:12px">{{ icon("check") }}{{ t("Agree") }}</button>
+      {% endif %}
+    </form>
+  {% else %}
+    <div class="banner info">{{ t("This quotation is not open for approval.") }}</div>
+  {% endif %}
+{% endif %}
+{% endblock %}

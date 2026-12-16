@@ -346,6 +346,8 @@ struct Invite {
     email: String,
     customer_type: String,
     display_name: String,
+    phone: Option<String>,
+    prospect_id: Option<Uuid>,
     accepted: bool,
     revoked: bool,
     expired: bool,
@@ -356,7 +358,7 @@ async fn find_invite(state: &AppState, token: &str) -> AppResult<Result<Invite, 
         return Ok(Err("Access to the Wise Zone portal is by invitation only."));
     }
     let inv: Option<Invite> = sqlx::query_as(
-        "SELECT id, email, customer_type::text AS customer_type, display_name,
+        "SELECT id, email, customer_type::text AS customer_type, display_name, phone, prospect_id,
                 accepted_at IS NOT NULL AS accepted, revoked_at IS NOT NULL AS revoked, expires_at < now() AS expired
          FROM client_invitations WHERE token_hash = $1",
     )
@@ -382,7 +384,7 @@ pub async fn register_page(State(state): State<AppState>, headers: HeaderMap, Qu
                 &headers,
                 None,
                 "auth/register.html",
-                context! { token, email => inv.email, ctype => inv.customer_type, display_name => inv.display_name },
+                context! { token, email => inv.email, ctype => inv.customer_type, display_name => inv.display_name, phone => inv.phone },
             )
             .await
         }
@@ -568,6 +570,16 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
                 .bind(c.email)
                 .bind(c.phone.map(|p| p.chars().take(32).collect::<String>()))
                 .bind(c.position.map(|p| p.chars().take(120).collect::<String>()))
+                .execute(&mut *tx)
+                .await?;
+        }
+        // Registration from an accepted quotation: the prospect becomes this customer and its quotations follow.
+        if let Some(pid) = inv.prospect_id {
+            sqlx::query("UPDATE prospects SET status = 'CONVERTED', customer_id = $2, updated_at = now() WHERE id = $1").bind(pid).bind(customer_id).execute(&mut *tx).await?;
+            sqlx::query("UPDATE billing_documents SET customer_id = $2 WHERE prospect_id = $1 AND customer_id IS NULL").bind(pid).bind(customer_id).execute(&mut *tx).await?;
+            sqlx::query("UPDATE billing_attachments a SET customer_id = $2 FROM billing_documents d WHERE d.id = a.document_id AND d.prospect_id = $1 AND a.customer_id IS NULL")
+                .bind(pid)
+                .bind(customer_id)
                 .execute(&mut *tx)
                 .await?;
         }
