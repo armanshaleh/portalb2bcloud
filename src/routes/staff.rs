@@ -344,6 +344,8 @@ struct InvitationRow {
     display_name: String,
     state: String,
     created_at: DateTime<Utc>,
+    /// Older invitations to the same email (revoked or expired), folded into this row.
+    earlier: i64,
 }
 
 #[derive(Deserialize)]
@@ -368,11 +370,15 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Manager(us
     .bind(view == "archived")
     .fetch_all(&state.db)
     .await?;
+    // One row per email: the latest invitation, with older (revoked/expired) ones counted, not listed.
     let invitations: Vec<InvitationRow> = sqlx::query_as(
-        "SELECT id, email, customer_type::text AS customer_type, display_name, created_at,
-                CASE WHEN accepted_at IS NOT NULL THEN 'Accepted' WHEN revoked_at IS NOT NULL THEN 'Revoked'
-                     WHEN expires_at < now() THEN 'Expired' ELSE 'Awaiting sign-up' END AS state
-         FROM client_invitations ORDER BY created_at DESC LIMIT 300",
+        "SELECT * FROM (
+           SELECT DISTINCT ON (lower(email)) id, email, customer_type::text AS customer_type, display_name, created_at,
+                  CASE WHEN accepted_at IS NOT NULL THEN 'Accepted' WHEN revoked_at IS NOT NULL THEN 'Revoked'
+                       WHEN expires_at < now() THEN 'Expired' ELSE 'Awaiting sign-up' END AS state,
+                  (count(*) OVER (PARTITION BY lower(email)) - 1) AS earlier
+           FROM client_invitations ORDER BY lower(email), created_at DESC
+         ) latest ORDER BY created_at DESC LIMIT 300",
     )
     .fetch_all(&state.db)
     .await?;

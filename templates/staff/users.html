@@ -46,8 +46,8 @@
   <div class="card glass" style="grid-column: span 2">
     <div class="card-head"><h2>{{ t("Invitations") }}</h2><span class="small muted">{{ invitations|length }} {{ t("invitations") }}</span></div>
     {% for i in invitations %}
-      <div class="row-item"><div><div class="strong">{{ icon("building" if i.customer_type == "ENT" else "user") }} {{ i.display_name }}</div><div class="meta">{{ i.email }} · {{ i.customer_type }} {{ t("· sent") }} {{ i.created_at|datetime }}</div></div>
-        <div class="end"><span class="badge {{ 'success' if i.state == 'Accepted' else ('secondary' if i.state == 'Revoked' else ('danger' if i.state == 'Expired' else 'info')) }}">{{ i.state }}</span>
+      <div class="row-item"><div><div class="strong">{{ icon("building" if i.customer_type == "ENT" else "user") }} {{ i.display_name }}</div><div class="meta">{{ i.email }} · {{ i.customer_type }} {{ t("· sent") }} {{ i.created_at|datetime }}{% if i.earlier %} · {{ i.earlier }} {{ t("earlier invitation(s) replaced") }}{% endif %}</div></div>
+        <div class="end"><span class="badge {{ 'success' if i.state == 'Accepted' else ('secondary' if i.state == 'Revoked' else ('danger' if i.state == 'Expired' else 'info')) }}">{{ t(i.state) }}</span>
         {% if i.state == "Awaiting sign-up" %}<form method="post" action="/backend/invitations/{{ i.id }}/revoke" class="inline-form" data-confirm="Revoke the invitation for {{ i.email }}?"><button class="btn ghost sm" type="submit">{{ t("Revoke") }}</button></form>{% endif %}</div></div>
     {% else %}<p class="empty">{{ t("No invitations yet.") }}</p>{% endfor %}
   </div>

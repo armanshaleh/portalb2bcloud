@@ -434,6 +434,10 @@ check("other customer cannot open the invoice", s == 404, s)
 
 body = page_ok(staff, "/backend/users?tab=customers&view=invites")
 check("invitation list shows states", "Accepted" in body)
+staff.post("/backend/invitations", {"email": "dup@example.com", "customer_type": "IND", "display_name": "Dup"})
+staff.post("/backend/invitations", {"email": "dup@example.com", "customer_type": "IND", "display_name": "Dup"})
+body = page_ok(staff, "/backend/users?tab=customers&view=invites")
+check("re-invite shows one row per email", body.count("dup@example.com · IND") == 1 and "1 earlier invitation(s) replaced" in body, body.count("dup@example.com · IND"))
 
 print("10. Monitors + Uptime Kuma webhook")
 s, h, _ = staff.post("/backend/monitors", {"name": "Core Switch DC-1", "location": "Jakarta", "category": "FACILITY", "kuma_id": "12", "is_active": "1"})
