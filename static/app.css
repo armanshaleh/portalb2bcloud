@@ -196,6 +196,13 @@ body.collapsed .main { padding-left: 92px; }
 .content .empty, .content .empty p, .content [style*="text-align:center"] p, .content .center p, .content p.center { max-width: none; margin-inline: auto; }
 .mobile-menu { display: none; }
 
+/* Smooth page changes (Chromium): the sidebar and top bar stay put, the content cross-fades. */
+@view-transition { navigation: auto; }
+.sidebar { view-transition-name: sidebar; }
+.topbar .bar { view-transition-name: topbar; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 140ms; }
+@media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
+
 @media (max-width: 900px) {
   .sidebar { display: none; }
   .main, body.collapsed .main { padding-left: 0; }

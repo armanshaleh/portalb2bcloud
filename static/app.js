@@ -15,6 +15,32 @@
     if (href !== "/" && (path === href || path.indexOf(href + "/") === 0)) a.classList.add("active");
   });
 
+  // Keep the menu where it was: remember its scroll position across page loads (desktop sidebar and mobile menu),
+  // otherwise bring the active item into view.
+  var session = {
+    get: function (k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { sessionStorage.setItem(k, v); } catch (e) { /* storage unavailable */ } }
+  };
+  var keepScroll = function (box, key, activeSel) {
+    if (!box) return;
+    var saved = parseInt(session.get(key) || "", 10);
+    if (!isNaN(saved)) box.scrollTop = saved;
+    var act = $(activeSel, box);
+    if (act) {
+      var b = box.getBoundingClientRect(), r = act.getBoundingClientRect();
+      if (b.height > 0 && (r.top < b.top || r.bottom > b.bottom)) box.scrollTop += r.top - b.top - (b.height - r.height) / 2;
+    }
+    box.addEventListener("scroll", function () { session.set(key, String(box.scrollTop)); }, { passive: true });
+  };
+  keepScroll($(".sidebar .nav"), "wz-nav-scroll", "a.active");
+  var mobileMenu = $("details.mobile-menu");
+  if (mobileMenu) mobileMenu.addEventListener("toggle", function () {
+    if (mobileMenu.open && !mobileMenu.dataset.kept) {
+      mobileMenu.dataset.kept = "1";
+      keepScroll($(".panel", mobileMenu), "wz-mnav-scroll", "a.active");
+    }
+  });
+
   // Theme toggle (light default).
   $$("[data-theme-toggle]").forEach(function (b) {
     b.addEventListener("click", function () {

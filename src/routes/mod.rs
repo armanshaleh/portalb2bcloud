@@ -72,10 +72,24 @@ async fn security_headers(req: Request, next: Next) -> Response {
         header::CONTENT_SECURITY_POLICY,
         HeaderValue::from_static("default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'"),
     );
+    let html = h.get(header::CONTENT_TYPE).and_then(|v| v.to_str().ok()).is_some_and(|v| v.starts_with("text/html"));
+    if html {
+        // Prefetch sidebar links on hover / touch (Chromium); the rules file keeps CSP free of inline scripts.
+        h.insert("speculation-rules", HeaderValue::from_static("\"/speculation-rules.json\""));
+    }
     if !h.contains_key(header::CACHE_CONTROL) {
         h.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
     }
     res
+}
+
+/// Speculation rules: only the navigation menu (plain GET pages without side effects) is prefetched.
+async fn speculation_rules() -> Response {
+    (
+        [(header::CONTENT_TYPE, "application/speculationrules+json"), (header::CACHE_CONTROL, "public, max-age=3600")],
+        r#"{"prefetch":[{"source":"document","where":{"selector_matches":".nav a[href], .mobile-menu a.menu-item[href]"},"eagerness":"moderate"}]}"#,
+    )
+        .into_response()
 }
 
 pub fn router(state: AppState) -> Router {
@@ -103,6 +117,7 @@ pub fn router(state: AppState) -> Router {
         // Public
         .route("/", get(public::index))
         .route("/healthz", get(public::healthz))
+        .route("/speculation-rules.json", get(speculation_rules))
         .route("/static/{*path}", get(public::static_file))
         .route("/captcha.svg", get(public::captcha))
         .route("/q/{token}", get(sales::public_quote))
