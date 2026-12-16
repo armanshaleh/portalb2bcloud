@@ -179,7 +179,9 @@ async fn insert_items(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid, 
 /// Staff create a document; it always starts PENDING_APPROVAL and totals are computed server-side.
 pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<NewDocForm>) -> AppResult<Response> {
     let back = "/backend/billing/new";
-    if !matches!(f.doc_type.as_str(), "QUO" | "INV" | "PO" | "FMO" | "REC") {
+    // Form Order is replaced by the FAB (legal documents) and the receipt is the paid invoice itself
+    // (PAID mark + stamp duty above Rp5 jt), so neither is created here any more.
+    if !matches!(f.doc_type.as_str(), "QUO" | "INV" | "PO") {
         return Err(AppError::flash(back, "Choose a document type."));
     }
     let ctype: String = sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")

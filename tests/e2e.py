@@ -265,6 +265,8 @@ check("updated address shown", "Jl. Melati No. 7" in page_ok(staff, f"/backend/c
 
 print("7. Billing: invoice with due date, approval, send, attachments")
 past_due = (datetime.date.today() - datetime.timedelta(days=8)).isoformat()
+s, h, _ = staff.post("/backend/billing", {"doc_type": "REC", "customer_id": cid, "due_date": "", "desc": ["x"], "qty": ["1"], "price": ["1"]})
+check("receipt / form order can no longer be created", "created" not in staff.flash(h), staff.flash(h))
 s, h, _ = staff.post("/backend/billing", {"doc_type": "INV", "customer_id": cid, "due_date": "", "desc": ["Colocation"], "qty": ["1"], "price": ["12000000"]})
 check("invoice without due date gets the default term", "created" in staff.flash(h), staff.flash(h))
 dflt = h.get("Location", "")
