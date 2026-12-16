@@ -106,20 +106,29 @@ fn ascii(s: &str) -> String {
 }
 
 /// Approximate Helvetica advance width (em) for right alignment and wrapping.
+/// Glyph widths (1/1000 em) of the built-in Helvetica fonts for ASCII 32..=126, from the Adobe AFM files.
+const HELVETICA: [u16; 95] = [
+    278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
+];
+const HELVETICA_BOLD: [u16; 95] = [
+    278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+    975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+    333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+    611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
+];
+
+/// Exact width of a text run in millimetres (non-ASCII falls back to an average glyph).
 fn width_mm(s: &str, size_pt: f32, bold: bool) -> f32 {
-    let em: f32 = s
-        .chars()
-        .map(|c| match c {
-            '0'..='9' => 0.556,
-            ' ' | '.' | ',' | ':' | 'i' | 'l' | 'j' | '|' | '!' | '\'' => 0.278,
-            'f' | 't' | 'r' | '/' | '(' | ')' | '-' => 0.333,
-            'm' | 'w' => 0.833,
-            'M' | 'W' => 0.9,
-            'A'..='Z' => 0.69,
-            _ => 0.53,
-        })
-        .sum();
-    em * size_pt * 0.3528 * if bold { 1.06 } else { 1.0 }
+    let table = if bold { &HELVETICA_BOLD } else { &HELVETICA };
+    let units: u32 = s.chars().map(|c| (c as u32).checked_sub(32).and_then(|i| table.get(i as usize)).map_or(556, |w| u32::from(*w))).sum();
+    units as f32 / 1000.0 * size_pt * 0.352_778
 }
 
 /// Word wrap to a width in millimetres.
@@ -139,7 +148,6 @@ fn wrap_mm(s: &str, size: f32, max_mm: f32) -> Vec<String> {
 
 const INK: (f32, f32, f32) = (0.06, 0.09, 0.22);
 const MUTED: (f32, f32, f32) = (0.36, 0.40, 0.50);
-const BRAND: (f32, f32, f32) = (0.10, 0.44, 0.75);
 const RULE: f32 = 0.86;
 const TINT: (f32, f32, f32) = (0.94, 0.96, 0.99);
 /// Navy of the company letterhead (contacts, office names, separators).
@@ -270,14 +278,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(NAVY);
         pen.right(txt, 7.6, right - 5.0, ty, false);
     }
+    // Title and number right-aligned under the contacts, no rule.
     pen.color(INK);
-    pen.text(&label, 19.0, left, 261.0, true);
+    pen.right(&label, 19.0, right, 260.0, true);
     pen.color(MUTED);
-    pen.right(&number, 10.0, right, 261.0, true);
-    pen.fill(left, 256.8, right - left, 0.8, BRAND);
+    pen.right(&number, 9.5, right, 254.6, true);
 
     // ── Parties: bill to (left), document facts (right)
-    let mut y = 249.5;
+    let mut y = 246.0;
     pen.color(MUTED);
     pen.text(&t("Bill to"), 7.5, left, y, true);
     pen.color(INK);
@@ -436,23 +444,22 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }
     }
 
-    let sx = 138.0;
-    let sy = totals_bottom - 4.0;
+    // Signature block right-aligned to the page margin.
+    let sy = totals_bottom - 6.0;
     pen.color(MUTED);
-    pen.text(&t("Sincerely,"), 8.3, sx, sy, false);
+    pen.right(&t("Sincerely,"), 8.3, right, sy, false);
     pen.color(INK);
-    pen.text(BRAND_LEGAL, 8.5, sx, sy - 4.5, true);
+    pen.right(BRAND_LEGAL, 8.5, right, sy - 4.5, true);
     if calc::receipt_needs_stamp(ent, doc.status == "PAID", doc.total) {
-        pen.frame(sx, sy - 31.0, 26.0, 20.0, 0.62);
+        pen.frame(right - 26.0, sy - 31.0, 26.0, 20.0, 0.62);
         pen.color(MUTED);
-        pen.text(&t("Stamp duty"), 6.8, sx + 3.0, sy - 20.0, false);
-        pen.text(&format_idr(calc::STAMP_DUTY), 6.8, sx + 3.0, sy - 23.5, false);
+        pen.right(&t("Stamp duty"), 6.8, right - 3.0, sy - 20.0, false);
+        pen.right(&format_idr(calc::STAMP_DUTY), 6.8, right - 3.0, sy - 23.5, false);
     }
-    pen.line(sx, sy - 36.0, right, sy - 36.0, 0.55, 0.5);
     pen.color(INK);
-    pen.text(&t("Finance"), 8.3, sx, sy - 40.5, true);
+    pen.right(&t("Finance"), 8.3, right, sy - 40.5, true);
     pen.color(MUTED);
-    pen.text(BRAND_TAGLINE, 7.0, sx, sy - 44.5, false);
+    pen.right(BRAND_TAGLINE, 7.0, right, sy - 44.5, false);
 
     footer(&pen);
     pdf.save_to_bytes()
