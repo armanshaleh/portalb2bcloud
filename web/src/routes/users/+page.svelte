@@ -221,13 +221,13 @@
 							{#if s.totp}<span class="font-semibold text-success"> · 2FA</span>{/if}
 						{/snippet}
 						{#snippet actions()}
-							<Button variant="ghost" size="sm" icon="key" onclick={() => openPassword(s.id, s.email, s.totp, '/backend/users?tab=staff')}>{t('Password')}</Button>
-							{#if editable}<Button variant="ghost" size="sm" icon="users" onclick={() => openLevel(s)}>{t('Level')}</Button>{/if}
+							<Button variant="link" size="sm" icon="key" onclick={() => openPassword(s.id, s.email, s.totp, '/backend/users?tab=staff')}>{t('Password')}</Button>
+							{#if editable}<Button variant="link" size="sm" icon="users" onclick={() => openLevel(s)}>{t('Level')}</Button>{/if}
 							{#if editable && s.staff_level !== 'ADMINISTRATOR' && s.id !== data?.me}
 								{#if s.disabled}
-									<Button variant="ghost" size="sm" loading={busy === `act-${s.id}`} onclick={() => run(`act-${s.id}`, `/backend/users/${s.id}/active`, { active: 'true' })}>{t('Enable')}</Button>
+									<Button variant="link" size="sm" loading={busy === `act-${s.id}`} onclick={() => run(`act-${s.id}`, `/backend/users/${s.id}/active`, { active: 'true' })}>{t('Enable')}</Button>
 								{:else}
-									<Button variant="danger-ghost" size="sm" icon="ban"
+									<Button variant="danger-link" size="sm" icon="ban"
 										onclick={() => askConfirm({ title: t('Disable this account?'), text: `${s.email} — ${t('They are signed out immediately.')}`, action: t('Disable'), url: `/backend/users/${s.id}/active`, data: { active: 'false' }, danger: true })}>{t('Disable')}</Button>
 								{/if}
 							{/if}
@@ -250,7 +250,7 @@
 						{#snippet sub()}{t('Sent')} {dateTime(i.created_at)}{#if i.earlier} · {i.earlier} {t('earlier invitation(s) replaced')}{/if}{/snippet}
 						{#snippet actions()}
 							{#if i.state === 'Awaiting sign-up'}
-								<Button variant="danger-ghost" size="sm" icon="x"
+								<Button variant="danger-link" size="sm" icon="x"
 									onclick={() => askConfirm({ title: t('Revoke this invitation?'), text: i.email, action: t('Revoke'), url: `/backend/invitations/${i.id}/revoke`, data: {}, danger: true })}>{t('Revoke')}</Button>
 							{/if}
 						{/snippet}
@@ -281,8 +281,8 @@
 								<Button variant="outline" size="sm" icon="refresh"
 									onclick={() => askConfirm({ title: t('Restore this customer?'), text: `${c.customer_code} — ${t('Login is re-enabled; suspended services stay suspended.')}`, action: t('Restore'), url: `/backend/customers/${c.id}/archive`, data: { archive: 'false' }, danger: false })}>{t('Restore')}</Button>
 							{:else}
-								<Button variant="ghost" size="sm" icon="key" onclick={() => openPassword(c.user_id, c.verified_email, true, '/backend/users?tab=customers')}>{t('Password')}</Button>
-								<Button variant="danger-ghost" size="sm" icon="archive" onclick={() => { archiveFor = c; archiveCode = ''; }}>{t('Archive')}</Button>
+								<Button variant="link" size="sm" icon="key" onclick={() => openPassword(c.user_id, c.verified_email, true, '/backend/users?tab=customers')}>{t('Password')}</Button>
+								<Button variant="danger-link" size="sm" icon="archive" onclick={() => { archiveFor = c; archiveCode = ''; }}>{t('Archive')}</Button>
 							{/if}
 						{/snippet}
 					</PersonRow>

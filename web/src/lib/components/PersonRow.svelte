@@ -37,7 +37,7 @@
 
 	{#if actions}
 		<div
-			class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center justify-end gap-1
+			class="col-span-2 row-start-4 mt-2 flex flex-wrap items-center justify-end gap-x-5 gap-y-1
 				md:col-span-1 md:col-start-2 md:row-span-2 md:row-start-2 md:mt-0 md:self-end"
 		>
 			{@render actions()}
