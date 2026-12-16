@@ -684,3 +684,14 @@ document.querySelectorAll("[data-level-select]").forEach((sel) => {
   sel.addEventListener("change", sync);
   sync();
 });
+
+// Bottom bar: mark the current section.
+(() => {
+  const path = location.pathname;
+  let best = null;
+  document.querySelectorAll(".bottom-nav a[data-bn]").forEach((a) => {
+    const h = a.getAttribute("href");
+    if ((path === h || path.startsWith(h + "/")) && (!best || h.length > best.getAttribute("href").length)) best = a;
+  });
+  if (best) best.setAttribute("aria-current", "page");
+})();

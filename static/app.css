@@ -194,7 +194,6 @@ body.collapsed .main { padding-left: 92px; }
 .content p, .content .hint { max-width: 80ch; }
 /* Centered text (empty states, centered cards) keeps its width centered too. */
 .content .empty, .content .empty p, .content [style*="text-align:center"] p, .content .center p, .content p.center { max-width: none; margin-inline: auto; }
-.mobile-menu { display: none; }
 
 /* Smooth page changes (Chromium): the sidebar and top bar stay put, the content cross-fades. */
 @view-transition { navigation: auto; }
@@ -209,7 +208,6 @@ body.collapsed .main { padding-left: 92px; }
   .topbar { padding: 8px 8px 0; }
   .topbar .bar { padding: 8px 8px 8px 14px; min-height: 56px; }
   .content { padding: 16px 10px 48px; }
-  .mobile-menu { display: block; }
   .hide-mobile { display: none !important; }
 }
 
@@ -569,7 +567,7 @@ dialog.confirm .form-actions { margin: 0; }
 }
 
 @media print {
-  .sidebar, .topbar, .no-print, .toast, .mobile-menu { display: none !important; }
+  .sidebar, .topbar, .no-print, .toast, .bottom-nav, .sheet { display: none !important; }
   .main, body.collapsed .main { padding: 0 !important; }
   body { background: #fff; color: #000; }
   .content { padding: 0; max-width: none; }
@@ -668,3 +666,38 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 .actions-end { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
 .copy-wrap { display: flex; gap: 8px; align-items: center; }
 .copy-wrap input { flex: 1; min-width: 0; font-family: var(--mono, ui-monospace, monospace); }
+
+/* ───── Mobile bottom bar + bottom sheets ───── */
+.bottom-nav { display: none; }
+.sheet { display: none; }
+@media (max-width: 900px) {
+  .topbar .right-side, .topbar .sub { display: none; }
+  .content { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
+  .bottom-nav {
+    position: fixed; left: 8px; right: 8px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: var(--z-dropdown);
+    display: flex; justify-content: space-around; gap: 2px; padding: 6px; border-radius: 20px;
+    view-transition-name: bottomnav;
+  }
+  .bottom-nav a, .bottom-nav button {
+    position: relative; flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
+    padding: 6px 2px; border: 0; background: none; border-radius: 14px; color: var(--ink-2); font: inherit; font-size: 11px; line-height: 1.2; text-decoration: none; cursor: pointer;
+  }
+  .bottom-nav span:not(.count) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bottom-nav svg { width: 22px; height: 22px; }
+  .bottom-nav a[aria-current="page"] { color: var(--primary-text); background: var(--primary-soft); font-weight: 600; }
+  .bottom-nav .count { position: absolute; top: 2px; left: calc(50% + 6px); min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--danger, #dc2626); color: #fff; font-size: 10px; font-weight: 700; line-height: 17px; text-align: center; }
+  .sheet:popover-open {
+    display: block; position: fixed; inset: auto 0 0 0; margin: 0; width: 100%; max-width: none; max-height: 82dvh; overflow-y: auto; overscroll-behavior: contain;
+    border: 0; border-radius: 22px 22px 0 0; padding: 8px 14px calc(16px + env(safe-area-inset-bottom)); color: var(--ink); background: var(--surface-solid);
+    transform: translateY(0); transition: transform .18s ease-out, display .18s allow-discrete, overlay .18s allow-discrete;
+  }
+  @starting-style { .sheet:popover-open { transform: translateY(100%); } }
+  .sheet::backdrop { background: rgba(15, 23, 42, .35); }
+  .sheet-head { position: sticky; top: -8px; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 0; background: inherit; z-index: 1; }
+  .sheet-head::before { content: ""; position: absolute; top: 0; left: 50%; width: 38px; height: 4px; margin-left: -19px; border-radius: 2px; background: var(--line, rgba(100, 116, 139, .35)); }
+  .sheet-head .end { display: flex; align-items: center; gap: 4px; }
+  .sheet-nav .section { margin: 12px 4px 4px; font-size: 11.5px; font-weight: 600; color: var(--ink-3, var(--ink-2)); text-transform: none; }
+  .sheet-nav .menu-item { min-height: 44px; }
+  .toast { top: calc(72px + env(safe-area-inset-top)); }
+}
+@media (max-width: 900px) and (prefers-reduced-motion: reduce) { .sheet:popover-open { transition: none; } }
