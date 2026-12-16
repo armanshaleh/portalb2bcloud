@@ -249,7 +249,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
     let (left, right) = (16.0_f32, 194.0_f32);
-    let label = t(doc_label(&doc.doc_type)).to_uppercase();
+    // Document titles stay in English on paper (INVOICE, QUOTATION, PURCHASE ORDER).
+    let label = doc_label(&doc.doc_type).to_uppercase();
 
     // Letterhead footer as on the company KOP: offices in columns with navy separators, swoosh bottom right.
     let footer = |pen: &Pen| {
