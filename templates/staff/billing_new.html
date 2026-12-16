@@ -5,7 +5,7 @@
 <script type="application/json" id="customer-types">{ {% for it in types %}"{{ it.id }}": "{{ it.customer_type }}"{% if not loop.last %}, {% endif %}{% endfor %} }</script>
 <form method="post" action="/backend/billing" class="card glass">
   <div class="grid g4">
-    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV">{{ t("Invoice") }}</option><option value="QUO">{{ t("Quotation") }}</option><option value="PO">{{ t("Purchase Order") }}</option></select></div>
+    <div class="field"><label>{{ t("Type") }}</label><select name="doc_type"><option value="INV">{{ t("Invoice") }}</option><option value="QUO">{{ t("Quotation") }}</option></select></div>
     <div class="field"><label>{{ t("Customer (verified)") }}</label><select id="customer" name="customer_id" required><option value="">{{ t("Select customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
     <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", "CLOUD", merged=true) }}<div class="hint">{{ t("Sets the logo and the default payment term.") }}</div></div>
     <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date"><div class="hint">{{ t("Empty: Cloud 7, Network 14, Managed 21, merged 7 days.") }}</div></div>

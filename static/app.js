@@ -186,6 +186,12 @@
   if (lines) {
     var types = {};
     try { types = JSON.parse($("#customer-types").textContent); } catch (e) { /* ignore */ }
+    // Customer type from the selected option's data-ctype (customers and prospects), else the JSON map.
+    var ctypeOf = function () {
+      var el = $("#customer"); if (!el) return "";
+      var o = el.options ? el.options[el.selectedIndex] : null;
+      return (o && o.getAttribute("data-ctype")) || types[el.value] || "";
+    };
     var fmt = function (n) { return "Rp " + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, "."); };
     var money = function (s) { var d = String(s || "").replace(/[^0-9]/g, ""); return d ? parseInt(d, 10) : 0; };
     var recalc = function () {
@@ -194,7 +200,7 @@
         var q = parseFloat(($("[name=qty]", row).value || "0").replace(",", ".")) || 0;
         sub += Math.round(q * money($("[name=price]", row).value));
       });
-      var ent = types[$("#customer").value] === "ENT";
+      var ent = ctypeOf() === "ENT";
       var dpp = ent ? Math.round(sub * 11 / 12) : sub;
       var vat = ent ? Math.round(dpp * 0.12) : 0;
       $("#t-sub").textContent = fmt(sub);

@@ -68,19 +68,26 @@ pub struct BillingDoc {
     pub revision_note: Option<String>,
     pub is_recurring: bool,
     pub created_at: DateTime<Utc>,
-    pub customer_id: Uuid,
-    pub customer_code: String,
+    /// `None` for a quotation addressed to a prospect (no customer account yet).
+    pub customer_id: Option<Uuid>,
+    pub customer_code: Option<String>,
     pub customer_type: String,
     pub customer_name: String,
     pub service_line: Option<String>,
     pub paid_at: Option<DateTime<Utc>>,
+    pub prospect_id: Option<Uuid>,
+    pub sent_at: Option<DateTime<Utc>>,
+    pub accepted_at: Option<DateTime<Utc>>,
+    pub accepted_via: Option<String>,
+    pub accepted_name: Option<String>,
 }
 
 pub const DOC_SELECT: &str = "SELECT d.id, d.doc_type::text AS doc_type, d.doc_number, d.status::text AS status, d.issue_date, d.due_date,
         d.subtotal, d.dpp, d.vat, d.stamp_duty, d.total, d.notes, d.revision_note, d.is_recurring, d.created_at,
-        c.id AS customer_id, c.customer_code, c.customer_type::text AS customer_type, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name,
-        d.service_line::text AS service_line, d.paid_at
-     FROM billing_documents d JOIN customers c ON c.id = d.customer_id";
+        c.id AS customer_id, c.customer_code, COALESCE(c.customer_type, pr.customer_type)::text AS customer_type,
+        COALESCE(c.company_name, c.full_name, pr.name, c.customer_code) AS customer_name,
+        d.service_line::text AS service_line, d.paid_at, d.prospect_id, d.sent_at, d.accepted_at, d.accepted_via, d.accepted_name
+     FROM billing_documents d LEFT JOIN customers c ON c.id = d.customer_id LEFT JOIN prospects pr ON pr.id = d.prospect_id";
 
 pub fn doc_label(t: &str) -> &'static str {
     match t {
@@ -457,13 +464,18 @@ pub async fn file_legal(State(state): State<AppState>, user: CurrentUser, Path(i
 }
 
 pub async fn file_attachment(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
-    let (customer_id, path, mime, name): (Uuid, String, String, String) =
+    let (customer_id, path, mime, name): (Option<Uuid>, String, String, String) =
         sqlx::query_as("SELECT customer_id, storage_path, mime_type, original_name FROM billing_attachments WHERE id = $1")
             .bind(id)
             .fetch_optional(&state.db)
             .await?
             .ok_or(AppError::NotFound)?;
-    ensure_access(&state, &user, customer_id).await?;
+    // Prospect uploads (no customer yet) are staff-only.
+    match customer_id {
+        Some(c) => ensure_access(&state, &user, c).await?,
+        None if user.is_staff => {}
+        None => return Err(AppError::NotFound),
+    }
     serve_file(&state, &path, &mime, &name, true).await
 }
 

@@ -14,7 +14,7 @@
 <div class="card glass"><div class="table-wrap"><table>
   <thead><tr><th>{{ t("Number") }}</th><th>{{ t("Customer") }}</th><th>{{ t("Status") }}</th><th class="num">{{ t("Total") }}</th><th>{{ t("Created") }}</th></tr></thead>
   <tbody>
-  {% for d in docs %}<tr><td class="mono small">{{ d.doc_number }}</td><td class="small">{{ d.customer_code }} · {{ d.customer_name }}</td><td>{{ ui.doc_status(d.status) }}</td><td class="num">{{ d.total|idr }}</td><td class="small nowrap">{{ d.created_at|date }}</td></tr>
+  {% for d in docs %}<tr><td class="mono small">{{ d.doc_number }}</td><td class="small">{{ d.customer_code or t("prospect") }} · {{ d.customer_name }}</td><td>{{ ui.doc_status(d.status) }}</td><td class="num">{{ d.total|idr }}</td><td class="small nowrap">{{ d.created_at|date }}</td></tr>
   {% else %}<tr><td colspan="5" class="empty">{{ t("No documents in this period.") }}</td></tr>{% endfor %}
   </tbody></table></div></div>
 {% endblock %}

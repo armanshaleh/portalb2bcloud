@@ -53,35 +53,17 @@ struct BillTo {
 pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
     if !user.is_staff {
-        let mine = my_customer(&state.db, user.id).await?.map(|c| c.id == doc.customer_id).unwrap_or(false);
+        let mine = my_customer(&state.db, user.id).await?.map(|c| Some(c.id) == doc.customer_id).unwrap_or(false);
         if !mine || !matches!(doc.status.as_str(), "APPROVED" | "SENT" | "PAID") {
             return Err(AppError::NotFound);
         }
     }
-    let items = doc_items(&state.db, id).await?;
-    let (npwp, address, phone): (Option<String>, Option<String>, Option<String>) =
-        sqlx::query_as("SELECT npwp_number, address, phone FROM customers WHERE id = $1").bind(doc.customer_id).fetch_one(&state.db).await?;
-    let contact: Option<(String, String, Option<String>)> =
-        sqlx::query_as("SELECT name, email, phone FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'")
-            .bind(doc.customer_id)
-            .fetch_optional(&state.db)
-            .await?;
-    let bill_to = BillTo {
-        npwp,
-        address,
-        phone,
-        contact_name: contact.as_ref().map(|c| c.0.clone()),
-        contact_email: contact.as_ref().map(|c| c.1.clone()),
-        contact_phone: contact.and_then(|c| c.2),
-    };
-    let lang = user.language.clone();
-    let head = Letterhead::load(&state.db, &state.cfg).await?;
-    let name: String = doc_number_file(&doc);
-    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head))
-        .await
-        .map_err(|e| anyhow::anyhow!(e))?
-        .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
-    Ok((
+    let (bytes, name) = build_pdf(&state, doc, &user.language).await?;
+    Ok(pdf_response(bytes, &name))
+}
+
+pub fn pdf_response(bytes: Vec<u8>, name: &str) -> Response {
+    (
         [
             (header::CONTENT_TYPE, "application/pdf".to_string()),
             (header::CONTENT_DISPOSITION, format!("inline; filename=\"{name}.pdf\"")),
@@ -89,7 +71,46 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
         ],
         bytes,
     )
-        .into_response())
+        .into_response()
+}
+
+/// Renders a document to PDF bytes (with its file name, without extension). The recipient block comes from the
+/// customer, or — for a quotation to a prospect — from the prospect (name, phone, email only).
+pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResult<(Vec<u8>, String)> {
+    let id = doc.id;
+    let items = doc_items(&state.db, id).await?;
+    let bill_to = match (doc.customer_id, doc.prospect_id) {
+        (Some(cid), _) => {
+            let (npwp, address, phone): (Option<String>, Option<String>, Option<String>) =
+                sqlx::query_as("SELECT npwp_number, address, phone FROM customers WHERE id = $1").bind(cid).fetch_one(&state.db).await?;
+            let contact: Option<(String, String, Option<String>)> =
+                sqlx::query_as("SELECT name, email, phone FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'")
+                    .bind(cid)
+                    .fetch_optional(&state.db)
+                    .await?;
+            BillTo {
+                npwp,
+                address,
+                phone,
+                contact_name: contact.as_ref().map(|c| c.0.clone()),
+                contact_email: contact.as_ref().map(|c| c.1.clone()),
+                contact_phone: contact.and_then(|c| c.2),
+            }
+        }
+        (None, Some(pid)) => {
+            let (email, phone): (String, String) = sqlx::query_as("SELECT email, phone FROM prospects WHERE id = $1").bind(pid).fetch_one(&state.db).await?;
+            BillTo { npwp: None, address: None, phone: Some(phone), contact_name: None, contact_email: Some(email), contact_phone: None }
+        }
+        (None, None) => return Err(AppError::NotFound),
+    };
+    let lang = lang.to_string();
+    let head = Letterhead::load(&state.db, &state.cfg).await?;
+    let name: String = doc_number_file(&doc);
+    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head))
+        .await
+        .map_err(|e| anyhow::anyhow!(e))?
+        .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
+    Ok((bytes, name))
 }
 
 fn doc_number_file(doc: &BillingDoc) -> String {
@@ -311,7 +332,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     if let Some(p) = phone {
         info(format!("{} {p}", t("Tel.")));
     }
-    info(format!("{} {}", t("Customer ID"), doc.customer_code));
+    if let Some(code) = doc.customer_code.as_deref() {
+        info(format!("{} {code}", t("Customer ID")));
+    }
     if ent {
         if let Some(n) = bill.npwp.as_deref().filter(|n| !n.is_empty()) {
             info(format!("NPWP {n}"));
@@ -349,10 +372,11 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     y = by.min(y - facts.len() as f32 * 5.2) - 6.0;
 
     // ── Items
-    let (c_no, c_kind, c_desc, c_qty, c_unit, c_amt) = (left + 2.0, left + 9.0, left + 33.0, 136.0, 164.0, right - 2.0);
+    let (c_no, c_kind, c_desc, c_qty, c_unit, c_amt) = (left, left + 8.0, left + 32.0, 136.0, 164.0, right);
     let desc_w = c_qty - 12.0 - c_desc;
     let table_head = |pen: &Pen, y: f32| {
-        pen.fill(left, y - 2.6, right - left, 7.6, TINT);
+        // Tinted bands bleed 2.5 mm past the margins so text and numbers sit exactly on them.
+        pen.fill(left - 2.5, y - 2.6, right - left + 5.0, 7.6, TINT);
         pen.color(MUTED);
         pen.text("#", 7.5, c_no, y, true);
         pen.text(&t("Type"), 7.5, c_kind, y, true);
@@ -388,7 +412,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.right(&format_idr(item.amount), 8.8, c_amt, y, true);
         // Separator just below the row's last baseline; the next row starts one line further down.
         let sep = y - (desc.len() as f32 - 1.0) * 4.1 - 2.2;
-        pen.line(left, sep, right, sep, RULE, 0.3);
+        pen.line(left - 2.5, sep, right + 2.5, sep, RULE, 0.3);
         y = sep - 4.8;
     }
 
@@ -412,14 +436,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(MUTED);
         pen.text(k, 8.8, tl, y, false);
         pen.color(INK);
-        pen.right(&format_idr(*v), 8.8, right - 2.0, y, false);
+        pen.right(&format_idr(*v), 8.8, right, y, false);
         y -= 5.2;
     }
     y -= 2.6;
-    pen.fill(tl - 3.0, y - 3.2, right - tl + 3.0, 8.6, TINT);
+    pen.fill(tl - 3.0, y - 3.2, right - tl + 5.5, 8.6, TINT);
     pen.color(INK);
     pen.text(&t("Total"), 10.5, tl, y, true);
-    pen.right(&format_idr(doc.total), 11.0, right - 2.0, y, true);
+    pen.right(&format_idr(doc.total), 11.0, right, y, true);
     let totals_bottom = y - 6.0;
 
     if doc.status == "PAID" {

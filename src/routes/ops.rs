@@ -51,7 +51,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
             _ => true,
         })
         .filter(|d| {
-            search.is_empty() || format!("{} {} {}", d.doc_number.clone().unwrap_or_default(), d.customer_code, d.customer_name).to_lowercase().contains(&search)
+            search.is_empty() || format!("{} {} {}", d.doc_number.clone().unwrap_or_default(), d.customer_code.clone().unwrap_or_default(), d.customer_name).to_lowercase().contains(&search)
         })
         .collect();
     let labels: Vec<&str> = shown.iter().map(|d| doc_label(&d.doc_type)).collect();
@@ -180,8 +180,8 @@ async fn insert_items(tx: &mut sqlx::Transaction<'_, sqlx::Postgres>, id: Uuid, 
 pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<NewDocForm>) -> AppResult<Response> {
     let back = "/backend/billing/new";
     // Form Order is replaced by the FAB (legal documents) and the receipt is the paid invoice itself
-    // (PAID mark + stamp duty above Rp10 jt), so neither is created here any more.
-    if !matches!(f.doc_type.as_str(), "QUO" | "INV" | "PO") {
+    // (PAID mark + stamp duty above Rp10 jt). Purchase orders go to vendors and move to Procurement.
+    if !matches!(f.doc_type.as_str(), "QUO" | "INV") {
         return Err(AppError::flash(back, "Choose a document type."));
     }
     let ctype: String = sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")
@@ -468,7 +468,7 @@ pub async fn coretax_csv(State(state): State<AppState>, Staff(user): Staff) -> A
         let cells = [
             d.doc_number.clone().unwrap_or_default(),
             d.issue_date.to_string(),
-            d.customer_code.clone(),
+            d.customer_code.clone().unwrap_or_default(),
             d.customer_type.clone(),
             d.customer_name.clone(),
             d.subtotal.to_string(),
