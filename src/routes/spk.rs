@@ -511,6 +511,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         title: t("WORK ORDER"),
         number: wo.wo_number.clone().unwrap_or_default(),
         line: Some("NETWORK".into()),
+        email: None,
         issue_date: wo.created_at.with_timezone(&offset).date_naive(),
         sections,
         items: Vec::new(),

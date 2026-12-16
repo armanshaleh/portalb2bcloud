@@ -26,6 +26,10 @@
 <span class="badge {% if s == 'SIGNED' %}success{% elif s == 'APPROVED' %}info{% elif s == 'PENDING_APPROVAL' %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"DRAFT": "To complete", "PENDING_APPROVAL": "Pending approval", "APPROVED": "Awaiting signature", "SIGNED": "Signed", "CANCELLED": "Cancelled"}[s]|t }}</span>
 {%- endmacro %}
 
+{% macro po_status(s) -%}
+<span class="badge {% if s == 'PAID' %}success{% elif s in ['SENT', 'CONFIRMED', 'RECEIVED', 'APPROVED'] %}info{% elif s in ['PENDING_APPROVAL', 'BILLED'] %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"DRAFT": "Draft", "PENDING_APPROVAL": "Pending approval", "APPROVED": "Approved", "SENT": "Sent to vendor", "CONFIRMED": "Confirmed by vendor", "RECEIVED": "Received", "BILLED": "Invoiced by vendor", "PAID": "Paid", "CANCELLED": "Cancelled"}[s]|t }}</span>
+{%- endmacro %}
+
 {% macro spk_status(s) -%}
 <span class="badge {% if s == 'DONE' %}success{% elif s == 'ON_SITE' %}info{% elif s == 'ON_THE_WAY' %}warning{% elif s == 'CANCELLED' %}danger{% else %}outline{% endif %}">{{ {"ASSIGNED": "Assigned", "ON_THE_WAY": "On the way", "ON_SITE": "On site", "DONE": "Done", "CANCELLED": "Cancelled"}[s]|t }}</span>
 {%- endmacro %}

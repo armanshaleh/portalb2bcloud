@@ -620,6 +620,8 @@ pub struct FormDoc {
     pub title: String,
     pub number: String,
     pub line: Option<String>,
+    /// Letterhead email (defaults to the billing address).
+    pub email: Option<String>,
     pub issue_date: chrono::NaiveDate,
     pub sections: Vec<(String, Vec<(String, String)>)>,
     /// (line kind, description, quantity, unit price, amount)
@@ -656,7 +658,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     let (left, right) = (16.0_f32, 194.0_f32);
     // Text may run down to the office footer (left) — the swoosh only starts below 43 mm at the right edge.
     let bottom = 36.0_f32;
-    draw_letterhead(&pen, head, doc.line.as_deref(), &head.email_billing, right);
+    draw_letterhead(&pen, head, doc.line.as_deref(), doc.email.as_deref().unwrap_or(&head.email_billing), right);
     pen.color(INK);
     pen.right(&doc.title, 17.0, right, 260.0, true);
     pen.color(MUTED);

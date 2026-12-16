@@ -1336,6 +1336,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         title: if approved { title_base } else { format!("{title_base} (DRAFT)") },
         number: doc.doc_number.clone().unwrap_or_default(),
         line: doc.service_line.clone().or_else(|| Some("NETWORK".into())),
+        email: None,
         issue_date: doc.approved_at.unwrap_or(doc.created_at).date_naive(),
         sections,
         items: pdf_items,

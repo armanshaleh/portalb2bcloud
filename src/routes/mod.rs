@@ -4,6 +4,7 @@ pub mod billing_pdf;
 pub mod jobs;
 pub mod client;
 pub mod ops;
+pub mod procurement;
 pub mod public;
 pub mod docs;
 pub mod sales;
@@ -89,6 +90,7 @@ pub fn router(state: AppState) -> Router {
                 .route("/backend/docs/{id}/sign", post(docs::staff_sign))
                 .route("/backend/spk/{id}/files", post(spk::upload))
                 .route("/account/signature", post(shared::signature_upload))
+                .route("/backend/procurement/{id}/step/{action}", post(procurement::step))
                 .route("/user/docs/{id}/sign", post(docs::client_sign))
                 .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
@@ -160,6 +162,18 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
         .route("/backend/spk", get(spk::list).post(spk::create))
+        .route("/backend/procurement", get(procurement::list).post(procurement::create))
+        .route("/backend/procurement/new", get(procurement::new_form))
+        .route("/backend/procurement/report", get(procurement::report))
+        .route("/backend/procurement/vendors", get(procurement::vendors).post(procurement::vendor_create))
+        .route("/backend/procurement/vendors/{id}", get(procurement::vendor_edit).post(procurement::vendor_update))
+        .route("/backend/procurement/vendors/{id}/archive", post(procurement::vendor_archive))
+        .route("/backend/procurement/{id}", get(procurement::view).post(procurement::update))
+        .route("/backend/procurement/{id}/review", post(procurement::review))
+        .route("/backend/procurement/{id}/send", post(procurement::send))
+        .route("/backend/procurement/{id}/cancel", post(procurement::cancel))
+        .route("/files/po/{id}/pdf", get(procurement::pdf))
+        .route("/files/po/{id}/f/{fid}", get(procurement::file))
         .route("/backend/customers/{id}/promises", post(collections::add_promise))
         .route("/backend/services/tasks/{id}", post(collections::close_task))
         .route("/backend/sales/followups/{id}/done", post(collections::followup_done))

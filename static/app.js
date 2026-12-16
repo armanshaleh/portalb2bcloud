@@ -262,6 +262,21 @@
     recalc();
   }
 
+  // Purchase order lines: add/remove rows (totals are computed on the server).
+  var poLines = $("#po-lines");
+  if (poLines) {
+    var poTpl = $(".line", poLines).cloneNode(true);
+    $("#po-add-line").addEventListener("click", function () {
+      var n = poTpl.cloneNode(true);
+      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : ""; });
+      poLines.appendChild(n);
+      if (window.wzSelect) $$("select", n).forEach(window.wzSelect);
+    });
+    poLines.addEventListener("click", function (e) {
+      if (e.target.closest("[data-remove]") && $$(".line", poLines).length > 1) e.target.closest(".line").remove();
+    });
+  }
+
   // Customer filter in monitor access lists.
   var filter = $("#customer-filter");
   if (filter) filter.addEventListener("input", function () {
