@@ -70,6 +70,8 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 1. Sales buat **prospek**: enterprise = nama PT + email; personal = nama lengkap + email pribadi.
 2. Sales buat **SPH** (quotation). Approval internal: **< Rp10 jt CTO**, **≥ Rp10 jt Direktur**.
    PDF dikirim via email; bisa untuk calon customer yang belum terdaftar.
+   Untuk calon customer yang belum terdaftar, blok **Kepada** hanya berisi nama + email: alamat, telepon,
+   ID pelanggan dan NPWP dikosongkan (baru terisi setelah registrasi / diisi staff).
 3. Customer setuju (TTD basah, upload) → **link undangan** otomatis.
 4. Customer registrasi lengkap + KYC (field mengikuti Formulir Berlangganan).
 5. Admin verifikasi KYC → **FAB** otomatis = data registrasi + produk dari SPH → customer TTD + meterai, upload →
