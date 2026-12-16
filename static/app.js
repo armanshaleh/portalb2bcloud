@@ -33,6 +33,35 @@
     box.addEventListener("scroll", function () { session.set(key, String(box.scrollTop)); }, { passive: true });
   };
   keepScroll($(".sidebar .nav"), "wz-nav-scroll", "a.active");
+
+  // Same-page links and GET forms (tabs, filters, search) keep the page where it was instead of jumping to the top.
+  var keepKey = "wz-keep-scroll";
+  try {
+    var kept = JSON.parse(session.get(keepKey) || "null");
+    session.set(keepKey, "");
+    if (kept && kept.p === location.pathname && kept.y > 0) {
+      if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+      window.scrollTo(0, kept.y);
+      requestAnimationFrame(function () { window.scrollTo(0, kept.y); });
+    }
+  } catch (e) { /* ignore */ }
+  var rememberScroll = function (url) {
+    try {
+      var u = new URL(url, location.href);
+      if (u.origin === location.origin && u.pathname === location.pathname && !u.hash) {
+        session.set(keepKey, JSON.stringify({ p: u.pathname, y: window.scrollY }));
+      }
+    } catch (e) { /* ignore */ }
+  };
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[href]");
+    if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.hasAttribute("download")) return;
+    rememberScroll(a.href);
+  });
+  document.addEventListener("submit", function (e) {
+    var f = e.target;
+    if (f && (f.getAttribute("method") || "get").toLowerCase() === "get") rememberScroll(f.action || location.href);
+  });
   var mobileMenu = $("details.mobile-menu");
   if (mobileMenu) mobileMenu.addEventListener("toggle", function () {
     if (mobileMenu.open && !mobileMenu.dataset.kept) {
