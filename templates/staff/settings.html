@@ -57,29 +57,39 @@
 </form>
 
 <section class="card glass" id="smtp">
-  <div class="card-head"><h2>{{ t("Email server (SMTP)") }}</h2>
-    <span class="badge {{ 'success' if smtp_source == 'saved' and smtp.enabled else ('info' if smtp_source == 'env' else 'outline') }}">{{ {"saved": ("Saved in the portal" if smtp.enabled else "Turned off"), "env": "From the server configuration", "none": "Not configured"}[smtp_source]|t }}</span></div>
-  <p class="hint">{{ t("Used for invitations, quotations, password resets and notifications. Once saved here it replaces the SMTP_* server variables.") }}</p>
-  <form method="post" action="/backend/settings/smtp">
-    <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if smtp.enabled }}> {{ t("Send emails") }}</label>
-    <div class="grid g3" style="margin-top:10px">
-      <div class="field"><label for="smtp-host">{{ t("Host") }}</label><input id="smtp-host" name="host" value="{{ smtp.host }}" maxlength="255" placeholder="smtp.gmail.com" autocomplete="off"></div>
-      <div class="field"><label for="smtp-port">{{ t("Port") }}</label><input id="smtp-port" name="port" type="number" min="1" max="65535" value="{{ smtp.port }}"></div>
-      <div class="field"><label for="smtp-sec">{{ t("Security") }}</label><select id="smtp-sec" name="security">
-        <option value="starttls" {{ 'selected' if smtp.security == 'starttls' }}>STARTTLS (587)</option>
-        <option value="tls" {{ 'selected' if smtp.security == 'tls' }}>SSL/TLS (465)</option>
-        <option value="none" {{ 'selected' if smtp.security == 'none' }}>{{ t("None (local relay)") }}</option></select></div>
-      <div class="field"><label for="smtp-user">{{ t("Username") }}</label><input id="smtp-user" name="username" value="{{ smtp.username }}" maxlength="255" autocomplete="off"></div>
-      <div class="field"><label for="smtp-pass">{{ t("Password") }}</label><input id="smtp-pass" name="password" type="password" maxlength="255" autocomplete="new-password" placeholder="{{ t('Saved — leave empty to keep') if smtp.has_password else '' }}">
-        {% if smtp.has_password %}<label class="check small" style="margin-top:6px"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the saved password") }}</label>{% endif %}</div>
-      <div class="field"><label for="smtp-from">{{ t("Sender") }}</label><input id="smtp-from" name="from" value="{{ smtp.from }}" maxlength="255" placeholder="Wise Zone &lt;noreply@wise.net.id&gt;"></div>
-    </div>
-    <p class="hint">{{ t("The password is stored encrypted and is never shown again.") }}</p>
-    <div class="form-row" style="align-items:center">
-      <button class="btn shrink" type="submit" name="action" value="save">{{ icon("check") }}{{ t("Save email server") }}</button>
-      <button class="btn outline shrink" type="submit" formaction="/backend/settings/smtp/test" formnovalidate>{{ icon("send") }}{{ t("Send a test email to me") }}</button>
-      {% if smtp_source == "saved" %}<button class="btn ghost shrink" type="submit" name="action" value="reset" data-confirm="{{ t("Go back to the SMTP_* server configuration?") }}">{{ t("Use the server configuration") }}</button>{% endif %}
-    </div>
-  </form>
+  <div class="card-head"><h2>{{ t("Email accounts (SMTP)") }}</h2></div>
+  {% if noreply %}
+  <div class="banner info small"><span class="title">{{ t("No-reply (Easypanel)") }}</span> {{ noreply.from }} · {{ noreply.host }}:{{ noreply.port }} — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
+  {% else %}
+  <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in Easypanel. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
+  {% endif %}
+  <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
+  <div class="grid g2">
+    {% for m in mailboxes %}
+    <form method="post" action="/backend/settings/smtp/{{ m.key }}" class="doc" id="smtp-{{ m.key }}" style="padding:16px 18px">
+      <div class="card-head" style="margin-bottom:6px"><h3 style="margin:0">{{ {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] }} <span class="small muted" style="font-weight:500">{{ m.address }}</span></h3>
+        <span class="badge {{ 'success' if m.active else 'outline' }}">{{ t("Own account") if m.active else t("Via no-reply") }}</span></div>
+      <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if m.enabled }}> {{ t("Send from this mailbox") }}</label>
+      <div class="grid g3" style="margin-top:8px">
+        <div class="field" style="grid-column: span 2"><label for="h-{{ m.key }}">{{ t("Host") }}</label><input id="h-{{ m.key }}" name="host" value="{{ m.host }}" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off"></div>
+        <div class="field"><label for="p-{{ m.key }}">{{ t("Port") }}</label><input id="p-{{ m.key }}" name="port" type="number" min="1" max="65535" value="{{ m.port }}"></div>
+      </div>
+      <div class="field"><label for="s-{{ m.key }}">{{ t("Security") }}</label><select id="s-{{ m.key }}" name="security">
+        <option value="starttls" {{ 'selected' if m.security == 'starttls' }}>STARTTLS (587)</option>
+        <option value="tls" {{ 'selected' if m.security == 'tls' }}>SSL/TLS (465)</option>
+        <option value="none" {{ 'selected' if m.security == 'none' }}>{{ t("None (local relay)") }}</option></select></div>
+      <div class="grid g2">
+        <div class="field"><label for="u-{{ m.key }}">{{ t("Username") }}</label><input id="u-{{ m.key }}" name="username" value="{{ m.username }}" maxlength="255" placeholder="{{ m.address }}" autocomplete="off"></div>
+        <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="new-password" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
+      </div>
+      {% if m.has_password %}<label class="check small"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the saved password") }}</label>{% endif %}
+      <div class="form-row" style="margin-top:10px">
+        <button class="btn sm shrink" type="submit">{{ icon("check") }}{{ t("Save") }}</button>
+        <button class="btn outline sm shrink" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ icon("send") }}{{ t("Send a test email to me") }}</button>
+      </div>
+    </form>
+    {% endfor %}
+  </div>
+  <p class="hint" style="margin-top:10px">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
 </section>
 {% endblock %}

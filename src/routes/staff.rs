@@ -478,8 +478,8 @@ pub async fn send_reset_link(State(state): State<AppState>, Manager(user): Manag
     let back = f.back.filter(|b| b.starts_with("/backend/")).unwrap_or_else(|| "/backend/users".into());
     guard_target(&state, &user, target, &back).await?;
     let email: String = sqlx::query_scalar("SELECT email FROM users WHERE id = $1").bind(target).fetch_one(&state.db).await?;
-    if crate::settings::effective_smtp(&state).await.is_none() {
-        return Err(AppError::flash(back, "Email is not configured (Settings → Email server). Set a password directly instead."));
+    if !crate::settings::noreply_configured(&state) {
+        return Err(AppError::flash(back, "Email is not configured (SMTP_* in Easypanel). Set a password directly instead."));
     }
     if super::public::issue_reset(&state, &email).await? {
         Ok(redirect_ok(&back, "Reset link sent."))
@@ -641,8 +641,7 @@ pub async fn issue_invitation(
     tx.commit().await?;
     let link = format!("{}/register?token={token}", state.cfg.app_url);
     // Email the link when SMTP is configured; staff pages still show it so it can be resent by hand.
-    let smtp = crate::settings::effective_smtp(state).await;
-    let (email_sent, email_error) = if smtp.is_some() {
+    let (email_sent, email_error) = if crate::settings::noreply_configured(state) {
         let body = format!(
             "Halo {name},\n\n\
              Anda diundang untuk membuat akun di portal pelanggan Wise Zone (PT Arta Teletama Teknologi).\n\
@@ -655,7 +654,16 @@ pub async fn issue_invitation(
              Open the link above to register. It can be used once and expires in 14 days.\n\n\
              Wise Zone — PT Arta Teletama Teknologi\n"
         );
-        match crate::mail::send(smtp.as_ref(), email, "Undangan portal Wise Zone / Wise Zone portal invitation", body).await {
+        let out = crate::mail::Outgoing {
+            mailbox: None,
+            to: email,
+            subject: "Undangan portal Wise Zone / Wise Zone portal invitation",
+            body,
+            reply_to: None,
+            attachment: None,
+            actor: by.zip(by_email),
+        };
+        match crate::mail::deliver(state, out).await {
             Ok(sent) => (sent, None),
             Err(e) => {
                 tracing::error!(error = %e, %email, "could not send invitation email");

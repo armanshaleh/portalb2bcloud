@@ -130,7 +130,10 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
         }
     });
 
-    // Email delivery of notifications, every minute (the SMTP server can be set later in Settings).
+    // Email delivery of notifications, every minute, through the no-reply server (SMTP_*).
+    if state.cfg.smtp.is_none() {
+        tracing::warn!("SMTP_* (no-reply) is not configured: invitations, password resets and notifications cannot be emailed");
+    }
     {
         let mail = state.clone();
         tokio::spawn(async move {

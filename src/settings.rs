@@ -123,30 +123,86 @@ impl CompanySettings {
     }
 }
 
-// ───────────── Email server (SMTP) ─────────────
+// ───────────── Email servers (SMTP), one per company mailbox ─────────────
 
-const SMTP_KEY: &str = "smtp";
+const SMTP_KEY: &str = "smtp_profiles";
 
-/// SMTP settings saved from the Settings page. They replace the `SMTP_*` environment variables once saved;
-/// the password is stored encrypted (ChaCha20-Poly1305, key derived from APP_SECRET) and never shown again.
-#[derive(Clone, Debug, Serialize, Deserialize)]
-pub struct SmtpSettings {
+/// Which company mailbox an email is sent from. System emails (invitations, password resets, notifications) and
+/// any mailbox that is not set up go out through the no-reply server from the environment (`SMTP_*`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mailbox {
+    /// Invoices.
+    Billing,
+    /// Quotations.
+    Sales,
+    /// Payment confirmations.
+    Finance,
+    /// Purchase orders to vendors.
+    Procurement,
+}
+
+impl Mailbox {
+    pub const ALL: [Mailbox; 4] = [Mailbox::Billing, Mailbox::Sales, Mailbox::Finance, Mailbox::Procurement];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            Mailbox::Billing => "billing",
+            Mailbox::Sales => "sales",
+            Mailbox::Finance => "finance",
+            Mailbox::Procurement => "procurement",
+        }
+    }
+
+    pub fn parse(v: &str) -> Option<Mailbox> {
+        Mailbox::ALL.into_iter().find(|m| m.key() == v)
+    }
+
+    /// The address this mailbox sends from (sales, finance and procurement addresses fall back to billing).
+    pub fn address(self, c: &CompanySettings) -> String {
+        match self {
+            Mailbox::Billing => c.email_billing.clone(),
+            Mailbox::Sales => c.sales_email().to_string(),
+            Mailbox::Finance => c.finance_email().to_string(),
+            Mailbox::Procurement => c.procurement_email().to_string(),
+        }
+    }
+}
+
+/// SMTP account of one company mailbox. An empty username logs in with the mailbox address.
+/// The password is stored encrypted and never shown again.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SmtpProfile {
+    #[serde(default)]
     pub enabled: bool,
+    #[serde(default)]
     pub host: String,
+    #[serde(default)]
     pub port: u16,
-    /// `starttls`, `tls` or `none`.
+    #[serde(default)]
     pub security: String,
+    #[serde(default)]
     pub username: String,
     #[serde(default)]
     pub password_enc: String,
-    pub from: String,
 }
 
-impl SmtpSettings {
-    pub async fn load_saved(db: &PgPool) -> AppResult<Option<Self>> {
-        let saved: Option<sqlx::types::Json<SmtpSettings>> =
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct SmtpProfiles {
+    #[serde(default)]
+    pub billing: Option<SmtpProfile>,
+    #[serde(default)]
+    pub sales: Option<SmtpProfile>,
+    #[serde(default)]
+    pub finance: Option<SmtpProfile>,
+    #[serde(default)]
+    pub procurement: Option<SmtpProfile>,
+}
+
+impl SmtpProfiles {
+    pub async fn load(db: &PgPool) -> AppResult<Self> {
+        let saved: Option<sqlx::types::Json<SmtpProfiles>> =
             sqlx::query_scalar("SELECT value FROM app_settings WHERE key = $1").bind(SMTP_KEY).fetch_optional(db).await?;
-        Ok(saved.map(|j| j.0))
+        Ok(saved.map(|j| j.0).unwrap_or_default())
     }
 
     pub async fn save(&self, db: &PgPool, by: uuid::Uuid) -> AppResult<()> {
@@ -162,30 +218,55 @@ impl SmtpSettings {
         Ok(())
     }
 
-    pub async fn clear(db: &PgPool) -> AppResult<()> {
-        sqlx::query("DELETE FROM app_settings WHERE key = $1").bind(SMTP_KEY).execute(db).await?;
-        Ok(())
+    pub fn get(&self, m: Mailbox) -> Option<&SmtpProfile> {
+        match m {
+            Mailbox::Billing => self.billing.as_ref(),
+            Mailbox::Sales => self.sales.as_ref(),
+            Mailbox::Finance => self.finance.as_ref(),
+            Mailbox::Procurement => self.procurement.as_ref(),
+        }
     }
 
-    fn to_config(&self, secret: &str) -> SmtpConfig {
-        SmtpConfig {
-            host: self.host.clone(),
-            port: self.port,
-            username: self.username.clone(),
-            password: open_secret(secret, &self.password_enc).unwrap_or_default(),
-            from: self.from.clone(),
-            security: self.security.clone(),
+    pub fn set(&mut self, m: Mailbox, p: Option<SmtpProfile>) {
+        match m {
+            Mailbox::Billing => self.billing = p,
+            Mailbox::Sales => self.sales = p,
+            Mailbox::Finance => self.finance = p,
+            Mailbox::Procurement => self.procurement = p,
         }
+    }
+
+    /// The mailbox's own SMTP account when it is set up and switched on.
+    pub fn own(&self, m: Mailbox, company: &CompanySettings, secret: &str) -> Option<SmtpConfig> {
+        let p = self.get(m).filter(|p| p.enabled && !p.host.is_empty())?;
+        let address = m.address(company);
+        Some(SmtpConfig {
+            host: p.host.clone(),
+            port: p.port,
+            username: if p.username.is_empty() { address.clone() } else { p.username.clone() },
+            password: open_secret(secret, &p.password_enc).unwrap_or_default(),
+            from: format!("Wise Zone <{address}>"),
+            security: p.security.clone(),
+        })
     }
 }
 
-/// The SMTP server to use now: the saved settings (`None` when saved as disabled), else the environment.
-pub async fn effective_smtp(state: &AppState) -> Option<SmtpConfig> {
-    match SmtpSettings::load_saved(&state.db).await {
-        Ok(Some(s)) if s.enabled => Some(s.to_config(&state.cfg.app_secret)),
-        Ok(Some(_)) => None,
-        _ => state.cfg.smtp.clone(),
+/// Where an email goes out: the mailbox's own account, else the no-reply server (`SMTP_*`).
+/// Returns the SMTP config and a label for the audit log ("sales", "no-reply", …).
+pub async fn smtp_route(state: &AppState, m: Option<Mailbox>) -> (Option<SmtpConfig>, &'static str) {
+    if let Some(m) = m {
+        let profiles = SmtpProfiles::load(&state.db).await.unwrap_or_default();
+        let company = CompanySettings::load(&state.db, &state.cfg).await.unwrap_or_else(|_| CompanySettings::from_config(&state.cfg));
+        if let Some(c) = profiles.own(m, &company, &state.cfg.app_secret) {
+            return (Some(c), m.key());
+        }
     }
+    (state.cfg.smtp.clone(), "no-reply")
+}
+
+/// Whether system emails can be sent at all (the no-reply server is configured).
+pub fn noreply_configured(state: &AppState) -> bool {
+    state.cfg.smtp.is_some()
 }
 
 fn secret_key(secret: &str) -> chacha20poly1305::Key {

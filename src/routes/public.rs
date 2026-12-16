@@ -230,7 +230,7 @@ pub async fn logout(State(state): State<AppState>, headers: HeaderMap) -> Respon
 // ───────────── Password reset ─────────────
 
 pub async fn forgot_page(State(state): State<AppState>, headers: HeaderMap) -> AppResult<Response> {
-    page(&state, &headers, None, "auth/forgot.html", context! { smtp => crate::settings::effective_smtp(&state).await.is_some() }).await
+    page(&state, &headers, None, "auth/forgot.html", context! { smtp => crate::settings::noreply_configured(&state) }).await
 }
 
 #[derive(Deserialize)]
@@ -253,7 +253,8 @@ pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
     let body = format!(
         "Hello,\n\nA password reset was requested for your Wise Zone portal account.\n\nSet a new password (valid for 1 hour):\n{link}\n\nIf you did not ask for this, ignore this email.\n\n— Wise Zone · PT Arta Teletama Teknologi"
     );
-    match crate::mail::send(crate::settings::effective_smtp(state).await.as_ref(), email, "Reset your Wise Zone password", body).await {
+    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "Reset your Wise Zone password", body, reply_to: None, attachment: None, actor: None };
+    match crate::mail::deliver(state, out).await {
         Ok(sent) => {
             if !sent {
                 tracing::warn!(%email, "password reset link (SMTP disabled): {link}");

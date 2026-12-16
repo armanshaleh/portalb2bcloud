@@ -249,8 +249,9 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
     let until = valid_until(&doc).format("%d-%m-%Y").to_string();
     let name = doc.customer_name.clone();
     let personal = doc.customer_type == "IND";
-    let smtp = crate::settings::effective_smtp(&state).await;
-    let (email_sent, email_error) = if smtp.is_some() {
+    let (route, _) = crate::settings::smtp_route(&state, Some(crate::settings::Mailbox::Sales)).await;
+    let smtp_configured = route.is_some();
+    let (email_sent, email_error) = if smtp_configured {
         let how_id = if personal { "klik tombol \"Setuju\"" } else { "unggah scan penawaran yang sudah ditandatangani dan dicap" };
         let how_en = if personal { "click \"Agree\"" } else { "upload the signed and stamped scan" };
         let body = format!(
@@ -266,16 +267,17 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         );
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc, "id").await?;
-        match crate::mail::send_with(
-            smtp.as_ref(),
-            &to,
-            &format!("Penawaran harga {number} — Wise Zone"),
+        let subject = format!("Penawaran harga {number} — Wise Zone");
+        let out = crate::mail::Outgoing {
+            mailbox: Some(crate::settings::Mailbox::Sales),
+            to: &to,
+            subject: &subject,
             body,
-            Some(&reply_to),
-            Some((format!("{file}.pdf"), pdf, "application/pdf")),
-        )
-        .await
-        {
+            reply_to: Some(&reply_to),
+            attachment: Some((format!("{file}.pdf"), pdf, "application/pdf")),
+            actor: Some((user.id, &user.email)),
+        };
+        match crate::mail::deliver(&state, out).await {
             Ok(sent) => (sent, None),
             Err(e) => {
                 tracing::error!(error = %e, %to, "could not send quotation email");
@@ -293,7 +295,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         "staff/quote_sent.html",
         context! {
             title => "Quotation sent", subtitle => number, link, email => to, id,
-            smtp_configured => smtp.is_some(), email_sent, email_error,
+            smtp_configured, email_sent, email_error,
         },
     )
     .await

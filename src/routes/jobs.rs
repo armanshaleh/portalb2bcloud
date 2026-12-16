@@ -28,8 +28,9 @@ struct Pending {
 /// Emails new notifications (each at most once). Customers' billing notices also go to the Billing PIC,
 /// ticket/network notices to the Technical PIC. Returns the number of notifications emailed.
 pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
-    let Some(smtp_cfg) = crate::settings::effective_smtp(state).await else { return Ok(0) };
-    let smtp = &smtp_cfg;
+    if !crate::settings::noreply_configured(state) {
+        return Ok(0);
+    }
     let rows: Vec<Pending> = sqlx::query_as(
         "SELECT n.id, n.title, n.body, n.link, u.email, u.language, u.email_notifications AS wants, account_enabled(u.id) AS enabled,
                 (SELECT c.id FROM customers c WHERE c.user_id = u.id) AS customer_id
@@ -79,7 +80,8 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         let subject = format!("[Wise Zone] {title}");
         let mut ok = true;
         for rcpt in &to {
-            if let Err(e) = crate::mail::send(Some(smtp), rcpt, &subject, body.clone()).await {
+            let out = crate::mail::Outgoing { mailbox: None, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None };
+            if let Err(e) = crate::mail::deliver(state, out).await {
                 tracing::warn!(error = %e, to = %rcpt, "notification email failed");
                 ok = false;
             }

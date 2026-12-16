@@ -26,11 +26,8 @@ pub fn parse_mailbox(raw: &str) -> anyhow::Result<Mailbox> {
     Ok(Mailbox::new((!name.is_empty()).then(|| name.to_string()), addr))
 }
 
-pub async fn send(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String) -> anyhow::Result<bool> {
-    send_with(smtp, to, subject, body, None, None).await
-}
-
-/// Like [`send`], with an optional Reply-To address and one attachment `(file name, bytes, MIME type)`.
+/// Sends one email with an optional Reply-To address and one attachment `(file name, bytes, MIME type)`.
+/// Returns `Ok(false)` when no SMTP server is given.
 pub async fn send_with(
     smtp: Option<&SmtpConfig>,
     to: &str,
@@ -64,7 +61,8 @@ pub async fn send_with(
         _ => AsyncSmtpTransport::<Tokio1Executor>::starttls_relay(&cfg.host)?,
     };
     let mut builder = builder.port(cfg.port);
-    if !cfg.username.is_empty() {
+    // Log in only with both a username and a password (local relays accept mail without authentication).
+    if !cfg.username.is_empty() && !cfg.password.is_empty() {
         builder = builder.credentials(Credentials::new(cfg.username.clone(), cfg.password.clone()));
     }
     builder
@@ -73,6 +71,36 @@ pub async fn send_with(
         .await
         .map_err(|e| anyhow::anyhow!("SMTP {}:{} ({}): {e}", cfg.host, cfg.port, cfg.security))?;
     Ok(true)
+}
+
+/// One outgoing email. `mailbox: None` = a system email (no-reply).
+pub struct Outgoing<'a> {
+    pub mailbox: Option<crate::settings::Mailbox>,
+    pub to: &'a str,
+    pub subject: &'a str,
+    pub body: String,
+    pub reply_to: Option<&'a str>,
+    pub attachment: Option<(String, Vec<u8>, &'a str)>,
+    /// Who caused the email (for the audit log); `None` = the system.
+    pub actor: Option<(uuid::Uuid, &'a str)>,
+}
+
+/// Sends through the mailbox's own SMTP account (else the no-reply server) and records every email in the audit
+/// log: recipient, subject, account, attachment name and result — never the body. Returns whether it was sent.
+pub async fn deliver(state: &crate::state::AppState, m: Outgoing<'_>) -> anyhow::Result<bool> {
+    let (smtp, via) = crate::settings::smtp_route(state, m.mailbox).await;
+    let attachment_name = m.attachment.as_ref().map(|a| a.0.clone());
+    let result = send_with(smtp.as_ref(), m.to, m.subject, m.body, m.reply_to, m.attachment).await;
+    let (action, error) = match &result {
+        Ok(true) => ("email.sent", None),
+        Ok(false) => ("email.not_sent", Some("SMTP not configured".to_string())),
+        Err(e) => ("email.failed", Some(e.to_string())),
+    };
+    let details = serde_json::json!({ "to": m.to, "subject": m.subject, "via": via, "attachment": attachment_name, "error": error });
+    if let Err(e) = crate::util::audit(&state.db, m.actor.map(|a| a.0), m.actor.map(|a| a.1), action, "email", None, Some(details)).await {
+        tracing::error!(error = %e, "could not write the email audit entry");
+    }
+    result
 }
 
 #[cfg(test)]
