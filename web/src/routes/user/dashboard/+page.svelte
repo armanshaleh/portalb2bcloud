@@ -12,7 +12,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, label, filesize } from '$lib/format';
-	import { customerStatus } from '$lib/status';
+	import { customerStatus, statusText } from '$lib/status';
 	import { postForm, postMultipart } from '$lib/api';
 	import { toast } from '$lib/toast.svelte';
 	import { session } from '$lib/session.svelte';
@@ -85,7 +85,7 @@
 	const otherServices = $derived((d?.services ?? []).filter((s) => s.status !== 'ACTIVE'));
 	const shownServices = $derived(svcTab === 'active' ? activeServices : otherServices);
 	const svcTabs = $derived([{ value: 'active', label: t('Active'), count: activeServices.length }, { value: 'other', label: t('Other'), count: otherServices.length }]);
-	const serviceStatus = (s: string): [ 'success' | 'warning' | 'danger' | 'neutral', string] => [s === 'ACTIVE' ? 'success' : s === 'SUSPENDED' ? 'danger' : s === 'PENDING_ACTIVATION' ? 'warning' : 'neutral', label(s)];
+	const serviceStatus = (s: string): [ 'success' | 'warning' | 'danger' | 'neutral', string] => [s === 'ACTIVE' ? 'success' : s === 'SUSPENDED' ? 'danger' : s === 'PENDING_ACTIVATION' ? 'warning' : 'neutral', statusText(s)];
 	const docTone = (s: string) => (s === 'VERIFIED' ? 'success' : s === 'REJECTED' ? 'danger' : 'warning');
 </script>
 
@@ -195,7 +195,7 @@
 											<span class="min-w-0 truncate text-[13.5px] font-semibold">{t(label(doc.doc_type))}</span>
 											<span class="shrink-0 text-[12px] text-ink-3 max-md:hidden">{filesize(doc.file_size)}</span>
 										</a>
-										<Badge tone={docTone(doc.status)}>{t(label(doc.status))}</Badge>
+										<Badge tone={docTone(doc.status)}>{statusText(doc.status)}</Badge>
 									</div>
 									<p class="truncate text-[12px] text-ink-3">{doc.original_name}</p>
 									{#if doc.review_note}<p class="text-[12.5px] text-danger break-words">{doc.review_note}</p>{/if}
