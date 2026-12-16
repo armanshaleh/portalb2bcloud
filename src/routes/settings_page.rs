@@ -5,7 +5,7 @@ use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::render::page;
 use crate::security::valid_email;
-use crate::settings::{CompanySettings, Office};
+use crate::settings::{effective_smtp, seal_secret, CompanySettings, Office, SmtpSettings};
 use crate::state::AppState;
 use crate::util::{audit, len_between};
 use axum::extract::State;
@@ -24,6 +24,14 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
     )
     .fetch_optional(&state.db)
     .await?;
+    // Email server: saved settings (password never sent back), else the environment values as a starting point.
+    let saved_smtp = SmtpSettings::load_saved(&state.db).await?;
+    let smtp_source = if saved_smtp.is_some() { "saved" } else if state.cfg.smtp.is_some() { "env" } else { "none" };
+    let smtp = match (&saved_smtp, &state.cfg.smtp) {
+        (Some(s), _) => context! { enabled => s.enabled, host => s.host, port => s.port, security => s.security, username => s.username, from => s.from, has_password => !s.password_enc.is_empty() },
+        (None, Some(e)) => context! { enabled => true, host => e.host, port => e.port, security => e.security, username => e.username, from => e.from, has_password => false },
+        (None, None) => context! { enabled => true, host => "", port => 587, security => "starttls", username => "", from => "Wise Zone <noreply@wise.net.id>", has_password => false },
+    };
     // Always offer three office rows on the form.
     let mut offices = s.offices.clone();
     offices.resize(3, Office { label: String::new(), address: String::new() });
@@ -33,7 +41,7 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         Some(&user),
         "staff/settings.html",
         context! { title => "Company settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
-                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1) },
+                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), smtp, smtp_source },
     )
     .await
 }
@@ -146,4 +154,83 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     .collect();
     audit(&state.db, Some(user.id), Some(&user.email), "settings.updated", "settings", None, Some(serde_json::json!({ "changed": changed }))).await?;
     Ok(redirect_ok(BACK, "Settings saved. New documents use them right away."))
+}
+
+#[derive(Deserialize)]
+pub struct SmtpForm {
+    #[serde(default)]
+    action: String,
+    enabled: Option<String>,
+    #[serde(default)]
+    host: String,
+    #[serde(default)]
+    port: String,
+    #[serde(default)]
+    security: String,
+    #[serde(default)]
+    username: String,
+    #[serde(default)]
+    password: String,
+    clear_password: Option<String>,
+    #[serde(default)]
+    from: String,
+}
+
+/// Saves the email server (or goes back to the server configuration). The password is encrypted and an empty
+/// password field keeps the stored one.
+pub async fn save_smtp(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<SmtpForm>) -> AppResult<Response> {
+    let back = "/backend/settings#smtp";
+    if f.action == "reset" {
+        SmtpSettings::clear(&state.db).await?;
+        audit(&state.db, Some(user.id), Some(&user.email), "settings.smtp_reset", "settings", None, None).await?;
+        return Ok(redirect_ok(back, "Email server reset to the server configuration."));
+    }
+    let bad = |m: &str| AppError::flash(back, m.to_string());
+    let enabled = f.enabled.is_some();
+    let host = f.host.trim().to_string();
+    let port: u16 = f.port.trim().parse().unwrap_or(0);
+    let security = f.security.trim().to_string();
+    let from = f.from.trim().to_string();
+    if enabled {
+        if host.is_empty() || host.len() > 255 || host.contains(char::is_whitespace) || port == 0 {
+            return Err(bad("Enter the SMTP host and port."));
+        }
+        if !matches!(security.as_str(), "starttls" | "tls" | "none") {
+            return Err(bad("Choose the connection security."));
+        }
+        if crate::mail::parse_mailbox(&from).is_err() {
+            return Err(bad("Enter a valid sender, e.g. Wise Zone <noreply@wise.net.id>."));
+        }
+    }
+    if f.username.chars().count() > 255 || f.password.chars().count() > 255 {
+        return Err(bad("Username or password is too long."));
+    }
+    let old = SmtpSettings::load_saved(&state.db).await?;
+    let password_enc = if f.clear_password.is_some() {
+        String::new()
+    } else if !f.password.is_empty() {
+        seal_secret(&state.cfg.app_secret, &f.password)
+    } else if let Some(o) = &old {
+        o.password_enc.clone()
+    } else {
+        // First save keeps the password from the server configuration when the host is the same.
+        state.cfg.smtp.as_ref().filter(|e| e.host == host).map(|e| seal_secret(&state.cfg.app_secret, &e.password)).unwrap_or_default()
+    };
+    let s = SmtpSettings { enabled, host, port: port.max(1), security: if security.is_empty() { "starttls".into() } else { security }, username: f.username.trim().to_string(), password_enc, from };
+    s.save(&state.db, user.id).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "settings.smtp", "settings", None, Some(serde_json::json!({ "enabled": s.enabled, "host": s.host, "port": s.port }))).await?;
+    Ok(redirect_ok(back, if s.enabled { "Email server saved. Send a test email to check it." } else { "Email sending is turned off." }))
+}
+
+/// Sends a test email to the signed-in superuser with the email server in use now.
+pub async fn test_smtp(State(state): State<AppState>, Superuser(user): Superuser) -> AppResult<Response> {
+    let back = "/backend/settings#smtp";
+    let Some(smtp) = effective_smtp(&state).await else {
+        return Err(AppError::flash(back, "Email sending is off or not configured."));
+    };
+    let body = format!("Halo {},\n\nIni email uji dari portal Wise Zone. Jika email ini sampai, pengaturan SMTP sudah benar.\n\n— Wise Zone", user.full_name);
+    match crate::mail::send(Some(&smtp), &user.email, "Email uji Wise Zone / Wise Zone test email", body).await {
+        Ok(_) => Ok(redirect_ok(back, &format!("Test email sent to {}.", user.email))),
+        Err(e) => Err(AppError::flash(back, format!("Test email failed: {e}"))),
+    }
 }

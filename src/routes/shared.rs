@@ -613,7 +613,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
         "account.html",
         context! {
             title => "My account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left,
-            smtp => state.cfg.smtp.is_some(), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
+            smtp => crate::settings::effective_smtp(&state).await.is_some(), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
         },
     )
     .await

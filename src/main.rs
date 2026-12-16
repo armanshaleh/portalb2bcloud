@@ -130,8 +130,8 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
         }
     });
 
-    // Email delivery of notifications, every minute.
-    if state.cfg.smtp.is_some() {
+    // Email delivery of notifications, every minute (the SMTP server can be set later in Settings).
+    {
         let mail = state.clone();
         tokio::spawn(async move {
             let secs = std::env::var("EMAIL_INTERVAL_SECS").ok().and_then(|v| v.parse().ok()).filter(|v: &u64| *v >= 1).unwrap_or(60);
@@ -145,8 +145,6 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
                 }
             }
         });
-    } else {
-        tracing::info!("SMTP not configured: notifications stay in the portal only");
     }
     if state.cfg.captcha_disabled {
         tracing::warn!("CAPTCHA_DISABLED=true — only use this for local testing");

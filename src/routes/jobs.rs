@@ -28,7 +28,8 @@ struct Pending {
 /// Emails new notifications (each at most once). Customers' billing notices also go to the Billing PIC,
 /// ticket/network notices to the Technical PIC. Returns the number of notifications emailed.
 pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
-    let Some(smtp) = state.cfg.smtp.as_ref() else { return Ok(0) };
+    let Some(smtp_cfg) = crate::settings::effective_smtp(state).await else { return Ok(0) };
+    let smtp = &smtp_cfg;
     let rows: Vec<Pending> = sqlx::query_as(
         "SELECT n.id, n.title, n.body, n.link, u.email, u.language, u.email_notifications AS wants, account_enabled(u.id) AS enabled,
                 (SELECT c.id FROM customers c WHERE c.user_id = u.id) AS customer_id

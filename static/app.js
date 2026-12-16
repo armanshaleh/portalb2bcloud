@@ -89,6 +89,18 @@
     });
   });
 
+  // A single submit button can ask for confirmation too (forms with several actions).
+  $$("button[data-confirm]").forEach(function (b) {
+    b.addEventListener("click", function (e) {
+      if (b.dataset.confirmed) { delete b.dataset.confirmed; return; }
+      e.preventDefault();
+      confirmDialog(b.getAttribute("data-confirm"), false, function () {
+        b.dataset.confirmed = "1";
+        var f = b.form; if (f && f.requestSubmit) f.requestSubmit(b); else b.click();
+      });
+    });
+  });
+
   // Prevent double submits (uploads can take a moment).
   $$("form").forEach(function (f) {
     f.addEventListener("submit", function (e) {

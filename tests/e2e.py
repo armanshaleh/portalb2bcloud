@@ -6,7 +6,7 @@ Needs: a fresh database with a superuser (SU_EMAIL / SU_PASSWORD), CRON_SECRET a
 UPTIME_KUMA_WEBHOOK_SECRET configured on the server (passed here as env vars too),
 CAPTCHA_DISABLED=true, and SMTP pointed at tests/smtp_sink.py (SINK_FILE) with EMAIL_INTERVAL_SECS=2.
 """
-import base64, hashlib, hmac, struct, time
+import base64, hashlib, hmac, struct, subprocess, time
 import html, http.cookiejar, json, os, re, sys, urllib.error, urllib.parse, urllib.request, uuid, datetime
 
 BASE = os.environ.get("BASE", "http://127.0.0.1:3900")
@@ -432,6 +432,26 @@ staff.post(f"{nloc}/transition", {"action": "cancel"})
 log = page_ok(staff, "/backend/audit-logs")
 check("settings change audited without account numbers", "settings.updated" in log and "BRI 222" not in log)
 staff.post("/backend/settings", dict(base, due_network="14"))
+body = page_ok(staff, "/backend/settings")
+check("SMTP section shows the server configuration", 'id="smtp"' in body and "From the server configuration" in body and 'value="127.0.0.1"' in body)
+s, h, _ = staff.post("/backend/settings/smtp", {"action": "save", "enabled": "1", "host": "", "port": "2525", "security": "none", "username": "", "password": "", "from": "Wise Zone <noreply@wise.net.id>"})
+check("SMTP host required", "host and port" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.post("/backend/settings/smtp", {"action": "save", "enabled": "1", "host": "127.0.0.1", "port": "2525", "security": "none", "username": "", "password": "Sup3rSecret!", "from": "Wise Zone Test <noreply@wise.net.id>"})
+check("SMTP saved in the portal", "saved" in staff.flash(h).lower(), staff.flash(h))
+body = page_ok(staff, "/backend/settings")
+check("SMTP password never shown again", "Sup3rSecret!" not in body and "leave empty to keep" in body and "Saved in the portal" in body)
+raw = subprocess.run(["psql", "-h", "localhost", "-U", "portal", "-tAc", "SELECT value::text FROM app_settings WHERE key = 'smtp'", "portal"], capture_output=True, text=True, env=dict(os.environ, PGPASSWORD="portal")).stdout
+check("SMTP password stored encrypted", "password_enc" in raw and "Sup3rSecret" not in raw, raw[:120])
+before = len(mails())
+s, h, _ = staff.post("/backend/settings/smtp/test", {})
+check("test email sent with the saved server", "Test email sent" in staff.flash(h), staff.flash(h))
+check("test email delivered", wait_mail(lambda m: "Wise Zone test email" in m["data"]) is not None)
+s, h, _ = staff.post("/backend/settings/smtp", {"action": "save", "host": "127.0.0.1", "port": "2525", "security": "none", "username": "mailer", "password": "", "from": "Wise Zone <noreply@wise.net.id>"})
+check("email sending can be turned off", "turned off" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.post("/backend/settings/smtp/test", {})
+check("test refused while off", "off or not configured" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.post("/backend/settings/smtp", {"action": "reset"})
+check("back to the server configuration", "server configuration" in staff.flash(h), staff.flash(h))
 body = page_ok(staff, f"/backend/services/{svc_id}")
 check("service next invoice date advanced", "Next invoice period" in body)
 

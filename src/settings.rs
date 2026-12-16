@@ -2,8 +2,9 @@
 //! offices, NPWP, payment accounts and payment terms per service line. Until the first save the values come
 //! from the environment (`COMPANY_*`, `PAYMENT_INFO*`, `DUE_DAYS_*`).
 
-use crate::config::Config;
+use crate::config::{Config, SmtpConfig};
 use crate::error::AppResult;
+use crate::state::AppState;
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
 
@@ -122,6 +123,105 @@ impl CompanySettings {
     }
 }
 
+// ───────────── Email server (SMTP) ─────────────
+
+const SMTP_KEY: &str = "smtp";
+
+/// SMTP settings saved from the Settings page. They replace the `SMTP_*` environment variables once saved;
+/// the password is stored encrypted (ChaCha20-Poly1305, key derived from APP_SECRET) and never shown again.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct SmtpSettings {
+    pub enabled: bool,
+    pub host: String,
+    pub port: u16,
+    /// `starttls`, `tls` or `none`.
+    pub security: String,
+    pub username: String,
+    #[serde(default)]
+    pub password_enc: String,
+    pub from: String,
+}
+
+impl SmtpSettings {
+    pub async fn load_saved(db: &PgPool) -> AppResult<Option<Self>> {
+        let saved: Option<sqlx::types::Json<SmtpSettings>> =
+            sqlx::query_scalar("SELECT value FROM app_settings WHERE key = $1").bind(SMTP_KEY).fetch_optional(db).await?;
+        Ok(saved.map(|j| j.0))
+    }
+
+    pub async fn save(&self, db: &PgPool, by: uuid::Uuid) -> AppResult<()> {
+        sqlx::query(
+            "INSERT INTO app_settings (key, value, updated_by) VALUES ($1, $2, $3)
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()",
+        )
+        .bind(SMTP_KEY)
+        .bind(sqlx::types::Json(self))
+        .bind(by)
+        .execute(db)
+        .await?;
+        Ok(())
+    }
+
+    pub async fn clear(db: &PgPool) -> AppResult<()> {
+        sqlx::query("DELETE FROM app_settings WHERE key = $1").bind(SMTP_KEY).execute(db).await?;
+        Ok(())
+    }
+
+    fn to_config(&self, secret: &str) -> SmtpConfig {
+        SmtpConfig {
+            host: self.host.clone(),
+            port: self.port,
+            username: self.username.clone(),
+            password: open_secret(secret, &self.password_enc).unwrap_or_default(),
+            from: self.from.clone(),
+            security: self.security.clone(),
+        }
+    }
+}
+
+/// The SMTP server to use now: the saved settings (`None` when saved as disabled), else the environment.
+pub async fn effective_smtp(state: &AppState) -> Option<SmtpConfig> {
+    match SmtpSettings::load_saved(&state.db).await {
+        Ok(Some(s)) if s.enabled => Some(s.to_config(&state.cfg.app_secret)),
+        Ok(Some(_)) => None,
+        _ => state.cfg.smtp.clone(),
+    }
+}
+
+fn secret_key(secret: &str) -> chacha20poly1305::Key {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(format!("wisezone/smtp-password/v1|{secret}").as_bytes());
+    *chacha20poly1305::Key::from_slice(&digest)
+}
+
+/// Encrypts a secret for storage: base64(nonce || ciphertext).
+pub fn seal_secret(secret: &str, plain: &str) -> String {
+    use base64::Engine;
+    use chacha20poly1305::aead::{Aead, AeadCore, KeyInit, OsRng};
+    use chacha20poly1305::ChaCha20Poly1305;
+    if plain.is_empty() {
+        return String::new();
+    }
+    let cipher = ChaCha20Poly1305::new(&secret_key(secret));
+    let nonce = ChaCha20Poly1305::generate_nonce(&mut OsRng);
+    let mut out = nonce.to_vec();
+    out.extend(cipher.encrypt(&nonce, plain.as_bytes()).unwrap_or_default());
+    base64::engine::general_purpose::STANDARD.encode(out)
+}
+
+pub fn open_secret(secret: &str, sealed: &str) -> Option<String> {
+    use base64::Engine;
+    use chacha20poly1305::aead::{Aead, KeyInit};
+    use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+    let raw = base64::engine::general_purpose::STANDARD.decode(sealed).ok()?;
+    if raw.len() < 13 {
+        return None;
+    }
+    let (nonce, ct) = raw.split_at(12);
+    let plain = ChaCha20Poly1305::new(&secret_key(secret)).decrypt(Nonce::from_slice(nonce), ct).ok()?;
+    String::from_utf8(plain).ok()
+}
+
 /// Env values use `;` between lines; the settings page stores one item per line.
 fn lines(s: &str) -> String {
     s.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
@@ -148,6 +248,16 @@ mod tests {
             due_managed: 21,
             due_merged: 7,
         }
+    }
+
+    #[test]
+    fn smtp_password_round_trip() {
+        let k = "x".repeat(40);
+        let sealed = seal_secret(&k, "s3cret!");
+        assert_ne!(sealed, "s3cret!");
+        assert_eq!(open_secret(&k, &sealed).as_deref(), Some("s3cret!"));
+        assert!(open_secret(&"y".repeat(40), &sealed).is_none());
+        assert_eq!(seal_secret(&k, ""), "");
     }
 
     #[test]
