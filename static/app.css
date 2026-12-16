@@ -711,13 +711,14 @@ input[type=date]::-webkit-date-and-time-value, input[type=time]::-webkit-date-an
 
 /* Login hero: animated brand mark — ribbons slide in one by one, then float gently. */
 .auth .hero .mark-stage { position: absolute; left: 0; right: 0; top: 14%; display: flex; justify-content: center; pointer-events: none; }
-.mark-anim { width: min(240px, 30vh); height: auto; overflow: visible; filter: drop-shadow(0 18px 40px rgb(16 80 160 / 0.35)); }
+.mark-anim { width: min(260px, 32vh); height: auto; overflow: visible; filter: drop-shadow(0 18px 40px rgb(16 80 160 / 0.35)); }
+.mark-anim .rb { transform-box: fill-box; }
 .mark-anim .rb { opacity: 0; animation: rb-in .7s ease-out forwards; }
 .mark-anim .rb1 { animation-delay: .15s; }
 .mark-anim .rb2 { animation-delay: .4s; }
 .mark-anim .rb3 { animation-delay: .65s; }
 .mark-anim .float { animation: rb-float 6s ease-in-out 1.5s infinite; transform-origin: center; }
-@keyframes rb-in { from { opacity: 0; transform: translateX(-26px); } to { opacity: 1; transform: none; } }
+@keyframes rb-in { from { opacity: 0; transform: translate(-28px, -16px); } to { opacity: 1; transform: none; } }
 @keyframes rb-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .mark-anim .rb { opacity: 1; animation: none; } .mark-anim .float { animation: none; } }
 .report-actions { margin-left: auto; align-self: flex-end; }
