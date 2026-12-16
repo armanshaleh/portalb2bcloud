@@ -43,6 +43,8 @@ pub use crate::settings::CompanySettings as Letterhead;
 
 struct BillTo {
     npwp: Option<String>,
+    address: Option<String>,
+    phone: Option<String>,
     contact_name: Option<String>,
     contact_email: Option<String>,
     contact_phone: Option<String>,
@@ -57,7 +59,8 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
         }
     }
     let items = doc_items(&state.db, id).await?;
-    let npwp: Option<String> = sqlx::query_scalar("SELECT npwp_number FROM customers WHERE id = $1").bind(doc.customer_id).fetch_one(&state.db).await?;
+    let (npwp, address, phone): (Option<String>, Option<String>, Option<String>) =
+        sqlx::query_as("SELECT npwp_number, address, phone FROM customers WHERE id = $1").bind(doc.customer_id).fetch_one(&state.db).await?;
     let contact: Option<(String, String, Option<String>)> =
         sqlx::query_as("SELECT name, email, phone FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'")
             .bind(doc.customer_id)
@@ -65,6 +68,8 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
             .await?;
     let bill_to = BillTo {
         npwp,
+        address,
+        phone,
         contact_name: contact.as_ref().map(|c| c.0.clone()),
         contact_email: contact.as_ref().map(|c| c.1.clone()),
         contact_phone: contact.and_then(|c| c.2),
@@ -295,6 +300,16 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.text(&s, 8.5, left, by, false);
         by -= 4.2;
     };
+    // Address (as typed, max four lines) and phone, then identifiers and the billing contact.
+    if let Some(a) = bill.address.as_deref() {
+        for l in a.lines().flat_map(|l| wrap_mm(l, 8.5, 92.0)).take(4) {
+            info(l);
+        }
+    }
+    let phone = bill.phone.as_deref().or(bill.contact_phone.as_deref()).filter(|p| !p.is_empty());
+    if let Some(p) = phone {
+        info(format!("{} {p}", t("Tel.")));
+    }
     info(format!("{} {}", t("Customer ID"), doc.customer_code));
     if ent {
         if let Some(n) = bill.npwp.as_deref().filter(|n| !n.is_empty()) {
@@ -304,7 +319,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     if let Some(n) = bill.contact_name.as_deref() {
         info(format!("{} {n}", t("Attn.")));
     }
-    let contact: Vec<&str> = [bill.contact_email.as_deref(), bill.contact_phone.as_deref()].into_iter().flatten().collect();
+    // Billing contact's own phone only when it differs from the customer phone already shown.
+    let contact_phone = bill.contact_phone.as_deref().filter(|p| Some(*p) != phone);
+    let contact: Vec<&str> = [bill.contact_email.as_deref(), contact_phone].into_iter().flatten().collect();
     if !contact.is_empty() {
         info(contact.join("  |  "));
     }

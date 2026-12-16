@@ -106,3 +106,33 @@ mod tests {
         assert_eq!(parse_money(""), None);
     }
 }
+
+/// Phone numbers: digits with optional +, spaces, dashes, dots, slashes and parentheses; 6–32 chars.
+pub fn valid_phone(s: &str) -> bool {
+    let s = s.trim();
+    let digits = s.chars().filter(char::is_ascii_digit).count();
+    (6..=32).contains(&s.chars().count()) && digits >= 6 && s.chars().all(|c| c.is_ascii_digit() || " +-./()".contains(c))
+}
+
+/// Address as typed: lines trimmed and collapsed, blank lines dropped; 1–4 lines, 10–300 chars.
+pub fn clean_address(s: &str) -> Option<String> {
+    let rows: Vec<String> = s.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect();
+    let out = rows.join("\n");
+    ((1..=4).contains(&rows.len()) && (10..=300).contains(&out.chars().count())).then_some(out)
+}
+
+#[cfg(test)]
+mod contact_tests {
+    use super::*;
+
+    #[test]
+    fn phone_and_address() {
+        assert!(valid_phone("+62 812-7777-4860"));
+        assert!(valid_phone("(021) 8949 4376"));
+        assert!(!valid_phone("12345"));
+        assert!(!valid_phone("call me"));
+        assert_eq!(clean_address("  Jl. Patriot  No.1 \n\n Bekasi 17145 ").as_deref(), Some("Jl. Patriot No.1\nBekasi 17145"));
+        assert!(clean_address("short").is_none());
+        assert!(clean_address("a b c d e f\n2\n3\n4\n5").is_none());
+    }
+}

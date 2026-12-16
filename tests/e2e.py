@@ -165,7 +165,10 @@ page_ok(cust, f"/register?token={token}")
 fields = {"password": "CustPass123", "confirm": "CustPass123", "company_name": "PT Acme Data", "npwp_number": "01.234.567.8-901.000",
           "nib_number": "1234567890123", "kemenkumham_sk": "AHU-0001", "director_name": "Budi", "director_ktp_number": "3171000000000001",
           "billing_name": "Sari", "billing_email": "billing@acme.co.id", "technical_name": "Tono", "technical_email": "noc@acme.co.id",
-          "bank_name": "BCA", "bank_account_number": "1234567890", "bank_account_name": "PT Acme Data"}
+          "bank_name": "BCA", "bank_account_number": "1234567890", "bank_account_name": "PT Acme Data",
+          "company_phone": "+62 21 5550123", "address": "Jl. Melati No. 5\nKelapa Gading, Jakarta Utara 14240"}
+s, h, _ = cust.multipart(f"/register?token={token}", dict(fields, address="", captcha=cust.captcha()), {"AKTA": ("akta.pdf", PDF), "KTP_DIRECTOR": ("ktp.png", PNG)})
+check("registration requires an address", s == 303 and "address" in cust.flash(h).lower(), cust.flash(h))
 bad = dict(fields, captcha=cust.captcha())
 s, h, _ = cust.multipart(f"/register?token={token}", bad, {"AKTA": ("akta.exe", PDF), "KTP_DIRECTOR": ("ktp.pdf", PDF)})
 check("renamed executable rejected", s == 303 and "does not match" in cust.flash(h), cust.flash(h))
@@ -253,6 +256,12 @@ body = page_ok(staff, "/backend/services?q=DC1-R06")
 check("inventory search by rack", "Colocation 1U (2 units)" in body)
 body = page_ok(staff, f"/backend/customers/{cid}")
 check("customer detail lists services", "Colocation 1U (2 units)" in body)
+check("customer detail shows address and phone", "Jl. Melati No. 5" in body and "+62 21 5550123" in body)
+s, h, _ = staff.post(f"/backend/customers/{cid}/address", {"address": "Jl. Melati No. 7\nKelapa Gading, Jakarta Utara 14240", "phone": "abc"})
+check("invalid phone refused", "valid phone" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.post(f"/backend/customers/{cid}/address", {"address": "Jl. Melati No. 7\nKelapa Gading, Jakarta Utara 14240", "phone": "+62 812 1111 2222"})
+check("staff updates address and phone", "saved" in staff.flash(h), staff.flash(h))
+check("updated address shown", "Jl. Melati No. 7" in page_ok(staff, f"/backend/customers/{cid}"))
 
 print("7. Billing: invoice with due date, approval, send, attachments")
 past_due = (datetime.date.today() - datetime.timedelta(days=8)).isoformat()
@@ -414,7 +423,7 @@ check("owner opens contract file", s == 200 and data.startswith(b"%PDF"), s)
 s, h, body = staff.post("/backend/invitations", {"email": "joko@example.com", "customer_type": "IND", "display_name": "Joko"})
 tok2 = re.search(rb"token=([a-f0-9]{64})", body).group(1).decode()
 other = Client()
-s, h, _ = other.multipart(f"/register?token={tok2}", {"password": "OtherPass1", "confirm": "OtherPass1", "full_name": "Joko", "ktp_number": "3172", "bank_name": "BRI",
+s, h, _ = other.multipart(f"/register?token={tok2}", {"password": "OtherPass1", "confirm": "OtherPass1", "full_name": "Joko", "ktp_number": "3172", "phone": "0812 3456 7890", "address": "Jl. Mawar 1, Bekasi 17145", "bank_name": "BRI",
                           "bank_account_number": "99", "bank_account_name": "Joko", "captcha": other.captcha()}, {"KTP": ("ktp.jpg", b"\xff\xd8\xff\xe0" + b"0" * 20)})
 check("IND registration", s == 200, other.flash(h))
 other.login("joko@example.com", "OtherPass1")

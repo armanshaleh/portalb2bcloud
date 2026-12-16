@@ -38,7 +38,9 @@
         <div class="field"><label for="kemenkumham_sk">{{ t("Kemenkumham SK") }}</label><input id="kemenkumham_sk" name="kemenkumham_sk" maxlength="64" required></div>
         <div class="field"><label for="director_name">{{ t("Director full name") }}</label><input id="director_name" name="director_name" maxlength="160" required></div>
         <div class="field"><label for="director_ktp_number">{{ t("Director KTP number") }}</label><input id="director_ktp_number" name="director_ktp_number" maxlength="32" required></div>
+        <div class="field"><label for="company_phone">{{ t("Company phone") }}</label><input id="company_phone" name="company_phone" type="tel" maxlength="32" autocomplete="tel" required></div>
       </div>
+      <div class="field"><label for="address">{{ t("Company address") }}</label><textarea id="address" name="address" rows="3" maxlength="300" autocomplete="street-address" required></textarea><p class="hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></div>
       <hr>
       <h3>{{ t("Legal documents") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB each)") }}</span></h3>
       <div class="grid g2">
@@ -73,8 +75,9 @@
       <div class="grid g2">
         <div class="field"><label for="full_name">{{ t("Full name") }}</label><input id="full_name" name="full_name" value="{{ display_name }}" maxlength="160" required></div>
         <div class="field"><label for="ktp_number">{{ t("KTP number") }}</label><input id="ktp_number" name="ktp_number" maxlength="32" required></div>
-        <div class="field"><label for="phone">{{ t("Phone") }}</label><input id="phone" name="phone" maxlength="32"></div>
+        <div class="field"><label for="phone">{{ t("Mobile phone") }}</label><input id="phone" name="phone" type="tel" maxlength="32" autocomplete="tel" required></div>
       </div>
+      <div class="field"><label for="address">{{ t("Address") }}</label><textarea id="address" name="address" rows="3" maxlength="300" autocomplete="street-address" required></textarea><p class="hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></div>
       <hr>
       <div class="field"><label>{{ t("KTP *") }} <span class="small muted">{{ t("(JPG, PNG or PDF · max 10 MB)") }}</span></label><input type="file" name="KTP" accept=".jpg,.jpeg,.png,.pdf" required></div>
     </div>

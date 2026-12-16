@@ -13,10 +13,21 @@
       {% else %}
       <span>{{ t("Full name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
       {% endif %}
+      <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ c.address or "—" }}</span>
+      <span>{{ t("Phone") }}</span><span>{{ c.phone or "—" }}</span>
       <span>{{ t("Registered") }}</span><span>{{ c.created_at|datetime }}</span>
       {% if c.verified_at %}<span>{{ t("Verified") }}</span><span>{{ c.verified_at|datetime }}</span>{% endif %}
       {% if c.status == "REJECTED" and c.rejection_reason %}<span>{{ t("Rejection reason") }}</span><span class="danger-text">{{ c.rejection_reason }}</span>{% endif %}
     </div>
+    {% if not c.archived_at %}
+    <details class="disclosure">
+      <summary>{{ icon("pencil") }}{{ t("Edit address & phone") }}</summary>
+      <form method="post" action="/backend/customers/{{ c.id }}/address">
+        <div class="field"><label for="c-address">{{ t("Address") }}</label><textarea id="c-address" name="address" rows="3" maxlength="300" required>{{ c.address or "" }}</textarea><p class="hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></div>
+        <div class="form-row"><div class="field"><label for="c-phone">{{ t("Phone") }}</label><input id="c-phone" name="phone" type="tel" maxlength="32" value="{{ c.phone or "" }}" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Save") }}</button></div></div>
+      </form>
+    </details>
+    {% endif %}
     <hr>
     <h3>{{ t("Documents") }}</h3>
     {% for d in documents %}

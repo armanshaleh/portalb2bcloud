@@ -410,6 +410,13 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             return Err("Fill in the complete bank account details.".into());
         }
     }
+    let phone_key = if ctype == "ENT" { "company_phone" } else { "phone" };
+    if !crate::util::valid_phone(&f.text(phone_key)) {
+        return Err("Enter a valid phone number.".into());
+    }
+    if crate::util::clean_address(&f.text("address")).is_none() {
+        return Err("Enter the full address (up to four lines).".into());
+    }
     let mut checks: Vec<(&str, usize, &str)> = Vec::new();
     if ctype == "ENT" {
         checks.extend([
@@ -518,8 +525,8 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         let pick_ind = |k: &str| if !ent { f.opt(k) } else { None };
         let (customer_id, code): (Uuid, String) = sqlx::query_as(
             "INSERT INTO customers (user_id, customer_code, customer_type, company_name, npwp_number, nib_number, kemenkumham_sk,
-                                    director_name, director_ktp_number, full_name, ktp_number, verified_email)
-             VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id, customer_code",
+                                    director_name, director_ktp_number, full_name, ktp_number, verified_email, address, phone)
+             VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id, customer_code",
         )
         .bind(user_id)
         .bind(&ctype)
@@ -532,6 +539,8 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(pick_ind("full_name"))
         .bind(pick_ind("ktp_number"))
         .bind(&inv.email)
+        .bind(crate::util::clean_address(&f.text("address")))
+        .bind(f.text(if ent { "company_phone" } else { "phone" }).trim())
         .fetch_one(&mut *tx)
         .await?;
         for (doc_type, s, name) in &docs {

@@ -90,6 +90,36 @@ struct CustomerDetail {
     archived_at: Option<DateTime<Utc>>,
     created_at: DateTime<Utc>,
     merge_invoices: bool,
+    address: Option<String>,
+    phone: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct AddressForm {
+    address: String,
+    phone: String,
+}
+
+/// Billing address and phone printed under "Bill to" on documents.
+pub async fn customer_address(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<AddressForm>) -> AppResult<Response> {
+    let back = format!("/backend/customers/{id}");
+    let Some(address) = crate::util::clean_address(&f.address) else {
+        return Err(AppError::flash(&back, "Enter the full address (up to four lines)."));
+    };
+    if !crate::util::valid_phone(&f.phone) {
+        return Err(AppError::flash(&back, "Enter a valid phone number."));
+    }
+    let res = sqlx::query("UPDATE customers SET address = $2, phone = $3, updated_at = now() WHERE id = $1")
+        .bind(id)
+        .bind(&address)
+        .bind(f.phone.trim())
+        .execute(&state.db)
+        .await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::NotFound);
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "customer.address", "customer", Some(id), None).await?;
+    Ok(redirect_ok(&back, "Address and phone saved."))
 }
 
 #[derive(Deserialize)]
@@ -113,7 +143,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
     let c: CustomerDetail = sqlx::query_as(
         "SELECT id, user_id, customer_code, customer_type::text AS customer_type, status::text AS status, company_name, npwp_number, nib_number,
                 kemenkumham_sk, director_name, director_ktp_number, full_name, ktp_number, verified_email, rejection_reason, verified_at, archived_at, created_at,
-                merge_invoices
+                merge_invoices, address, phone
          FROM customers WHERE id = $1",
     )
     .bind(id)

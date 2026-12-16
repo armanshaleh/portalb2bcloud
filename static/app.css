@@ -553,3 +553,11 @@ dialog.confirm .form-actions { margin: 0; }
   .doc { border: 0; padding: 0; box-shadow: none; }
   .card, .glass { box-shadow: none; border: 0; padding: 0; background: #fff; -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
+
+/* Inline disclosure (e.g. edit address on the customer page) */
+.disclosure { margin-top: 12px; }
+.disclosure > summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; list-style: none;
+  font-size: 13px; font-weight: 600; color: var(--primary); }
+.disclosure > summary::-webkit-details-marker { display: none; }
+.disclosure > summary .i { width: 15px; height: 15px; }
+.disclosure[open] > summary { margin-bottom: 10px; }
