@@ -11,17 +11,17 @@
       <span>{{ t("Company") }}</span><span>{{ c.company_name }}</span><span>{{ t("NPWP") }}</span><span>{{ c.npwp_number or "—" }}</span><span>{{ t("NIB") }}</span><span>{{ c.nib_number or "—" }}</span>
       <span>{{ t("Kemenkumham SK") }}</span><span>{{ c.kemenkumham_sk or "—" }}</span><span>{{ t("Director") }}</span><span>{{ c.director_name or "—" }}</span><span>{{ t("Director KTP") }}</span><span>{{ c.director_ktp_number or "—" }}</span>
       {% else %}
-      <span>{{ t("Full name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
+      <span>{{ t("Full Name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
       {% endif %}
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ c.address or "—" }}</span>
       <span>{{ t("Phone") }}</span><span>{{ c.phone or "—" }}</span>
       <span>{{ t("Registered") }}</span><span>{{ c.created_at|datetime }}</span>
       {% if c.verified_at %}<span>{{ t("Verified") }}</span><span>{{ c.verified_at|datetime }}</span>{% endif %}
-      {% if c.status == "REJECTED" and c.rejection_reason %}<span>{{ t("Rejection reason") }}</span><span class="danger-text">{{ c.rejection_reason }}</span>{% endif %}
+      {% if c.status == "REJECTED" and c.rejection_reason %}<span>{{ t("Rejection Reason") }}</span><span class="danger-text">{{ c.rejection_reason }}</span>{% endif %}
     </div>
     {% if not c.archived_at %}
     <details class="disclosure">
-      <summary>{{ icon("pencil") }}{{ t("Edit address & phone") }}</summary>
+      <summary>{{ icon("pencil") }}{{ t("Edit Address & Phone") }}</summary>
       <form method="post" action="/backend/customers/{{ c.id }}/address">
         <div class="field"><label for="c-address">{{ t("Address") }}</label><textarea id="c-address" name="address" rows="3" maxlength="300" required>{{ c.address or "" }}</textarea><p class="hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></div>
         <div class="form-row"><div class="field"><label for="c-phone">{{ t("Phone") }}</label><input id="c-phone" name="phone" type="tel" maxlength="32" value="{{ c.phone or "" }}" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Save") }}</button></div></div>
@@ -38,7 +38,7 @@
         {% if not c.archived_at %}
         <div class="form-row" style="flex-basis:100%;margin-top:6px">
           {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="shrink"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
-          {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must the customer fix?") }}" maxlength="500" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("Ask re-upload") }}</button></div></form>{% endif %}
+          {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must the customer fix?") }}" maxlength="500" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ t("Ask Re-upload") }}</button></div></form>{% endif %}
         </div>
         {% endif %}
       </div>
@@ -50,26 +50,26 @@
     <hr>
     {% if not c.archived_at %}
       {% if c.status == "PENDING_VERIFICATION" %}
-        <h3>{{ t("Verification decision") }}</h3>
+        <h3>{{ t("Verification Decision") }}</h3>
         <form method="post" action="/backend/customers/{{ c.id }}/status" style="margin-bottom:10px"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve") }}</button></form>
         <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reject">
           <div class="field"><textarea name="note" placeholder="{{ t("Revision notes (required for rejection, shown to the customer)") }}" maxlength="1000" required></textarea></div>
           <button class="btn danger" type="submit">{{ t("Reject") }}</button></form>
       {% elif c.status == "REJECTED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("Verify after revision") }}</button></form>
+        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("Verify After Revision") }}</button></form>
       {% elif c.status == "VERIFIED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status" data-confirm="Suspend {{ c.customer_code }}?"><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend customer") }}</button></form>
+        <form method="post" action="/backend/customers/{{ c.id }}/status" data-confirm="Suspend {{ c.customer_code }}?"><input type="hidden" name="action" value="suspend"><button class="btn outline" type="submit">{{ t("Suspend Customer") }}</button></form>
       {% elif c.status == "SUSPENDED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reactivate"><button class="btn outline" type="submit">{{ t("Re-activate customer") }}</button></form>
+        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reactivate"><button class="btn outline" type="submit">{{ t("Re-activate Customer") }}</button></form>
       {% endif %}
     {% else %}<p class="small muted">{{ t("Archived customers are restored from Users → Customers → Archived.") }}</p>{% endif %}
   </div>
 </div>
 <div class="card glass">
-  <div class="card-head"><h2>{{ t("Services") }}</h2>{% if c.status == "VERIFIED" and not c.archived_at %}<a class="btn sm" href="/backend/services?customer={{ c.id }}">{{ icon("plus") }}{{ t("Add service") }}</a>{% endif %}</div>
+  <div class="card-head"><h2>{{ t("Services") }}</h2>{% if c.status == "VERIFIED" and not c.archived_at %}<a class="btn sm" href="/backend/services?customer={{ c.id }}">{{ icon("plus") }}{{ t("Add Service") }}</a>{% endif %}</div>
   <form method="post" action="/backend/customers/{{ c.id }}/merge-invoices" class="banner info small" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
     <div><span class="title">{{ t("Invoices:") }}</span> {% if c.merge_invoices %}{{ t("merged into one invoice (company logo, due in 7 days).") }}{% else %}{{ t("one invoice per service line (Wise Cloud / Network / Managed).") }}{% endif %}</div>
-    {% if c.merge_invoices %}<button class="btn outline sm" type="submit">{{ t("Split per service line") }}</button>{% else %}<input type="hidden" name="merge" value="1"><button class="btn outline sm" type="submit">{{ t("Merge invoices") }}</button>{% endif %}
+    {% if c.merge_invoices %}<button class="btn outline sm" type="submit">{{ t("Split per Service Line") }}</button>{% else %}<input type="hidden" name="merge" value="1"><button class="btn outline sm" type="submit">{{ t("Merge Invoices") }}</button>{% endif %}
   </form>
   {% for s in services %}
     <a class="row-item" href="/backend/services/{{ s.id }}"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span> {{ ui.line_badge(s.service_line) }}
@@ -79,18 +79,18 @@
 </div>
 {% if me.caps.finance or me.caps.customers %}
 <div class="card glass" id="promises">
-  <h2>{{ t("Payment promises") }}</h2>
+  <h2>{{ t("Payment Promises") }}</h2>
   <p class="small muted">{{ t("A promise postpones the suspend task (three unpaid months) until its date.") }}</p>
   <form method="post" action="/backend/customers/{{ c.id }}/promises" class="form-row" style="margin-bottom:12px">
-    <div><label for="pd">{{ t("Promised payment date") }}</label><input id="pd" type="date" name="promise_date" required></div>
+    <div><label for="pd">{{ t("Promised Payment Date") }}</label><input id="pd" type="date" name="promise_date" required></div>
     <div style="flex:2"><label for="pn">{{ t("Note") }}</label><input id="pn" name="note" maxlength="500" placeholder="{{ t("e.g. confirmed by phone with finance") }}"></div>
-    <div class="shrink"><button class="btn outline" type="submit">{{ t("Record promise") }}</button></div>
+    <div class="shrink"><button class="btn outline" type="submit">{{ t("Record Promise") }}</button></div>
   </form>
   {% for p in promises %}<div class="row-item"><div><div class="strong">{{ p.promise_date|date }}</div><div class="meta">{{ p.note or "" }} · {{ p.created_by_name or "" }} · {{ p.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No payment promises.") }}</p>{% endfor %}
 </div>
 {% endif %}
 <div class="card glass">
-  <h2>{{ t("Internal notes") }} <span class="small muted">{{ t("(hidden from clients)") }}</span></h2>
+  <h2>{{ t("Internal Notes") }} <span class="small muted">{{ t("(hidden from clients)") }}</span></h2>
   <form method="post" action="/backend/customers/{{ c.id }}/notes" class="form-row" style="margin-bottom:12px"><div><input name="note" maxlength="2000" placeholder="{{ t("Add an internal note…") }}" required></div><div class="shrink"><button class="btn" type="submit">{{ t("Save") }}</button></div></form>
   {% for n in notes %}<div class="row-item"><div><div>{{ n.note }}</div><div class="meta">{{ n.author_email or "system" }} · {{ n.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No notes yet.") }}</p>{% endfor %}
 </div>

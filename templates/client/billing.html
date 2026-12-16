@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
-<div class="grid g3"><div class="stat glass"><div class="k">{{ t("Outstanding invoices") }}</div><div class="v">{{ outstanding|idr }}</div></div></div>
+<div class="grid g3"><div class="stat glass"><div class="k">{{ t("Outstanding Invoices") }}</div><div class="v">{{ outstanding|idr }}</div></div></div>
 <div class="card glass" style="margin-top:16px">
   {% for d in docs %}
     <a class="row-item" href="/user/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }}</div><div class="meta">{{ t(labels[loop.index0]) }} {{ t("· issued") }} {{ d.issue_date|date }}{% if d.due_date %} {{ t("· due") }} {{ d.due_date|date }}{% endif %}</div></div><span class="end"><span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>

@@ -2,7 +2,7 @@
 {% block title %}{{ t("Quotation") }}{% endblock %}
 {% block content %}
 {% if invalid %}
-  <h1 style="font-size:24px">{{ t("Link not valid") }}</h1>
+  <h1 style="font-size:24px">{{ t("Link Not Valid") }}</h1>
   <p class="muted">{{ t("This quotation link is not valid or has been replaced by a newer email. Contact our team for a new link.") }}</p>
 {% else %}
   <h1 style="font-size:22px;margin-bottom:2px">{{ t("Quotation") }} <span class="mono" style="font-size:15px">{{ doc.doc_number }}</span></h1>
@@ -26,11 +26,11 @@
     <div class="banner danger">{{ t("This quotation has expired. Contact our team for an updated quotation.") }}</div>
   {% elif open %}
     <form method="post" action="/q/{{ token }}/accept" enctype="multipart/form-data">
-      <div class="field"><label for="a-name">{{ t("Name of the person approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" autocomplete="name" required></div>
+      <div class="field"><label for="a-name">{{ t("Name of the Person Approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" autocomplete="name" required></div>
       {% if doc.customer_type == "ENT" %}
         <div class="field"><label for="a-file">{{ t("Signed & stamped quotation (PDF, JPG or PNG · max 10 MB)") }}</label><input id="a-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
           <p class="hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p></div>
-        <button class="btn block" type="submit">{{ icon("upload") }}{{ t("Upload & accept") }}</button>
+        <button class="btn block" type="submit">{{ icon("upload") }}{{ t("Upload & Accept") }}</button>
       {% else %}
         <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
         <button class="btn block" type="submit" style="margin-top:12px">{{ icon("check") }}{{ t("Agree") }}</button>

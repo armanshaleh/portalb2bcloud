@@ -12,7 +12,7 @@
   <div class="card glass"><div class="small muted">{{ t("Monthly OPEX commitment") }}</div><div class="strong mono" style="font-size:20px">{{ commitment|idr }}</div><div class="small muted">{{ t("Projection 12 months") }}: {{ (commitment * 12)|idr }}</div></div>
 </div>
 <div class="card glass">
-  <h2>{{ t("Per month") }}</h2>
+  <h2>{{ t("Per Month") }}</h2>
   <div class="table-wrap"><table>
     <thead><tr><th>{{ t("Month") }}</th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th><th class="num">{{ t("Total") }}</th></tr></thead>
     <tbody>{% for m in month_rows %}<tr><td>{{ t(months[m.month - 1]) }} {{ year }}</td><td class="num">{{ m.capex|idr }}</td><td class="num">{{ m.opex|idr }}</td><td class="num">{{ m.hpp|idr }}</td><td class="num strong">{{ m.total|idr }}</td></tr>{% endfor %}</tbody>
@@ -31,14 +31,14 @@
 </div>
 <div class="grid g2">
   <div class="card glass">
-    <h2>{{ t("Project margin (HPP)") }}</h2>
+    <h2>{{ t("Project Margin (HPP)") }}</h2>
     {% if project_rows %}<div class="table-wrap"><table>
       <thead><tr><th>{{ t("Quotation") }}</th><th class="num">{{ t("Revenue") }}</th><th class="num">HPP</th><th class="num">{{ t("Margin") }}</th></tr></thead>
       <tbody>{% for r in project_rows %}<tr><td><a class="mono" href="/backend/billing/{{ r.id }}">{{ r.number }}</a><div class="small muted">{{ r.customer }}</div></td><td class="num">{{ r.revenue|idr }}</td><td class="num">{{ r.hpp|idr }}</td><td class="num strong">{{ r.margin|idr }} <span class="small muted">({{ r.pct }}%)</span></td></tr>{% endfor %}</tbody>
     </table></div>{% else %}<p class="small muted">{{ t("Link a purchase order to a customer quotation to see its margin.") }}</p>{% endif %}
   </div>
   <div class="card glass">
-    <h2>{{ t("Service margin (monthly)") }}</h2>
+    <h2>{{ t("Service Margin (Monthly)") }}</h2>
     {% if service_rows %}<div class="table-wrap"><table>
       <thead><tr><th>{{ t("Service") }}</th><th class="num">MRC</th><th class="num">OPEX</th><th class="num">{{ t("Margin") }}</th></tr></thead>
       <tbody>{% for r in service_rows %}<tr><td><a href="/backend/services/{{ r.id }}">{{ r.code }}</a><div class="small muted">{{ r.name }}</div></td><td class="num">{{ r.mrc|idr }}</td><td class="num">{{ r.opex|idr }}</td><td class="num strong">{{ r.margin|idr }}</td></tr>{% endfor %}</tbody>

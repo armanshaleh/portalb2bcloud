@@ -3,7 +3,7 @@
 {% block content %}
 <div class="grid g3">
   <div class="card glass">
-    <h2>{{ t("New order") }}</h2>
+    <h2>{{ t("New Order") }}</h2>
     {% if not verified %}<div class="banner warning small">{{ t("Ordering opens once your account is verified.") }}</div>{% endif %}
     <form method="post" action="/user/orders">
       <div class="field"><label>{{ t("Service") }}</label><select name="product_id" required {% if not verified %}disabled{% endif %}><option value="">{{ t("Select a service") }}</option>
@@ -13,12 +13,12 @@
         <div class="field"><label>{{ t("Billing") }}</label><select name="billing_cycle"><option value="MONTHLY">{{ t("monthly") }}</option><option value="QUARTERLY">{{ t("quarterly") }}</option><option value="ANNUALLY">{{ t("annually") }}</option></select></div>
       </div>
       <div class="field"><label>{{ t("Notes") }}</label><textarea name="notes" maxlength="1000"></textarea></div>
-      <button class="btn block" type="submit" {% if not verified %}disabled{% endif %}>{{ t("Submit order") }}</button>
+      <button class="btn block" type="submit" {% if not verified %}disabled{% endif %}>{{ t("Submit Order") }}</button>
       <p class="hint">{{ t("Final prices, VAT and setup fees appear on the quotation.") }}</p>
     </form>
   </div>
   <div class="card glass" style="grid-column: span 2">
-    <h2>{{ t("My orders") }}</h2>
+    <h2>{{ t("My Orders") }}</h2>
     {% for o in orders %}
       <div class="row-item"><div><div class="strong">{{ o.product_name }} × {{ o.quantity }}</div><div class="meta">{{ o.billing_cycle|lower }} · {{ o.created_at|date }}{% if o.review_note %} · {{ o.review_note }}{% endif %}{% if o.doc_number %} {{ t("· quotation") }} <span class="mono">{{ o.doc_number }}</span>{% endif %}</div></div>{{ ui.order_status(o.status) }}</div>
     {% else %}<p class="empty">{{ t("No orders yet.") }}</p>{% endfor %}

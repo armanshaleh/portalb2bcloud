@@ -32,7 +32,7 @@
     {% endif %}
   </div>
   <div class="table-wrap"><table>
-    <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num">{{ t("Qty") }}</th><th class="num">{{ t("Unit price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
+    <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num">{{ t("Qty") }}</th><th class="num">{{ t("Unit Price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
     <tbody>
     {% for i in items %}<tr><td class="nowrap small muted">{{ ui.kind_label(i.line_kind) }}</td><td>{{ i.description }}</td><td class="num">{{ i.quantity|num }}</td><td class="num">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}
     </tbody>
@@ -56,14 +56,14 @@
 {% endif %}
 {% if not staff and doc.doc_type == "QUO" and doc.status == "SENT" and not doc.accepted_at %}
 <div class="card glass no-print" style="margin-top:16px">
-  <h2>{{ t("Accept this quotation") }}</h2>
+  <h2>{{ t("Accept This Quotation") }}</h2>
   <form method="post" action="/user/billing/{{ doc.id }}/accept" enctype="multipart/form-data">
     <div class="form-row">
-      <div class="field"><label for="a-name">{{ t("Name of the person approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
+      <div class="field"><label for="a-name">{{ t("Name of the Person Approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
       {% if doc.customer_type == "ENT" %}<div class="field"><label for="a-file">{{ t("Signed & stamped quotation (PDF, JPG or PNG · max 10 MB)") }}</label><input id="a-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>{% endif %}
     </div>
     {% if doc.customer_type == "ENT" %}<p class="hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p>
-    <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload & accept") }}</button>
+    <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload & Accept") }}</button>
     {% else %}<label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
     <p><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></p>{% endif %}
   </form>
@@ -115,7 +115,7 @@
       <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="form-row" style="flex:3">
         <input type="hidden" name="action" value="reject">
         <div><input name="note" placeholder="{{ t("Revision note for the creator (required)") }}" maxlength="1000" required></div>
-        <div class="shrink"><button class="btn outline" type="submit">{{ t("Reject with note") }}</button></div>
+        <div class="shrink"><button class="btn outline" type="submit">{{ t("Reject with Note") }}</button></div>
       </form>
       {% endif %}
     </div>
@@ -123,25 +123,25 @@
     <p class="small muted">{{ t("Waiting for approval by") }} {{ t(approver) }} — {{ t("cannot be sent yet.") }}</p>
   {% endif %}
   {% if doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
-    <p style="margin-top:10px"><a class="btn {{ '' if doc.status == 'REJECTED' else 'outline' }} sm" href="/backend/billing/{{ doc.id }}/edit">{{ icon("pencil") }}{{ ("Revise per note" if doc.status == "REJECTED" else "Edit before approval")|t }}</a></p>
+    <p style="margin-top:10px"><a class="btn {{ '' if doc.status == 'REJECTED' else 'outline' }} sm" href="/backend/billing/{{ doc.id }}/edit">{{ icon("pencil") }}{{ ("Revise per Note" if doc.status == "REJECTED" else "Edit Before Approval")|t }}</a></p>
   {% endif %}
   <div class="form-row" style="margin-top:10px">
     {% if doc.doc_type == "QUO" %}
-      {% if doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}<form method="post" action="/backend/billing/{{ doc.id }}/send-quote" class="shrink" {% if doc.sent_at %}data-confirm="{{ t("Send again? The previous link stops working.") }}"{% endif %}><button class="btn" type="submit">{{ icon("send") }}{{ ("Send again by email" if doc.sent_at else "Send by email")|t }}</button></form>{% endif %}
+      {% if doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}<form method="post" action="/backend/billing/{{ doc.id }}/send-quote" class="shrink" {% if doc.sent_at %}data-confirm="{{ t("Send again? The previous link stops working.") }}"{% endif %}><button class="btn" type="submit">{{ icon("send") }}{{ ("Send Again by Email" if doc.sent_at else "Send by Email")|t }}</button></form>{% endif %}
     {% else %}
-    {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="send"><button class="btn" type="submit">{{ t("Mark as sent") }}</button></form>{% endif %}
-    {% if doc.status in ["APPROVED", "SENT"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Mark {{ doc.doc_number }} as paid?"><input type="hidden" name="action" value="mark_paid"><button class="btn outline" type="submit">{{ t("Mark as paid") }}</button></form>{% endif %}
+    {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="send"><button class="btn" type="submit">{{ t("Mark as Sent") }}</button></form>{% endif %}
+    {% if doc.status in ["APPROVED", "SENT"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Mark {{ doc.doc_number }} as paid?"><input type="hidden" name="action" value="mark_paid"><button class="btn outline" type="submit">{{ t("Mark as Paid") }}</button></form>{% endif %}
     {% endif %}
-    {% if doc.status not in ["PAID", "CANCELLED"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Cancel {{ doc.doc_number }}? This cannot be undone."><input type="hidden" name="action" value="cancel"><button class="btn ghost" type="submit">{{ t("Cancel document") }}</button></form>{% endif %}
+    {% if doc.status not in ["PAID", "CANCELLED"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Cancel {{ doc.doc_number }}? This cannot be undone."><input type="hidden" name="action" value="cancel"><button class="btn ghost" type="submit">{{ t("Cancel Document") }}</button></form>{% endif %}
   </div>
   {% if doc.doc_type == "QUO" and doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}
   <details class="disclosure">
-    <summary>{{ icon("upload") }}{{ t("Record the customer's approval") }}</summary>
+    <summary>{{ icon("upload") }}{{ t("Record the Customer's Approval") }}</summary>
     <form method="post" action="/backend/billing/{{ doc.id }}/accept" enctype="multipart/form-data">
       <div class="form-row">
-        <div class="field"><label for="s-name">{{ t("Name of the person approving") }}</label><input id="s-name" name="name" minlength="2" maxlength="120" required></div>
-        <div class="field"><label for="s-file">{{ t("Signed & stamped quotation") if doc.customer_type == "ENT" else t("Proof of approval (optional)") }}</label><input id="s-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></div>
-        <div class="shrink"><button class="btn outline" type="submit">{{ t("Save approval") }}</button></div>
+        <div class="field"><label for="s-name">{{ t("Name of the Person Approving") }}</label><input id="s-name" name="name" minlength="2" maxlength="120" required></div>
+        <div class="field"><label for="s-file">{{ t("Signed & Stamped Quotation") if doc.customer_type == "ENT" else t("Proof of Approval (Optional)") }}</label><input id="s-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></div>
+        <div class="shrink"><button class="btn outline" type="submit">{{ t("Save Approval") }}</button></div>
       </div>
       <p class="hint">{{ t("Upload the copy the customer signed (logged in the audit trail). For a prospect, the registration invitation is emailed automatically.") }}</p>
     </form>

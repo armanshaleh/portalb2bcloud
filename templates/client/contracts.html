@@ -3,7 +3,7 @@
 {% import "macros.html" as ui %}
 {% if docs %}
 <div class="card glass">
-  <h2>{{ t("Service documents") }}</h2>
+  <h2>{{ t("Service Documents") }}</h2>
   {% for d in docs %}
     <a class="row-item" href="/user/docs/{{ d.id }}"><div><div class="strong">{{ t({"FAB": "Subscription form (FAB)", "BA": "Activation agreement (BA)", "SPK": "Work order (SPK)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"}[d.doc_kind] or d.doc_kind) }}</div>
       <div class="meta mono">{{ d.doc_number }}{% if d.quotation_number %} · {{ d.quotation_number }}{% endif %}</div></div>

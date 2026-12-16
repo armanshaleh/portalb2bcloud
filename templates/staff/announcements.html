@@ -3,12 +3,12 @@
 {% block content %}
 <div class="grid g3">
   <div class="card glass" data-collapse-mobile>
-    <h2>{{ t("New announcement") }}</h2>
+    <h2>{{ t("New Announcement") }}</h2>
     <form method="post" action="/backend/announcements">
       <div class="field"><label>{{ t("Category") }}</label><select name="category"><option value="GENERAL">{{ t("General info") }}</option><option value="MAINTENANCE">{{ t("Scheduled maintenance") }}</option><option value="NETWORK_UPGRADE">{{ t("Network upgrade") }}</option><option value="INCIDENT">{{ t("Emergency incident") }}</option></select></div>
       <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="3" maxlength="150" required></div>
       <div class="field"><label>{{ t("Message") }}</label><textarea name="body" rows="6" minlength="3" maxlength="4000" required></textarea></div>
-      <div class="form-row"><button class="btn shrink" type="submit" name="publish" value="1">{{ t("Publish") }}</button><button class="btn outline shrink" type="submit" name="publish" value="0">{{ t("Save draft") }}</button></div>
+      <div class="form-row"><button class="btn shrink" type="submit" name="publish" value="1">{{ t("Publish") }}</button><button class="btn outline shrink" type="submit" name="publish" value="0">{{ t("Save Draft") }}</button></div>
       <p class="hint">{{ t("Publishing notifies every verified customer.") }}</p>
     </form>
   </div>

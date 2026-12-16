@@ -250,7 +250,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     .fetch_all(&state.db)
     .await?;
     let verified = c.status == "VERIFIED";
-    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order service", subtitle => "Request new services", products, orders, verified }).await
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Request new services", products, orders, verified }).await
 }
 
 #[derive(Deserialize)]
@@ -379,7 +379,7 @@ pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Client(u
         &headers,
         Some(&user),
         "client/tickets.html",
-        context! { title => "Support tickets", subtitle => "Support, datacenter visits & goods in/out", rows, labels, verified => c.status == "VERIFIED" },
+        context! { title => "Support Tickets", subtitle => "Support, datacenter visits & goods in/out", rows, labels, verified => c.status == "VERIFIED" },
     )
     .await
 }
@@ -521,7 +521,7 @@ pub async fn network(State(state): State<AppState>, headers: HeaderMap, Client(u
         &headers,
         Some(&user),
         "client/network.html",
-        context! { title => "Network status", subtitle => "Availability & latency · refreshes every 30s", monitors, down, refresh => 30 },
+        context! { title => "Network Status", subtitle => "Availability & latency · refreshes every 30s", monitors, down, refresh => 30 },
     )
     .await
 }

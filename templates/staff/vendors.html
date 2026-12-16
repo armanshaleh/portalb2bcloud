@@ -12,9 +12,9 @@
     {% else %}<p class="empty">{{ t("No vendors yet. Add one with the form on the right.") }}</p>{% endfor %}
   </div>
   <div class="card glass" {{ "" if edit else "data-collapse-mobile" }}>
-    <h2>{{ edit.name if edit else t("Add a vendor") }}</h2>
+    <h2>{{ edit.name if edit else t("Add a Vendor") }}</h2>
     <form method="post" action="{{ '/backend/procurement/vendors/' ~ edit.id if edit else '/backend/procurement/vendors' }}">
-      <div class="field"><label for="vn">{{ t("Vendor name") }}</label><input id="vn" name="name" maxlength="160" required value="{{ edit.name if edit else '' }}"></div>
+      <div class="field"><label for="vn">{{ t("Vendor Name") }}</label><input id="vn" name="name" maxlength="160" required value="{{ edit.name if edit else '' }}"></div>
       <div class="field"><label for="vpic">PIC / Attn</label><input id="vpic" name="pic_name" maxlength="120" value="{{ (edit.pic_name if edit else '') or '' }}"></div>
       <div class="grid g2">
         <div class="field"><label for="ve">Email</label><input id="ve" type="email" name="email" maxlength="200" value="{{ (edit.email if edit else '') or '' }}"></div>
@@ -23,16 +23,16 @@
       <div class="field"><label for="va">{{ t("Address") }}</label><textarea id="va" name="address" rows="2" maxlength="400">{{ (edit.address if edit else '') or '' }}</textarea></div>
       <div class="grid g2">
         <div class="field"><label for="vnp">NPWP</label><input id="vnp" name="npwp" maxlength="40" value="{{ (edit.npwp if edit else '') or '' }}"></div>
-        <div class="field"><label for="vt">{{ t("Payment terms (days)") }}</label><input id="vt" type="number" min="0" max="180" name="payment_terms_days" value="{{ edit.payment_terms_days if edit else 30 }}"></div>
+        <div class="field"><label for="vt">{{ t("Payment Terms (Days)") }}</label><input id="vt" type="number" min="0" max="180" name="payment_terms_days" value="{{ edit.payment_terms_days if edit else 30 }}"></div>
       </div>
       <label class="check"><input type="checkbox" name="is_pkp" value="1" {{ 'checked' if not edit or edit.is_pkp }}> {{ t("PKP (charges PPN)") }}</label>
       <div class="grid g3" style="margin-top:10px">
         <div class="field"><label for="vb">{{ t("Bank") }}</label><input id="vb" name="bank_name" maxlength="80" value="{{ (edit.bank_name if edit else '') or '' }}"></div>
-        <div class="field"><label for="vbh">{{ t("Account name") }}</label><input id="vbh" name="bank_account_name" maxlength="120" value="{{ (edit.bank_account_name if edit else '') or '' }}"></div>
-        <div class="field"><label for="vbn">{{ t("Account number") }}</label><input id="vbn" name="bank_account_no" maxlength="40" value="{{ (edit.bank_account_no if edit else '') or '' }}"></div>
+        <div class="field"><label for="vbh">{{ t("Account Name") }}</label><input id="vbh" name="bank_account_name" maxlength="120" value="{{ (edit.bank_account_name if edit else '') or '' }}"></div>
+        <div class="field"><label for="vbn">{{ t("Account Number") }}</label><input id="vbn" name="bank_account_no" maxlength="40" value="{{ (edit.bank_account_no if edit else '') or '' }}"></div>
       </div>
       <div class="field"><label for="vno">{{ t("Notes") }}</label><textarea id="vno" name="notes" rows="2" maxlength="1000">{{ (edit.notes if edit else '') or '' }}</textarea></div>
-      <button class="btn" type="submit">{{ t("Save") if edit else t("Add vendor") }}</button>
+      <button class="btn" type="submit">{{ t("Save") if edit else t("Add Vendor") }}</button>
     </form>
     {% if edit %}<form method="post" action="/backend/procurement/vendors/{{ edit.id }}/archive" style="margin-top:8px"><button class="btn ghost sm" type="submit">{{ t("Restore") if edit.archived_at else t("Archive") }}</button></form>{% endif %}
   </div>

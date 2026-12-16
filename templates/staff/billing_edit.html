@@ -1,16 +1,16 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing/{{ doc.id }}">{{ icon("arrow-left") }}{{ doc.doc_number }}</a><span class="small muted">{{ t("Saving recomputes the totals and sends the document back for superuser approval. The number stays the same.") }}</span></div>
+<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing/{{ doc.id }}">{{ icon("arrow-left") }}{{ doc.doc_number }}</a><span class="small muted">{{ t("Saving recomputes the totals and sends the document back for approval. The number stays the same.") }}</span></div>
 {% if doc.status == "REJECTED" and doc.revision_note %}<div class="banner danger small"><span class="title">{{ t("Revision requested:") }}</span> {{ doc.revision_note }}</div>{% endif %}
 <form method="post" action="/backend/billing/{{ doc.id }}/edit" class="card glass">
   <div class="grid g4">
     <div class="field"><label>{{ t("Type") }}</label><input type="text" value="{{ t(label) }}" readonly></div>
     <div class="field"><label>{{ t("Customer") }}</label><select id="customer" disabled><option value="" data-ctype="{{ doc.customer_type }}" selected>{{ doc.customer_code or t("Prospect") }} · {{ doc.customer_name }}</option></select></div>
-    <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", doc.service_line, merged=true) }}</div>
-    <div class="field"><label>{{ t("Due date") }}</label><input type="date" name="due_date" value="{{ doc.due_date or '' }}">{% if doc.doc_type == "INV" %}<div class="hint">{{ t("Empty: the service line's payment term.") }}</div>{% endif %}</div>
+    <div class="field"><label>{{ t("Service Line") }}</label>{{ ui.line_select("service_line", doc.service_line, merged=true) }}</div>
+    <div class="field"><label>{{ t("Due Date") }}</label><input type="date" name="due_date" value="{{ doc.due_date or '' }}">{% if doc.doc_type == "INV" %}<div class="hint">{{ t("Empty: the service line's payment term.") }}</div>{% endif %}</div>
   </div>
-  <label>{{ t("Line items") }}</label>
+  <label>{{ t("Line Items") }}</label>
   <div id="lines">
     {% for i in items %}
     <div class="line form-row" style="margin-bottom:8px">
@@ -30,13 +30,13 @@
     </div>
     {% endfor %}
   </div>
-  <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add line") }}</button>
-  <div class="field" style="margin-top:12px"><label>{{ t("Notes (optional)") }}</label><textarea name="notes" maxlength="2000">{{ doc.notes or "" }}</textarea></div>
+  <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
+  <div class="field" style="margin-top:12px"><label>{{ t("Notes (Optional)") }}</label><textarea name="notes" maxlength="2000">{{ doc.notes or "" }}</textarea></div>
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>
     <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
     <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
   </dl></div>
-  <p style="margin-top:14px"><button class="btn" type="submit">{{ t("Save revision & resubmit") }}</button></p>
+  <p style="margin-top:14px"><button class="btn" type="submit">{{ t("Save Revision & Resubmit") }}</button></p>
 </form>
 {% endblock %}

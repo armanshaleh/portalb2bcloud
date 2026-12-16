@@ -2,7 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><div class="tabs"><a href="?tab=PENDING_APPROVAL" class="{{ 'on' if tab == 'PENDING_APPROVAL' }}">{{ t("Pending") }}</a><a href="?tab=APPROVED" class="{{ 'on' if tab == 'APPROVED' }}">{{ t("Approved") }}</a><a href="?tab=REJECTED" class="{{ 'on' if tab == 'REJECTED' }}">{{ t("Rejected") }}</a></div>
-  {% if not me.caps.approve and tab == "PENDING_APPROVAL" %}<span class="small muted">{{ t("Pre-orders are approved by the Direktur or CTO.") }}</span>{% endif %}</div>
+  {% if not me.caps.approve and tab == "PENDING_APPROVAL" %}<span class="small muted">{{ t("Pre-orders are approved by C Level or the Administrator.") }}</span>{% endif %}</div>
 {% for o in rows %}
 <div class="card glass">
   <div class="card-head"><div><div class="strong">{{ o.product_name }} × {{ o.quantity }} · {{ o.billing_cycle|lower }}</div>
@@ -12,7 +12,7 @@
     {{ ui.order_status(o.status) }}</div>
   {% if me.caps.approve and o.status == "PENDING_APPROVAL" %}
   <div class="form-row">
-    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Approve → quotation") }}</button></form>
+    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Approve → Quotation") }}</button></form>
     <form method="post" action="/backend/orders/{{ o.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("Reason for rejection (shown to customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ icon("x") }}{{ t("Reject") }}</button></div></form>
   </div>
   {% endif %}

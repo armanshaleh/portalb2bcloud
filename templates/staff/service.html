@@ -19,7 +19,7 @@
       <span>{{ t("Activated") }}</span><span>{{ s.activated_at|datetime }}</span>
       {% if s.suspended_at %}<span>{{ t("Suspended") }}</span><span>{{ s.suspended_at|datetime }}</span>{% endif %}
       {% if s.terminated_at %}<span>{{ t("Terminated") }}</span><span>{{ s.terminated_at|datetime }}</span>{% endif %}
-      <span>{{ t("Next invoice period") }}</span><span>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</span>
+      <span>{{ t("Next Invoice Period") }}</span><span>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</span>
     </div>
     {% if prorata is not none %}<p class="small" style="margin-top:12px">{{ t("If activated today, the first-month pro-rata charge is") }} <b>{{ prorata|idr }}</b>.</p>{% endif %}
     <div class="form-row" style="margin-top:14px">
@@ -36,19 +36,19 @@
   </div>
   {% if s.status == "ACTIVE" or changes or pending %}
   <div class="card glass" id="change">
-    <h2>{{ t("Service change (BA ke-2)") }}</h2>
+    <h2>{{ t("Service Change (BA ke-2)") }}</h2>
     {% if pending %}<div class="banner info small">{{ t("Scheduled change") }}: <b>{{ pending.name }}</b> · {{ pending.price|idr }} {{ t("from") }} {{ pending.from|date }}</div>{% endif %}
     {% for c in changes %}<a class="row-item" href="/backend/docs/{{ c.id }}"><div><div class="strong mono">{{ c.number }}</div><div class="meta">→ {{ c.new_name }} · {{ t("effective") }} {{ c.effective|date }}</div></div><span class="end">{{ ui.service_doc_status(c.status) }}</span></a>{% endfor %}
     {% if s.status == "ACTIVE" and (me.caps.noc or me.caps.sales) %}
     <details class="disclosure" {{ 'open' if not changes }}>
-      <summary>{{ icon("plus") }}{{ t("Upgrade / downgrade") }}</summary>
+      <summary>{{ icon("plus") }}{{ t("Upgrade / Downgrade") }}</summary>
       <form method="post" action="/backend/services/{{ s.id }}/change">
         <p class="small muted">{{ t("Now") }}: {{ s.service_name }} · {{ s.unit_price|idr }} / {{ t("month") }}. {{ t("An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.") }}</p>
         <div class="grid g2">
-          <div class="field"><label for="cn">{{ t("New service") }}</label><input id="cn" name="new_name" maxlength="200" required placeholder="{{ t("e.g. Internet Dedicated 100 Mbps") }}"></div>
-          <div class="field"><label for="cp">{{ t("New monthly price") }}</label><input id="cp" name="new_price" inputmode="numeric" required></div>
-          <div class="field"><label for="co">{{ t("One-time fee (optional)") }}</label><input id="co" name="otc_amount" inputmode="numeric" placeholder="0"></div>
-          <div class="field"><label for="cd">{{ t("One-time fee description") }}</label><input id="cd" name="otc_desc" maxlength="200"></div>
+          <div class="field"><label for="cn">{{ t("New Service") }}</label><input id="cn" name="new_name" maxlength="200" required placeholder="{{ t("e.g. Internet Dedicated 100 Mbps") }}"></div>
+          <div class="field"><label for="cp">{{ t("New Monthly Price") }}</label><input id="cp" name="new_price" inputmode="numeric" required></div>
+          <div class="field"><label for="co">{{ t("One-Time Fee (Optional)") }}</label><input id="co" name="otc_amount" inputmode="numeric" placeholder="0"></div>
+          <div class="field"><label for="cd">{{ t("One-Time Fee Description") }}</label><input id="cd" name="otc_desc" maxlength="200"></div>
         </div>
         <button class="btn" type="submit">{{ t("Create BA ke-2") }}</button>
       </form>
@@ -57,34 +57,34 @@
   </div>
   {% endif %}
   <div class="card glass">
-    <h2>{{ t("Details & inventory") }}</h2>
+    <h2>{{ t("Details & Inventory") }}</h2>
     {% if s.status == "TERMINATED" %}
       <div class="kv">
         <span>{{ t("Name") }}</span><span>{{ s.service_name }}</span><span>{{ t("Cycle") }}</span><span>{{ s.billing_cycle|lower }}</span>
-        <span>{{ t("Price") }}</span><span>{{ s.unit_price|idr }}</span><span>{{ t("Setup fee") }}</span><span>{{ s.setup_fee|idr }}</span>
+        <span>{{ t("Price") }}</span><span>{{ s.unit_price|idr }}</span><span>{{ t("Setup Fee") }}</span><span>{{ s.setup_fee|idr }}</span>
         <span>{{ t("Rack / U") }}</span><span>{{ s.rack or "—" }} {{ s.u_position or "" }}</span><span>{{ t("IP") }}</span><span>{{ s.ip_addresses or "—" }}</span><span>{{ t("VLAN") }}</span><span>{{ s.vlan or "—" }}</span>
       </div>
       <p class="small muted" style="margin-top:10px">{{ t("Terminated services are read-only.") }}</p>
     {% else %}
     <form method="post" action="/backend/services/{{ s.id }}">
       <div class="field"><label>{{ t("Product") }}</label><select name="product_id"><option value="">{{ t("— Custom service —") }}</option>{% for p in products %}<option value="{{ p.id }}" {% if s.product_id and p.id == s.product_id %}selected{% endif %}>{{ p.code }} · {{ p.name }}</option>{% endfor %}</select></div>
-      <div class="field"><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", s.service_line) }}</div>
-      <div class="field"><label>{{ t("Service name") }}</label><input name="service_name" value="{{ s.service_name }}" maxlength="160" required></div>
+      <div class="field"><label>{{ t("Service Line") }}</label>{{ ui.line_select("service_line", s.service_line) }}</div>
+      <div class="field"><label>{{ t("Service Name") }}</label><input name="service_name" value="{{ s.service_name }}" maxlength="160" required></div>
       <div class="grid g2">
-        <div class="field"><label>{{ t("Billing cycle") }}</label><select name="billing_cycle">{% for c in ["MONTHLY","QUARTERLY","ANNUALLY"] %}<option value="{{ c }}" {% if s.billing_cycle == c %}selected{% endif %}>{{ c|lower|capitalize }}</option>{% endfor %}</select></div>
-        <div class="field"><label>{{ t("Price / month (IDR)") }}</label><input name="unit_price" value="{{ s.unit_price }}" inputmode="numeric" required></div>
-        <div class="field"><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" value="{{ s.setup_fee }}" inputmode="numeric"></div>
+        <div class="field"><label>{{ t("Billing Cycle") }}</label><select name="billing_cycle">{% for c in ["MONTHLY","QUARTERLY","ANNUALLY"] %}<option value="{{ c }}" {% if s.billing_cycle == c %}selected{% endif %}>{{ c|lower|capitalize }}</option>{% endfor %}</select></div>
+        <div class="field"><label>{{ t("Price / Month (IDR)") }}</label><input name="unit_price" value="{{ s.unit_price }}" inputmode="numeric" required></div>
+        <div class="field"><label>{{ t("Setup Fee (IDR)") }}</label><input name="setup_fee" value="{{ s.setup_fee }}" inputmode="numeric"></div>
         <div class="field"><label>{{ t("VLAN") }}</label><input name="vlan" value="{{ s.vlan or '' }}" maxlength="60"></div>
         <div class="field"><label>{{ t("Rack") }}</label><input name="rack" value="{{ s.rack or '' }}" maxlength="60"></div>
-        <div class="field"><label>{{ t("U position") }}</label><input name="u_position" value="{{ s.u_position or '' }}" maxlength="60"></div>
+        <div class="field"><label>{{ t("U Position") }}</label><input name="u_position" value="{{ s.u_position or '' }}" maxlength="60"></div>
       </div>
-      <div class="field"><label>{{ t("IP addresses") }}</label><input name="ip_addresses" value="{{ s.ip_addresses or '' }}" maxlength="500"></div>
+      <div class="field"><label>{{ t("IP Addresses") }}</label><input name="ip_addresses" value="{{ s.ip_addresses or '' }}" maxlength="500"></div>
       <div class="grid g2">
-        <div class="field"><label>{{ t("Next invoice period starts") }}</label><input type="date" name="next_invoice_date" value="{{ s.next_invoice_date or '' }}"><div class="hint">{{ t("Recurring invoices are created automatically before this date. Empty = not billed automatically.") }}</div></div>
+        <div class="field"><label>{{ t("Next Invoice Period Starts") }}</label><input type="date" name="next_invoice_date" value="{{ s.next_invoice_date or '' }}"><div class="hint">{{ t("Recurring invoices are created automatically before this date. Empty = not billed automatically.") }}</div></div>
         <div class="field"><label class="check" style="margin-top:28px"><input type="checkbox" name="setup_billed" value="1" {% if s.setup_billed %}checked{% endif %}> {{ t("Setup fee already invoiced") }}</label></div>
       </div>
-      <div class="field"><label>{{ t("Notes (internal)") }}</label><textarea name="notes" maxlength="2000">{{ s.notes or "" }}</textarea></div>
-      <button class="btn" type="submit">{{ t("Save changes") }}</button>
+      <div class="field"><label>{{ t("Notes (Internal)") }}</label><textarea name="notes" maxlength="2000">{{ s.notes or "" }}</textarea></div>
+      <button class="btn" type="submit">{{ t("Save Changes") }}</button>
     </form>
     {% endif %}
   </div>

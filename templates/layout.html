@@ -8,29 +8,29 @@
 {# (href, label, icon, section, capability) — staff items show only for roles with that capability. #}
 {% set staff_nav = [
   ("/backend/dashboard", "Overview", "layout-dashboard", "", "dashboard"),
-  ("/backend/spk", "Work orders (SPK)", "clipboard-check", "", "spk"),
-  ("/backend/users", "Users & clients", "users", "Clients", "users"),
-  ("/backend/sales", "Sales", "target", "Services & sales", "sales"),
-  ("/backend/orders", "Pre-orders", "shopping-cart", "Services & sales", "sales"),
-  ("/backend/services", "Services", "server-2", "Services & sales", "noc"),
-  ("/backend/products", "Products & pricing", "package", "Services & sales", "sales"),
-  ("/backend/docs", "Service documents", "file-text", "Services & sales", "docs"),
+  ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "", "spk"),
+  ("/backend/users", "Users & Clients", "users", "Clients", "users"),
+  ("/backend/sales", "Sales", "target", "Services & Sales", "sales"),
+  ("/backend/orders", "Pre-orders", "shopping-cart", "Services & Sales", "sales"),
+  ("/backend/services", "Services", "server-2", "Services & Sales", "noc"),
+  ("/backend/products", "Products & Pricing", "package", "Services & Sales", "sales"),
+  ("/backend/docs", "Service Documents", "file-text", "Services & Sales", "docs"),
   ("/backend/billing", "Billing", "receipt-2", "Finance", "billing"),
   ("/backend/reports", "Reports", "chart-bar", "Finance", "reports"),
   ("/backend/procurement", "Procurement", "truck-delivery", "Finance", "procurement"),
   ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC", "noc"),
-  ("/backend/monitors", "Network monitor", "activity", "Operations & NOC", "noc"),
+  ("/backend/monitors", "Network Monitor", "activity", "Operations & NOC", "noc"),
   ("/backend/announcements", "Announcements", "speakerphone", "Operations & NOC", "noc"),
-  ("/backend/audit-logs", "Audit logs", "history", "System", "audit"),
+  ("/backend/audit-logs", "Audit Logs", "history", "System", "audit"),
   ("/backend/settings", "Settings", "settings", "System", "settings"),
 ] %}
 {% set client_nav = [
   ("/user/dashboard", "Overview", "layout-dashboard", "", "client"),
-  ("/user/orders", "Order service", "shopping-cart", "Services", "client"),
-  ("/user/contracts", "Legal contracts", "signature", "Services", "client"),
-  ("/user/billing", "Billing & invoices", "receipt-2", "Finance", "client"),
-  ("/user/tickets", "Support & DC tickets", "lifebuoy", "Support", "client"),
-  ("/user/network", "Network status", "activity", "Support", "client"),
+  ("/user/orders", "Order Service", "shopping-cart", "Services", "client"),
+  ("/user/contracts", "Legal Contracts", "signature", "Services", "client"),
+  ("/user/billing", "Billing & Invoices", "receipt-2", "Finance", "client"),
+  ("/user/tickets", "Support & DC Tickets", "lifebuoy", "Support", "client"),
+  ("/user/network", "Network Status", "activity", "Support", "client"),
   ("/user/announcements", "Announcements", "speakerphone", "Support", "client"),
 ] %}
 {% macro can_see(cap) -%}
@@ -74,7 +74,7 @@
           <summary class="icon-btn" aria-label="{{ t("Notifications") }}" title="{{ t("Notifications") }}">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}</summary>
           <div class="panel">
             <div class="head"><span>{{ t("Notifications") }}{% if unread %} <span class="badge info">{{ unread }} {{ t("new") }}</span>{% endif %}</span>
-              {% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark all read") }}</button></form>{% endif %}</div>
+              {% if unread %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm" type="submit">{{ t("Mark All Read") }}</button></form>{% endif %}</div>
             {% for n in notifications %}
               <a class="notif{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}">
                 <div class="t">{{ n.title|t }}</div>{% if n.body %}<div class="b">{{ n.body }}</div>{% endif %}<div class="tiny muted">{{ n.created_at|datetime }}</div>
@@ -91,9 +91,9 @@
             <div class="menu-sep"></div>
             <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My account") }}</a>
             <a class="menu-item" href="/lang/{{ 'en' if lang == 'id' else 'id' }}">{{ icon("language") }}{{ "English" if lang == "id" else "Bahasa Indonesia" }}</a>
-            <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / dark") }}</button>
+            <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / Dark") }}</button>
             <div class="menu-sep"></div>
-            <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon("logout") }}{{ t("Sign out") }}</button></form>
+            <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon("logout") }}{{ t("Sign Out") }}</button></form>
           </div>
         </details>
       </div>
@@ -133,8 +133,8 @@
     <div class="section">{{ t("Account") }}</div>
     <a class="menu-item" href="/account">{{ icon("user-circle") }}{{ t("My account") }}</a>
     <a class="menu-item" href="/lang/{{ 'en' if lang == 'id' else 'id' }}">{{ icon("language") }}{{ "English" if lang == "id" else "Bahasa Indonesia" }}</a>
-    <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / dark") }}</button>
-    <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon("logout") }}{{ t("Sign out") }}</button></form>
+    <button type="button" class="menu-item" data-theme-toggle><span class="theme-ico-light">{{ icon("moon") }}</span><span class="theme-ico-dark">{{ icon("sun") }}</span>{{ t("Light / Dark") }}</button>
+    <form method="post" action="/logout"><button type="submit" class="menu-item">{{ icon("logout") }}{{ t("Sign Out") }}</button></form>
   </nav>
 </div>
 {% if not me.caps.investor %}

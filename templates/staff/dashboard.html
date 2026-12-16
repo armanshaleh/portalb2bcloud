@@ -4,13 +4,13 @@
 {{ ui.overview_charts(ov, true) }}
 {% if not me.caps.investor %}
 <div class="grid g4" style="margin-bottom:16px">
-  <div class="stat glass"><div class="k">{{ t("Pending verification") }}</div><div class="v">{{ n_pending }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Verified clients") }}</div><div class="v">{{ n_verified }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Pending Verification") }}</div><div class="v">{{ n_pending }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Verified Clients") }}</div><div class="v">{{ n_verified }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Suspended") }}</div><div class="v">{{ n_suspended }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Total customers") }}</div><div class="v">{{ n_total }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Total Customers") }}</div><div class="v">{{ n_total }}</div></div>
 </div>
 <div class="toolbar glass">
-  <div class="tabs"><a href="?tab=queue" class="{{ 'on' if tab == 'queue' }}">{{ t("Verification queue") }}{% if n_pending %} <span class="badge warning">{{ n_pending }}</span>{% endif %}</a><a href="?tab=users" class="{{ 'on' if tab == 'users' }}">{{ t("All customers") }}</a></div>
+  <div class="tabs"><a href="?tab=queue" class="{{ 'on' if tab == 'queue' }}">{{ t("Verification Queue") }}{% if n_pending %} <span class="badge warning">{{ n_pending }}</span>{% endif %}</a><a href="?tab=users" class="{{ 'on' if tab == 'users' }}">{{ t("All Customers") }}</a></div>
   {% if tab == "users" %}<form method="get" class="form-row" style="max-width:360px"><input type="hidden" name="tab" value="users"><div><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Search code, name or email…") }}"></div></form>{% endif %}
 </div>
 {% if tab == "queue" %}

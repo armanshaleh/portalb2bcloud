@@ -4,14 +4,14 @@
     {% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if po and po.vendor_id == v.id }}>{{ v.vendor_code }} · {{ v.name }}</option>{% endfor %}</select>
     <p class="hint"><a href="/backend/procurement/vendors">{{ t("Add a vendor") }}</a></p></div>
   <div class="field"><label for="attn">Attn</label><input id="attn" name="attn" maxlength="120" value="{{ po.attn if po and po.attn else '' }}"></div>
-  <div class="field"><label for="sl">{{ t("Service line") }}</label><select id="sl" name="service_line"><option value="">—</option>{% for l, n in [("CLOUD", "Wise Cloud"), ("NETWORK", "Wise Network"), ("MANAGED", "Wise Managed")] %}<option value="{{ l }}" {{ 'selected' if po and po.service_line == l }}>{{ n }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="dd">{{ t("Time of delivery") }}</label><input id="dd" type="date" name="delivery_date" value="{{ po.delivery_date if po and po.delivery_date else '' }}"></div>
+  <div class="field"><label for="sl">{{ t("Service Line") }}</label><select id="sl" name="service_line"><option value="">—</option>{% for l, n in [("CLOUD", "Wise Cloud"), ("NETWORK", "Wise Network"), ("MANAGED", "Wise Managed")] %}<option value="{{ l }}" {{ 'selected' if po and po.service_line == l }}>{{ n }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="dd">{{ t("Time of Delivery") }}</label><input id="dd" type="date" name="delivery_date" value="{{ po.delivery_date if po and po.delivery_date else '' }}"></div>
   <div class="field"><label for="pt">{{ t("Payment") }}</label><input id="pt" name="payment_terms" maxlength="200" placeholder="{{ t("e.g. 30 days after receipt") }}" value="{{ po.payment_terms if po and po.payment_terms else '' }}"></div>
   <div class="field"><label class="check" style="margin-top:28px"><input type="checkbox" name="with_vat" value="1" {{ 'checked' if not po or po.with_vat }}> {{ t("Vendor charges PPN (PKP)") }}</label></div>
-  <div class="field"><label for="lq">{{ t("For customer quotation (HPP margin)") }}</label><select id="lq" name="quotation_id"><option value="">—</option>{% for q in quotes %}<option value="{{ q.id }}" {{ 'selected' if po and po.quotation_id|string == q.id|string }}>{{ q.label }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="ls">{{ t("For customer service (OPEX margin)") }}</label><select id="ls" name="service_id"><option value="">—</option>{% for s in services %}<option value="{{ s.id }}" {{ 'selected' if po and po.service_id|string == s.id|string }}>{{ s.label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="lq">{{ t("For Customer Quotation (HPP Margin)") }}</label><select id="lq" name="quotation_id"><option value="">—</option>{% for q in quotes %}<option value="{{ q.id }}" {{ 'selected' if po and po.quotation_id|string == q.id|string }}>{{ q.label }}</option>{% endfor %}</select></div>
+  <div class="field"><label for="ls">{{ t("For Customer Service (OPEX Margin)") }}</label><select id="ls" name="service_id"><option value="">—</option>{% for s in services %}<option value="{{ s.id }}" {{ 'selected' if po and po.service_id|string == s.id|string }}>{{ s.label }}</option>{% endfor %}</select></div>
 </div>
-<label>{{ t("Line items") }}</label>
+<label>{{ t("Line Items") }}</label>
 <div id="po-lines">
   {% for it in (items if items else [none]) %}
   <div class="line form-row" style="margin-bottom:8px">
@@ -24,6 +24,6 @@
   </div>
   {% endfor %}
 </div>
-<button class="btn outline sm" type="button" id="po-add-line">{{ icon("plus") }}{{ t("Add line") }}</button>
+<button class="btn outline sm" type="button" id="po-add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
 <p class="hint">{{ t("CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.") }}</p>
-<div class="field" style="margin-top:12px"><label for="pn">{{ t("Notes (optional)") }}</label><textarea id="pn" name="notes" maxlength="2000">{{ po.notes if po and po.notes else '' }}</textarea></div>
+<div class="field" style="margin-top:12px"><label for="pn">{{ t("Notes (Optional)") }}</label><textarea id="pn" name="notes" maxlength="2000">{{ po.notes if po and po.notes else '' }}</textarea></div>

@@ -21,7 +21,7 @@
 
   <div class="grid g2">
     <div class="card glass">
-      <div class="card-head"><h2>{{ ("Company profile" if customer.customer_type == "ENT" else "Personal profile")|t }}</h2>{{ ui.customer_status(customer.status) }}</div>
+      <div class="card-head"><h2>{{ ("Company Profile" if customer.customer_type == "ENT" else "Personal Profile")|t }}</h2>{{ ui.customer_status(customer.status) }}</div>
       <p class="small muted">{{ t("Customer ID") }} {{ customer.customer_code }}</p>
       <div class="kv">
       {% if customer.customer_type == "ENT" %}
@@ -31,7 +31,7 @@
         <span>{{ t("Kemenkumham SK") }}</span><span>{{ customer.kemenkumham_sk or "—" }}</span>
         <span>{{ t("Director") }}</span><span>{{ customer.director_name or "—" }}</span>
       {% else %}
-        <span>{{ t("Full name") }}</span><span>{{ customer.full_name }}</span>
+        <span>{{ t("Full Name") }}</span><span>{{ customer.full_name }}</span>
         <span>{{ t("KTP") }}</span><span>{{ customer.ktp_number or "—" }}</span>
       {% endif %}
         <span>{{ t("Registered") }}</span><span>{{ customer.created_at|date }}</span>
@@ -61,7 +61,7 @@
 
   <div class="grid g2">
     <div class="card glass">
-      <h2>{{ t("Verification documents") }}</h2>
+      <h2>{{ t("Verification Documents") }}</h2>
       <p class="small muted">{{ t("Files you submitted during registration.") }}</p>
       {% for d in documents %}
         <div class="row-item" style="flex-wrap:wrap">
@@ -71,14 +71,14 @@
           {% if d.status == "REJECTED" or customer.status in ["PENDING_VERIFICATION", "REJECTED"] %}
           <form method="post" action="/user/documents/{{ d.id }}" enctype="multipart/form-data" class="form-row" style="flex-basis:100%;margin-top:6px">
             <div><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
-            <div class="shrink"><button class="btn sm {{ '' if d.status == 'REJECTED' else 'outline' }}" type="submit">{{ ("Upload new file" if d.status == "REJECTED" else "Replace")|t }}</button></div>
+            <div class="shrink"><button class="btn sm {{ '' if d.status == 'REJECTED' else 'outline' }}" type="submit">{{ ("Upload New File" if d.status == "REJECTED" else "Replace")|t }}</button></div>
           </form>
           {% endif %}
         </div>
       {% else %}<p class="small muted">{{ t("No documents on file.") }}</p>{% endfor %}
     </div>
     <div class="card glass">
-      <h2>{{ t("My services") }}</h2>
+      <h2>{{ t("My Services") }}</h2>
       {% for s in services %}
         <div class="row-item"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span><div class="meta">{{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}{% if s.activated_at %} {{ t("· since") }} {{ s.activated_at|date }}{% endif %}</div>
         {% if s.rack or s.ip_addresses or s.vlan %}<div class="meta">{% if s.rack %}{{ t("Rack") }} {{ s.rack }}{% if s.u_position %} · U {{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %}{% if s.rack %} · {% endif %}{{ t("IP") }} {{ s.ip_addresses }}{% endif %}{% if s.vlan %} {{ t("· VLAN") }} {{ s.vlan }}{% endif %}</div>{% endif %}</div><span class="badge outline">{{ s.status|label }}</span></div>

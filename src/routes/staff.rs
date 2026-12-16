@@ -536,7 +536,7 @@ async fn guard_target(state: &AppState, user: &auth::CurrentUser, target: Uuid, 
         }
     }
     if !is_staff_target && !user.caps.customers {
-        return Err(AppError::flash(back, "Customer accounts are managed by the Direktur, CTO or Admin."));
+        return Err(AppError::flash(back, "Customer accounts are managed by the Administrator, C Level or Finance/Admin."));
     }
     Ok(roles)
 }
@@ -602,7 +602,7 @@ pub async fn set_active(State(state): State<AppState>, Manager(user): Manager, P
     }
     let roles = guard_target(&state, &user, target, back).await?;
     if roles.iter().any(|r| r == "direktur") {
-        return Err(AppError::flash(back, "Direktur accounts cannot be disabled."));
+        return Err(AppError::flash(back, "Administrator accounts cannot be disabled."));
     }
     let active = f.active == "true";
     sqlx::query("UPDATE users SET disabled_at = CASE WHEN $2 THEN NULL ELSE COALESCE(disabled_at, now()) END WHERE id = $1")
@@ -656,7 +656,7 @@ pub struct InviteForm {
 pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Form(f): Form<InviteForm>) -> AppResult<Response> {
     let back = "/backend/users?tab=customers&view=invites";
     if !user.caps.customers {
-        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Direktur, CTO or Admin."));
+        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Administrator, C Level or Finance/Admin."));
     }
     let email = f.email.trim().to_lowercase();
     if !valid_email(&email) || !len_between(&f.display_name, 1, 200) || !matches!(f.customer_type.as_str(), "ENT" | "IND") {
@@ -677,7 +677,7 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
         Some(&user),
         "staff/invite_ready.html",
         context! {
-            title => "Invitation ready", subtitle => "Shown only once", link, email, name,
+            title => "Invitation Ready", subtitle => "Shown only once", link, email, name,
             smtp_configured => email_sent || email_error.is_some(), email_sent, email_error,
         },
     )
@@ -765,7 +765,7 @@ pub async fn issue_invitation(
 
 pub async fn revoke_invitation(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     if !user.caps.customers {
-        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Direktur, CTO or Admin."));
+        return Err(AppError::flash("/backend/dashboard", "Invitations are managed by the Administrator, C Level or Finance/Admin."));
     }
     let back = "/backend/users?tab=customers&view=invites";
     sqlx::query("UPDATE client_invitations SET revoked_at = now() WHERE id = $1 AND accepted_at IS NULL AND revoked_at IS NULL").bind(id).execute(&state.db).await?;
@@ -850,7 +850,7 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/products.html",
-        context! { title => "Products & pricing", subtitle => "Catalogue · categories · private prices · pro-rata", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date },
+        context! { title => "Products & Pricing", subtitle => "Catalogue · categories · private prices · pro-rata", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date },
     )
     .await
 }
@@ -1070,7 +1070,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     .bind(tab)
     .fetch_all(&state.db)
     .await?;
-    page(&state, &headers, Some(&user), "staff/orders.html", context! { title => "Pre-orders", subtitle => "Approved by the Direktur or CTO", rows, tab }).await
+    page(&state, &headers, Some(&user), "staff/orders.html", context! { title => "Pre-orders", subtitle => "Approved by C Level or the Administrator", rows, tab }).await
 }
 
 #[derive(Deserialize)]
@@ -1083,7 +1083,7 @@ pub struct ReviewForm {
 pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReviewForm>) -> AppResult<Response> {
     let back = "/backend/orders";
     if !user.caps.approve {
-        return Err(AppError::flash(back, "Pre-orders are approved by the Direktur or CTO."));
+        return Err(AppError::flash(back, "Pre-orders are approved by C Level or the Administrator."));
     }
     let note: String = f.note.unwrap_or_default().trim().chars().take(1000).collect();
     let mut tx = state.db.begin().await?;
@@ -1193,7 +1193,7 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
 pub async fn contracts(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
     let rows: Vec<ContractRow> = sqlx::query_as(&format!("{CONTRACT_SELECT} ORDER BY k.created_at DESC")).fetch_all(&state.db).await?;
     let customers = customer_options(&state.db, false).await?;
-    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Service documents", subtitle => "Other documents (upload)", rows, customers }).await
+    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Service Documents", subtitle => "Other documents (upload)", rows, customers }).await
 }
 
 pub async fn upload_contract(State(state): State<AppState>, Staff(user): Staff, mp: Multipart) -> AppResult<Response> {
@@ -1365,7 +1365,7 @@ pub async fn audit_logs(State(state): State<AppState>, headers: HeaderMap, Staff
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit logs", subtitle => "Staff & system activity", rows, types, from => from.to_string(), to => to.to_string(), kind, search },
+        context! { title => "Audit Logs", subtitle => "Staff & system activity", rows, types, from => from.to_string(), to => to.to_string(), kind, search },
     )
     .await
 }

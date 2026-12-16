@@ -173,7 +173,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
             s => w.status == s,
         })
         .collect();
-    page(&state, &headers, Some(&user), "staff/spk.html", context! { title => "Work orders (SPK)", subtitle => if all { "Installation & field work" } else { "Assigned work" }, orders, counts, status, all }).await
+    page(&state, &headers, Some(&user), "staff/spk.html", context! { title => "Work Orders (SPK)", subtitle => if all { "Installation & field work" } else { "Assigned work" }, orders, counts, status, all }).await
 }
 
 pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {

@@ -708,3 +708,9 @@ document.addEventListener("click", (e) => {
   b.setAttribute("aria-expanded", String(!el.hidden));
   if (!el.hidden) el.querySelector("input,select,textarea")?.focus();
 });
+
+// Scrollable tab rows: keep the active tab in view.
+document.querySelectorAll(".tabs").forEach((row) => {
+  const on = row.querySelector("a.on");
+  if (on && row.scrollWidth > row.clientWidth) row.scrollLeft = on.offsetLeft - (row.clientWidth - on.offsetWidth) / 2;
+});

@@ -118,7 +118,7 @@ pub struct PoFile {
 }
 
 fn approver_label(total: i64) -> &'static str {
-    if total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }
+    if total > CTO_PO_LIMIT { "Administrator" } else { "C Level" }
 }
 
 /// ≤ Rp1 jt: CTO or Direktur; > Rp1 jt: Direktur only.
@@ -341,7 +341,7 @@ async fn form_options(state: &AppState) -> AppResult<(Vec<Vendor>, Vec<serde_jso
 
 pub async fn new_form(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
     let (vendors, quotes, services) = form_options(&state).await?;
-    page(&state, &headers, Some(&user), "staff/po_form.html", context! { title => "New purchase order", subtitle => "Starts as a draft", vendors, quotes, services, po => None::<Po>, items => Vec::<PoItem>::new() })
+    page(&state, &headers, Some(&user), "staff/po_form.html", context! { title => "New Purchase Order", subtitle => "Starts as a draft", vendors, quotes, services, po => None::<Po>, items => Vec::<PoItem>::new() })
         .await
 }
 
@@ -552,7 +552,7 @@ pub async fn review(State(state): State<AppState>, Staff(user): Staff, Path(id):
         return Err(AppError::flash(back, "This purchase order is not awaiting approval."));
     }
     if !can_approve_po(&user, po.total) {
-        return Err(AppError::flash(back, "Purchase orders above Rp 1.000.000 are approved by the Direktur."));
+        return Err(AppError::flash(back, "Purchase orders above Rp 1.000.000 are approved by the Administrator."));
     }
     let note: String = f.note.trim().chars().take(1000).collect();
     match f.action.as_str() {
@@ -819,7 +819,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
         totals,
         terms,
         signers: vec![
-            Signer { caption: t("Ordered by,"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: approver_label(po.total).into(), stamp: false, note: None, image },
+            Signer { caption: t("Ordered by,"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
             Signer { caption: t("Accepted by,"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
         ],
     };
@@ -915,7 +915,7 @@ pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(use
         Some(&user),
         "staff/procurement_report.html",
         context! {
-            title => "Cost report", subtitle => "CAPEX · OPEX · HPP (before VAT)", year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
+            title => "Cost Report", subtitle => "CAPEX · OPEX · HPP (before VAT)", year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
             totals => context! { capex => totals[0], opex => totals[1], hpp => totals[2], total => totals[0] + totals[1] + totals[2] }, commitment,
         },
     )
@@ -926,7 +926,7 @@ pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(use
 mod tests {
     #[test]
     fn approval_limit() {
-        assert_eq!(super::approver_label(1_000_000), "CTO");
-        assert_eq!(super::approver_label(1_000_001), "Direktur");
+        assert_eq!(super::approver_label(1_000_000), "C Level");
+        assert_eq!(super::approver_label(1_000_001), "Administrator");
     }
 }

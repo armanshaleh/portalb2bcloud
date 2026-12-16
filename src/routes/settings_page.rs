@@ -64,7 +64,7 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
         &headers,
         Some(&user),
         "staff/settings.html",
-        context! { title => "Company settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
+        context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
                    updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs },
     )
     .await

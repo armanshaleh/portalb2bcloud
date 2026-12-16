@@ -4,9 +4,9 @@
   <div class="tabs">
     {% if me.caps.sales or me.caps.approve or me.caps.noc %}
     <a href="/backend/docs?status=ALL">{{ t("All") }}</a>
-    <a href="/backend/docs?status=DRAFT">{{ t("To complete") }}</a>
-    <a href="/backend/docs?status=PENDING_APPROVAL">{{ t("Pending approval") }}</a>
-    <a href="/backend/docs?status=APPROVED">{{ t("Awaiting signature") }}</a>
+    <a href="/backend/docs?status=DRAFT">{{ t("To Complete") }}</a>
+    <a href="/backend/docs?status=PENDING_APPROVAL">{{ t("Pending Approval") }}</a>
+    <a href="/backend/docs?status=APPROVED">{{ t("Awaiting Signature") }}</a>
     <a href="/backend/docs?status=SIGNED">{{ t("Signed") }}</a>
     {% endif %}
     <a href="/backend/contracts" class="on">{{ t("Other Documents") }}</a>
@@ -21,7 +21,7 @@
       <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="2" maxlength="200" required></div>
       <div class="field"><label>{{ t("Type") }}</label><select name="contract_type">{% for it in ["MSA","SLA","NDA","ADDENDUM","OTHER"] %}<option>{{ it }}</option>{% endfor %}</select></div>
       <div class="grid g2"><div class="field"><label>{{ t("Start") }}</label><input type="date" name="start_date"></div><div class="field"><label>{{ t("End") }}</label><input type="date" name="end_date"></div></div>
-      <div class="field"><label>{{ t("File (PDF/JPG/PNG, max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
+      <div class="field"><label>{{ t("File (PDF/JPG/PNG, Max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
       <div class="actions-end"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button></div>
     </form>
   </div>

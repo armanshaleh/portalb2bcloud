@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
 {% block content %}
-<div class="toolbar glass"><span class="strong">{{ t("My tickets") }}</span><a class="btn sm" href="/user/tickets/new">{{ icon("plus") }}{{ t("New ticket") }}</a></div>
+<div class="toolbar glass"><span class="strong">{{ t("My tickets") }}</span><a class="btn sm" href="/user/tickets/new">{{ icon("plus") }}{{ t("New Ticket") }}</a></div>
 <div class="card glass">
   {% for it in rows %}
     <a class="row-item" href="/user/tickets/{{ it.id }}"><div><div class="strong">{{ it.subject }}</div><div class="meta"><span class="mono">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.created_at|date }}</div></div>{{ ui.ticket_status(it.status) }}</a>

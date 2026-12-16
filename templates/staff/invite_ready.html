@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="card glass" style="max-width:720px">
-  <h2>{{ t("Invitation ready for") }} {{ name }}</h2>
+  <h2>{{ t("Invitation Ready for") }} {{ name }}</h2>
   {% if email_sent %}<div class="banner success">{{ t("The invitation is queued and will be emailed to") }} <b>{{ email }}</b> {{ t("in a moment. You can also copy the link below if they cannot find the email (check the spam folder).") }}</div>
   {% elif email_error %}<div class="banner danger">{{ t("The invitation email could not be sent:") }} {{ email_error }}. {{ t("Copy the link below and send it manually.") }}</div>
   {% elif not smtp_configured %}<div class="banner info">{{ t("Email is not configured (SMTP), so copy the link below and send it manually.") }}</div>{% endif %}

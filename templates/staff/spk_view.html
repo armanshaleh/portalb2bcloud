@@ -10,23 +10,23 @@
 </div>
 <div class="grid g3">
   <div class="card glass" style="grid-column: span 2">
-    <div class="card-head"><h2>{{ t("Work order (SPK)") }} <span class="mono small muted">{{ wo.wo_number }}</span></h2></div>
+    <div class="card-head"><h2>{{ t("Work Order (SPK)") }} <span class="mono small muted">{{ wo.wo_number }}</span></h2></div>
     <div class="kv">
       <span>{{ t("Customer") }}</span><span>{{ wo.customer_name }} <span class="mono small">{{ wo.customer_code }}</span></span>
       {% if wo.ba_number %}<span>{{ t("Berita Acara") }}</span><span>{% if me.caps.noc or me.caps.approve %}<a class="mono" href="/backend/docs/{{ wo.ba_id }}">{{ wo.ba_number }}</a>{% else %}<span class="mono">{{ wo.ba_number }}</span>{% endif %}</span>{% endif %}
       <span>{{ t("Schedule") }}</span><span>{{ wo.scheduled_at|datetime if wo.scheduled_at else "—" }}</span>
       <span>{{ t("Done by") }}</span><span>{% if wo.executor == "VENDOR" %}{{ t("Vendor") }}: {{ wo.vendor_name }}{% if wo.vendor_pic %} · {{ wo.vendor_pic }}{% endif %}{% if wo.vendor_phone %} · {{ wo.vendor_phone }}{% endif %}{% else %}{{ wo.assignees or "—" }}{% endif %}</span>
       {% if wo.instructions %}<span>{{ t("Instructions") }}</span><span style="white-space:pre-line">{{ wo.instructions }}</span>{% endif %}
-      {% if wo.started_at %}<span>{{ t("On the way") }}</span><span>{{ wo.started_at|datetime }}</span>{% endif %}
-      {% if wo.arrived_at %}<span>{{ t("On site") }}</span><span>{{ wo.arrived_at|datetime }}</span>{% endif %}
+      {% if wo.started_at %}<span>{{ t("On the Way") }}</span><span>{{ wo.started_at|datetime }}</span>{% endif %}
+      {% if wo.arrived_at %}<span>{{ t("On Site") }}</span><span>{{ wo.arrived_at|datetime }}</span>{% endif %}
       {% if wo.completed_at %}<span>{{ t("Completed") }}</span><span>{{ wo.completed_at|datetime }}</span>{% endif %}
     </div>
   </div>
   <div class="card glass">
-    <h2>{{ icon("map-pin") }} {{ t("Installation site") }}</h2>
+    <h2>{{ icon("map-pin") }} {{ t("Installation Site") }}</h2>
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ wo.site_address or "—" }}</span>
-      <span>{{ t("Site contact") }}</span><span>{{ wo.site_pic or "—" }}</span>
+      <span>{{ t("Site Contact") }}</span><span>{{ wo.site_pic or "—" }}</span>
       <span>{{ t("Phone") }}</span><span>{% if wo.site_phone %}<a href="tel:{{ wo.site_phone }}">{{ wo.site_phone }}</a>{% else %}—{% endif %}</span>
     </div>
   </div>
@@ -39,10 +39,10 @@
     {% if wo.executor == "TEKNISI" and wo.status == "ASSIGNED" %}
       <form method="post" action="{{ base }}/status" class="shrink"><input type="hidden" name="action" value="start"><button class="btn" type="submit">{{ icon("send") }}{{ t("I'm on my way") }}</button></form>
     {% elif wo.executor == "TEKNISI" and wo.status == "ON_THE_WAY" %}
-      <form method="post" action="{{ base }}/status" class="shrink"><input type="hidden" name="action" value="arrive"><button class="btn" type="submit">{{ icon("map-pin") }}{{ t("Arrived on site") }}</button></form>
+      <form method="post" action="{{ base }}/status" class="shrink"><input type="hidden" name="action" value="arrive"><button class="btn" type="submit">{{ icon("map-pin") }}{{ t("Arrived on Site") }}</button></form>
     {% endif %}
     {% if wo.executor == "VENDOR" or wo.status == "ON_SITE" %}
-      <form method="post" action="{{ base }}/status" class="shrink" data-confirm="{{ t("Mark this work order as done?") }}"><input type="hidden" name="action" value="done"><button class="btn" type="submit" {{ 'disabled' if wo.photo_count < min_photos }}>{{ icon("circle-check") }}{{ t("Mark as done") }}</button></form>
+      <form method="post" action="{{ base }}/status" class="shrink" data-confirm="{{ t("Mark this work order as done?") }}"><input type="hidden" name="action" value="done"><button class="btn" type="submit" {{ 'disabled' if wo.photo_count < min_photos }}>{{ icon("circle-check") }}{{ t("Mark as Done") }}</button></form>
     {% endif %}
   </div>
   {% if wo.photo_count < min_photos %}<p class="hint">{{ t("At least 3 photos are needed before the work order can be closed.") }} ({{ wo.photo_count }}/{{ min_photos }})</p>{% endif %}
@@ -51,7 +51,7 @@
 
 <div class="grid g2">
   <div class="card glass">
-    <h2>{{ t("Photos & files") }} <span class="small muted">{{ wo.photo_count }}</span></h2>
+    <h2>{{ t("Photos & Files") }} <span class="small muted">{{ wo.photo_count }}</span></h2>
     {% set photos = files|selectattr("kind", "equalto", "PHOTO")|list %}
     {% if photos %}
     <div class="photo-grid">
@@ -64,33 +64,33 @@
     {% if not files %}<p class="small muted">{{ t("No photos yet.") }}</p>{% endif %}
     {% if can_work %}
     <form method="post" action="{{ base }}/files" enctype="multipart/form-data" style="margin-top:12px">
-      <div class="field"><label for="ph">{{ t("Photos (JPG or PNG, several at once)") }}</label><input id="ph" type="file" name="photos" accept=".jpg,.jpeg,.png" multiple></div>
-      <div class="field"><label for="rp">{{ t("Report file (optional)") }}</label><input id="rp" type="file" name="report" accept=".pdf,.jpg,.jpeg,.png"></div>
+      <div class="field"><label for="ph">{{ t("Photos (JPG or PNG, Several at Once)") }}</label><input id="ph" type="file" name="photos" accept=".jpg,.jpeg,.png" multiple></div>
+      <div class="field"><label for="rp">{{ t("Report File (Optional)") }}</label><input id="rp" type="file" name="report" accept=".pdf,.jpg,.jpeg,.png"></div>
       <button class="btn outline" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button>
     </form>
     {% endif %}
   </div>
   <div class="card glass">
-    <h2>{{ t("Work report") }}</h2>
+    <h2>{{ t("Work Report") }}</h2>
     {% if can_work %}
     <form method="post" action="{{ base }}/report">
       <div class="field"><label for="rn">{{ t("Notes") }}</label><textarea id="rn" name="report_notes" rows="4" maxlength="4000">{{ wo.report_notes or "" }}</textarea></div>
       <div class="grid g2">
-        <div class="field"><label for="sn">{{ t("Device serial number") }}</label><input id="sn" name="device_sn" value="{{ wo.device_sn or '' }}" maxlength="200"></div>
+        <div class="field"><label for="sn">{{ t("Device Serial Number") }}</label><input id="sn" name="device_sn" value="{{ wo.device_sn or '' }}" maxlength="200"></div>
         <div class="field"><label for="ip">{{ t("Device IP") }}</label><input id="ip" name="device_ip" value="{{ wo.device_ip or '' }}" maxlength="200"></div>
       </div>
-      <button class="btn outline" type="submit">{{ t("Save report") }}</button>
+      <button class="btn outline" type="submit">{{ t("Save Report") }}</button>
     </form>
     {% else %}
     <div class="kv">
       <span>{{ t("Notes") }}</span><span style="white-space:pre-line">{{ wo.report_notes or "—" }}</span>
-      <span>{{ t("Device serial number") }}</span><span>{{ wo.device_sn or "—" }}</span>
+      <span>{{ t("Device Serial Number") }}</span><span>{{ wo.device_sn or "—" }}</span>
       <span>{{ t("Device IP") }}</span><span>{{ wo.device_ip or "—" }}</span>
     </div>
     {% endif %}
   </div>
 </div>
 {% if me.caps.noc_manage and wo.status not in ["DONE", "CANCELLED"] %}
-<form method="post" action="{{ base }}/cancel" class="no-print" data-confirm="{{ t("Cancel this work order?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel work order") }}</button></form>
+<form method="post" action="{{ base }}/cancel" class="no-print" data-confirm="{{ t("Cancel this work order?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel Work Order") }}</button></form>
 {% endif %}
 {% endblock %}

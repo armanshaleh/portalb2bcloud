@@ -4,15 +4,15 @@
 <div class="toolbar glass">
   <div class="tabs">
     <a href="?status=OPEN" class="{{ 'on' if status == 'OPEN' }}">{{ t("Active") }} <span class="count">{{ counts.open }}</span></a>
-    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending approval") }} <span class="count">{{ counts.pending }}</span></a>
-    <a href="?status=BILLED" class="{{ 'on' if status == 'BILLED' }}">{{ t("To pay") }} <span class="count">{{ counts.unpaid }}</span></a>
+    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending Approval") }} <span class="count">{{ counts.pending }}</span></a>
+    <a href="?status=BILLED" class="{{ 'on' if status == 'BILLED' }}">{{ t("To Pay") }} <span class="count">{{ counts.unpaid }}</span></a>
     <a href="?status=PAID" class="{{ 'on' if status == 'PAID' }}">{{ t("Paid") }}</a>
     <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
   </div>
   <div class="group">
     <a class="btn outline sm" href="/backend/procurement/vendors">{{ icon("building") }}{{ t("Vendors") }}</a>
-    <a class="btn outline sm" href="/backend/procurement/report">{{ icon("chart-bar") }}{{ t("Cost report") }}</a>
-    <a class="btn sm" href="/backend/procurement/new">{{ icon("plus") }}{{ t("New purchase order") }}</a>
+    <a class="btn outline sm" href="/backend/procurement/report">{{ icon("chart-bar") }}{{ t("Cost Report") }}</a>
+    <a class="btn sm" href="/backend/procurement/new">{{ icon("plus") }}{{ t("New Purchase Order") }}</a>
   </div>
 </div>
 {% if pos %}

@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/monitors">{{ icon("arrow-left") }}{{ t("Monitors") }}</a>
-  <form method="post" action="/backend/monitors/{{ m.id }}/delete" class="inline-form" data-confirm="Delete monitor “{{ m.name }}”? Its history and customer access are removed."><button class="btn ghost sm" type="submit">{{ icon("trash") }}{{ t("Delete monitor") }}</button></form></div>
+  <form method="post" action="/backend/monitors/{{ m.id }}/delete" class="inline-form" data-confirm="Delete monitor “{{ m.name }}”? Its history and customer access are removed."><button class="btn ghost sm" type="submit">{{ icon("trash") }}{{ t("Delete Monitor") }}</button></form></div>
 <div class="grid g2">
   <div class="card glass">
     <h2>{{ t("Settings") }}</h2>
@@ -10,7 +10,7 @@
       <div class="field"><label>{{ t("Name") }}</label><input name="name" value="{{ m.name }}" maxlength="120" required></div>
       <div class="field"><label>{{ t("Location") }}</label><input name="location" value="{{ m.location or '' }}" maxlength="120"></div>
       <div class="field"><label>{{ t("Category") }}</label><select name="category">{% for v, l in [("FACILITY","Facility / global"),("DEDICATED","Dedicated (client)"),("TRANSIT","Transit / peering")] %}<option value="{{ v }}" {% if m.category == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
-      <div class="field"><label>{{ t("Uptime Kuma monitor ID") }}</label><input name="kuma_id" value="{{ m.kuma_monitor_id or '' }}" inputmode="numeric"></div>
+      <div class="field"><label>{{ t("Uptime Kuma Monitor ID") }}</label><input name="kuma_id" value="{{ m.kuma_monitor_id or '' }}" inputmode="numeric"></div>
       <div class="field"><label class="check"><input type="checkbox" name="is_active" value="1" {% if m.is_active %}checked{% endif %}> {{ t("Active (inactive monitors are hidden from customers)") }}</label></div>
       <button class="btn" type="submit">{{ t("Save") }}</button>
     </form>
@@ -25,7 +25,7 @@
         <label class="check row-item" data-customer="{{ c.customer_code }} {{ c.name }}" style="justify-content:flex-start"><input type="checkbox" name="customer_ids" value="{{ c.id }}" {% if c.id in assigned %}checked{% endif %}> <span>{{ c.name }}</span> <span class="mono small muted">{{ c.customer_code }}</span></label>
       {% else %}<p class="small muted">{{ t("No customers found.") }}</p>{% endfor %}
       </div>
-      <button class="btn" type="submit">{{ t("Save access") }}</button>
+      <button class="btn" type="submit">{{ t("Save Access") }}</button>
     </form>
   </div>
 </div>

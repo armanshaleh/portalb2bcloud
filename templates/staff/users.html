@@ -9,7 +9,7 @@
 {% if tab == "staff" %}
 <div class="grid g3">
   <div class="card glass" style="grid-column: span 2">
-    <div class="card-head"><h2>{{ t("Internal team") }}</h2><span class="small muted">{{ staff|length }} {{ t("accounts") }}</span></div>
+    <div class="card-head"><h2>{{ t("Internal Team") }}</h2><span class="small muted">{{ staff|length }} {{ t("accounts") }}</span></div>
     {% for s in staff %}
       <div class="row-item">
         <div><div class="strong">{{ s.full_name or s.email }} <span class="badge info">{{ ui.level_label(s.staff_level) }}</span> {% for d in s.divisions %}<span class="badge outline">{{ ui.division_label(d) }}</span> {% endfor %}{% if s.disabled %}<span class="badge danger">{{ t("Disabled") }}</span>{% endif %}{% if s.totp %}<span class="badge success">{{ t("2FA") }}</span>{% endif %}</div>
@@ -18,7 +18,7 @@
           <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
             <form method="post" action="/backend/users/{{ s.id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=staff">
               <div><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
-            <form method="post" action="/backend/users/{{ s.id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Email reset link") }}</button></form>
+            <form method="post" action="/backend/users/{{ s.id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Email Reset Link") }}</button></form>
             {% if s.totp %}<form method="post" action="/backend/users/{{ s.id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ s.email }}?"><input type="hidden" name="back" value="/backend/users?tab=staff"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>{% endif %}
           </details>
           {% if me.is_superuser or s.staff_level in ["MANAGER", "STAFF"] %}
@@ -38,10 +38,10 @@
     {% endfor %}
   </div>
   <div class="card glass" data-collapse-mobile>
-    <h2>{{ t("Add staff") }}</h2>
+    <h2>{{ t("Add Staff") }}</h2>
     <p class="small muted">{{ t("The account is active immediately.") }}</p>
     <form method="post" action="/backend/users/staff">
-      <div class="field"><label>{{ t("Full name") }}</label><input name="name" minlength="2" maxlength="100" required></div>
+      <div class="field"><label>{{ t("Full Name") }}</label><input name="name" minlength="2" maxlength="100" required></div>
       <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
       {{ ui.level_fields(levels, divisions, me, "", []) }}
       <div class="field"><label>{{ t("Initial Password") }}</label>
@@ -63,20 +63,20 @@
     {% else %}<p class="empty">{{ t("No invitations yet.") }}</p>{% endfor %}
   </div>
   <div class="card glass">
-    <h2>{{ t("Invite client") }}</h2>
+    <h2>{{ t("Invite Client") }}</h2>
     <p class="small muted">{{ t("The client sets a password and completes KYC from a one-time link (valid 14 days).") }}</p>
     <form method="post" action="/backend/invitations">
-      <div class="field"><label>{{ t("Account type") }}</label><select name="customer_type"><option value="ENT">{{ t("Corporate (ENT)") }}</option><option value="IND">{{ t("Individual (IND)") }}</option></select></div>
-      <div class="field"><label>{{ t("Company / full name") }}</label><input name="display_name" maxlength="200" required></div>
+      <div class="field"><label>{{ t("Account Type") }}</label><select name="customer_type"><option value="ENT">{{ t("Corporate (ENT)") }}</option><option value="IND">{{ t("Individual (IND)") }}</option></select></div>
+      <div class="field"><label>{{ t("Company / Full Name") }}</label><input name="display_name" maxlength="200" required></div>
       <div class="field"><label>{{ t("Email") }}</label><input name="email" type="email" required></div>
-      <button class="btn block" type="submit">{{ t("Create invitation link") }}</button>
+      <button class="btn block" type="submit">{{ t("Create Invitation Link") }}</button>
     </form>
   </div>
 </div>
 
 {% else %}
 <div class="card glass">
-  <div class="card-head"><h2>{{ ("Archived customers" if view == "archived" else "Customers")|t }}</h2><span class="small muted">{{ customers|length }} {{ t("customers") }}</span></div>
+  <div class="card-head"><h2>{{ ("Archived Customers" if view == "archived" else "Customers")|t }}</h2><span class="small muted">{{ customers|length }} {{ t("customers") }}</span></div>
   {% for c in customers %}
     <div class="row-item">
       <div><div class="strong"><span class="mono small">{{ c.customer_code }}</span> {{ c.name }}</div><div class="meta">{{ c.verified_email }} · {{ (("archived " ~ (c.archived_at|datetime)) if c.archived_at else (c.status|label))|t }}</div></div>
@@ -85,7 +85,7 @@
         <details><summary class="btn ghost sm">{{ icon("key") }}{{ t("Password") }}</summary>
           <form method="post" action="/backend/users/{{ c.user_id }}/password" class="form-row" style="margin-top:8px;min-width:280px"><input type="hidden" name="back" value="/backend/users?tab=customers">
             <div><input name="password" value="{{ suggested_password }}" minlength="8" maxlength="72" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Set") }}</button></div></form>
-          <form method="post" action="/backend/users/{{ c.user_id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Email reset link") }}</button></form>
+          <form method="post" action="/backend/users/{{ c.user_id }}/reset-link" style="margin-top:6px"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Email Reset Link") }}</button></form>
           <form method="post" action="/backend/users/{{ c.user_id }}/reset-2fa" style="margin-top:6px" data-confirm="Reset two-factor authentication for {{ c.verified_email }}?"><input type="hidden" name="back" value="/backend/users?tab=customers"><button class="btn outline sm" type="submit">{{ t("Reset 2FA") }}</button></form>
         </details>
         <details><summary class="btn ghost sm">{{ icon("archive") }}{{ t("Archive") }}</summary>

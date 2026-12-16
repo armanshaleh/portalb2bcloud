@@ -3,7 +3,7 @@
 <h1>{{ t("Sign in") }}</h1>
 <p class="lead">{{ t("Welcome back. Sign in to your Wise Zone account.") }}</p>
 {% if bootstrap_needed %}
-<div class="banner warning small" style="margin-top:16px"><div class="title">{{ t("No superuser yet") }}</div>
+<div class="banner warning small" style="margin-top:16px"><div class="title">{{ t("No Administrator Account Yet") }}</div>
 {{ t("Run") }} <code>{{ t("wisecloud-portal create-superuser --email you@company.com") }}</code> {{ t("on the server to create the first account.") }}</div>
 {% endif %}
 <form method="post" action="/auth">

@@ -619,7 +619,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
         Some(&user),
         "account.html",
         context! {
-            title => "My account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature,
+            title => "My Account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature,
             smtp => crate::settings::noreply_configured(&state), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
         },
     )
@@ -654,7 +654,7 @@ pub async fn twofa_confirm(State(state): State<AppState>, headers: HeaderMap, us
     }
     audit(&mut *tx, Some(user.id), Some(&user.email), "2FA_ENABLED", "user", Some(user.id), None).await?;
     tx.commit().await?;
-    page(&state, &headers, Some(&user), "recovery_codes.html", context! { title => "Recovery codes", subtitle => "Shown only once", codes }).await
+    page(&state, &headers, Some(&user), "recovery_codes.html", context! { title => "Recovery Codes", subtitle => "Shown only once", codes }).await
 }
 
 #[derive(Deserialize)]

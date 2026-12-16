@@ -11,7 +11,7 @@
   <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
   <div class="group">{{ ui.service_doc_status(doc.status) }}
     {% if staff or doc.status in ["APPROVED", "SIGNED"] %}<a class="btn outline sm" href="/files/docs/{{ doc.id }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}PDF</a>{% endif %}
-    {% if doc.signed_original_name %}<a class="btn outline sm" href="/files/docs/{{ doc.id }}/signed" target="_blank" rel="noopener">{{ icon("paperclip") }}{{ t("Signed copy") }}</a>{% endif %}
+    {% if doc.signed_original_name %}<a class="btn outline sm" href="/files/docs/{{ doc.id }}/signed" target="_blank" rel="noopener">{{ icon("paperclip") }}{{ t("Signed Copy") }}</a>{% endif %}
   </div>
 </div>
 {% if doc.revision_note and doc.status == "DRAFT" %}<div class="banner danger"><span class="title">{{ t("Please correct:") }}</span> {{ doc.revision_note }}</div>{% endif %}
@@ -21,7 +21,7 @@
     <div class="kv">
       <span>{{ t("Customer") }}</span><span>{{ doc.customer_name }} <span class="mono small">{{ doc.customer_code }}</span></span>
       {% if doc.quotation_number %}<span>{{ t("Quotation") }}</span><span>{% if staff %}<a class="mono" href="/backend/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% else %}<a class="mono" href="/user/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% endif %}</span>{% endif %}
-      {% if doc.parent_number %}<span>{{ t("Subscription form") }}</span><span>{% if staff %}<a class="mono" href="/backend/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% else %}<a class="mono" href="/user/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% endif %}</span>{% endif %}
+      {% if doc.parent_number %}<span>{{ t("Subscription Form") }}</span><span>{% if staff %}<a class="mono" href="/backend/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% else %}<a class="mono" href="/user/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% endif %}</span>{% endif %}
       {% if doc.approved_at %}<span>{{ t("Approved") }}</span><span>{{ doc.approved_at|datetime }}</span>{% endif %}
       {% if doc.signed_at %}<span>{{ t("Signed") }}</span><span>{{ doc.signed_at|datetime }}{% if doc.signed_name %} · {{ doc.signed_name }}{% endif %} · {{ {"PORTAL": "in the portal", "STAFF": "uploaded by staff"}[doc.signed_via]|t }}</span>{% endif %}
     </div>
@@ -39,43 +39,43 @@
     {% if editable %}<form method="post" action="{{ base }}">{% endif %}
     {% if doc.doc_kind == "BAA" %}
       {% if editable %}
-      <div class="field"><label for="ad">{{ t("Activation date") }}</label><input id="ad" type="date" name="activation_date" value="{{ doc.data.activation_date }}"></div>
-      <div class="field"><label for="sd2">{{ t("Service details") }}</label><textarea id="sd2" name="service_detail" rows="2" maxlength="1000" placeholder="{{ t("e.g. 50 Mbps dedicated, port 3, VLAN 120") }}">{{ doc.data.service_detail }}</textarea></div>
+      <div class="field"><label for="ad">{{ t("Activation Date") }}</label><input id="ad" type="date" name="activation_date" value="{{ doc.data.activation_date }}"></div>
+      <div class="field"><label for="sd2">{{ t("Service Details") }}</label><textarea id="sd2" name="service_detail" rows="2" maxlength="1000" placeholder="{{ t("e.g. 50 Mbps dedicated, port 3, VLAN 120") }}">{{ doc.data.service_detail }}</textarea></div>
       <div class="grid g2">
-        <div class="field"><label for="dsn">{{ t("Device serial number") }}</label><input id="dsn" name="device_sn" value="{{ doc.data.device_sn }}" maxlength="200"></div>
+        <div class="field"><label for="dsn">{{ t("Device Serial Number") }}</label><input id="dsn" name="device_sn" value="{{ doc.data.device_sn }}" maxlength="200"></div>
         <div class="field"><label for="dip">{{ t("Device IP") }}</label><input id="dip" name="device_ip" value="{{ doc.data.device_ip }}" maxlength="200"></div>
       </div>
       {% else %}
       <div class="kv">
-        <span>{{ t("Activation date") }}</span><span>{{ doc.data.activation_date|date if doc.data.activation_date else "—" }}</span>
-        {% if doc.data.trial_until %}<span>{{ t("Trial until") }}</span><span>{{ doc.data.trial_until|date }}</span>{% elif doc.data.trial_days and doc.data.trial_days != "0" %}<span>{{ t("Trial") }}</span><span>{{ doc.data.trial_days }} {{ t("days") }}</span>{% endif %}
-        <span>{{ t("Service details") }}</span><span>{{ doc.data.service_detail or "—" }}</span>
-        <span>{{ t("Device serial number") }}</span><span>{{ doc.data.device_sn or "—" }}</span>
+        <span>{{ t("Activation Date") }}</span><span>{{ doc.data.activation_date|date if doc.data.activation_date else "—" }}</span>
+        {% if doc.data.trial_until %}<span>{{ t("Trial Until") }}</span><span>{{ doc.data.trial_until|date }}</span>{% elif doc.data.trial_days and doc.data.trial_days != "0" %}<span>{{ t("Trial") }}</span><span>{{ doc.data.trial_days }} {{ t("days") }}</span>{% endif %}
+        <span>{{ t("Service Details") }}</span><span>{{ doc.data.service_detail or "—" }}</span>
+        <span>{{ t("Device Serial Number") }}</span><span>{{ doc.data.device_sn or "—" }}</span>
         <span>{{ t("Device IP") }}</span><span>{{ doc.data.device_ip or "—" }}</span>
       </div>
       {% endif %}
     {% elif doc.doc_kind == "BAST" %}
       {% if editable %}
-      <div class="field"><label for="hd">{{ t("Handover date") }}</label><input id="hd" type="date" name="handover_date" value="{{ doc.data.handover_date }}"><p class="hint">{{ t("Monthly billing starts from this date.") }}</p></div>
-      <div class="field"><label for="tn">{{ t("Trial notes") }}</label><textarea id="tn" name="trial_notes" rows="2" maxlength="2000" placeholder="{{ t("Adjustments made during the trial") }}">{{ doc.data.trial_notes }}</textarea></div>
-      <div class="field"><label for="sns">{{ t("Serial numbers & warranty") }}</label><textarea id="sns" name="serial_numbers" rows="2" maxlength="2000" placeholder="{{ t("One per line: device — SN — warranty") }}">{{ doc.data.serial_numbers }}</textarea></div>
+      <div class="field"><label for="hd">{{ t("Handover Date") }}</label><input id="hd" type="date" name="handover_date" value="{{ doc.data.handover_date }}"><p class="hint">{{ t("Monthly billing starts from this date.") }}</p></div>
+      <div class="field"><label for="tn">{{ t("Trial Notes") }}</label><textarea id="tn" name="trial_notes" rows="2" maxlength="2000" placeholder="{{ t("Adjustments made during the trial") }}">{{ doc.data.trial_notes }}</textarea></div>
+      <div class="field"><label for="sns">{{ t("Serial Numbers & Warranty") }}</label><textarea id="sns" name="serial_numbers" rows="2" maxlength="2000" placeholder="{{ t("One per line: device — SN — warranty") }}">{{ doc.data.serial_numbers }}</textarea></div>
       {% else %}
       <div class="kv">
-        <span>{{ t("Handover date") }}</span><span>{{ doc.data.handover_date|date if doc.data.handover_date else "—" }}</span>
-        <span>{{ t("Trial notes") }}</span><span style="white-space:pre-line">{{ doc.data.trial_notes or "—" }}</span>
-        <span>{{ t("Serial numbers & warranty") }}</span><span style="white-space:pre-line">{{ doc.data.serial_numbers or "—" }}</span>
+        <span>{{ t("Handover Date") }}</span><span>{{ doc.data.handover_date|date if doc.data.handover_date else "—" }}</span>
+        <span>{{ t("Trial Notes") }}</span><span style="white-space:pre-line">{{ doc.data.trial_notes or "—" }}</span>
+        <span>{{ t("Serial Numbers & Warranty") }}</span><span style="white-space:pre-line">{{ doc.data.serial_numbers or "—" }}</span>
       </div>
       {% endif %}
     {% else %}
       {% if editable %}
       <div class="grid g2">
-        <div class="field"><label for="cm">{{ t("Contract length (months)") }}</label><input id="cm" type="number" min="1" max="120" name="contract_months" value="{{ doc.data.contract_months }}"></div>
-        <div class="field"><label for="stt">{{ t("Start date") }}</label><input id="stt" type="date" name="start_date" value="{{ doc.data.start_date }}"></div>
+        <div class="field"><label for="cm">{{ t("Contract Length (Months)") }}</label><input id="cm" type="number" min="1" max="120" name="contract_months" value="{{ doc.data.contract_months }}"></div>
+        <div class="field"><label for="stt">{{ t("Start Date") }}</label><input id="stt" type="date" name="start_date" value="{{ doc.data.start_date }}"></div>
       </div>
       {% else %}
       <div class="kv">
-        <span>{{ t("Contract length") }}</span><span>{{ doc.data.contract_months or "—" }} {{ t("months") }}</span>
-        <span>{{ t("Start date") }}</span><span>{{ doc.data.start_date|date if doc.data.start_date else "—" }}</span>
+        <span>{{ t("Contract Length") }}</span><span>{{ doc.data.contract_months or "—" }} {{ t("months") }}</span>
+        <span>{{ t("Start Date") }}</span><span>{{ doc.data.start_date|date if doc.data.start_date else "—" }}</span>
       </div>
       {% endif %}
     {% endif %}
@@ -83,12 +83,12 @@
       <div class="field"><label for="nt2">{{ t("Notes") }}</label><textarea id="nt2" name="notes" rows="2" maxlength="1000">{{ doc.data.notes }}</textarea></div>
       <div class="form-row">
         <button class="btn outline shrink" type="submit">{{ t("Save") }}</button>
-        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for approval") }}</button>
+        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for Approval") }}</button>
       </div>
     </form>
     {% elif doc.data.notes %}<p class="small muted" style="margin-top:8px">{{ t("Notes") }}: {{ doc.data.notes }}</p>{% endif %}
     {% if doc.data.install_address %}
-    <h3 style="margin-top:16px">{{ t("Installation site") }}</h3>
+    <h3 style="margin-top:16px">{{ t("Installation Site") }}</h3>
     <div class="kv"><span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address }}</span></div>
     {% endif %}
   </div>
@@ -101,49 +101,49 @@
     </div>
     {% if doc.status == "DRAFT" and staff %}
     <form method="post" action="{{ base }}">
-      <div class="field"><label for="nn">{{ t("New service") }}</label><input id="nn" name="new_name" maxlength="200" value="{{ doc.data.new_name }}"></div>
+      <div class="field"><label for="nn">{{ t("New Service") }}</label><input id="nn" name="new_name" maxlength="200" value="{{ doc.data.new_name }}"></div>
       <div class="grid g2">
-        <div class="field"><label for="np">{{ t("New monthly price") }}</label><input id="np" name="new_price" inputmode="numeric" value="{{ doc.data.new_price }}"></div>
-        <div class="field"><label for="ed">{{ t("Effective date") }}</label><input id="ed" type="date" name="effective_date" value="{{ doc.data.effective_date }}"></div>
+        <div class="field"><label for="np">{{ t("New Monthly Price") }}</label><input id="np" name="new_price" inputmode="numeric" value="{{ doc.data.new_price }}"></div>
+        <div class="field"><label for="ed">{{ t("Effective Date") }}</label><input id="ed" type="date" name="effective_date" value="{{ doc.data.effective_date }}"></div>
       </div>
       <p class="hint">{{ t("Upgrade: from today, the difference is billed pro-rata. Downgrade: from the 1st of next month.") }}</p>
       <div class="grid g2">
-        <div class="field"><label for="oa">{{ t("One-time fee (optional)") }}</label><input id="oa" name="otc_amount" inputmode="numeric" value="{{ doc.data.otc_amount }}"></div>
-        <div class="field"><label for="od">{{ t("One-time fee description") }}</label><input id="od" name="otc_desc" maxlength="200" value="{{ doc.data.otc_desc }}"></div>
+        <div class="field"><label for="oa">{{ t("One-Time Fee (Optional)") }}</label><input id="oa" name="otc_amount" inputmode="numeric" value="{{ doc.data.otc_amount }}"></div>
+        <div class="field"><label for="od">{{ t("One-Time Fee Description") }}</label><input id="od" name="otc_desc" maxlength="200" value="{{ doc.data.otc_desc }}"></div>
         <div class="field"><label for="ot2">{{ t("Instalments") }}</label><select id="ot2" name="otc_terms">
           <option value="FULL" {{ 'selected' if doc.data.otc_terms in ["FULL", ""] }}>{{ t("Paid in full") }}</option>
           <option value="HALF" {{ 'selected' if doc.data.otc_terms == "HALF" }}>{{ t("2 instalments (50/50)") }}</option>
           <option value="CUSTOM" {{ 'selected' if doc.data.otc_terms == "CUSTOM" }}>{{ t("Custom percentages") }}</option></select></div>
-        <div class="field"><label for="odd2">{{ t("Payment date of the one-time fee") }}</label><input id="odd2" type="date" name="otc_due_date" value="{{ doc.data.otc_due_date }}"></div>
-        <div class="field"><label for="oc2">{{ t("Custom split (%)") }}</label><input id="oc2" name="otc_custom" value="{{ doc.data.otc_custom }}" placeholder="30,70" maxlength="40"></div>
-        <div class="field"><label for="oi2">{{ t("Days between instalments") }}</label><input id="oi2" name="otc_interval" type="number" min="1" max="180" value="{{ doc.data.otc_interval or 30 }}"></div>
+        <div class="field"><label for="odd2">{{ t("Payment Date of the One-Time Fee") }}</label><input id="odd2" type="date" name="otc_due_date" value="{{ doc.data.otc_due_date }}"></div>
+        <div class="field"><label for="oc2">{{ t("Custom Split (%)") }}</label><input id="oc2" name="otc_custom" value="{{ doc.data.otc_custom }}" placeholder="30,70" maxlength="40"></div>
+        <div class="field"><label for="oi2">{{ t("Days Between Instalments") }}</label><input id="oi2" name="otc_interval" type="number" min="1" max="180" value="{{ doc.data.otc_interval or 30 }}"></div>
       </div>
       <div class="field"><label for="nt3">{{ t("Notes") }}</label><textarea id="nt3" name="notes" rows="2" maxlength="1000">{{ doc.data.notes }}</textarea></div>
       <div class="form-row">
         <button class="btn outline shrink" type="submit">{{ t("Save") }}</button>
-        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for approval") }}</button>
+        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for Approval") }}</button>
       </div>
     </form>
     {% else %}
     <div class="kv">
-      <span>{{ t("New service") }}</span><span>{{ doc.data.new_name }} · {{ doc.data.new_price|int|idr }}</span>
+      <span>{{ t("New Service") }}</span><span>{{ doc.data.new_name }} · {{ doc.data.new_price|int|idr }}</span>
       <span>{{ t("Type") }}</span><span>{{ t("Upgrade") if doc.data.new_price|int >= doc.data.old_price|int else t("Downgrade") }}</span>
-      <span>{{ t("Effective date") }}</span><span>{{ doc.data.effective_date|date }}</span>
-      {% if doc.data.otc_amount and doc.data.otc_amount != "0" %}<span>{{ t("One-time fee") }}</span><span>{{ doc.data.otc_amount|int|idr }}{% if doc.data.otc_desc %} · {{ doc.data.otc_desc }}{% endif %}</span>{% endif %}
+      <span>{{ t("Effective Date") }}</span><span>{{ doc.data.effective_date|date }}</span>
+      {% if doc.data.otc_amount and doc.data.otc_amount != "0" %}<span>{{ t("One-Time Fee") }}</span><span>{{ doc.data.otc_amount|int|idr }}{% if doc.data.otc_desc %} · {{ doc.data.otc_desc }}{% endif %}</span>{% endif %}
       {% if doc.data.notes %}<span>{{ t("Notes") }}</span><span>{{ doc.data.notes }}</span>{% endif %}
     </div>
     {% endif %}
   </div>
   {% elif is_ba %}
   <div class="card glass">
-    <h2>{{ t("Schedule & payment") }}</h2>
+    <h2>{{ t("Schedule & Payment") }}</h2>
     {% if doc.status == "DRAFT" and staff %}
     <form method="post" action="{{ base }}">
       <div class="grid g2">
-        <div class="field"><label for="idt">{{ t("Installation date") }}</label><input id="idt" name="install_date" type="date" value="{{ doc.data.install_date }}"></div>
+        <div class="field"><label for="idt">{{ t("Installation Date") }}</label><input id="idt" name="install_date" type="date" value="{{ doc.data.install_date }}"></div>
         <div class="field"><label for="itm">{{ t("Time (WIB)") }}</label><input id="itm" name="install_time" type="time" value="{{ doc.data.install_time }}"></div>
       </div>
-      <div class="field"><label for="odd">{{ t("OTC payment date") }}</label><input id="odd" name="otc_due_date" type="date" value="{{ doc.data.otc_due_date }}"><p class="hint">{{ t("Due date of the first (or only) instalment.") }}</p></div>
+      <div class="field"><label for="odd">{{ t("OTC Payment Date") }}</label><input id="odd" name="otc_due_date" type="date" value="{{ doc.data.otc_due_date }}"><p class="hint">{{ t("Due date of the first (or only) instalment.") }}</p></div>
       <div class="field"><label for="ot">{{ t("Instalments") }}</label>
         <select id="ot" name="otc_terms">
           <option value="FULL" {{ 'selected' if doc.data.otc_terms in ["FULL", ""] or not doc.data.otc_terms }}>{{ t("Paid in full") }}</option>
@@ -153,8 +153,8 @@
           <option value="CUSTOM" {{ 'selected' if doc.data.otc_terms == "CUSTOM" }}>{{ t("Custom percentages") }}</option>
         </select></div>
       <div class="grid g2">
-        <div class="field"><label for="oc">{{ t("Custom split (%)") }}</label><input id="oc" name="otc_custom" value="{{ doc.data.otc_custom }}" placeholder="30,70" maxlength="40"></div>
-        <div class="field"><label for="oi">{{ t("Days between instalments") }}</label><input id="oi" name="otc_interval" type="number" min="1" max="180" value="{{ doc.data.otc_interval or 30 }}"></div>
+        <div class="field"><label for="oc">{{ t("Custom Split (%)") }}</label><input id="oc" name="otc_custom" value="{{ doc.data.otc_custom }}" placeholder="30,70" maxlength="40"></div>
+        <div class="field"><label for="oi">{{ t("Days Between Instalments") }}</label><input id="oi" name="otc_interval" type="number" min="1" max="180" value="{{ doc.data.otc_interval or 30 }}"></div>
       </div>
       {% if doc.service_line == "MANAGED" %}
       <div class="field"><label>{{ t("Scope") }}</label>
@@ -164,40 +164,40 @@
       <div class="field"><label for="nt">{{ t("Notes") }}</label><textarea id="nt" name="notes" rows="2" maxlength="1000">{{ doc.data.notes }}</textarea></div>
       <div class="form-row">
         <button class="btn outline shrink" type="submit">{{ t("Save") }}</button>
-        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for approval") }}</button>
+        <button class="btn shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for Approval") }}</button>
       </div>
     </form>
     {% else %}
     <div class="kv">
-      <span>{{ t("Installation date") }}</span><span>{{ doc.data.install_date|date if doc.data.install_date else "—" }}{% if doc.data.install_time %} · {{ doc.data.install_time }} WIB{% endif %}</span>
-      <span>{{ t("OTC payment date") }}</span><span>{{ doc.data.otc_due_date|date if doc.data.otc_due_date else "—" }}</span>
+      <span>{{ t("Installation Date") }}</span><span>{{ doc.data.install_date|date if doc.data.install_date else "—" }}{% if doc.data.install_time %} · {{ doc.data.install_time }} WIB{% endif %}</span>
+      <span>{{ t("OTC Payment Date") }}</span><span>{{ doc.data.otc_due_date|date if doc.data.otc_due_date else "—" }}</span>
       <span>{{ t("Instalments") }}</span><span>{% if doc.data.otc_terms == "STAGED" %}{{ t("Termin 50% DP · 30% after BAA · 20% after BAST") }}{% elif doc.data.otc_terms == "DP70" %}{{ t("DP 70% · 30% on delivery (BAST)") }}{% elif doc.data.otc_terms == "HALF" %}{{ t("2 instalments (50/50)") }}{% elif doc.data.otc_terms == "CUSTOM" %}{{ doc.data.otc_custom }} % · {{ doc.data.otc_interval }} {{ t("days apart") }}{% else %}{{ t("Paid in full") }}{% endif %}</span>
       {% if doc.data.notes %}<span>{{ t("Notes") }}</span><span>{{ doc.data.notes }}</span>{% endif %}
     </div>
     {% endif %}
-    <h3 style="margin-top:16px">{{ t("Installation site") }}</h3>
+    <h3 style="margin-top:16px">{{ t("Installation Site") }}</h3>
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address or "—" }}</span>
-      <span>{{ t("Site contact") }}</span><span>{{ doc.data.site_pic or "—" }}{% if doc.data.site_phone %} · {{ doc.data.site_phone }}{% endif %}</span>
+      <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}{% if doc.data.site_phone %} · {{ doc.data.site_phone }}{% endif %}</span>
     </div>
   </div>
   {% else %}
   <div class="card glass">
-    <h2>{{ t("Installation site") }}</h2>
+    <h2>{{ t("Installation Site") }}</h2>
     {% if doc.status == "DRAFT" %}
     <form method="post" action="{{ base }}">
-      <div class="field"><label for="ia">{{ t("Installation address") }}</label><textarea id="ia" name="install_address" rows="4" maxlength="400">{{ doc.data.install_address }}</textarea></div>
-      <div class="field"><label for="sp">{{ t("Site contact (name)") }}</label><input id="sp" name="site_pic" value="{{ doc.data.site_pic }}" maxlength="120"></div>
-      <div class="field"><label for="sh">{{ t("Site contact phone") }}</label><input id="sh" name="site_phone" type="tel" value="{{ doc.data.site_phone }}" maxlength="32"></div>
+      <div class="field"><label for="ia">{{ t("Installation Address") }}</label><textarea id="ia" name="install_address" rows="4" maxlength="400">{{ doc.data.install_address }}</textarea></div>
+      <div class="field"><label for="sp">{{ t("Site Contact (Name)") }}</label><input id="sp" name="site_pic" value="{{ doc.data.site_pic }}" maxlength="120"></div>
+      <div class="field"><label for="sh">{{ t("Site Contact Phone") }}</label><input id="sh" name="site_phone" type="tel" value="{{ doc.data.site_phone }}" maxlength="32"></div>
       <div class="form-row">
         <button class="btn outline sm shrink" type="submit">{{ t("Save") }}</button>
-        <button class="btn sm shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for approval") if staff else t("Send") }}</button>
+        <button class="btn sm shrink" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for Approval") if staff else t("Send") }}</button>
       </div>
     </form>
     {% else %}
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address or "—" }}</span>
-      <span>{{ t("Site contact") }}</span><span>{{ doc.data.site_pic or "—" }}</span>
+      <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}</span>
       <span>{{ t("Phone") }}</span><span>{{ doc.data.site_phone or "—" }}</span>
     </div>
     {% endif %}
@@ -209,7 +209,7 @@
 <div class="grid g2">
   {% if children or invoices %}
   <div class="card glass">
-    <h2>{{ t("Follow-up") }}</h2>
+    <h2>{{ t("Follow-Up") }}</h2>
     {% for c in children %}
       <a class="row-item" href="/backend/docs/{{ c.id }}"><div><div class="strong mono">{{ c.doc_number }}</div><div class="meta">{{ t(kind_names[c.doc_kind] or c.doc_kind) }}</div></div><span class="end">{{ ui.service_doc_status(c.status) }}</span></a>
     {% endfor %}
@@ -220,14 +220,14 @@
   {% endif %}
   {% if work_orders or technicians %}
   <div class="card glass">
-    <h2>{{ t("Work orders (SPK)") }}</h2>
+    <h2>{{ t("Work Orders (SPK)") }}</h2>
     {% for w in work_orders %}
       <a class="row-item" href="/backend/spk/{{ w.id }}"><div><div class="strong mono">{{ w.wo_number }}</div><div class="meta">{{ (w.vendor_name ~ " (" ~ t("vendor") ~ ")") if w.executor == "VENDOR" else (w.assignees or "—") }}{% if w.scheduled_at %} · {{ w.scheduled_at|datetime }}{% endif %}</div></div><span class="end">{{ ui.spk_status(w.status) }}</span></a>
     {% endfor %}
-    {% if technicians and not paid %}<div class="banner warning small">{{ t("The first invoice (DP or OTC) is not paid yet. Only the CTO or Direktur can issue the work order now.") }}</div>{% endif %}
+    {% if technicians and not paid %}<div class="banner warning small">{{ t("The first invoice (DP or OTC) is not paid yet. Only C Level or the Administrator can issue the work order now.") }}</div>{% endif %}
     {% if technicians is defined and doc.status == "SIGNED" and me.caps.noc_manage and (technicians or not work_orders) %}
     <details class="disclosure" {{ 'open' if not work_orders }}>
-      <summary>{{ icon("plus") }}{{ t("Issue a work order") }}</summary>
+      <summary>{{ icon("plus") }}{{ t("Issue a Work Order") }}</summary>
       <form method="post" action="/backend/spk">
         <input type="hidden" name="ba_id" value="{{ doc.id }}">
         <div class="field"><label>{{ t("Done by") }}</label>
@@ -236,16 +236,16 @@
         <div class="field"><label>{{ t("Teknisi") }}</label>
           {% for tk in technicians %}<label class="check"><input type="checkbox" name="technicians" value="{{ tk.id }}"> {{ tk.name }} <span class="small muted">{{ tk.email }}</span></label>{% else %}<p class="small muted">{{ t("No teknisi accounts yet. Add one in Users & clients with the Teknisi role.") }}</p>{% endfor %}</div>
         <div class="grid g3">
-          <div class="field"><label for="vn">{{ t("Vendor name") }}</label><input id="vn" name="vendor_name" maxlength="120"></div>
+          <div class="field"><label for="vn">{{ t("Vendor Name") }}</label><input id="vn" name="vendor_name" maxlength="120"></div>
           <div class="field"><label for="vp">{{ t("Vendor PIC") }}</label><input id="vp" name="vendor_pic" maxlength="120"></div>
-          <div class="field"><label for="vh">{{ t("Vendor phone") }}</label><input id="vh" name="vendor_phone" type="tel" maxlength="32"></div>
+          <div class="field"><label for="vh">{{ t("Vendor Phone") }}</label><input id="vh" name="vendor_phone" type="tel" maxlength="32"></div>
         </div>
         <div class="grid g2">
-          <div class="field"><label for="sd">{{ t("Schedule date") }}</label><input id="sd" name="scheduled_date" type="date" value="{{ doc.data.install_date }}"></div>
+          <div class="field"><label for="sd">{{ t("Schedule Date") }}</label><input id="sd" name="scheduled_date" type="date" value="{{ doc.data.install_date }}"></div>
           <div class="field"><label for="st">{{ t("Time (WIB)") }}</label><input id="st" name="scheduled_time" type="time" value="{{ doc.data.install_time }}"></div>
         </div>
         <div class="field"><label for="ins">{{ t("Instructions") }}</label><textarea id="ins" name="instructions" rows="2" maxlength="2000"></textarea></div>
-        <button class="btn" type="submit">{{ icon("clipboard-check") }}{{ t("Issue work order") }}</button>
+        <button class="btn" type="submit">{{ icon("clipboard-check") }}{{ t("Issue Work Order") }}</button>
       </form>
     </details>
     {% endif %}
@@ -260,10 +260,10 @@
   {% if doc.status == "PENDING_APPROVAL" %}
     {% if can_approve %}
     <div class="form-row">
-      <form method="post" action="{{ base }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve & issue") }}</button></form>
-      <form method="post" action="{{ base }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must be corrected (shown to the customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline" type="submit">{{ t("Send back") }}</button></div></form>
+      <form method="post" action="{{ base }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve & Issue") }}</button></form>
+      <form method="post" action="{{ base }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("What must be corrected (shown to the customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline" type="submit">{{ t("Send Back") }}</button></div></form>
     </div>
-    {% else %}<p class="small muted">{{ t("Waiting for approval by") }} {{ "Direktur" if is_change and (doc.data.new_price|int + doc.data.otc_amount|int) >= 10000000 else ({"PKS": "Direktur", "BAA": "Manager / CTO / Direktur"}[doc.doc_kind] or "CTO / Direktur") }}.</p>{% endif %}
+    {% else %}<p class="small muted">{{ t("Waiting for approval by") }} {{ t("Administrator" if is_change and (doc.data.new_price|int + doc.data.otc_amount|int) >= 10000000 else ({"PKS": "Administrator", "BAA": "NOC Manager / C Level / Administrator"}[doc.doc_kind] or "C Level / Administrator")) }}.</p>{% endif %}
   {% elif doc.status == "DRAFT" %}
     {% if later %}<p class="small muted">{{ t("Fill in the details, then submit for approval.") }}</p>
     {% elif is_change %}<p class="small muted">{{ t("Fill in the details, then submit for approval.") }}</p>
@@ -272,11 +272,11 @@
   {% elif doc.status == "APPROVED" %}
     <p class="small muted">{{ t("Waiting for the customer's signature.") }}</p>
     <details class="disclosure">
-      <summary>{{ icon("upload") }}{{ t("Record the signed copy") }}</summary>
+      <summary>{{ icon("upload") }}{{ t("Record the Signed Copy") }}</summary>
       <form method="post" action="{{ base }}/sign" enctype="multipart/form-data">
         <div class="form-row">
-          <div class="field"><label for="sn">{{ t("Name of the person signing") }}</label><input id="sn" name="name" minlength="2" maxlength="120" required></div>
-          <div class="field"><label for="sf">{{ t("Signed & stamped scan") if doc.customer_type == "ENT" else t("Proof of approval (optional)") }}</label><input id="sf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></div>
+          <div class="field"><label for="sn">{{ t("Name of the Person Signing") }}</label><input id="sn" name="name" minlength="2" maxlength="120" required></div>
+          <div class="field"><label for="sf">{{ t("Signed & Stamped Scan") if doc.customer_type == "ENT" else t("Proof of Approval (Optional)") }}</label><input id="sf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></div>
           <div class="shrink"><button class="btn outline" type="submit">{{ t("Save") }}</button></div>
         </div>
         <p class="hint">{{ t("Recorded in the audit trail as uploaded by you.") }}</p>
@@ -284,20 +284,20 @@
     </details>
   {% endif %}
   {% if doc.status not in ["SIGNED", "CANCELLED"] and me.caps.approve %}
-    <form method="post" action="{{ base }}/cancel" style="margin-top:10px" data-confirm="{{ t("Cancel this document?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel document") }}</button></form>
+    <form method="post" action="{{ base }}/cancel" style="margin-top:10px" data-confirm="{{ t("Cancel this document?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel Document") }}</button></form>
   {% endif %}
 </div>
 {% elif doc.status == "APPROVED" %}
 <div class="card glass no-print">
-  <h2>{{ t("Sign the subscription form") if doc.doc_kind == "FAB" else t("Sign the document") }}</h2>
+  <h2>{{ t("Sign the Subscription Form") if doc.doc_kind == "FAB" else t("Sign the Document") }}</h2>
   <form method="post" action="{{ base }}/sign" enctype="multipart/form-data">
     <div class="form-row">
-      <div class="field"><label for="cn">{{ t("Name of the person signing") }}</label><input id="cn" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
+      <div class="field"><label for="cn">{{ t("Name of the Person Signing") }}</label><input id="cn" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
       {% if doc.customer_type == "ENT" %}<div class="field"><label for="cf">{{ t("Signed & stamped scan (PDF, JPG or PNG · max 10 MB)") }}</label><input id="cf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>{% endif %}
     </div>
     {% if doc.customer_type == "ENT" %}
       <p class="hint">{% if doc.doc_kind in ["FAB", "PKS"] %}{{ t("Download the PDF, sign it, put a Rp 10.000 stamp duty (meterai) and the company seal on it, then upload the scan.") }}{% else %}{{ t("Download the PDF, sign it with the company seal, then upload the scan.") }}{% endif %}</p>
-      <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload signed form") if doc.doc_kind == "FAB" else t("Upload signed document") }}</button>
+      <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload Signed Form") if doc.doc_kind == "FAB" else t("Upload Signed Document") }}</button>
     {% else %}
       <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this subscription form.") if doc.doc_kind == "FAB" else t("I agree to this document.") }}</label>
       <p><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></p>

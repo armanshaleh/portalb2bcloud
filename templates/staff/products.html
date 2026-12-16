@@ -11,8 +11,8 @@
     </select></div>
     <div><label>{{ t("Charged") }}</label><select name="charge_type"><option value="MONTHLY">{{ t("Monthly") }}</option><option value="PER_ACTION">{{ t("Per action") }}</option><option value="ONE_TIME">{{ t("One time") }}</option></select></div>
     <div><label>{{ t("Price (IDR)") }}</label><input name="unit_price" inputmode="numeric" placeholder="1.500.000"></div>
-    <div><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric" placeholder="0"></div>
-    <div class="shrink"><button class="btn" type="submit">{{ icon("plus") }}{{ t("Add product") }}</button></div>
+    <div><label>{{ t("Setup Fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric" placeholder="0"></div>
+    <div class="shrink"><button class="btn" type="submit">{{ icon("plus") }}{{ t("Add Product") }}</button></div>
   </form>
   {% for p in products %}
     <div class="row-item"><div><span class="mono strong">{{ p.code }}</span> · {{ p.name }} {{ ui.line_badge(p.service_line) }} <span class="meta">{{ p.category }}</span></div>
@@ -34,20 +34,20 @@
     {% endfor %}
   </div>
   <form method="post" action="/backend/categories" class="form-row" style="margin-top:12px">
-    <div><label>{{ t("Service line") }}</label>{{ ui.line_select("service_line", "NETWORK") }}</div>
-    <div style="flex:2"><label>{{ t("New category") }}</label><input name="name" minlength="2" maxlength="60" placeholder="{{ t("e.g. IP Transit") }}" required></div>
-    <div class="shrink"><button class="btn outline" type="submit">{{ icon("plus") }}{{ t("Add category") }}</button></div>
+    <div><label>{{ t("Service Line") }}</label>{{ ui.line_select("service_line", "NETWORK") }}</div>
+    <div style="flex:2"><label>{{ t("New Category") }}</label><input name="name" minlength="2" maxlength="60" placeholder="{{ t("e.g. IP Transit") }}" required></div>
+    <div class="shrink"><button class="btn outline" type="submit">{{ icon("plus") }}{{ t("Add Category") }}</button></div>
   </form>
 </div>
 <div class="grid g2">
   <div class="card glass">
-    <h2>{{ t("Private customer prices") }}</h2>
+    <h2>{{ t("Private Customer Prices") }}</h2>
     <form method="post" action="/backend/prices" class="grid g2" style="margin-bottom:12px">
       <div><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Customer") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
       <div><label>{{ t("Product") }}</label><select name="product_id" required><option value="">{{ t("Product") }}</option>{% for p in products %}<option value="{{ p.id }}">{{ p.code }} · {{ p.name }}</option>{% endfor %}</select></div>
-      <div><label>{{ t("Price (IDR / month)") }}</label><input name="unit_price" inputmode="numeric" required></div>
-      <div><label>{{ t("Setup fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric"></div>
-      <div><button class="btn" type="submit">{{ t("Save private price") }}</button></div>
+      <div><label>{{ t("Price (IDR / Month)") }}</label><input name="unit_price" inputmode="numeric" required></div>
+      <div><label>{{ t("Setup Fee (IDR)") }}</label><input name="setup_fee" inputmode="numeric"></div>
+      <div><button class="btn" type="submit">{{ t("Save Private Price") }}</button></div>
     </form>
     {% for p in prices %}
       <div class="row-item"><span>{{ p.customer_code }} · {{ p.product_name }}</span><span class="end"><span class="small">{{ p.unit_price|idr }} {{ t("· setup") }} {{ p.setup_fee|idr }}</span>
@@ -55,10 +55,10 @@
     {% else %}<p class="small muted">{{ t("No private prices.") }}</p>{% endfor %}
   </div>
   <div class="card glass">
-    <h2>{{ t("Pro-rata calculator") }}</h2>
+    <h2>{{ t("Pro-Rata Calculator") }}</h2>
     <form method="get" class="grid g2">
-      <div><label>{{ t("Monthly price (IDR)") }}</label><input name="monthly" value="{{ monthly or '' }}" inputmode="numeric"></div>
-      <div><label>{{ t("Activation date") }}</label><input type="date" name="date" value="{{ date or '' }}"></div>
+      <div><label>{{ t("Monthly Price (IDR)") }}</label><input name="monthly" value="{{ monthly or '' }}" inputmode="numeric"></div>
+      <div><label>{{ t("Activation Date") }}</label><input type="date" name="date" value="{{ date or '' }}"></div>
       <div><button class="btn outline" type="submit">{{ t("Calculate") }}</button></div>
     </form>
     {% if prorata is not none %}<p style="margin-top:12px">{{ t("First-month charge:") }} <span class="strong">{{ prorata|idr }}</span></p>{% endif %}

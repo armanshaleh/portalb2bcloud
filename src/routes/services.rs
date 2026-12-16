@@ -249,7 +249,8 @@ pub async fn detail(State(state): State<AppState>, headers: HeaderMap, Staff(use
     .fetch_all(&state.db)
     .await?;
     let changes: Vec<_> = changes.into_iter().map(|(id, number, status, new_name, effective)| context! { id, number, status, new_name, effective }).collect();
-    let tickets: Vec<(Uuid, Option<String>, String, String, DateTime<Utc>)> =
+    type TicketLine = (Uuid, Option<String>, String, String, DateTime<Utc>);
+    let tickets: Vec<TicketLine> =
         sqlx::query_as("SELECT id, ticket_no, subject, status::text, created_at FROM tickets WHERE service_id = $1 ORDER BY created_at DESC LIMIT 50").bind(id).fetch_all(&state.db).await?;
     let tickets: Vec<_> = tickets.into_iter().map(|(id, no, subject, status, created_at)| context! { id, no, subject, status, created_at }).collect();
     page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes, tickets }).await

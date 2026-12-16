@@ -68,7 +68,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
         &headers,
         Some(&user),
         "staff/billing.html",
-        context! { title => "Billing", subtitle => "Quotations, invoices & POs · IDR", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search },
+        context! { title => "Billing", subtitle => "Quotation & invoice · IDR", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search },
     )
     .await
 }
@@ -133,7 +133,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New billing document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice, change_services },
+        context! { title => "New Billing Document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice, change_services },
     )
     .await
 }
@@ -328,7 +328,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
     let attachments = doc_attachments(&state.db, id).await?;
     let label = doc_label(&doc.doc_type);
     let can_approve = super::sales::can_approve(&user, &doc.doc_type, doc.total);
-    let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "CTO or Direktur" } else { "Direktur" };
+    let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "C Level or Administrator" } else { "Administrator" };
     let valid_until = super::sales::valid_until(&doc);
     let service_docs: Vec<(Uuid, String, Option<String>, String)> =
         sqlx::query_as("SELECT id, doc_kind, doc_number, status FROM service_docs WHERE quotation_id = $1 AND status <> 'CANCELLED' ORDER BY created_at").bind(id).fetch_all(&state.db).await?;
@@ -362,7 +362,7 @@ pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staf
         "approve" | "reject" => {
             // Quotations below Rp10 jt: CTO (manager) or Direktur; everything else: Direktur (superuser).
             if !super::sales::can_approve(&user, &doc_type, total) {
-                return Err(AppError::flash(back, "Only the Direktur can approve this document."));
+                return Err(AppError::flash(back, "Only the Administrator can approve this document."));
             }
             if status != "PENDING_APPROVAL" && !(f.action == "approve" && status == "REJECTED") {
                 return Err(AppError::flash(back, "Document is not awaiting approval."));
@@ -828,7 +828,7 @@ pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/monitors.html",
-        context! { title => "Network monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token, refresh => 30 },
+        context! { title => "Network Monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token, refresh => 30 },
     )
     .await
 }

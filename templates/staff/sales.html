@@ -3,7 +3,7 @@
 {% block content %}
 {% if followups %}
 <div class="card glass">
-  <h2>{{ t("Follow-ups") }}</h2>
+  <h2>{{ t("Follow-Ups") }}</h2>
   {% for f in followups %}
   <div class="row-item">
     <div><div class="strong"><a href="/backend/customers/{{ f.customer_id }}">{{ f.customer_name }}</a></div><div class="meta">{{ t("Ask about a new project") }} · {{ f.due_date|date }}{% if f.note %} · {{ f.note }}{% endif %}</div></div>
@@ -35,19 +35,19 @@
   </div>
   <div>
     <div class="card glass" data-collapse-mobile>
-      <h2>{{ t("New prospect") }}</h2>
+      <h2>{{ t("New Prospect") }}</h2>
       <p class="small muted">{{ t("Only what is needed for a quotation. The full data comes later through the invitation.") }}</p>
       <form method="post" action="/backend/sales/prospects">
         <div class="field"><label for="p-type">{{ t("Type") }}</label><select id="p-type" name="customer_type"><option value="ENT">{{ t("Enterprise (company)") }}</option><option value="IND">{{ t("Personal") }}</option></select></div>
-        <div class="field"><label for="p-name">{{ t("Company / full name") }}</label><input id="p-name" name="name" minlength="2" maxlength="200" required></div>
+        <div class="field"><label for="p-name">{{ t("Company / Full Name") }}</label><input id="p-name" name="name" minlength="2" maxlength="200" required></div>
         <div class="field"><label for="p-email">{{ t("Email") }}</label><input id="p-email" name="email" type="email" maxlength="255" required></div>
         <div class="field"><label for="p-phone">{{ t("Phone") }}</label><input id="p-phone" name="phone" type="tel" maxlength="32" required></div>
-        <div class="field"><label for="p-notes">{{ t("Notes (optional)") }}</label><textarea id="p-notes" name="notes" rows="2" maxlength="2000"></textarea></div>
-        <button class="btn block" type="submit">{{ icon("plus") }}{{ t("Add prospect") }}</button>
+        <div class="field"><label for="p-notes">{{ t("Notes (Optional)") }}</label><textarea id="p-notes" name="notes" rows="2" maxlength="2000"></textarea></div>
+        <button class="btn block" type="submit">{{ icon("plus") }}{{ t("Add Prospect") }}</button>
       </form>
     </div>
     <div class="card glass">
-      <h2>{{ t("Open quotations") }}</h2>
+      <h2>{{ t("Open Quotations") }}</h2>
       {% for d in open_quotes %}
         <a class="row-item" href="/backend/billing/{{ d.id }}"><div style="min-width:0"><div class="strong mono small nowrap">{{ d.doc_number }}</div><div class="meta">{{ d.customer_name }} · {{ d.total|idr }}</div><div style="margin-top:4px">{{ ui.doc_status(d.status) }}</div></div></a>
       {% else %}<p class="small muted">{{ t("Nothing waiting.") }}</p>{% endfor %}

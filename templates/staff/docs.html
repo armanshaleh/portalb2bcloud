@@ -4,9 +4,9 @@
 <div class="toolbar glass">
   <div class="tabs">
     <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
-    <a href="?status=DRAFT" class="{{ 'on' if status == 'DRAFT' }}">{{ t("To complete") }} <span class="count">{{ counts.draft }}</span></a>
-    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending approval") }} <span class="count">{{ counts.pending }}</span></a>
-    <a href="?status=APPROVED" class="{{ 'on' if status == 'APPROVED' }}">{{ t("Awaiting signature") }} <span class="count">{{ counts.approved }}</span></a>
+    <a href="?status=DRAFT" class="{{ 'on' if status == 'DRAFT' }}">{{ t("To Complete") }} <span class="count">{{ counts.draft }}</span></a>
+    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending Approval") }} <span class="count">{{ counts.pending }}</span></a>
+    <a href="?status=APPROVED" class="{{ 'on' if status == 'APPROVED' }}">{{ t("Awaiting Signature") }} <span class="count">{{ counts.approved }}</span></a>
     <a href="?status=SIGNED" class="{{ 'on' if status == 'SIGNED' }}">{{ t("Signed") }} <span class="count">{{ counts.signed }}</span></a>
     {% if me.caps.legal %}<a href="/backend/contracts">{{ t("Other Documents") }}</a>{% endif %}
   </div>

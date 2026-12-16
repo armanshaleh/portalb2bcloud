@@ -1216,7 +1216,7 @@ pub async fn staff_list(State(state): State<AppState>, headers: HeaderMap, Staff
         .filter(|r| status == "ALL" || r.status == status)
         .filter(|r| search.is_empty() || format!("{} {} {}", r.doc_number.clone().unwrap_or_default(), r.customer_code, r.customer_name).to_lowercase().contains(&search))
         .collect();
-    page(&state, &headers, Some(&user), "staff/docs.html", context! { title => "Service documents", subtitle => "FAB · BA · SPK · BAA · BAST · PKS", docs, counts, status, search }).await
+    page(&state, &headers, Some(&user), "staff/docs.html", context! { title => "Service Documents", subtitle => "FAB · BA · SPK · BAA · BAST · PKS", docs, counts, status, search }).await
 }
 
 pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
@@ -1269,9 +1269,9 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
     let doc = load(&state, id).await?;
     if !can_approve(&user, approval_kind(&doc)) {
         return Err(AppError::flash(back, match approval_kind(&doc) {
-            "PKS" => "The cooperation agreement is approved by the Direktur.",
-            "BA_DIREKTUR" => "Changes from Rp 10.000.000 are approved by the Direktur.",
-            _ => "Documents are approved by the CTO or Direktur.",
+            "PKS" => "The cooperation agreement is approved by the Administrator.",
+            "BA_DIREKTUR" => "Changes from Rp 10.000.000 are approved by the Administrator.",
+            _ => "Documents are approved by C Level or the Administrator.",
         }));
     }
     if doc.status != "PENDING_APPROVAL" {
@@ -1324,7 +1324,7 @@ pub async fn staff_sign(State(state): State<AppState>, Staff(user): Staff, Path(
 pub async fn staff_cancel(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let back = format!("/backend/docs/{id}");
     if !user.caps.approve {
-        return Err(AppError::flash(back, "Documents are cancelled by the CTO or Direktur."));
+        return Err(AppError::flash(back, "Documents are cancelled by C Level or the Administrator."));
     }
     let res = sqlx::query("UPDATE service_docs SET status = 'CANCELLED' WHERE id = $1 AND status <> 'SIGNED' AND status <> 'CANCELLED'").bind(id).execute(&state.db).await?;
     if res.rows_affected() != 1 {

@@ -1,7 +1,7 @@
 <form method="post" action="/backend/settings/email-interval" class="panel">
-  <label for="iv">{{ t("Seconds between emails (per account)") }}</label>
+  <label for="iv">{{ t("Seconds Between Emails (per Account)") }}</label>
   <div class="input-group"><input id="iv" class="w-sm" name="interval_secs" type="number" min="1" max="60" value="{{ interval_secs }}" required>
     <span class="suffix">{{ t("seconds") }}</span><span style="flex:1"></span>
-    <button class="btn outline" type="submit">{{ t("Save speed") }}</button></div>
+    <button class="btn outline" type="submit">{{ t("Save Speed") }}</button></div>
   <p class="hint">{{ t("Every email waits in a queue and goes out at most one per account every this many seconds (1–60). Failed emails are retried up to 5 times.") }}</p>
 </form>

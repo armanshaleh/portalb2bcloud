@@ -295,7 +295,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         Some(&user),
         "staff/quote_sent.html",
         context! {
-            title => "Quotation sent", subtitle => number, link, email => to, id,
+            title => "Quotation Sent", subtitle => number, link, email => to, id,
             smtp_configured, email_sent, email_error,
         },
     )

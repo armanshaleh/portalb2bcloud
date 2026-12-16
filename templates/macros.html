@@ -92,18 +92,18 @@
 {% macro overview_charts(ov, staff) -%}
 <div class="grid g4" style="margin-bottom:16px">
   {% if staff %}
-  <div class="stat glass"><div class="k">{{ t("Active customers") }}</div><div class="v">{{ ov.verified }}</div><div class="h">{{ ov.pending }} {{ t("waiting for verification") }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Paid revenue") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ t("Outstanding") }} {{ ov.outstanding|idr }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Active Customers") }}</div><div class="v">{{ ov.verified }}</div><div class="h">{{ ov.pending }} {{ t("waiting for verification") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Paid Revenue") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ t("Outstanding") }} {{ ov.outstanding|idr }}</div></div>
   {% else %}
   <div class="stat glass"><div class="k">{{ t("Outstanding") }}</div><div class="v">{{ ov.outstanding|idr }}</div><div class="h">{{ t("Unpaid invoices") }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Total paid") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ ov.invoice_count }} {{ t("invoices") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Total Paid") }}</div><div class="v">{{ ov.paid_total|idr }}</div><div class="h">{{ ov.invoice_count }} {{ t("invoices") }}</div></div>
   {% endif %}
-  <div class="stat glass"><div class="k">{{ t("Open tickets") }}</div><div class="v">{{ ov.open_tickets }}</div><div class="h">{{ ov.ticket_total }} {{ t("tickets total") }}</div></div>
+  <div class="stat glass"><div class="k">{{ t("Open Tickets") }}</div><div class="v">{{ ov.open_tickets }}</div><div class="h">{{ ov.ticket_total }} {{ t("tickets total") }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Network") }}</div><div class="v">{% if ov.monitors_total %}{{ ov.monitors_up }}/{{ ov.monitors_total }} {{ t("up") }}{% else %}—{% endif %}</div><div class="h">{% if ov.monitors_total %}{{ ((ov.monitors_up / ov.monitors_total) * 100)|round|int }}{{ t("% healthy") }}{% else %}{{ t("No monitors assigned") }}{% endif %}</div></div>
 </div>
 <div class="grid g3" style="margin-bottom:16px">
   <div class="card glass" style="grid-column: span 2; margin:0">
-    <div class="card-head"><div><h2>{% if staff %}{{ t("Invoiced vs paid") }}{% else %}{{ t("Your spending") }}{% endif %}</h2><div class="small muted">{{ t("Last 6 months · IDR") }}</div></div>
+    <div class="card-head"><div><h2>{% if staff %}{{ t("Invoiced vs Paid") }}{% else %}{{ t("Your spending") }}{% endif %}</h2><div class="small muted">{{ t("Last 6 months · IDR") }}</div></div>
       <div class="legend"><span><i style="background:color-mix(in srgb, var(--primary) 35%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--primary)"></i>{{ t("Paid") }}</span></div></div>
     {% if not (ov.months|selectattr("invoiced")|list) and not (ov.months|selectattr("paid")|list) %}
     <p class="empty small" style="padding:18px 0">{{ t("No data yet.") }}</p>
@@ -119,7 +119,7 @@
     {% endif %}
   </div>
   <div class="card glass" style="margin:0">
-    <h2>{{ t("Tickets by category") }}</h2>
+    <h2>{{ t("Tickets by Category") }}</h2>
     {% if ov.ticket_categories %}
       {% set maxc = ov.ticket_categories|map(attribute=1)|max %}
       {% for c in ov.ticket_categories %}
