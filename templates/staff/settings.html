@@ -60,18 +60,19 @@
   <div class="card-head"><h2>{{ t("Email accounts (SMTP)") }}</h2></div>
   {% if noreply %}
   <div class="banner info small"><span class="title">{{ t("No-reply (Easypanel)") }}</span> {{ noreply.from }} · {{ noreply.host }}:{{ noreply.port }} — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
-  <form method="post" action="/backend/settings/noreply/test" class="form-row" style="margin-bottom:12px">
-    <div style="flex:2"><label for="nr-to">{{ t("Test no-reply: send to") }}</label><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required></div>
-    <div class="shrink"><button class="btn outline sm" type="submit">{{ icon("send") }}{{ t("Send test") }}</button></div>
+  <div class="grid g2" style="margin:14px 0">
+  <form method="post" action="/backend/settings/noreply/test" class="panel">
+    <label for="nr-to">{{ t("Test no-reply: send to") }}</label>
+    <div class="input-group"><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required>
+      <button class="btn outline" type="submit">{{ icon("send") }}{{ t("Send test") }}</button></div>
+    <p class="hint">{{ t("Sends a short test email through the Easypanel no-reply account.") }}</p>
   </form>
+  {% include "staff/_email_interval.html" %}
+  </div>
   {% else %}
   <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in Easypanel. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
   {% endif %}
-  <form method="post" action="/backend/settings/email-interval" class="form-row" style="margin-bottom:12px">
-    <div><label for="iv">{{ t("Seconds between emails (per account)") }}</label><input id="iv" name="interval_secs" type="number" min="1" max="60" value="{{ interval_secs }}" required></div>
-    <div class="shrink"><button class="btn outline sm" type="submit">{{ t("Save speed") }}</button></div>
-    <div style="flex:3"><p class="hint" style="margin:0">{{ t("Every email waits in a queue and goes out at most one per account every this many seconds (1–60). Failed emails are retried up to 5 times.") }}</p></div>
-  </form>
+  {% if not noreply %}<div style="margin:14px 0">{% include "staff/_email_interval.html" %}</div>{% endif %}
   <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
   <div class="grid g2">
     {% for m in mailboxes %}

@@ -373,6 +373,15 @@ input[readonly], input:disabled, select:disabled, textarea:disabled { background
 .form-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
 .form-row > * { flex: 1; min-width: 150px; }
 .form-row > .shrink { flex: 0 0 auto; min-width: 0; }
+/* Buttons beside a field line up with it exactly. */
+.form-row .btn, .input-group .btn { height: 38px; padding: 0 14px; font-size: 13.5px; border-radius: var(--r); }
+.input-group { display: flex; gap: 8px; align-items: center; }
+.input-group > input, .input-group > select { flex: 1 1 auto; min-width: 0; }
+.input-group > .w-sm { flex: 0 0 96px; }
+.input-group .suffix { color: var(--ink-2); font-size: 13px; white-space: nowrap; }
+.panel { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px; background: var(--surface-solid); }
+.panel > label { display: block; margin-bottom: 6px; }
+.panel .hint { margin: 8px 0 0; }
 .hint { font-size: 12px; color: var(--ink-2); margin-top: 5px; }
 fieldset { border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px 16px 4px; margin: 0 0 16px; background: var(--surface-sunken); min-width: 0; }
 legend { font-weight: 650; padding: 0 6px; font-size: 13px; }
