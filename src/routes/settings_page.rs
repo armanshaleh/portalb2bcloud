@@ -41,7 +41,13 @@ pub async fn show(State(state): State<AppState>, headers: HeaderMap, Superuser(u
 #[derive(Deserialize)]
 pub struct SettingsForm {
     phone: String,
-    email: String,
+    email_billing: String,
+    #[serde(default)]
+    email_sales: String,
+    #[serde(default)]
+    email_finance: String,
+    #[serde(default)]
+    email_procurement: String,
     website: String,
     #[serde(default)]
     npwp: String,
@@ -69,8 +75,12 @@ fn tidy(s: &str) -> String {
 
 pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<SettingsForm>) -> AppResult<Response> {
     let bad = |m: &str| AppError::flash(BACK, m.to_string());
-    if !len_between(&f.phone, 3, 100) || !valid_email(f.email.trim()) || !len_between(&f.website, 3, 100) {
-        return Err(bad("Phone, email and website are required."));
+    if !len_between(&f.phone, 3, 100) || !valid_email(f.email_billing.trim()) || !len_between(&f.website, 3, 100) {
+        return Err(bad("Phone, billing email and website are required."));
+    }
+    let optional_email = |v: &str| v.trim().is_empty() || valid_email(v.trim());
+    if !optional_email(&f.email_sales) || !optional_email(&f.email_finance) || !optional_email(&f.email_procurement) {
+        return Err(bad("Enter valid sales, finance and procurement emails, or leave them empty."));
     }
     let npwp = f.npwp.trim().to_string();
     if npwp.chars().count() > 30 || !npwp.chars().all(|c| c.is_ascii_digit() || ".- ".contains(c)) {
@@ -106,7 +116,10 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     };
     let new = CompanySettings {
         phone: f.phone.trim().to_string(),
-        email: f.email.trim().to_string(),
+        email_billing: f.email_billing.trim().to_lowercase(),
+        email_sales: f.email_sales.trim().to_lowercase(),
+        email_finance: f.email_finance.trim().to_lowercase(),
+        email_procurement: f.email_procurement.trim().to_lowercase(),
         website: f.website.trim().to_string(),
         npwp,
         offices,
@@ -121,7 +134,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     new.save(&state.db, user.id).await?;
     // Record which sections changed, never the account numbers themselves.
     let changed: Vec<&str> = [
-        ("contacts", old.phone != new.phone || old.email != new.email || old.website != new.website),
+        ("contacts", old.phone != new.phone || old.email_billing != new.email_billing || old.email_sales != new.email_sales || old.email_finance != new.email_finance || old.email_procurement != new.email_procurement || old.website != new.website),
         ("npwp", old.npwp != new.npwp),
         ("offices", old.offices != new.offices),
         ("payment_company", old.payment_info != new.payment_info),

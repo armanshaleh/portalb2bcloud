@@ -27,19 +27,29 @@ pub fn parse_mailbox(raw: &str) -> anyhow::Result<Mailbox> {
 }
 
 pub async fn send(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String) -> anyhow::Result<bool> {
-    send_with(smtp, to, subject, body, None).await
+    send_with(smtp, to, subject, body, None, None).await
 }
 
-/// Like [`send`], with one attachment `(file name, bytes, MIME type)`.
-pub async fn send_with(smtp: Option<&SmtpConfig>, to: &str, subject: &str, body: String, attachment: Option<(String, Vec<u8>, &str)>) -> anyhow::Result<bool> {
+/// Like [`send`], with an optional Reply-To address and one attachment `(file name, bytes, MIME type)`.
+pub async fn send_with(
+    smtp: Option<&SmtpConfig>,
+    to: &str,
+    subject: &str,
+    body: String,
+    reply_to: Option<&str>,
+    attachment: Option<(String, Vec<u8>, &str)>,
+) -> anyhow::Result<bool> {
     let Some(cfg) = smtp else {
         tracing::warn!(%to, %subject, "SMTP not configured; email not sent");
         return Ok(false);
     };
-    let builder = Message::builder()
+    let mut builder = Message::builder()
         .from(parse_mailbox(&cfg.from).map_err(|e| anyhow::anyhow!("invalid SMTP_FROM: {e}"))?)
         .to(parse_mailbox(to).map_err(|e| anyhow::anyhow!("invalid recipient: {e}"))?)
         .subject(subject);
+    if let Some(r) = reply_to.and_then(|r| parse_mailbox(r).ok()) {
+        builder = builder.reply_to(r);
+    }
     let msg = match attachment {
         None => builder.header(ContentType::TEXT_PLAIN).body(body)?,
         Some((name, bytes, mime)) => builder.multipart(

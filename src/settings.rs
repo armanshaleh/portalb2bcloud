@@ -18,7 +18,18 @@ pub struct Office {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 pub struct CompanySettings {
     pub phone: String,
-    pub email: String,
+    /// Billing: on invoices.
+    #[serde(alias = "email")]
+    pub email_billing: String,
+    /// Sales: on quotations, and the reply address of emailed quotations. Empty = billing.
+    #[serde(default)]
+    pub email_sales: String,
+    /// Finance: where customers send payment proofs (printed in the payment block). Empty = billing.
+    #[serde(default)]
+    pub email_finance: String,
+    /// Procurement: on purchase orders to vendors. Empty = billing.
+    #[serde(default)]
+    pub email_procurement: String,
     pub website: String,
     pub npwp: String,
     pub offices: Vec<Office>,
@@ -36,7 +47,10 @@ impl CompanySettings {
     pub fn from_config(cfg: &Config) -> Self {
         Self {
             phone: cfg.company_phone.clone(),
-            email: cfg.company_email.clone(),
+            email_billing: cfg.company_email.clone(),
+            email_sales: String::new(),
+            email_finance: String::new(),
+            email_procurement: String::new(),
             website: cfg.company_website.clone(),
             npwp: cfg.company_npwp.clone(),
             offices: cfg.company_offices.iter().map(|(l, a)| Office { label: l.clone(), address: a.clone() }).collect(),
@@ -69,6 +83,28 @@ impl CompanySettings {
         Ok(())
     }
 
+    /// The email printed on a document's letterhead: sales for quotations, procurement for purchase orders,
+    /// billing otherwise.
+    pub fn letterhead_email(&self, doc_type: &str) -> &str {
+        match doc_type {
+            "QUO" => self.sales_email(),
+            "PO" => self.procurement_email(),
+            _ => &self.email_billing,
+        }
+    }
+
+    pub fn sales_email(&self) -> &str {
+        if self.email_sales.is_empty() { &self.email_billing } else { &self.email_sales }
+    }
+
+    pub fn finance_email(&self) -> &str {
+        if self.email_finance.is_empty() { &self.email_billing } else { &self.email_finance }
+    }
+
+    pub fn procurement_email(&self) -> &str {
+        if self.email_procurement.is_empty() { &self.email_billing } else { &self.email_procurement }
+    }
+
     /// Due-date offset for an invoice of the given service line (`None` = merged / general).
     pub fn due_days(&self, line: Option<&str>) -> i64 {
         match line {
@@ -98,7 +134,10 @@ mod tests {
     fn sample() -> CompanySettings {
         CompanySettings {
             phone: "1".into(),
-            email: "a@b.c".into(),
+            email_billing: "billing@b.c".into(),
+            email_sales: String::new(),
+            email_finance: String::new(),
+            email_procurement: "po@b.c".into(),
             website: "w".into(),
             npwp: String::new(),
             offices: vec![],
@@ -117,6 +156,17 @@ mod tests {
         assert_eq!(s.due_days(Some("NETWORK")), 14);
         assert_eq!(s.due_days(Some("MANAGED")), 21);
         assert_eq!(s.due_days(None), 7);
+    }
+
+    #[test]
+    fn emails_fall_back_to_billing() {
+        let s = sample();
+        assert_eq!(s.letterhead_email("INV"), "billing@b.c");
+        assert_eq!(s.letterhead_email("QUO"), "billing@b.c");
+        assert_eq!(s.letterhead_email("PO"), "po@b.c");
+        assert_eq!(s.finance_email(), "billing@b.c");
+        let old: CompanySettings = serde_json::from_str(r#"{"phone":"1","email":"old@b.c","website":"w","npwp":"","offices":[],"payment_info":"","payment_info_personal":"","due_cloud":7,"due_network":14,"due_managed":21,"due_merged":7}"#).unwrap();
+        assert_eq!(old.email_billing, "old@b.c");
     }
 
     #[test]

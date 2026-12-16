@@ -263,12 +263,14 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
              To accept it, open the link above and {how_en}.\n\n\
              Wise Zone — PT Arta Teletama Teknologi\n"
         );
+        let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc, "id").await?;
         match crate::mail::send_with(
             state.cfg.smtp.as_ref(),
             &to,
             &format!("Penawaran harga {number} — Wise Zone"),
             body,
+            Some(&reply_to),
             Some((format!("{file}.pdf"), pdf, "application/pdf")),
         )
         .await

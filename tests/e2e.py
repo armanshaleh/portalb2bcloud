@@ -410,16 +410,18 @@ staff.post(f"/backend/customers/{cid}/merge-invoices", {})
 print("8c. Company settings (superuser)")
 body = page_ok(staff, "/backend/settings")
 check("settings page shows env defaults", "info@wise.net.id" in body and 'name="due_network" type="number" min="1" max="90" value="14"' in body)
-base = {"phone": "+62 21 5550000", "email": "billing@wise.net.id", "website": "wise.net.id", "npwp": "01.234.567.8-000.000",
+base = {"phone": "+62 21 5550000", "email_billing": "billing@wise.net.id", "email_sales": "sales@wise.net.id", "email_finance": "finance@wise.net.id", "email_procurement": "procurement@wise.net.id", "website": "wise.net.id", "npwp": "01.234.567.8-000.000",
         "office_label": ["Head Office", ""], "office_address": ["Jl. Patriot No. 1, Bekasi", ""],
         "payment_info": "BCA 111 a.n. PT Arta Teletama Teknologi\n\nBRI 222 a.n. PT Arta Teletama Teknologi", "payment_info_personal": "BCA 333 a.n. Direktur",
         "due_cloud": "7", "due_network": "10", "due_managed": "21", "due_merged": "7"}
 s, h, _ = staff.post("/backend/settings", dict(base, due_network="0"))
 check("settings reject a 0-day term", "between 1 and 90" in staff.flash(h), staff.flash(h))
+s, h, _ = staff.post("/backend/settings", dict(base, email_finance="not-an-email"))
+check("settings reject an invalid finance email", "sales, finance and procurement" in staff.flash(h), staff.flash(h))
 s, h, _ = staff.post("/backend/settings", base)
 check("settings saved", "saved" in staff.flash(h).lower(), staff.flash(h))
 body = page_ok(staff, "/backend/settings")
-check("settings persist (contacts, office, accounts)", "+62 21 5550000" in body and "Jl. Patriot No. 1, Bekasi" in body and "BRI 222" in body and "Last changed" in body)
+check("settings persist (contacts, office, accounts)", "+62 21 5550000" in body and "sales@wise.net.id" in body and "finance@wise.net.id" in body and "procurement@wise.net.id" in body and "Jl. Patriot No. 1, Bekasi" in body and "BRI 222" in body and "Last changed" in body)
 s, h, _ = staff.post("/backend/billing", {"doc_type": "INV", "customer_id": cid, "service_line": "NETWORK", "due_date": "", "kind": ["MRC"], "desc": ["Internet 100 Mbps"], "qty": ["1"], "price": ["1000000"]})
 nloc = h.get("Location", "")
 due10 = datetime.date.today() + datetime.timedelta(days=10)

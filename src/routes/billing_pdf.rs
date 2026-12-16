@@ -299,7 +299,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     // ── Header as on the company KOP: logo (per service line) left, contacts with icons right;
     //    then the document title and number above a brand rule.
     pen.logo(doc.service_line.as_deref(), 17.5, 286.5, 16.0);
-    for (i, (icon, txt)) in [(ICON_PHONE, format!("Telp. {}", head.phone)), (ICON_MAIL, head.email.clone()), (ICON_WEB, head.website.clone())].iter().enumerate() {
+    for (i, (icon, txt)) in [(ICON_PHONE, format!("Telp. {}", head.phone)), (ICON_MAIL, head.letterhead_email(&doc.doc_type).to_string()), (ICON_WEB, head.website.clone())].iter().enumerate() {
         let ty = 282.3 - i as f32 * 4.3;
         pen.jpeg(icon, 136, 136, right - 3.4, ty - 0.95, 3.4);
         pen.color(NAVY);
@@ -548,7 +548,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                 ly -= 4.0;
             }
             pen.color(MUTED);
-            pen.text(&t("Please include the document number in the transfer note."), 7.3, left, ly - 0.5, false);
+            pen.text(&format!("{} {}", t("Please include the document number in the transfer note and send the proof to"), head.finance_email()), 7.3, left, ly - 0.5, false);
             ly -= 7.0;
         }
         if let Some(n) = doc.notes.as_deref().filter(|n| !n.trim().is_empty()) {
