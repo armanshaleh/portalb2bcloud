@@ -116,3 +116,14 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Service Inquiry: permintaan klien TERDAFTAR untuk kebutuhan yang belum ada di katalog. Klien: tab "Service Inquiry" di Pesan Layanan (Lini, Kebutuhan, Lokasi, Target aktif, Lampiran) + daftar "Inquiry Saya". Staf: tab "Inquiry" di Penjualan → Pesanan (Tolak / Buat SPH). Tanpa nomor dokumen, tanpa cetak. Prospek (belum terdaftar) TIDAK punya tahap Inquiry.
 - PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
 - Pengirim email (dan email di kop PDF): sistem (undangan, reset, kode masuk, notifikasi tiket/inquiry, BAST disahkan) = no-reply@artawise.com (permanen, tidak di Pengaturan); QUO = sales@; INV + pengingat jatuh tempo = billing@; PAID INVOICE + faktur pajak = finance@; PO = procurement@. Pengaturan → Email punya 4 isian: Sales, Billing, Finance, Procurement. Template email gaya kartu (logo per lini, tombol biru, lampiran PDF, footer 3 kantor) ada di grup "Template Email" pada canvas.
+
+## Disepakati untuk dikoding (Svelte + Rust)
+- Mode gelap: otomatis untuk SEMUA halaman lewat token tema. Canvas hanya memuat 3 contoh (Ringkasan staf, Ringkasan klien, Pengaturan).
+- 2FA = aplikasi authenticator (TOTP, sudah ada di src/security.rs). Tidak ada email kode masuk.
+- Tampilan kosong: setiap daftar punya empty state + 1 tombol aksi (contoh: Layanan Saya, Tagihan, Tiket klien).
+- Halaman sistem: 404, sesi berakhir (4 jam tanpa aktivitas), 403 tidak punya akses (sebut level minimal), maintenance (layanan jaringan tetap jalan).
+- Notifikasi Service Inquiry: sales dapat notifikasi + email saat inquiry masuk; klien dapat notifikasi saat SPH untuk inquiry-nya dibuat.
+- Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari mailbox ini", host/port/keamanan/username/password, Kirim Tes/Simpan; Antrean Email dengan tab Semua/Antre/Gagal/Terkirim + cari).
+- Tombol Unduh PDF / Cetak di halaman detail membuka PDF dokumen dengan kop (QUO, SOF, INV, WO, PO).
+- Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah trial 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
+- Ditunda: payment gateway (VA/QRIS), e-meterai, isi dokumen bertanda ★.
