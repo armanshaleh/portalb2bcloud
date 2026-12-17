@@ -135,7 +135,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.
 - Service Inquiry: permintaan klien TERDAFTAR untuk kebutuhan yang belum ada di katalog. Klien: tab "Service Inquiry" di Pesan Layanan (Lini, Kebutuhan, Lokasi, Target aktif, Lampiran) + daftar "Inquiry Saya". Staf: tab "Inquiry" di Penjualan → Pesanan (Tolak / Buat SPH). Tanpa nomor dokumen, tanpa cetak. Prospek (belum terdaftar) TIDAK punya tahap Inquiry.
 - PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
-- Pengirim email (dan email di kop PDF): sistem (undangan, reset, kode masuk, notifikasi tiket/inquiry, BAST disahkan) = Sistem · no-reply@wise.net.id (permanen, tidak di Pengaturan); QUO = sales@; INV + pengingat jatuh tempo = billing@; PAID INVOICE + faktur pajak = finance@; PO = procurement@. Pengaturan → Email punya 4 isian: Sales, Billing, Finance, Procurement. Template email gaya kartu (logo per lini, tombol biru, lampiran PDF, footer 3 kantor) ada di grup "Template Email" pada canvas.
+- Pengirim email (dan email di kop PDF): sistem (undangan, reset, kode masuk, notifikasi tiket/inquiry, BAST disahkan) = Sistem · no-reply@wise.net.id (permanen, tidak di Pengaturan); QUO = sales@; INV + pengingat jatuh tempo = billing@; PAID INVOICE + faktur pajak = finance@; PO = procurement@. Pengaturan → Email punya 5 isian: Sales, Billing, Finance, Procurement, Legal. Template email gaya kartu (logo per lini, tombol biru, lampiran PDF, footer 3 kantor) ada di grup "Template Email" pada canvas.
 
 ## Disepakati untuk dikoding (Svelte + Rust)
 - Mode gelap: otomatis untuk SEMUA halaman lewat token tema. Canvas hanya memuat 3 contoh (Ringkasan staf, Ringkasan klien, Pengaturan).
@@ -146,7 +146,16 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari Mailbox Ini", host/port/keamanan/username/kata sandi, Kirim Tes/Simpan; Antrean Email hanya email yang belum terkirim — lihat aturan Antrean Email di bawah).
 - Tombol Unduh PDF / Cetak di halaman detail membuka PDF dokumen dengan kop (QUO, SOF, INV, WO, PO).
 - Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah uji coba 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
-- Ditunda: payment gateway (VA/QRIS), e-meterai, isi dokumen bertanda ★.
+- Ditunda: payment gateway (VA/QRIS), e-meterai (MSA sudah punya kotak "Tempat e-meterai").
+- **Isi dokumen cetak (keputusan 18 Des 2026)**:
+  QUO: terbilang, Syarat & Ketentuan 5 poin (PPN termasuk, kontrak min 12 bln + perpanjang otomatis, aktivasi 7 hari kerja, jatuh tempo sesuai lini, biaya di luar penawaran terpisah), TTD "Hormat kami" sales.
+  INV & PAID INV: Periode + Referensi (SVC · SOF) di kepala, terbilang, TTD Finance; cap LUNAS di kiri.
+  SOF: Subtotal/DPP/PPN/Total + terbilang, tabel termin OTC (50% sebelum pemasangan · 30% setelah BAA · 20% setelah BAST, dalam Rp termasuk PPN), Masa Kontrak 12 bln sejak BAST, SLA 99,5%.
+  WO: tabel perangkat/material + SN, checklist pekerjaan, jam mulai/selesai, TTD Teknisi + PIC Lokasi.
+  SAC: spesifikasi (bandwidth, IP publik, VLAN, perangkat+SN) + tabel hasil tes (redaman, unduh, unggah, latensi IIX, packet loss · standar · Lulus) + lampiran.
+  MSA: 2 halaman A4, 12 pasal (definisi, lingkup, masa berlaku, tagihan, SLA & kredit, kewajiban, kerahasiaan, kahar, penghentian, hukum PN Jakarta Utara, lain-lain); nomor halaman di bawah tanggal. Naskah contoh — wajib direview legal.
+- **Email kop per dokumen**: QUO = sales@, INV = billing@, PAID INV + faktur pajak = finance@, PO = procurement@, SOF/WO/SAC/SHC/MSA = **legal@artawise.com**.
+  Pengaturan punya 5 email (Sales, Billing, Finance, Procurement, Legal); Pengaturan Email punya 5 kartu mailbox.
 - Halaman Akun staf & klien memakai komponen kartu yang SAMA (Svelte: satu komponen per kartu): kolom kiri = identitas (Profil + Template Tanda Tangan untuk staf / Profil Perusahaan + PIC untuk klien), kolom kanan = Ganti Kata Sandi → Autentikasi Dua Faktor → Preferensi. Pola kartu: judul + badge status di kanan, teks keterangan, tombol aksi rata kanan di bawah. 2FA staf wajib (contoh: Aktif + Kode Cadangan), klien opsional (Aktifkan 2FA).
 - Filter daftar: tablet/desktop = tab; HP = SELALU dropdown (label "Nama (jumlah)"). Jangan ada tab yang kepotong di HP.
 - Header detail di HP: kode dokumen satu baris penuh, badge di baris bawahnya, ikon Unduh/Cetak di bar atas (seperti ikon hapus).
