@@ -1,0 +1,115 @@
+# CLAUDE.md: Wise Zone (serah terima ke SvelteKit)
+
+Portal B2B **Wise Zone** milik PT Arta Teletama Teknologi (kode dokumen `ATT`).
+Backend Rust (axum 0.8, sqlx, Postgres, minijinja) di `src/`. Frontend baru SvelteKit di `web/`, dikerjakan di branch `svelte`.
+Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi aturan kerja dan keputusan desain yang sudah disepakati.
+
+## Sumber desain
+- Semua halaman (staf + pelanggan, desktop/tablet/HP, terang/gelap) ada di kanvas Claude Design
+  "Wise Zone — semua halaman": https://claude.ai/artifact/6VYMedTwwySSzdHhzCWfE8
+- Kanvas adalah acuan tampilan. Bila kode dan kanvas berbeda, ikuti kanvas, lalu tanyakan bila ragu.
+- Kerjakan per grup kanvas (Utama, Penjualan, Pelanggan, Layanan, Keuangan, Operasional, Sistem, Portal pelanggan).
+
+## Cara kerja
+- Tanya dan konfirmasi dulu sebelum mengerjakan. Untuk pilihan UI, tunjukkan gambar tiap opsi sebelum minta dipilih.
+- Jangan merge ke `main` atau `rust` tanpa persetujuan. Push hanya ke `svelte`:
+  `git -c push.negotiate=true push -q origin HEAD:svelte`
+- Identitas commit: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit ...`
+
+## Rahasia dan data
+- Nomor rekening pribadi Direktur tidak boleh ada di kode/GitHub; hanya di pengaturan/DB. Di mockup: `[NOMOR REKENING]`.
+- Jangan commit contoh dokumen berisi data customer atau nomor rekening.
+- Gambar template tanda tangan bersifat privat: tidak disajikan publik, tidak di GitHub.
+- `.env` tidak pernah di-commit. Password SMTP disimpan terenkripsi dengan kunci dari `APP_SECRET`;
+  `APP_SECRET` tidak boleh diganti setelah ada data terenkripsi.
+
+## Aturan Svelte
+- Svelte 5 runes: `$props()`, `$state()`, `$derived()`. Jangan pakai `$effect` untuk nilai yang bisa dihitung dengan `$derived()`.
+- Tulis **Kontrak Layout** (struktur, breakpoint, perilaku teks panjang) sebelum kode `.svelte`.
+- Layout dengan flex/grid + `gap`. Tanpa posisi absolut atau margin negatif untuk tata letak utama.
+- Teks panjang: `min-w-0` + `truncate` (atau `line-clamp`).
+- Skala z-index tetap: konten 0, header sticky 20, drawer/modal/dialog 50, toast 60.
+- Breakpoint: HP < 768, tablet `md:`, desktop `lg:`.
+- Ikon garis konsisten (Tabler), tanpa emoji. Tombol ikon wajib `aria-label`.
+
+## Pola UI yang sudah disepakati
+- **Tombol kembali**: celah 12px kiri / 10px kanan di semua perangkat.
+- **Toolbar daftar** (Tagihan, Pengadaan, Pelanggan, Akun Staf, Log Audit): tab di kiri, tombol utama kanan atas;
+  tombol sekunder kiri bawah; "Per halaman" dropdown di kanan; pager bawah (jumlah kiri, navigasi kanan).
+  HP: tab jadi dropdown filter; tombol sekunder jadi ikon bila ada dropdown per halaman.
+- **Log Audit**: tab jenis (Semua/Tagihan/Tiket/Pengguna) + Ekspor CSV di kanan atas; baris kedua rentang tanggal, cari, Terapkan.
+- **Bar simpan di HP**: 2 baris (total di atas, tombol dibagi rata di bawah). Tombol Batal merah (danger-ghost).
+- **Aksi outline di header HP** jadi ikon; aksi hapus jadi ikon merah (contoh: Hapus Monitor).
+- **Notifikasi**: popup maks 5 item tanpa "Tandai Semua Dibaca"; halaman penuh punya tab + "Tandai Semua Dibaca" (ghost) dan tanggal lengkap.
+- **Detail**: nilai kartu key-value rata kanan (Kontak, Identitas, Status).
+- **Password**: semua form password punya ikon mata, checklist syarat (min 8, huruf besar, huruf kecil, angka; karakter spesial opsional),
+  bar kekuatan (Ganti Password), dan "Password cocok". Aturan server sudah sama: `util::password_problem` (8–72 karakter).
+- **Alamat kantor (Pengaturan)**: 3 kotak tetap (default Head Office, Branch, NOC); nama kantor dan alamat bisa diubah,
+  alamat kosong = kantor tidak dicetak. Semua alamat dicetak di footer dokumen (maks 4 baris). Kop surat hanya logo + kontak (tanpa tulisan nama PT); tidak ada isian "Kop surat" di Pengaturan.
+  Backend sudah punya `CompanySettings.offices` (label + address).
+- **KYC pelanggan**: Foto NPWP, Foto KTP Direktur (JPG/PNG maks 3 MB); Akta Pendirian, NIB, SK Kemenkumham (PDF maks 10 MB).
+
+## Konfirmasi aksi berbahaya (wajib)
+Setiap aksi yang menghapus, menghentikan, menyembunyikan, atau menolak sesuatu memakai dialog konfirmasi (`Dialog.svelte`, role `alertdialog`).
+- **Berat / permanen** → wajib ketik kode dulu; tombol merah nonaktif sampai kode cocok.
+  Hapus Monitor (ketik nama monitor), Hentikan Layanan (ketik kode SVC), Batalkan SPH (ketik nomor urut QUO, mis. `0001`).
+- **Ringan / bisa dipulihkan** → dialog biasa (Batal + tombol merah).
+  Tangguhkan Layanan, Tangguhkan Pelanggan, Nonaktifkan Staf, Tolak Pesanan / Tolak Tiket (dengan Alasan opsional), Tarik Pengumuman.
+- Isi dialog: judul pertanyaan yang menyebut objeknya, satu kalimat akibatnya (bisa dipulihkan atau tidak).
+- Label tombol merah pendek (Hapus, Hentikan, Tangguhkan, Nonaktifkan, Tolak, Tarik, Batalkan); di HP tombol berdampingan sama lebar.
+- Aksi baru yang sejenis ikut aturan ini walau belum digambar di kanvas.
+- **Setelah berhasil**: toast (kanan bawah desktop; di atas bottom bar pada tablet/HP) dengan tombol **Urungkan**.
+- **Jalan kembali**: tab Nonaktif berisi tombol "Aktifkan kembali" (staf); layanan Ditangguhkan punya banner + tombol "Aktifkan Lagi".
+
+## Alur dokumen (keputusan 17 Des 2026)
+- **BA dihapus** untuk Network dan Managed (termasuk BA ke-2 perubahan layanan).
+- **Wise Network**: SPH → FAB (lokasi, PIC, jadwal pemasangan, cara bayar OTC lunas/termin 50-30-20) → invoice OTC → SPK → BAA → trial 7 hari → BAST → tagihan bulanan → PKS.
+- **Wise Managed** (tanpa FAB): SPH (jenis barang saja / dengan instalasi; pelanggan pilih cara bayar saat menyetujui: lunas / 50-30-20 / DP 70% + 30%) → bayar → SPK → BAA → BAST. Barang saja: SPH → bayar → BAST barang.
+- **Perubahan layanan**: SPH baru bertanda "Perubahan layanan"; tombol "Buat SPH Perubahan" di Detail Layanan.
+- Backend Rust masih punya BA; hapus saat migrasi ke Svelte.
+
+## BAST otomatis (Wise Network)
+- Trial 7 hari setelah BAA. Portal pelanggan (Ringkasan) menampilkan kartu "Layanan dalam uji coba": progress hari,
+  tanggal BAST otomatis, tombol Laporkan Kendala dan Setujui BAST.
+- Tanpa respons sampai trial habis → BAST sah otomatis, tagihan bulanan mulai. Tiket kendala yang masih terbuka menahan
+  BAST otomatis; setelah tiket ditutup trial +3 hari. Notifikasi ke pelanggan hanya saat BAST sah (email + PDF).
+- Detail Layanan staf: kartu Status menampilkan Trial, BAST (otomatis/ditahan), dan banner bila ditahan.
+- PDF BAST: kolom tanda tangan pelanggan → "Disahkan otomatis [tanggal]: masa trial berakhir tanpa keluhan" + ref audit.
+
+## Istilah dan penomoran
+Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tetap bahasa Indonesia**:
+- Teks, keterangan & judul halaman → nama lengkap: Surat Penawaran Harga, Formulir Akses Berlangganan, Faktur Tagihan,
+  Surat Perintah Kerja, Berita Acara Aktivasi. BAST dan PKS tetap singkatan.
+- Tempat sempit (menu, badge, kolom tabel, tombol) → singkatan: SPH · FAB · Faktur · SPK · BAA · BAST · PKS.
+  Contoh menu: "Prospek & SPH", "SPK", "Tagihan & Faktur"; tombol "Buat SPH", "Setujui SPH".
+| Istilah UI (Indonesia) | Judul dokumen / PDF | Kode nomor |
+|---|---|---|
+| Surat Penawaran Harga (SPH) | QUOTATION | `QUO-ENT/ATT/26/XII/0001` |
+| Formulir Akses Berlangganan (FAB) | SERVICE ORDER FORM | `SOF-ENT/ATT/...` |
+| Faktur Tagihan (Faktur) | INVOICE / PAID INVOICE | `INV-ENT/ATT/...` |
+| Surat Perintah Kerja (SPK) | WORK ORDER | `WO/ATT/26/XII/0001` |
+| Berita Acara Aktivasi (BAA) | SERVICE ACTIVATION CERTIFICATE | `SAC-ENT/ATT/...` |
+| Berita Acara Serah Terima (BAST) | SERVICE HANDOVER CERTIFICATE | `SHC-ENT/ATT/...` |
+| Perjanjian Kerja Sama (PKS) | MASTER SERVICE AGREEMENT | `MSA-ENT/ATT/...` |
+- PKS = MSA (satu dokumen); di portal pelanggan kartu Perjanjian berisi MSA + SLA.
+- Judul dokumen rata kanan di bawah kontak kop; logo kop sesuai lini (Tagline / Network / Cloud / Managed).
+- Logo kop **permanen** (aset tetap di repo `assets/pdf/`), tidak bisa diganti lewat Pengaturan.
+- **Tanpa Circuit ID**: layanan cukup memakai kode SVC-….
+- **Log Audit tidak mencatat IP address** (keputusan 17 Des 2026).
+- **Hasil tes aktivasi** (redaman, speedtest, ping) dilampirkan sebagai **file/foto di SAC**, bukan isian form.
+- **Email di kop otomatis per jenis dokumen**: QUO → Email Sales, INV → Email Billing, PO → email procurement. Email yang kosong → alamat **no-reply** (bukan Billing). Alamat no-reply permanen di sistem (konfigurasi server), tidak ada di Pengaturan.
+- **Urutan kantor default** di Pengaturan: Head Office, Branch, NOC.
+- **Telepon di Pengaturan bisa banyak nomor**: satu kolom per nomor (× untuk hapus) + tombol "Tambah nomor"; di kop dicetak dipisah " / ".
+- **Titik koordinat** diisi pelanggan saat mengisi SOF lewat peta dengan pin (+ tombol "Lokasi saya"); tampil di SOF, Detail Dokumen, dan Detail SPK dengan tautan "Buka di Maps".
+- Backend Rust: `QUO` dan `INV` sudah sesuai; kode `FAB`, `SPK`, `BAA`, `BAST`, `PKS`, `BA` perlu dimigrasi (SOF, WO, SAC, SHC, MSA; BA dihapus) saat pindah ke Svelte.
+- Terjemahan Inggris UI (i18n): SPH → Quotation, SPK → Work Order, FAB → Service Order Form, BAA → Service Activation Certificate,
+  BAST → Service Handover Certificate, PKS → Master Service Agreement.
+- Menu staf: Ringkasan; Penjualan (Prospek & SPH, Pesanan, Produk & Harga); Pelanggan; Layanan (SPK, Layanan Aktif, Dokumen Layanan);
+  Keuangan (Tagihan, Pengadaan Vendor, Laporan); Operasional (Tiket Support, Monitor Jaringan, Pengumuman); Sistem (Akun Staf, Log Audit, Pengaturan).
+- Pro-rata: `bulanan * (hari_dalam_bulan - tanggal + 1) / hari_dalam_bulan`, dibulatkan (lihat `src/calc.rs`).
+
+## Halaman tambahan di canvas (Des 2026)
+- Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti password, 2FA, preferensi).
+- Auth: Atur password baru (reset) dengan bar kekuatan password.
+- Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, PAID INVOICE, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
+- Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.

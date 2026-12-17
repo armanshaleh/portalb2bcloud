@@ -29,7 +29,7 @@ Logo: `docs/brand/`. Contoh dokumen asli tidak disimpan di repo (berisi data cus
 | Sales (prospek, SPH) | ✓ | ✓ | ✓ | | |
 | Finance (invoice, verifikasi bayar) | ✓ | ✓ | | ✓ | |
 | Procurement (vendor, PO) | ✓ | ✓ | | | |
-| NOC (BA, BAA, BAST, layanan) | ✓ | ✓ | ✓ | | |
+| NOC (BAA, BAST, layanan) | ✓ | ✓ | ✓ | | |
 | Teknisi (SPK, foto pekerjaan) | ✓ | | ✓ | | ✓ |
 | Legal (PKS, kontrak) | ✓ | | | ✓ | |
 | Admin (undangan, verifikasi KYC) | ✓ | | | ✓ | |
@@ -44,9 +44,9 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 | Ringkasan | Tugas saya: approval, verifikasi dokumen, SPK, tugas suspend, follow-up, angka utama | Semua |
 | Sales | Prospek, SPH (buat, approval, kirim), follow-up Managed | Direktur, CTO, Manager |
 | Customer | Daftar & detail (profil, PIC, layanan, timeline dokumen, tagihan, janji bayar, catatan), undangan, verifikasi KYC/FAB, perubahan data, arsip | Direktur, Admin (lihat: CTO, Manager) |
-| Layanan | Semua layanan per kategori, approval order Cloud, trial berjalan, tugas NOC (suspend / aktif kembali), BA perubahan | Direktur, CTO, Manager |
+| Layanan | Semua layanan per kategori, approval order Cloud, trial berjalan, tugas NOC (suspend / aktif kembali), SPH perubahan layanan | Direktur, CTO, Manager |
 | Pekerjaan | SPK, jadwal teknisi, laporan & foto | Direktur, Manager, Teknisi (hanya SPK miliknya) |
-| Legal | Semua dokumen (FAB, BA, BAA, BAST, BA perubahan, PKS, kontrak lain), verifikasi unggahan | Direktur, Admin |
+| Legal | Semua dokumen (FAB, BAA, BAST, PKS, kontrak lain), verifikasi unggahan | Direktur, Admin |
 | Finance | Invoice per kategori & merge, verifikasi bukti bayar, termin, janji bayar, denda | Direktur, CTO, Admin |
 | Procurement | Vendor, PO + approval, penerimaan, tagihan vendor | Direktur, CTO |
 | Laporan | Pendapatan, tunggakan, CAPEX/OPEX/HPP, margin per layanan, Coretax, Excel | Direktur, CTO (finance: Admin) |
@@ -60,7 +60,7 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 |---|---|
 | Ringkasan | Progres alur (SPH → … → PKS), tagihan jatuh tempo, layanan aktif |
 | Layanan | Layanan per kategori, detail rack/U/IP/VLAN, order & upgrade Cloud dari katalog |
-| Dokumen | SPH, FAB, BA, BAA, BAST, PKS: unduh, unggah TTD (enterprise) / klik Setuju (personal) |
+| Dokumen | SPH, FAB, BAA, BAST, PKS: unduh, unggah TTD (enterprise) / klik Setuju (personal) |
 | Tagihan | Invoice, unduh PDF, unggah bukti bayar, riwayat |
 | Bantuan | Tiket support, kunjungan DC + E-Pass |
 | Info | Status jaringan, pengumuman |
@@ -83,16 +83,21 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 - Order disetujui **Direktur, CTO, atau Manager**; tagihan mulai **setelah order**; PKS di akhir sebagai penguat.
 - Upgrade/downgrade bebas lewat **katalog** → approval → **pro-rata** otomatis.
 
-**Wise Network:** SPH → FAB → BA → SPK → BAA → trial → BAST → PKS.
-1. **BA**: persetujuan aktivasi + jadwal + tanggal bayar **OTC**.
-2. OTC ditagih setelah BA; **SPK terbit setelah OTC lunas** (atau DP 50% bila termin).
+**Wise Network:** SPH → FAB → SPK → BAA → trial → BAST → PKS. (**BA dihapus** 17 Des 2026; isinya pindah ke FAB.)
+1. **FAB** berisi data pelanggan + produk dari SPH, lokasi & PIC, **jadwal pemasangan yang diminta**, dan **cara bayar OTC** (lunas / termin 50-30-20) yang dipilih pelanggan.
+2. OTC ditagih setelah FAB ditandatangani; **SPK terbit setelah OTC lunas** (atau DP 50% bila termin).
 3. Teknisi kerja lapangan (kabel, closure, OTB, dll.).
 4. **BAA** (= Berita Acara Teknis) setelah pekerjaan selesai; layanan aktif.
-5. **Trial 7 hari** (penyesuaian tercatat); setelah itu **BAST wajib** ditandatangani agar bisa ditutup.
+5. **Trial 7 hari** (penyesuaian tercatat). Selama trial pelanggan bisa **Setujui BAST** atau **Laporkan Kendala** di portal.
+   **BAST otomatis** (keputusan 17 Des 2026): bila sampai akhir trial pelanggan tidak merespons, dianggap setuju dan BAST
+   sah otomatis. Laporan kendala membuka tiket dan **menahan** BAST otomatis selama tiket masih terbuka; setelah tiket
+   ditutup trial **ditambah 3 hari**. Saat BAST sah otomatis pelanggan menerima email berisi PDF BAST + info tagihan
+   mulai; di PDF kolom tanda tangan pelanggan berisi "Disahkan otomatis [tanggal]: masa trial berakhir tanpa keluhan"
+   + referensi audit. Kejadian tercatat di Log Audit.
 6. **Tagihan langganan mulai setelah BAST**; lalu **PKS** terbit.
-- Upgrade/downgrade lewat **BA Perubahan Layanan** (lama → baru, tanggal efektif, harga baru).
+- Upgrade/downgrade lewat **SPH baru bertanda "Perubahan layanan"** (lama → baru, tanggal efektif, harga baru); berlaku setelah pelanggan menyetujui SPH (BA ke-2 dihapus).
 
-**Wise Managed:** SPH → bayar **Nilai Proyek** (bukan OTC) → SPK → BAA → BAST.
+**Wise Managed:** SPH → bayar **Nilai Proyek** (bukan OTC) → SPK → BAA → BAST. Tanpa FAB dan tanpa BA: **cara bayar dipilih pelanggan saat menyetujui SPH** (lunas / termin 50-30-20 / DP 70% + 30% saat barang dikirim); jenis (barang saja / dengan instalasi) ditentukan di SPH; jadwal pemasangan diisi NOC di SPK.
 - Cara tagih produk (diatur per produk di katalog):
   - **Bulanan** (mis. Remote Hands Professional, Managed Service): jadi layanan berulang, ditagih tgl 1 bersama
     invoice Wise Managed (jatuh tempo 21 hari), baris **MRC**.
@@ -119,7 +124,7 @@ Hak akses berbasis fungsi (dicentang per akun), menu menyesuaikan.
 Total SPH Managed = **Nilai Proyek**; termin dihitung dari Nilai Proyek.
 
 **Termin (OTC Network & Nilai Proyek Managed) hanya opsi:** default **lunas**; bila customer memilih termin → 3 tahap
-**50% DP → 30% setelah BAA → 20% setelah BAST**. Pilihan cara bayar (lunas / termin) **dicantumkan di BA**.
+**50% DP → 30% setelah BAA → 20% setelah BAST**. Pilihan cara bayar (lunas / termin) **dipilih di FAB** (Network) atau **saat menyetujui SPH** (Managed).
 Invoice termin terbit otomatis saat dokumen terkait disetujui.
 
 **Teknisi:** internal login ke portal (terima SPK, upload foto). Bila vendor yang mengerjakan, NOC yang mencatat.
@@ -179,11 +184,10 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 |---|---|---|
 | SPH / quotation | Admin (approval: CTO < Rp10 jt / Direktur ≥ Rp10 jt) | Customer |
 | FAB | CTO | Customer + meterai |
-| BA jadwal aktivasi & OTC | CTO | Customer |
 | SPK | Manager | Teknisi / vendor |
 | BAA | Manager | Customer |
 | BAST | CTO | Customer |
-| BA perubahan layanan | CTO < Rp10 jt / Direktur ≥ Rp10 jt | Customer |
+| SPH perubahan layanan | CTO < Rp10 jt / Direktur ≥ Rp10 jt | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO ≤ Rp1 jt / Direktur > Rp1 jt | Vendor |
 | Invoice | Admin | — |
@@ -241,6 +245,8 @@ dokumen. Menggantikan `ENT-26-00001`.
    selalu terbuka tepat di bawah kolom (atau di atas bila ruang bawah tidak cukup), lebar sama dengan kolom, gaya
    sama di terang/gelap, bisa dipakai dengan keyboard (panah, Enter, Esc, ketik huruf), dan tetap mengirim nilai
    lewat `<select>` asli (tanpa JavaScript tetap berfungsi). Pilihan panjang bisa dicari.
+
+> **Migrasi Svelte (17 Des 2026):** backend Rust masih punya BA (4b-2) dan BA ke-2. Di Svelte: BA dihapus untuk Network & Managed; isi jadwal + cara bayar pindah ke FAB (Network) / persetujuan SPH (Managed); perubahan layanan lewat SPH bertanda "Perubahan layanan".
 
 ## 10. Masih dibutuhkan
 - Data: **mulai dari nol** (tidak ada impor customer lama). **Katalog produk diinput sendiri** di portal.
