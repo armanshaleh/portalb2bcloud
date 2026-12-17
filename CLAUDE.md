@@ -113,3 +113,5 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Auth: Atur password baru (reset) dengan bar kekuatan password.
 - Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, PAID INVOICE, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
 - Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.
+- Service Inquiry: bukan dokumen, tanpa nomor & tanpa cetak. Hanya tahap pertama di Prospek (Inquiry → SPH → SOF → Aktif) + kolom "Kebutuhan (Service Inquiry)" dan Lini Layanan di form Prospek Baru.
+- PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
