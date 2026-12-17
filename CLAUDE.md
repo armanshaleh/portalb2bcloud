@@ -108,6 +108,16 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   Keuangan (Tagihan, Pengadaan Vendor, Laporan); Operasional (Tiket Support, Monitor Jaringan, Pengumuman); Sistem (Akun Staf, Log Audit, Pengaturan).
 - Pro-rata: `bulanan * (hari_dalam_bulan - tanggal + 1) / hari_dalam_bulan`, dibulatkan (lihat `src/calc.rs`).
 
+## Gaya bahasa UI (keputusan 18 Des 2026)
+- Bahasa Indonesia baku dan sopan (Anda), kalimat lengkap. Pakai "jika", bukan "kalau"; "agar", bukan "supaya".
+- Istilah wajib: **kata sandi** (bukan password), **tautan** untuk alamat web (bukan link), **uji coba** (bukan trial; badge "Uji Coba"),
+  **pemeliharaan** (bukan maintenance), **pembaruan/peningkatan** (bukan upgrade), **masuk / terakhir masuk** (bukan login),
+  **tindak lanjut** (bukan follow-up), **khusus** (bukan custom/spesial), **pemantauan** (bukan monitoring), **rak** (bukan rack).
+- Tetap: "link" untuk istilah jaringan (link putus, link up, uji link, Link Dedicated); "Upgrade / Downgrade" di form ubah layanan;
+  "support" (Tiket Support); nama produk & istilah teknis (Remote Hands, Colocation, Uptime, Webhook, OPEX/CAPEX/HPP, NET 30, Attn).
+- Footer email no-reply: "Email ini dikirim dari no-reply@wise.net.id. Mohon jangan membalas email ini."
+- Jam pemeliharaan contoh (20 Des 2026): 01:00–03:00 WIB, sama di pengumuman, notifikasi, dan halaman Sedang Pemeliharaan.
+
 ## Halaman tambahan di canvas (Des 2026)
 - Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti password, 2FA, preferensi).
 - Auth: Atur password baru (reset) dengan bar kekuatan password.
