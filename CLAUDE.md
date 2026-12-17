@@ -142,3 +142,4 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 
 - Pensil edit di baris daftar: di HP dan tablet ada di kanan atas, sejajar judul baris; di desktop tetap di tengah baris. Semua ukuran berjarak 17px dari tepi kanan kartu. Ikon unduh tidak ikut (tetap di posisi biasa).
 - Baris PIC (dengan pensil) di HP dan tablet: baris info boleh memanjang sampai bawah pensil (nomor satu baris), nama diberi jarak kanan agar tidak menabrak pensil, jarak nama ke baris info 6px.
+- Kartu Kategori (Produk & Harga): header standar (judul + deskripsi satu baris "Pengelompokan produk per lini.", tombol "+ Tambah" kanan atas). Per lini: judul 14px tebal 700 warna ink, lalu satu kotak berisi baris kategori dengan garis pemisah. Baris = link penuh ke ubah kategori (tinggi 48px): nama, pil "n produk", panah kanan. Tanpa ikon pensil, tanpa label "x kategori".
