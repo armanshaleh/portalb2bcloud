@@ -132,3 +132,4 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Header detail di HP: kode dokumen satu baris penuh, badge di baris bawahnya, ikon Unduh/Cetak di bar atas (seperti ikon hapus).
 - Baris daftar: judul = nama (layanan/tiket/dokumen), baris kedua = kode tebal · info, badge status kanan bawah. Tombol utama di kaki kartu selalu ukuran normal, rata kanan.
 - Istilah UI selalu bahasa Indonesia: Bulanan/Triwulanan/Tahunan, unit, Persetujuan, Unggah. "Menunggu Persetujuan" selalu badge kuning (warning).
+- Nominal uang (Rp …) di kartu/daftar/detail portal selalu tebal (font-weight 700, warna teks utama). Di Svelte: komponen <Money> / class .rp. Dokumen PDF tidak ikut aturan ini.
