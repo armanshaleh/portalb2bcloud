@@ -134,3 +134,6 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Istilah UI selalu bahasa Indonesia: Bulanan/Triwulanan/Tahunan, unit, Persetujuan, Unggah. "Menunggu Persetujuan" selalu badge kuning (warning).
 - Nominal uang (Rp …) di kartu/daftar/detail portal selalu tebal (font-weight 700, warna teks utama). Di Svelte: komponen <Money> / class .rp. Dokumen PDF tidak ikut aturan ini.
 - Daftar label–nilai (kartu Profil, Identitas, Detail Layanan, Info Tiket, Lokasi, dll.): label kiri, NILAI SELALU RATA KANAN, kolom label selebar isinya (grid auto 1fr). Berlaku di semua halaman & semua ukuran layar.
+- Setiap kartu daftar punya judul + keterangan jumlah (mis. "Dokumen Tagihan · 5 dokumen"). Form juga berjudul kartu.
+- Tombol di kaki kartu selalu ukuran normal (bukan kecil), rata kanan, tanpa garis pemisah di atasnya.
+- Kartu sempit (kolom samping): baris daftar otomatis menumpuk (harga+badge pindah ke bawah) dan tab otomatis jadi dropdown bila tidak muat (pakai container query, bukan lebar layar).
