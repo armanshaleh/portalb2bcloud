@@ -42,8 +42,8 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 - **Aksi outline di header HP** jadi ikon; aksi hapus jadi ikon merah (contoh: Hapus Monitor).
 - **Notifikasi**: popup maks 5 item tanpa "Tandai Semua Dibaca"; halaman penuh punya tab + "Tandai Semua Dibaca" (ghost) dan tanggal lengkap.
 - **Detail**: nilai kartu key-value rata kanan (Kontak, Identitas, Status).
-- **Password**: semua form password punya ikon mata, checklist syarat (min 8, huruf besar, huruf kecil, angka; karakter spesial opsional),
-  bar kekuatan (Ganti Password), dan "Password cocok". Aturan server sudah sama: `util::password_problem` (8–72 karakter).
+- **Kata sandi**: semua form kata sandi punya ikon mata, checklist syarat (min 8, huruf besar, huruf kecil, angka; karakter khusus opsional),
+  bar kekuatan (Ganti Kata Sandi), dan "Kata sandi cocok". Aturan server sudah sama: `util::password_problem` (8–72 karakter).
 - **Alamat kantor (Pengaturan)**: 3 kotak tetap (default Head Office, Registered Office, NOC); nama kantor dan alamat bisa diubah,
   alamat kosong = kantor tidak dicetak. Semua alamat dicetak di footer dokumen (maks 4 baris). Kop surat hanya logo + kontak (tanpa tulisan nama PT); tidak ada isian "Kop surat" di Pengaturan.
   Backend sudah punya `CompanySettings.offices` (label + address).
@@ -63,18 +63,18 @@ Setiap aksi yang menghapus, menghentikan, menyembunyikan, atau menolak sesuatu m
 
 ## Alur dokumen (keputusan 17 Des 2026)
 - **BA dihapus** untuk Network dan Managed (termasuk BA ke-2 perubahan layanan).
-- **Wise Network**: SPH → FAB (lokasi, PIC, jadwal pemasangan, cara bayar OTC lunas/termin 50-30-20) → invoice OTC → SPK → BAA → trial 7 hari → BAST → tagihan bulanan → PKS.
+- **Wise Network**: SPH → FAB (lokasi, PIC, jadwal pemasangan, cara bayar OTC lunas/termin 50-30-20) → invoice OTC → SPK → BAA → uji coba 7 hari → BAST → tagihan bulanan → PKS.
 - **Wise Managed** (tanpa FAB): SPH (jenis barang saja / dengan instalasi; pelanggan pilih cara bayar saat menyetujui: lunas / 50-30-20 / DP 70% + 30%) → bayar → SPK → BAA → BAST. Barang saja: SPH → bayar → BAST barang.
 - **Perubahan layanan**: SPH baru bertanda "Perubahan layanan"; tombol "Buat SPH Perubahan" di Detail Layanan.
 - Backend Rust masih punya BA; hapus saat migrasi ke Svelte.
 
 ## BAST otomatis (Wise Network)
-- Trial 7 hari setelah BAA. Portal pelanggan (Ringkasan) menampilkan kartu "Layanan dalam uji coba": progress hari,
+- Uji coba 7 hari setelah BAA. Portal pelanggan (Ringkasan) menampilkan kartu "Layanan dalam uji coba": progress hari,
   tanggal BAST otomatis, tombol Laporkan Kendala dan Setujui BAST.
-- Tanpa respons sampai trial habis → BAST sah otomatis, tagihan bulanan mulai. Tiket kendala yang masih terbuka menahan
-  BAST otomatis; setelah tiket ditutup trial +3 hari. Notifikasi ke pelanggan hanya saat BAST sah (email + PDF).
-- Detail Layanan staf: kartu Status menampilkan Trial, BAST (otomatis/ditahan), dan banner bila ditahan.
-- PDF BAST: kolom tanda tangan pelanggan → "Disahkan otomatis [tanggal]: masa trial berakhir tanpa keluhan" + ref audit.
+- Tanpa respons sampai uji coba habis → BAST sah otomatis, tagihan bulanan mulai. Tiket kendala yang masih terbuka menahan
+  BAST otomatis; setelah tiket ditutup uji coba +3 hari. Notifikasi ke pelanggan hanya saat BAST sah (email + PDF).
+- Detail Layanan staf: kartu Status menampilkan Uji Coba, BAST (otomatis/ditahan), dan banner bila ditahan.
+- PDF BAST: kolom tanda tangan pelanggan → "Disahkan otomatis [tanggal]: masa uji coba berakhir tanpa keluhan" + ref audit.
 
 ## Istilah dan penomoran
 Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tetap bahasa Indonesia**:
@@ -129,25 +129,25 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Jam pemeliharaan contoh (20 Des 2026): 01:00–03:00 WIB, sama di pengumuman, notifikasi, dan halaman Sedang Pemeliharaan.
 
 ## Halaman tambahan di canvas (Des 2026)
-- Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti password, 2FA, preferensi).
-- Auth: Atur password baru (reset) dengan bar kekuatan password.
+- Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti kata sandi, 2FA, preferensi).
+- Auth: Atur Kata Sandi Baru (reset) dengan bar kekuatan kata sandi.
 - Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, PAID INVOICE, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
 - Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.
 - Service Inquiry: permintaan klien TERDAFTAR untuk kebutuhan yang belum ada di katalog. Klien: tab "Service Inquiry" di Pesan Layanan (Lini, Kebutuhan, Lokasi, Target aktif, Lampiran) + daftar "Inquiry Saya". Staf: tab "Inquiry" di Penjualan → Pesanan (Tolak / Buat SPH). Tanpa nomor dokumen, tanpa cetak. Prospek (belum terdaftar) TIDAK punya tahap Inquiry.
 - PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
-- Pengirim email (dan email di kop PDF): sistem (undangan, reset, kode masuk, notifikasi tiket/inquiry, BAST disahkan) = System · no-reply@wise.net.id (permanen, tidak di Pengaturan); QUO = sales@; INV + pengingat jatuh tempo = billing@; PAID INVOICE + faktur pajak = finance@; PO = procurement@. Pengaturan → Email punya 4 isian: Sales, Billing, Finance, Procurement. Template email gaya kartu (logo per lini, tombol biru, lampiran PDF, footer 3 kantor) ada di grup "Template Email" pada canvas.
+- Pengirim email (dan email di kop PDF): sistem (undangan, reset, kode masuk, notifikasi tiket/inquiry, BAST disahkan) = Sistem · no-reply@wise.net.id (permanen, tidak di Pengaturan); QUO = sales@; INV + pengingat jatuh tempo = billing@; PAID INVOICE + faktur pajak = finance@; PO = procurement@. Pengaturan → Email punya 4 isian: Sales, Billing, Finance, Procurement. Template email gaya kartu (logo per lini, tombol biru, lampiran PDF, footer 3 kantor) ada di grup "Template Email" pada canvas.
 
 ## Disepakati untuk dikoding (Svelte + Rust)
 - Mode gelap: otomatis untuk SEMUA halaman lewat token tema. Canvas hanya memuat 3 contoh (Ringkasan staf, Ringkasan klien, Pengaturan).
 - 2FA = aplikasi authenticator (TOTP, sudah ada di src/security.rs). Tidak ada email kode masuk.
 - Tampilan kosong: setiap daftar punya empty state + 1 tombol aksi (contoh: Layanan Saya, Tagihan, Tiket klien).
-- Halaman sistem: 404, sesi berakhir (4 jam tanpa aktivitas), 403 tidak punya akses (sebut level minimal), maintenance (layanan jaringan tetap jalan).
+- Halaman sistem: 404, sesi berakhir (4 jam tanpa aktivitas), 403 tidak punya akses (sebut level minimal), Sedang Pemeliharaan (layanan jaringan tetap jalan).
 - Notifikasi Service Inquiry: sales dapat notifikasi + email saat inquiry masuk; klien dapat notifikasi saat SPH untuk inquiry-nya dibuat.
-- Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari mailbox ini", host/port/keamanan/username/password, Kirim Tes/Simpan; Antrean Email dengan tab Semua/Antre/Gagal/Terkirim + cari).
+- Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari Mailbox Ini", host/port/keamanan/username/kata sandi, Kirim Tes/Simpan; Antrean Email hanya email yang belum terkirim — lihat aturan Antrean Email di bawah).
 - Tombol Unduh PDF / Cetak di halaman detail membuka PDF dokumen dengan kop (QUO, SOF, INV, WO, PO).
-- Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah trial 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
+- Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah uji coba 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
 - Ditunda: payment gateway (VA/QRIS), e-meterai, isi dokumen bertanda ★.
-- Halaman Akun staf & klien memakai komponen kartu yang SAMA (Svelte: satu komponen per kartu): kolom kiri = identitas (Profil + Template Tanda Tangan untuk staf / Profil Perusahaan + PIC untuk klien), kolom kanan = Ganti Password → Autentikasi Dua Faktor → Preferensi. Pola kartu: judul + badge status di kanan, teks keterangan, tombol aksi rata kanan di bawah. 2FA staf wajib (contoh: Aktif + Kode Cadangan), klien opsional (Aktifkan 2FA).
+- Halaman Akun staf & klien memakai komponen kartu yang SAMA (Svelte: satu komponen per kartu): kolom kiri = identitas (Profil + Template Tanda Tangan untuk staf / Profil Perusahaan + PIC untuk klien), kolom kanan = Ganti Kata Sandi → Autentikasi Dua Faktor → Preferensi. Pola kartu: judul + badge status di kanan, teks keterangan, tombol aksi rata kanan di bawah. 2FA staf wajib (contoh: Aktif + Kode Cadangan), klien opsional (Aktifkan 2FA).
 - Filter daftar: tablet/desktop = tab; HP = SELALU dropdown (label "Nama (jumlah)"). Jangan ada tab yang kepotong di HP.
 - Header detail di HP: kode dokumen satu baris penuh, badge di baris bawahnya, ikon Unduh/Cetak di bar atas (seperti ikon hapus).
 - Baris daftar: judul = nama (layanan/tiket/dokumen), baris kedua = kode tebal · info (TANPA harga), harga + badge status sejajar di kanan bawah. Tombol utama di kaki kartu selalu ukuran normal, rata kanan.
@@ -168,8 +168,8 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Rp di dalam item notifikasi tidak tebal dan warnanya mengikuti teks sekitarnya.
 - Jangan ada judul dobel: judul kartu yang sama dengan judul halaman (beserta subjudulnya) dihapus; tombol aksi di header kartu tetap.
 - Jl. Gading Kirana Tim. = Registered Office (bukan Branch).
-- Antrean Email (Pengaturan → Email) hanya menampilkan email yang belum terkirim: kolom Masuk antrean/Kepada/Subjek/Akun, pencarian, Per halaman 25/50/100, pager. Terkirim keluar dari antrean; gagal setelah 5 percobaan dicatat di Log Audit ("Email Gagal Dikirim" + penerima, subjek, akun, jumlah percobaan, alasan). Terkirim tidak dicatat di Log Audit.
+- Antrean Email (Pengaturan → Email) hanya menampilkan email yang belum terkirim: kolom Masuk Antrean/Kepada/Subjek/Akun, pencarian, Per Halaman 25/50/100, pager. Terkirim keluar dari antrean; gagal setelah 5 percobaan dicatat di Log Audit ("Email Gagal Dikirim" + penerima, subjek, akun, jumlah percobaan, alasan). Terkirim tidak dicatat di Log Audit.
 - Zona Tangguhkan Pelanggan (kartu Kontak & Akun): teks keterangan selalu rata kiri; tombol di tengah (desktop & HP), di kanan sejajar nilai di atasnya (tablet).
 - Margin Proyek (HPP): persen margin tampil sebagai pil hijau (badge success) di samping nominal margin, satu baris, tanpa titik pemisah. Persen = margin / pendapatan, dibulatkan.
-- Akun email sistem disebut "System" di UI (bukan "no-reply"); alamatnya no-reply@wise.net.id (dari env SMTP_*).
+- Akun email sistem disebut "Sistem" di UI (bukan "no-reply"); alamatnya no-reply@wise.net.id (dari env SMTP_*).
 - Log Audit: kolom Waktu, Pelaku, Aksi (chip), Target ringkas "Jenis · kode/ID" (mis. Email · 4be1c2d7, Faktur · INV-…), Detail. Semua kolom kecuali Detail bisa di-sort. "Detail" membuka dropdown di bawah baris (data mentah JSON, mulai dari kolom Target); di HP menyatu di dalam kartu baris. Tidak ada halaman detail terpisah.
