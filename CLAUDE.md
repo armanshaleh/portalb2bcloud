@@ -140,4 +140,4 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Total di bawah tabel item (Subtotal/DPP/PPN/Total/Nilai proyek) selalu komponen totals yang sama, angka terakhirnya sejajar tepat dengan kolom Jumlah di atasnya (desktop, tablet, HP).
 - Pilihan radio berbentuk kartu (cara bayar dll.): titik radio di tengah vertikal kartu, satu komponen yang sama di semua halaman.
 
-- Ikon aksi tunggal di baris daftar (pensil edit / unduh) di HP dan tablet ada di kanan atas, sejajar judul baris. Desktop tetap.
+- Pensil edit di baris daftar: di HP dan tablet ada di kanan atas, sejajar judul baris. Desktop tetap. Ikon unduh tidak ikut (tetap di posisi biasa).
