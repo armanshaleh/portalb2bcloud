@@ -13,7 +13,7 @@
 </script>
 
 <div class="flex min-w-0 gap-3 rounded-2xl border px-4 py-3 {tones[tone]}" role={tone === 'danger' ? 'alert' : 'status'}>
-	<Icon name={icons[tone]} class="mt-0.5 size-5 shrink-0" />
+	<Icon name={icons[tone]} class="size-5 shrink-0" />
 	<div class="min-w-0 text-[13px] leading-5 break-words">
 		{#if title}<p class="font-bold">{title}</p>{/if}
 		{#if children}<div class="text-ink-2 [&_a]:font-semibold [&_a]:text-primary-text [&_a]:underline">{@render children()}</div>{/if}
