@@ -138,3 +138,4 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Tombol di kaki kartu selalu ukuran normal (bukan kecil), rata kanan, tanpa garis pemisah di atasnya.
 - Kartu sempit (kolom samping): baris daftar otomatis menumpuk (harga+badge pindah ke bawah) dan tab otomatis jadi dropdown bila tidak muat (pakai container query, bukan lebar layar).
 - Total di bawah tabel item (Subtotal/DPP/PPN/Total/Nilai proyek) selalu komponen totals yang sama, angka terakhirnya sejajar tepat dengan kolom Jumlah di atasnya (desktop, tablet, HP).
+- Pilihan radio berbentuk kartu (cara bayar dll.): titik radio di tengah vertikal kartu, satu komponen yang sama di semua halaman.
