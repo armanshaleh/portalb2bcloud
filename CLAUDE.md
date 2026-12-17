@@ -115,6 +115,12 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   **tindak lanjut** (bukan follow-up), **khusus** (bukan custom/spesial), **pemantauan** (bukan monitoring), **rak** (bukan rack).
 - Tetap: "link" untuk istilah jaringan (link putus, link up, uji link, Link Dedicated); "Upgrade / Downgrade" di form ubah layanan;
   "support" (Tiket Support); nama produk & istilah teknis (Remote Hands, Colocation, Uptime, Webhook, OPEX/CAPEX/HPP, NET 30, Attn).
+- **Huruf kapital**: judul, label isian, tombol, tab & kolom tabel → Huruf Besar Tiap Kata (kata sambung dan/di/ke/dari/untuk/dalam/per/yang/oleh tetap kecil),
+  mis. "Tanggal Terbit", "NPWP Perusahaan", "Lampiran (Opsional)", "Jeda Antar Email (per Akun)".
+  Teks penjelasan (subjudul, keterangan, isi dialog, banner, email) → kapital hanya di awal kalimat; nama dokumen di tengah kalimat huruf kecil
+  ("…mengirim surat penawaran harga", "kop faktur tagihan"), kecuali di naskah perjanjian (MSA). Baris meta "·": segmen setelah titik tengah huruf kecil
+  ("Wise Cloud · triwulanan · rak DC1-R06"). Judul berbentuk kalimat/pertanyaan tetap kalimat biasa ("Tolak pesanan ini?", "Belum ada tiket").
+  Kategori tiket nama tetap Title Case (Bantuan Teknis, Barang Masuk, Kunjungan DC).
 - Label akun pengirim no-reply di UI = **Sistem** ("Sistem · no-reply@wise.net.id", "Tes Sistem", "Lewat Sistem").
 - Pengaturan > Perusahaan (desktop): grid 2 kolom — Telepon | (Website + NPWP), lalu Email Sales | Billing, Finance | Procurement;
   label di atas, keterangan di bawah isian. Telepon **maks 4 nomor** (tampil 2 kolom di desktop; tombol Tambah hilang di 4).
