@@ -128,3 +128,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah trial 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
 - Ditunda: payment gateway (VA/QRIS), e-meterai, isi dokumen bertanda ★.
 - Halaman Akun staf & klien memakai komponen kartu yang SAMA (Svelte: satu komponen per kartu): kolom kiri = identitas (Profil + Template Tanda Tangan untuk staf / Profil Perusahaan + PIC untuk klien), kolom kanan = Ganti Password → Autentikasi Dua Faktor → Preferensi. Pola kartu: judul + badge status di kanan, teks keterangan, tombol aksi rata kanan di bawah. 2FA staf wajib (contoh: Aktif + Kode Cadangan), klien opsional (Aktifkan 2FA).
+- Filter daftar: tablet/desktop = tab; HP = SELALU dropdown (label "Nama (jumlah)"). Jangan ada tab yang kepotong di HP.
+- Header detail di HP: kode dokumen satu baris penuh, badge di baris bawahnya, ikon Unduh/Cetak di bar atas (seperti ikon hapus).
+- Baris daftar: judul = nama (layanan/tiket/dokumen), baris kedua = kode tebal · info, badge status kanan bawah. Tombol utama di kaki kartu selalu ukuran normal, rata kanan.
+- Istilah UI selalu bahasa Indonesia: Bulanan/Triwulanan/Tahunan, unit, Persetujuan, Unggah. "Menunggu Persetujuan" selalu badge kuning (warning).
