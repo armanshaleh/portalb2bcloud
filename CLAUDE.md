@@ -44,7 +44,7 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 - **Detail**: nilai kartu key-value rata kanan (Kontak, Identitas, Status).
 - **Password**: semua form password punya ikon mata, checklist syarat (min 8, huruf besar, huruf kecil, angka; karakter spesial opsional),
   bar kekuatan (Ganti Password), dan "Password cocok". Aturan server sudah sama: `util::password_problem` (8–72 karakter).
-- **Alamat kantor (Pengaturan)**: 3 kotak tetap (default Head Office, Branch, NOC); nama kantor dan alamat bisa diubah,
+- **Alamat kantor (Pengaturan)**: 3 kotak tetap (default Head Office, Registered Office, NOC); nama kantor dan alamat bisa diubah,
   alamat kosong = kantor tidak dicetak. Semua alamat dicetak di footer dokumen (maks 4 baris). Kop surat hanya logo + kontak (tanpa tulisan nama PT); tidak ada isian "Kop surat" di Pengaturan.
   Backend sudah punya `CompanySettings.offices` (label + address).
 - **KYC pelanggan**: Foto NPWP, Foto KTP Direktur (JPG/PNG maks 3 MB); Akta Pendirian, NIB, SK Kemenkumham (PDF maks 10 MB).
@@ -98,7 +98,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Log Audit tidak mencatat IP address** (keputusan 17 Des 2026).
 - **Hasil tes aktivasi** (redaman, speedtest, ping) dilampirkan sebagai **file/foto di SAC**, bukan isian form.
 - **Email di kop otomatis per jenis dokumen**: QUO → Email Sales, INV → Email Billing, PO → email procurement. Email yang kosong → alamat **no-reply** (bukan Billing). Alamat no-reply permanen di sistem (konfigurasi server), tidak ada di Pengaturan.
-- **Urutan kantor default** di Pengaturan: Head Office, Branch, NOC.
+- **Urutan kantor default** di Pengaturan: Head Office, Registered Office, NOC.
 - **Telepon di Pengaturan bisa banyak nomor**: satu kolom per nomor (× untuk hapus) + tombol "Tambah nomor"; di kop dicetak dipisah " / ".
 - **Titik koordinat** diisi pelanggan saat mengisi SOF lewat peta dengan pin (+ tombol "Lokasi saya"); tampil di SOF, Detail Dokumen, dan Detail SPK dengan tautan "Buka di Maps".
 - Backend Rust: `QUO` dan `INV` sudah sesuai; kode `FAB`, `SPK`, `BAA`, `BAST`, `PKS`, `BA` perlu dimigrasi (SOF, WO, SAC, SHC, MSA; BA dihapus) saat pindah ke Svelte.
@@ -147,3 +147,6 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Filter desktop/tablet: pakai tab selama muat (batas dihitung dari lebar tab sebenarnya); dropdown hanya bila tidak muat (mis. Kontrak, 6 tab). Tab di baris bersama tombol/pencarian mengisi ruang sisa. HP selalu dropdown.
 - Rp di dalam item notifikasi tidak tebal dan warnanya mengikuti teks sekitarnya.
 - Jangan ada judul dobel: judul kartu yang sama dengan judul halaman (beserta subjudulnya) dihapus; tombol aksi di header kartu tetap.
+- Jl. Gading Kirana Tim. = Registered Office (bukan Branch).
+- Antrean Email (Pengaturan → Email) hanya menampilkan email yang belum terkirim: kolom Masuk antrean/Kepada/Subjek/Akun, pencarian, Per halaman 25/50/100, pager. Terkirim keluar dari antrean; gagal setelah 5 percobaan dicatat di Log Audit ("Email Gagal Dikirim" + penerima, subjek, akun, jumlah percobaan, alasan). Terkirim tidak dicatat di Log Audit.
+- Zona Tangguhkan Pelanggan (kartu Kontak & Akun): teks keterangan selalu rata kiri; tombol di tengah (desktop & HP), di kanan sejajar nilai di atasnya (tablet).
