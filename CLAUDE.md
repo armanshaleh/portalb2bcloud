@@ -150,3 +150,4 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Jl. Gading Kirana Tim. = Registered Office (bukan Branch).
 - Antrean Email (Pengaturan → Email) hanya menampilkan email yang belum terkirim: kolom Masuk antrean/Kepada/Subjek/Akun, pencarian, Per halaman 25/50/100, pager. Terkirim keluar dari antrean; gagal setelah 5 percobaan dicatat di Log Audit ("Email Gagal Dikirim" + penerima, subjek, akun, jumlah percobaan, alasan). Terkirim tidak dicatat di Log Audit.
 - Zona Tangguhkan Pelanggan (kartu Kontak & Akun): teks keterangan selalu rata kiri; tombol di tengah (desktop & HP), di kanan sejajar nilai di atasnya (tablet).
+- Margin Proyek (HPP): persen margin tampil sebagai pil hijau (badge success) di samping nominal margin, satu baris, tanpa titik pemisah. Persen = margin / pendapatan, dibulatkan.
