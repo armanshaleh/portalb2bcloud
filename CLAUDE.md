@@ -115,6 +115,10 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   **tindak lanjut** (bukan follow-up), **khusus** (bukan custom/spesial), **pemantauan** (bukan monitoring), **rak** (bukan rack).
 - Tetap: "link" untuk istilah jaringan (link putus, link up, uji link, Link Dedicated); "Upgrade / Downgrade" di form ubah layanan;
   "support" (Tiket Support); nama produk & istilah teknis (Remote Hands, Colocation, Uptime, Webhook, OPEX/CAPEX/HPP, NET 30, Attn).
+- Label akun pengirim no-reply di UI = **Sistem** ("Sistem · no-reply@wise.net.id", "Tes Sistem", "Lewat Sistem").
+- Pengaturan > Perusahaan (desktop): grid 2 kolom — Telepon | (Website + NPWP), lalu Email Sales | Billing, Finance | Procurement;
+  label di atas, keterangan di bawah isian. Telepon **maks 4 nomor** (tampil 2 kolom di desktop; tombol Tambah hilang di 4).
+  Alamat kantor **maks 3 kantor**, maks 4 baris per alamat. Tablet & HP: 1 kolom.
 - Footer email no-reply: "Email ini dikirim dari no-reply@wise.net.id. Mohon jangan membalas email ini."
 - Jam pemeliharaan contoh (20 Des 2026): 01:00–03:00 WIB, sama di pengumuman, notifikasi, dan halaman Sedang Pemeliharaan.
 
