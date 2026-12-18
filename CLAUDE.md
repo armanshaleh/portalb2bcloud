@@ -154,6 +154,19 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   WO: tabel perangkat/material + SN, checklist pekerjaan, jam mulai/selesai, TTD Teknisi + PIC Lokasi.
   SAC: spesifikasi (bandwidth, IP publik, VLAN, perangkat+SN) + tabel hasil tes (redaman, unduh, unggah, latensi IIX, packet loss · standar · Lulus) + lampiran.
   MSA: 2 halaman A4, 12 pasal (definisi, lingkup, masa berlaku, tagihan, SLA & kredit, kewajiban, kerahasiaan, kahar, penghentian, hukum PN Jakarta Utara, lain-lain); nomor halaman di bawah tanggal. Naskah contoh — wajib direview legal.
+- **Penawaran Harga (QUO, judul cetak "PENAWARAN HARGA")** — 2 versi, nomor sama formatnya:
+  calon pelanggan → Kepada: nama PIC, nama PT, no HP, email; pelanggan terdaftar → + alamat & NPWP.
+  Tabel item: SKU (maks 5 karakter) · Deskripsi (nama produk + baris deskripsi produk) · Jml · Harga Satuan · Disc (% + Rp) · Jumlah.
+  Kiri tabel total: Tanggal Mulai Layanan, Pembayaran (siklus), Lokasi Layanan + koordinat. Total: Subtotal, Diskon (total), DPP 11/12, PPN 12%, Total + terbilang.
+  Syarat & Ketentuan (rata kiri-kanan, singkatan MSA/SOF), urutan: harga/PPN + masa berlaku → biaya registrasi & gedung → (Cloud) listrik ditagih bulan berikutnya
+  → prabayar, faktur tgl 1, jatuh tempo per lini 7/14/21 hari + penangguhan 3 bulan → instalasi maks 30 hari kerja setelah SOF & biaya instalasi → SLA 99,5% + pemeliharaan 3 hari + kredit sesuai MSA
+  → NOC 24/7 → poin teknis per lini (Network: fiber/1:1/RJ45 + perangkat milik kami & pengembalian 14 hari; Cloud: kunjungan DC lewat tiket, data/cadangan tanggung jawab pelanggan;
+  Managed: lingkup sesuai SOF, suku cadang di luar garansi) → larangan kegiatan melanggar hukum → kontrak min 1 thn + perpanjangan otomatis + berhenti diajukan 30 hari
+  → denda 50% × biaya bulanan × sisa kontrak kecuali masalah teknis kami → (calon) undangan akun & KYC → ketentuan lain mengikuti MSA.
+  TTD 2 kolom sejajar: kiri "Hormat kami" (sales), kanan "Disetujui oleh" (pelanggan: Nama & Jabatan, Tanggal). Isi panjang boleh lanjut ke halaman 2 (TTD pindah).
+- **Produk**: form Tambah/Ubah Produk — SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
+  Tampil di Portal **Publik** (katalog portal, bisa dipesan) / **Privat** (hanya staf: penawaran & harga khusus), Aktif.
+- SLA semua dokumen = 99,5%. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
 - **Footer & ornamen dokumen cetak**: footer 3 kantor persis seperti diketik di Pengaturan (1 baris per baris alamat, nowrap, 9,3px),
   ornamen pojok kanan bawah turun 25px (bottom:-25px). Board dokumen cetak tinggi 1123px (pas A4).
   MSA: tanpa ornamen; di kanan footer kotak paraf menyatu "Paraf Pihak I | Paraf Pihak II", rata margin kanan, di setiap halaman.
