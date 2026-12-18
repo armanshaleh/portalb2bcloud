@@ -148,7 +148,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah uji coba 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
 - Ditunda: payment gateway (VA/QRIS), e-meterai (MSA sudah punya kotak "Tempat e-meterai").
 - **Isi dokumen cetak (keputusan 18 Des 2026)**:
-  QUO: terbilang, Syarat & Ketentuan 5 poin (PPN termasuk, kontrak min 12 bln + perpanjang otomatis, aktivasi 7 hari kerja, jatuh tempo sesuai lini, biaya di luar penawaran terpisah), TTD "Hormat kami" sales.
+  QUO: terbilang, Syarat & Ketentuan sesuai template kategori (docs/SK_PENAWARAN.md), TTD "Hormat kami" sales.
   INV & PAID INV: Periode + Referensi (SVC · SOF) di kepala, terbilang, TTD Finance; cap LUNAS di kiri.
   SOF: Subtotal/DPP/PPN/Total + terbilang, tabel termin OTC (50% sebelum pemasangan · 30% setelah BAA · 20% setelah BAST, dalam Rp termasuk PPN), Masa Kontrak 12 bln sejak BAST, SLA 99,5%.
   WO: tabel perangkat/material + SN, checklist pekerjaan, jam mulai/selesai, TTD Teknisi + PIC Lokasi.
@@ -158,15 +158,11 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   calon pelanggan → Kepada: nama PIC, nama PT, no HP, email; pelanggan terdaftar → + alamat & NPWP.
   Tabel item: SKU (maks 5 karakter) · Deskripsi (nama produk + baris deskripsi produk) · Jml · Harga Satuan · Disc (% + Rp) · Jumlah.
   Kiri tabel total: Tanggal Mulai Layanan, Pembayaran (siklus), Lokasi Layanan + koordinat. Total: Subtotal, Diskon (total), DPP 11/12, PPN 12%, Total + terbilang.
-  Syarat & Ketentuan (rata kiri-kanan, singkatan MSA/SOF), urutan: harga/PPN + masa berlaku → biaya registrasi & gedung/pengelola area → (Cloud) listrik ditagih bulan berikutnya
-  → prabayar, faktur tgl 1, jatuh tempo per lini 7/14/21 hari + penangguhan 3 bulan → instalasi maks 30 hari kerja setelah SOF & biaya instalasi → SLA 99,5% + pemeliharaan 3 hari + kredit sesuai MSA
-  → NOC 24/7 → poin teknis per lini (Network: fiber/1:1/RJ45 + perangkat milik kami & pengembalian 14 hari; Cloud: kunjungan DC lewat tiket, data/cadangan tanggung jawab pelanggan;
-  Managed: lingkup sesuai SOF, suku cadang di luar garansi) → larangan kegiatan melanggar hukum → kontrak min 1 thn + perpanjangan otomatis + berhenti diajukan 30 hari
-  → denda 50% × biaya bulanan × sisa kontrak kecuali masalah teknis kami → (calon) undangan akun & KYC → ketentuan lain mengikuti MSA.
+  Syarat & Ketentuan: isi final per lini/template ada di docs/SK_PENAWARAN.md (lihat bagian "S&K Penawaran" di bawah).
   TTD 2 kolom sejajar: kiri "Hormat kami" (sales), kanan "Disetujui oleh" (pelanggan: Nama & Jabatan, Tanggal). Isi panjang boleh lanjut ke halaman 2 (TTD pindah).
 - **Produk**: form Tambah/Ubah Produk — SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
   Tampil di Portal **Publik** (katalog portal, bisa dipesan) / **Privat** (hanya staf: penawaran & harga khusus), Aktif.
-- SLA semua dokumen = 99,5%. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
+- SLA: Wise Cloud 99,5%; Wise Network General & KSO 99%; Transit 95%–99,5% sesuai paket di SOF; Wise Managed tanpa SLA uptime. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
 - **Batas isi dokumen cetak (semua dokumen)**: batas tak terlihat di y 1014px (28px di atas footer, margin kiri 68 → kanan 73) = batas isi.
   Isi berhenti ≤ 1008px. Kalau melebihi → lanjut ke halaman 2 (kop, judul, nomor, footer, garis, ornamen/paraf sama; "Halaman X dari Y" di samping tanggal);
   baris tabel & poin S&K tidak terpotong, blok tanda tangan selalu utuh (pindah halaman bila tidak muat). Generator PDF wajib menerapkan ini.
@@ -206,3 +202,16 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Margin Proyek (HPP): persen margin tampil sebagai pil hijau (badge success) di samping nominal margin, satu baris, tanpa titik pemisah. Persen = margin / pendapatan, dibulatkan.
 - Akun email sistem disebut "Sistem" di UI (bukan "no-reply"); alamatnya no-reply@wise.net.id (dari env SMTP_*).
 - Log Audit: kolom Waktu, Pelaku, Aksi (chip), Target ringkas "Jenis · kode/ID" (mis. Email · 4be1c2d7, Faktur · INV-…), Detail. Semua kolom kecuali Detail bisa di-sort. "Detail" membuka dropdown di bawah baris (data mentah JSON, mulai dari kolom Target); di HP menyatu di dalam kartu baris. Tidak ada halaman detail terpisah.
+
+## S&K Penawaran, kategori, invoice & Pengaturan (keputusan 18 Des 2026 malam)
+- Isi S&K final: docs/SK_PENAWARAN.md. Disimpan di DB per **lini → template** (Cloud: General · Network: General/Transit/KSO · Managed: General); tiap lini bisa tambah template (mis. Custom).
+- Template S&K menempel di **kategori** (bukan produk). Kategori: Cloud = Colocation, Dedicated Server · Network = Bandwidth Internet & Fiber Optic (General), IP Transit (Transit), KSO (KSO) · Managed = Remote Hands, Pengadaan Perangkat (General). Pilihan template di form kategori difilter per lini.
+- Tambah/ubah kategori, lihat label Template S&K, dan ubah isi S&K: hanya **C-level & Direktur**. Template yang masih dipakai kategori tidak bisa dihapus (pindahkan kategorinya dulu).
+- Editor S&K (Pengaturan → S&K Penawaran): grup per lini, Nama Template, poin = textarea, urutan dengan **drag & drop** (pegangan ⋮⋮, juga bisa keyboard), hapus poin, Tambah Poin. Perubahan hanya untuk penawaran baru; penawaran terbit menyimpan salinan S&K versi saat dibuat; perubahan masuk Log Audit.
+- **Satu penawaran = satu template S&K** (tidak digabung). Produk dari kategori dengan template berbeda → penawaran dipisah. KSO selalu penawaran sendiri. S&K boleh lanjut ke halaman 2/3, TTD di halaman terakhir.
+- Penawaran KSO: total tanpa baris DPP/PPN.
+- **Invoice digabung** per pelanggan per periode untuk Wise Cloud + Wise Network (General/Transit); jatuh tempo = **tercepat** dari layanan yang digabung; kop logo Wise dengan tagline ("Leading the Future"); tiap baris item punya keterangan "Lini · SVC-…". KSO: invoice & billing terpisah total (setoran omzet di billing lain). Wise Managed: invoice sendiri.
+- **Menu Pengaturan (semua tab) hanya untuk C-level & Direktur**; role lain tidak melihat menu dan ditolak (403) bila membuka URL.
+- Pengaturan → Pembayaran (ikut portal lama): Rekening Enterprise (dengan faktur pajak, maks 2) & Personal Direktur (tanpa faktur pajak, maks 4), satu rekening per baris — nomor asli TIDAK pernah masuk kode/desain; Jatuh Tempo (hari): Cloud 7, Network 14, KSO 14, Managed 14 (default bila SOF tidak menentukan); invoice gabungan = tercepat (tanpa input).
+- Kode produk (SKU) maks 5 karakter (huruf besar + angka, unik). Nomor layanan (SVC-26-00001) bukan SKU, tidak dibatasi.
+- Belum: template dokumen SPK (alur kerja, dipakai Wise Managed & KSO) — isi perlu disepakati.
