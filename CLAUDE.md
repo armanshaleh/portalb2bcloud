@@ -167,9 +167,10 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Produk**: form Tambah/Ubah Produk — SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
   Tampil di Portal **Publik** (katalog portal, bisa dipesan) / **Privat** (hanya staf: penawaran & harga khusus), Aktif.
 - SLA semua dokumen = 99,5%. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
-- **Batas isi dokumen cetak (semua dokumen)**: isi tidak boleh melewati batas atas footer (sisakan ≥ 12px di atas footer, ≈ y 1030px dari 1123px).
-  Kalau melebihi → otomatis lanjut ke halaman 2 (kop, footer, ornamen/paraf sama; "Halaman X dari Y" di bawah tanggal); baris tabel & poin S&K tidak terpotong di tengah,
-  blok tanda tangan selalu utuh (pindah ke halaman berikutnya bila tidak muat). Generator PDF di aplikasi wajib menerapkan ini.
+- **Batas isi dokumen cetak (semua dokumen)**: garis tipis #c9cfdb di y 1014px (28px di atas footer, margin kiri 68 → kanan 73) = batas isi.
+  Isi berhenti ≤ 1008px. Kalau melebihi → lanjut ke halaman 2 (kop, judul, nomor, footer, garis, ornamen/paraf sama; "Halaman X dari Y" di samping tanggal);
+  baris tabel & poin S&K tidak terpotong, blok tanda tangan selalu utuh (pindah halaman bila tidak muat). Generator PDF wajib menerapkan ini.
+  Contoh di canvas: Penawaran Harga pelanggan terdaftar = 2 halaman (TTD di halaman 2).
 - Penawaran Harga TTD: tanpa tanggal; kolom pelanggan hanya "Disetujui oleh," + nama PT + ruang tanda tangan + garis kosong (tanpa label Nama & Jabatan). Kedua blok simetris 220px, kanan rata margin.
 - **Footer & ornamen dokumen cetak**: footer 3 kantor persis seperti diketik di Pengaturan (1 baris per baris alamat, nowrap, 9,3px),
   ornamen pojok kanan bawah turun 25px (bottom:-25px). Board dokumen cetak tinggi 1123px (pas A4).
