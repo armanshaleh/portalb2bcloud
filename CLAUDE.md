@@ -158,7 +158,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   calon pelanggan → Kepada: nama PIC, nama PT, no HP, email; pelanggan terdaftar → + alamat & NPWP.
   Tabel item: SKU (maks 5 karakter) · Deskripsi (nama produk + baris deskripsi produk) · Jml · Harga Satuan · Disc (% + Rp) · Jumlah.
   Kiri tabel total: Tanggal Mulai Layanan, Pembayaran (siklus), Lokasi Layanan + koordinat. Total: Subtotal, Diskon (total), DPP 11/12, PPN 12%, Total + terbilang.
-  Syarat & Ketentuan (rata kiri-kanan, singkatan MSA/SOF), urutan: harga/PPN + masa berlaku → biaya registrasi & gedung → (Cloud) listrik ditagih bulan berikutnya
+  Syarat & Ketentuan (rata kiri-kanan, singkatan MSA/SOF), urutan: harga/PPN + masa berlaku → biaya registrasi & gedung/pengelola area → (Cloud) listrik ditagih bulan berikutnya
   → prabayar, faktur tgl 1, jatuh tempo per lini 7/14/21 hari + penangguhan 3 bulan → instalasi maks 30 hari kerja setelah SOF & biaya instalasi → SLA 99,5% + pemeliharaan 3 hari + kredit sesuai MSA
   → NOC 24/7 → poin teknis per lini (Network: fiber/1:1/RJ45 + perangkat milik kami & pengembalian 14 hari; Cloud: kunjungan DC lewat tiket, data/cadangan tanggung jawab pelanggan;
   Managed: lingkup sesuai SOF, suku cadang di luar garansi) → larangan kegiatan melanggar hukum → kontrak min 1 thn + perpanjangan otomatis + berhenti diajukan 30 hari
@@ -171,6 +171,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   Isi berhenti ≤ 1008px. Kalau melebihi → lanjut ke halaman 2 (kop, judul, nomor, footer, garis, ornamen/paraf sama; "Halaman X dari Y" di samping tanggal);
   baris tabel & poin S&K tidak terpotong, blok tanda tangan selalu utuh (pindah halaman bila tidak muat). Generator PDF wajib menerapkan ini.
   Contoh di canvas: Penawaran Harga pelanggan terdaftar = 2 halaman (TTD di halaman 2).
+- Blok Kepada semua dokumen cetak: nama PT **tebal** (warna teks biasa), baris lain normal.
 - **Format tanda tangan (semua dokumen cetak)**: blok 220px, judul (bold) → nama PT → ruang tanda tangan 70px → garis → "**Nama** · Jabatan" satu baris; tanpa tanggal.
   Dua pihak: kiri & kanan simetris, kanan rata margin kanan. Satu pihak (INV, PAID INV): blok di kanan. Penawaran Harga: kiri "Hormat kami," (sales), kanan "Disetujui oleh," + PT pelanggan + garis kosong.
   Garis batas footer (y 1014px) TIDAK terlihat — hanya batas isi.
