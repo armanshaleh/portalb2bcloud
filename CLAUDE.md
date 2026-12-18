@@ -167,11 +167,13 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Produk**: form Tambah/Ubah Produk — SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
   Tampil di Portal **Publik** (katalog portal, bisa dipesan) / **Privat** (hanya staf: penawaran & harga khusus), Aktif.
 - SLA semua dokumen = 99,5%. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
-- **Batas isi dokumen cetak (semua dokumen)**: garis tipis #c9cfdb di y 1014px (28px di atas footer, margin kiri 68 → kanan 73) = batas isi.
+- **Batas isi dokumen cetak (semua dokumen)**: batas tak terlihat di y 1014px (28px di atas footer, margin kiri 68 → kanan 73) = batas isi.
   Isi berhenti ≤ 1008px. Kalau melebihi → lanjut ke halaman 2 (kop, judul, nomor, footer, garis, ornamen/paraf sama; "Halaman X dari Y" di samping tanggal);
   baris tabel & poin S&K tidak terpotong, blok tanda tangan selalu utuh (pindah halaman bila tidak muat). Generator PDF wajib menerapkan ini.
   Contoh di canvas: Penawaran Harga pelanggan terdaftar = 2 halaman (TTD di halaman 2).
-- Penawaran Harga TTD: tanpa tanggal; kolom pelanggan hanya "Disetujui oleh," + nama PT + ruang tanda tangan + garis kosong (tanpa label Nama & Jabatan). Kedua blok simetris 220px, kanan rata margin.
+- **Format tanda tangan (semua dokumen cetak)**: blok 220px, judul (bold) → nama PT → ruang tanda tangan 70px → garis → "**Nama** · Jabatan" satu baris; tanpa tanggal.
+  Dua pihak: kiri & kanan simetris, kanan rata margin kanan. Satu pihak (INV, PAID INV): blok di kanan. Penawaran Harga: kiri "Hormat kami," (sales), kanan "Disetujui oleh," + PT pelanggan + garis kosong.
+  Garis batas footer (y 1014px) TIDAK terlihat — hanya batas isi.
 - **Footer & ornamen dokumen cetak**: footer 3 kantor persis seperti diketik di Pengaturan (1 baris per baris alamat, nowrap, 9,3px),
   ornamen pojok kanan bawah turun 25px (bottom:-25px). Board dokumen cetak tinggi 1123px (pas A4).
   MSA: tanpa ornamen; di kanan footer kotak paraf menyatu "Paraf Pihak I | Paraf Pihak II", rata margin kanan, di setiap halaman.
