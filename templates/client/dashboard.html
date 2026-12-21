@@ -8,6 +8,24 @@
 <section class="wz-card">{{ wz.empty("user", "No customer profile is linked to this account.", "If you just registered, wait a moment and refresh. Otherwise contact Wise Zone support.") }}</section>
 {% else %}
   {% if customer.status == "VERIFIED" %}
+    {% for tr in trials %}
+    <section class="wz-card trial-c">
+      {{ wz.card_head("Service in Trial") }}
+      <div class="stack-s">
+        <div style="display:flex;justify-content:space-between;gap:4px 12px;align-items:baseline;flex-wrap:wrap"><b style="font-size:15px">{{ t("Trial period: day") }} {{ tr.day }} {{ t("of") }} {{ tr.days_total }}</b><span class="cap" style="min-width:0">{{ tr.service_name }}{% if tr.service_code %} · {{ tr.service_code }}{% endif %}</span></div>
+        <div style="display:grid;grid-template-columns:repeat({{ tr.days_total }},1fr);gap:4px" aria-hidden="true">{% for i in range(tr.days_total) %}<span style="height:6px;border-radius:999px;background:var({{ '--primary' if i < tr.day else '--line' }})"></span>{% endfor %}</div>
+        {% if tr.held %}
+        <div class="wz-banner wz-banner--warning">{{ wi("alert-triangle") }}<div><span class="wz-banner__text">{{ t("The automatic handover is on hold while your ticket is open. After the ticket is closed, the trial is extended by 3 days.") }}</span></div></div>
+        {% else %}
+        <p class="cap" style="margin:0">{{ t("Please test your service. If there is no issue until") }} <b>{{ tr.auto_date|date }}</b>{{ t(", the handover report (SHC) is signed automatically and monthly billing starts.") }}</p>
+        {% endif %}
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <a class="wz-btn wz-btn--outline wz-btn--sm" href="/user/tickets/new">{{ wi("alert-triangle") }}{{ t("Report an Issue") }}</a>
+          {% if not tr.held %}<form method="post" action="/user/handover/{{ tr.bast_id }}/approve" style="display:contents" data-confirm="{{ t('Approve the handover now? Regular billing starts today and this cannot be undone.') }}"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Approve SHC") }}</button></form>{% endif %}
+        </div>
+      </div>
+    </section>
+    {% endfor %}
     {{ wz.overview(ov, false) }}
   {% elif customer.status == "PENDING_VERIFICATION" %}
     <div class="wz-banner wz-banner--warning">{{ wi("clock") }}<div><b>{{ t("Your account is under verification") }}</b><span class="wz-banner__text">{{ t("Customer ID") }} {{ customer.customer_code }} {{ t("— our team verifies your documents manually. This usually takes 1 business day. Full portal access opens once verification completes.") }}</span></div></div>

@@ -14,12 +14,17 @@
 <div class="stack">
 <section class="wz-card">
   {{ wz.card_head("Status") }}
+  {% if trial and trial.held %}<div class="wz-banner wz-banner--warning">{{ wi("alert-triangle") }}<div><span class="wz-banner__text">{{ t("Automatic SHC on hold:") }} {% if open_ticket %}<a href="/backend/tickets/{{ open_ticket[0] }}">{{ open_ticket[1] }}</a>{% else %}{{ trial.open_tickets }} {{ t("ticket(s)") }}{% endif %} {{ t("is still open. After the ticket is closed, the trial is extended by 3 days.") }}</span></div></div>{% endif %}
   <dl class="kv">
     <dt>{{ t("Created") }}</dt><dd>{{ s.created_at|datetime }}</dd>
-    <dt>{{ t("Activated") }}</dt><dd>{{ s.activated_at|datetime if s.activated_at else "—" }}</dd>
+    <dt>{{ t("Activated (SAC)") if trial else t("Activated") }}</dt><dd>{{ (trial.activation|date if trial else (s.activated_at|datetime if s.activated_at else "—")) }}</dd>
+    {% if trial %}
+    <dt>{{ t("Trial") }}</dt><dd>{% if trial.held %}{{ t("Extended · ticket open") }}{% else %}{{ t("Day") }} {{ trial.day }} {{ t("of") }} {{ trial.days_total }} · {{ t("until") }} {{ trial.until|date }}{% endif %}</dd>
+    <dt>SHC</dt><dd>{% if trial.held %}{{ t("On hold") }}{% else %}{{ t("Automatic") }} {{ trial.auto_date|date }}{% endif %} · <a href="/backend/docs/{{ trial.bast_id }}">{{ t("open") }}</a></dd>
+    {% endif %}
     {% if s.suspended_at %}<dt>{{ t("Suspended") }}</dt><dd>{{ s.suspended_at|datetime }}</dd>{% endif %}
     {% if s.terminated_at %}<dt>{{ t("Terminated") }}</dt><dd>{{ s.terminated_at|datetime }}</dd>{% endif %}
-    <dt>{{ t("Next Invoice Period") }}</dt><dd>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</dd>
+    <dt>{{ t("Next Invoice Period") }}</dt><dd>{{ s.next_invoice_date|date if s.next_invoice_date else ((t("Waiting for SHC") if trial.held else t("From the SHC date")) if trial else "—") }}</dd>
   </dl>
   {% if prorata is not none %}<p class="cap">{{ t("If activated today, the first-month pro-rata charge is") }} <b>{{ prorata|idr }}</b>.</p>{% endif %}
   {% if s.status in ["PENDING_ACTIVATION", "SUSPENDED"] %}<form method="post" action="/backend/services/{{ s.id }}/status" class="row-end"><input type="hidden" name="action" value="activate"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("player-play") }}{{ t("Activate Again" if s.status == "SUSPENDED" else "Activate") }}</button></form>{% endif %}

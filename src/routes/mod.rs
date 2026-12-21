@@ -110,6 +110,7 @@ pub fn router(state: AppState) -> Router {
                 .route("/account/signature", post(shared::signature_upload))
                 .route("/backend/procurement/{id}/step/{action}", post(procurement::step))
                 .route("/user/docs/{id}/sign", post(docs::client_sign))
+                .route("/user/handover/{id}/approve", post(docs::client_approve_bast))
                 .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
                 .route("/user/verification", post(client::advanced_verification))

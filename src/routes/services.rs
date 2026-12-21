@@ -253,7 +253,20 @@ pub async fn detail(State(state): State<AppState>, headers: HeaderMap, Staff(use
     let tickets: Vec<TicketLine> =
         sqlx::query_as("SELECT id, ticket_no, subject, status::text, created_at FROM tickets WHERE service_id = $1 ORDER BY created_at DESC LIMIT 50").bind(id).fetch_all(&state.db).await?;
     let tickets: Vec<_> = tickets.into_iter().map(|(id, no, subject, status, created_at)| context! { id, no, subject, status, created_at }).collect();
-    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes, tickets }).await
+    let q: Option<Uuid> = sqlx::query_scalar("SELECT quotation_id FROM user_services WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let trial = match q {
+        Some(q) => super::docs::trials(&state, None, Some(q)).await?.into_iter().next(),
+        None => None,
+    };
+    let open_ticket: Option<(Uuid, String)> = if trial.as_ref().map(|t| t.held).unwrap_or(false) {
+        sqlx::query_as("SELECT id, ticket_no FROM tickets WHERE customer_id = (SELECT customer_id FROM user_services WHERE id = $1) AND status IN ('OPEN', 'IN_PROGRESS') ORDER BY created_at LIMIT 1")
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+    } else {
+        None
+    };
+    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes, tickets, trial, open_ticket }).await
 }
 
 pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ServiceForm>) -> AppResult<Response> {

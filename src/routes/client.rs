@@ -84,6 +84,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             .fetch_all(&state.db)
             .await?;
             let ov = if c.status == "VERIFIED" { Some(overview(&state.db, Some(c.id)).await?) } else { None };
+            let trials = super::docs::trials(&state, Some(c.id), None).await?;
             let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
             let ent: bool = sqlx::query_scalar("SELECT customer_type = 'ENT' FROM customers WHERE id = $1").bind(c.id).fetch_one(&state.db).await?;
             let billing = contacts.iter().find(|x| x.contact_type == "BILLING");
@@ -91,7 +92,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             context! {
                 title => "Overview",
                 subtitle => format!("{} · Wise Zone", c.customer_code),
-                customer => c, contacts => &contacts, billing, technical, documents, services, ov, level, ent,
+                customer => c, contacts => &contacts, billing, technical, documents, services, ov, level, ent, trials,
             }
         }
     };

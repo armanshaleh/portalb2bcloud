@@ -2091,3 +2091,112 @@ mod tests {
         assert!(otc_percents("WEEKLY", "").is_err());
     }
 }
+
+// ───────────── Uji coba Wise Network (kartu "Layanan dalam uji coba") ─────────────
+
+#[derive(Serialize, Clone)]
+pub struct TrialInfo {
+    pub bast_id: Uuid,
+    pub quotation_id: Option<Uuid>,
+    pub service_name: String,
+    pub service_code: String,
+    pub activation: NaiveDate,
+    pub until: NaiveDate,
+    pub days_total: i64,
+    pub day: i64,
+    pub pct: i64,
+    /// An open ticket holds the automatic handover.
+    pub held: bool,
+    pub open_tickets: i64,
+    /// Date the handover is signed automatically (trial end, or +3 days after the last ticket closed).
+    pub auto_date: NaiveDate,
+}
+
+/// Running trials: BAST not yet signed, BAA signed with `trial_until`. `customer` or `quotation` narrows it.
+pub async fn trials(state: &AppState, customer: Option<Uuid>, quotation: Option<Uuid>) -> AppResult<Vec<TrialInfo>> {
+    let rows: Vec<(Uuid, Uuid, Option<Uuid>, NaiveDate, Option<String>, DateTime<Utc>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT b.id, b.customer_id, b.quotation_id, (a.data->>'trial_until')::date, a.data->>'trial_days', COALESCE(a.approved_at, a.created_at),
+                (SELECT string_agg(s.service_name, ', ' ORDER BY s.service_code) FROM user_services s WHERE s.quotation_id = b.quotation_id),
+                (SELECT string_agg(s.service_code, ', ' ORDER BY s.service_code) FROM user_services s WHERE s.quotation_id = b.quotation_id)
+         FROM service_docs b JOIN service_docs a ON a.parent_id = b.parent_id AND a.doc_kind = 'BAA' AND a.status = 'SIGNED'
+         WHERE b.doc_kind = 'BAST' AND b.status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED') AND b.service_line = 'NETWORK'
+           AND COALESCE(a.data->>'trial_until', '') <> ''
+           AND ($1::uuid IS NULL OR b.customer_id = $1) AND ($2::uuid IS NULL OR b.quotation_id = $2)
+         ORDER BY 4",
+    )
+    .bind(customer)
+    .bind(quotation)
+    .fetch_all(&state.db)
+    .await?;
+    let today = super::staff::local_today(state);
+    let tz = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
+    let mut out = Vec::new();
+    for (bast_id, cust, q, until, days, since, names, codes) in rows {
+        let days_total: i64 = days.and_then(|d| d.parse().ok()).filter(|d: &i64| *d > 0).unwrap_or(7);
+        let activation = until - Duration::days(days_total);
+        let (open, last_closed): (i64, Option<DateTime<Utc>>) = sqlx::query_as(
+            "SELECT count(*) FILTER (WHERE status IN ('OPEN', 'IN_PROGRESS')), max(updated_at) FILTER (WHERE status NOT IN ('OPEN', 'IN_PROGRESS'))
+             FROM tickets WHERE customer_id = $1 AND created_at >= $2",
+        )
+        .bind(cust)
+        .bind(since)
+        .fetch_one(&state.db)
+        .await?;
+        let mut auto_date = until;
+        if let Some(c) = last_closed {
+            auto_date = auto_date.max(c.with_timezone(&tz).date_naive() + Duration::days(3));
+        }
+        let day = ((today - activation).num_days()).clamp(0, days_total);
+        out.push(TrialInfo {
+            bast_id,
+            quotation_id: q,
+            service_name: names.unwrap_or_default(),
+            service_code: codes.unwrap_or_default(),
+            activation,
+            until,
+            days_total,
+            day,
+            pct: day * 100 / days_total.max(1),
+            held: open > 0,
+            open_tickets: open,
+            auto_date,
+        });
+    }
+    Ok(out)
+}
+
+/// The customer approves the handover before the trial ends ("Setujui BAST"): signed in the portal, billing starts today.
+pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let back = "/user/dashboard";
+    let doc = load(&state, id).await?;
+    if doc.customer_user_id != user.id {
+        return Err(AppError::NotFound);
+    }
+    if doc.doc_kind != "BAST" || !matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL" | "APPROVED") {
+        return Err(AppError::flash(back, "This handover report can no longer be approved."));
+    }
+    if !trials(&state, Some(doc.customer_id), None).await?.iter().any(|t| t.bast_id == id) {
+        return Err(AppError::flash(back, "This handover report can no longer be approved."));
+    }
+    let today = super::staff::local_today(&state);
+    let name = if user.full_name.trim().is_empty() { user.email.clone() } else { user.full_name.clone() };
+    let res = sqlx::query(
+        "UPDATE service_docs SET status = 'SIGNED', signed_via = 'PORTAL', signed_at = now(), signed_by = $3, signed_name = $4, approved_at = COALESCE(approved_at, now()),
+                data = data || jsonb_build_object('handover_date', $2::text, 'customer_approved', '1')
+         WHERE id = $1 AND status IN ('DRAFT', 'PENDING_APPROVAL', 'APPROVED')",
+    )
+    .bind(id)
+    .bind(today.format("%Y-%m-%d").to_string())
+    .bind(user.id)
+    .bind(&name)
+    .execute(&state.db)
+    .await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::flash(back, "This handover report can no longer be approved."));
+    }
+    let doc = load(&state, id).await?;
+    bast_signed(&state, &doc, Some((user.id, user.email.as_str()))).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "doc.bast_customer_approved", "service_doc", Some(id), Some(serde_json::json!({ "number": doc.doc_number, "handover_date": today }))).await?;
+    notify_roles(&state, &["direktur", "cto", "admin"], "Handover approved by the customer", &format!("{} · {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name), &format!("/backend/docs/{id}")).await?;
+    Ok(redirect_ok(back, "Thank you — the handover is approved and regular billing starts today."))
+}
