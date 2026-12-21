@@ -2238,5 +2238,14 @@
  "Down payment 70% + 30% on delivery (our courier)": "DP 70% + 30% saat dikirim (kurir kami)",
  "Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.": "Barang dibayar lunas di awal. DP 70% + 30% saat dikirim hanya berlaku jika dikirim kurir kami. Pengiriman ke luar Jabodetabek dan Jawa Barat wajib lunas di muka.",
  "Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)": "Barang dikirim kurir kami ke Jabodetabek / Jawa Barat (pelanggan boleh memilih DP 70% + 30% saat dikirim; khusus penawaran Wise Managed)",
- "Project instalments 50% · 30% · 20%": "Termin proyek 50% · 30% · 20%"
+ "Project instalments 50% · 30% · 20%": "Termin proyek 50% · 30% · 20%",
+ "Quotation Terms": "S&K Penawaran",
+ "Terms & conditions printed on Indonesian quotations, one point per line. The validity line is added automatically. Accepted quotations keep the terms they were accepted with.": "Syarat & ketentuan yang dicetak di penawaran berbahasa Indonesia, satu poin per baris. Baris masa berlaku ditambahkan otomatis. Penawaran yang sudah disetujui tetap memakai S&K saat disetujui.",
+ "Edited": "Diubah",
+ "Default": "Bawaan",
+ "points": "poin",
+ "Restore default": "Kembalikan bawaan",
+ "Quotation terms restored to default.": "S&K penawaran dikembalikan ke bawaan.",
+ "Write 1 to 40 points, one per line, each at most 1,500 characters.": "Tulis 1 sampai 40 poin, satu per baris, masing-masing maksimal 1.500 karakter.",
+ "Quotation terms saved. They apply to quotations not yet accepted.": "S&K penawaran disimpan. Berlaku untuk penawaran yang belum disetujui."
 }

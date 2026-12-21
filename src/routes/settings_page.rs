@@ -95,13 +95,22 @@ pub async fn show(
     // Always offer three office rows on the form.
     let mut offices = s.offices.clone();
     offices.resize(3, Office { label: String::new(), address: String::new() });
+    let saved_terms: Vec<(String, Vec<String>)> = sqlx::query_as("SELECT key, points FROM quote_terms").fetch_all(&state.db).await?;
+    let quote_terms: Vec<_> = [("CLOUD", "Wise Cloud"), ("NETWORK", "Wise Network General"), ("TRANSIT", "Wise Network Transit"), ("KSO", "Wise Network Partnership / KSO"), ("MANAGED", "Wise Managed")]
+        .iter()
+        .map(|(k, label)| {
+            let custom = saved_terms.iter().find(|t| t.0 == *k).map(|t| t.1.clone());
+            let points = custom.clone().unwrap_or_else(|| super::billing_pdf::sk_default(k));
+            context! { key => k, label => label, text => points.join("\n"), custom => custom.is_some(), count => points.len() }
+        })
+        .collect();
     page(
         &state,
         &headers,
         Some(&user),
         "staff/settings.html",
         context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
-                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search },
+                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search, quote_terms },
     )
     .await
 }
@@ -327,4 +336,32 @@ pub async fn save_interval(State(state): State<AppState>, Superuser(user): Super
     profiles.save(&state.db, user.id).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "settings.email_interval", "settings", None, Some(serde_json::json!({ "seconds": secs }))).await?;
     Ok(redirect_ok(back, "Email sending speed saved."))
+}
+
+#[derive(serde::Deserialize)]
+pub struct QuoteTermsForm {
+    text: String,
+    #[serde(default)]
+    reset: Option<String>,
+}
+
+/// Simpan S&K penawaran satu lini (satu poin per baris). "Kembalikan bawaan" menghapus template simpanan.
+pub async fn save_quote_terms(State(state): State<AppState>, Superuser(user): Superuser, Path(key): Path<String>, Form(f): Form<QuoteTermsForm>) -> AppResult<Response> {
+    let back = "/backend/settings#terms";
+    if !["CLOUD", "NETWORK", "TRANSIT", "KSO", "MANAGED"].contains(&key.as_str()) {
+        return Err(AppError::NotFound);
+    }
+    if f.reset.is_some() {
+        sqlx::query("DELETE FROM quote_terms WHERE key = $1").bind(&key).execute(&state.db).await?;
+        audit(&state.db, Some(user.id), Some(&user.email), "settings.quote_terms_reset", "settings", None, Some(serde_json::json!({ "key": key }))).await?;
+        return Ok(redirect_ok(back, "Quotation terms restored to default."));
+    }
+    let points: Vec<String> = f.text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).map(str::to_string).collect();
+    if points.is_empty() || points.len() > 40 || points.iter().any(|p| p.chars().count() > 1500) {
+        return Err(AppError::flash(back, "Write 1 to 40 points, one per line, each at most 1,500 characters."));
+    }
+    sqlx::query("INSERT INTO quote_terms (key, points, updated_by) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET points = $2, updated_by = $3, updated_at = now()")
+        .bind(&key).bind(&points).bind(user.id).execute(&state.db).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "settings.quote_terms", "settings", None, Some(serde_json::json!({ "key": key, "points": points.len() }))).await?;
+    Ok(redirect_ok(back, "Quotation terms saved. They apply to quotations not yet accepted."))
 }

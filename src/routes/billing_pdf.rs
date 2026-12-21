@@ -109,7 +109,15 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
     let lang = lang.to_string();
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let name: String = doc_number_file(&doc);
-    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head))
+    // S&K penawaran versi Indonesia: salinan di penawaran → template Pengaturan → isi bawaan.
+    let sk = if doc.doc_type == "QUO" && lang == "id" {
+        let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
+        let snapshot: Option<Vec<String>> = sqlx::query_scalar("SELECT terms_snapshot FROM billing_documents WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
+        Some(sk_points_for(&state.db, snapshot, sk_key(doc.service_line.as_deref(), &descs), doc.customer_id.is_none()).await?)
+    } else {
+        None
+    };
+    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head, sk))
         .await
         .map_err(|e| anyhow::anyhow!(e))?
         .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
@@ -276,7 +284,7 @@ fn line_name(line: Option<&str>) -> &'static str {
 
 const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
-fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, head: &Letterhead) -> Result<Vec<u8>, printpdf::Error> {
+fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, head: &Letterhead, sk: Option<Vec<String>>) -> Result<Vec<u8>, printpdf::Error> {
     let t = |s: &str| i18n::tr_in(lang, s);
     let fmt = |d: chrono::NaiveDate| {
         let m = i18n::tr_in(lang, MONTHS[chrono::Datelike::month0(&d) as usize]);
@@ -475,8 +483,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }));
         // Versi Indonesia: Syarat & Ketentuan final per lini dari docs/SK_PENAWARAN.md (kanvas), poin KYC untuk calon pelanggan.
         if lang == "id" {
-            let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
-            if let Some(points) = sk_points(doc.service_line.as_deref(), doc.customer_id.is_none(), &descs) {
+            if let Some(points) = sk.clone().filter(|p| !p.is_empty()) {
                 terms = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
                 terms.extend(points);
             }
@@ -851,12 +858,67 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
 const SK_MD: &str = include_str!("../../docs/SK_PENAWARAN.md");
 
 /// Poin S&K penawaran per lini (template General) dari docs/SK_PENAWARAN.md; untuk calon pelanggan poin KYC disisipkan sebelum poin terakhir.
-pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]) -> Option<Vec<String>> {
-    // Template Network dipilih dari item: IP Transit → Transit, KSO/Kerja Sama Operasi → KSO, selain itu General.
+/// Template S&K untuk penawaran: CLOUD, NETWORK, TRANSIT, KSO atau MANAGED.
+/// Network dipilih dari item: IP Transit → TRANSIT, KSO/Kerja Sama Operasi → KSO, selain itu NETWORK (General).
+pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
     let has = |w: &str| item_names.iter().any(|n| n.to_lowercase().contains(w));
-    let head = match service_line.unwrap_or("CLOUD") {
-        "NETWORK" if has("kso") || has("kerja sama operasi") => "## Wise Network Partnership / KSO",
-        "NETWORK" if has("transit") => "## Wise Network Transit",
+    match service_line.unwrap_or("CLOUD") {
+        "NETWORK" if has("kso") || has("kerja sama operasi") => "KSO",
+        "NETWORK" if has("transit") => "TRANSIT",
+        "NETWORK" => "NETWORK",
+        "MANAGED" => "MANAGED",
+        _ => "CLOUD",
+    }
+}
+
+/// Isi bawaan template dari docs/SK_PENAWARAN.md.
+pub fn sk_default(key: &str) -> Vec<String> {
+    let head = match key {
+        "KSO" => "## Wise Network Partnership / KSO",
+        "TRANSIT" => "## Wise Network Transit",
+        "NETWORK" => "## Wise Network General",
+        "MANAGED" => "## Wise Managed",
+        _ => "## Wise Cloud",
+    };
+    let Some(start) = SK_MD.find(head) else { return Vec::new() };
+    let rest = &SK_MD[start + head.len()..];
+    let end = rest.find("\n## ").unwrap_or(rest.len());
+    rest[..end]
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let (num, text) = l.split_once(". ")?;
+            num.chars().all(|c| c.is_ascii_digit()).then(|| text.trim().to_string())
+        })
+        .collect()
+}
+
+/// Poin KYC untuk penawaran calon pelanggan (disisipkan sebelum poin terakhir).
+pub fn sk_kyc() -> Option<String> {
+    SK_MD.lines().find_map(|l| l.strip_prefix("> ")).map(|s| s.trim().to_string())
+}
+
+/// S&K yang berlaku: salinan di penawaran → template di Pengaturan → isi bawaan.
+pub async fn sk_points_for(db: &sqlx::PgPool, snapshot: Option<Vec<String>>, key: &str, prospect: bool) -> AppResult<Vec<String>> {
+    if let Some(s) = snapshot.filter(|s| !s.is_empty()) {
+        return Ok(s);
+    }
+    let saved: Option<Vec<String>> = sqlx::query_scalar("SELECT points FROM quote_terms WHERE key = $1").bind(key).fetch_optional(db).await?;
+    let mut points = saved.filter(|p| !p.is_empty()).unwrap_or_else(|| sk_default(key));
+    if prospect && !points.is_empty() {
+        if let Some(kyc) = sk_kyc() {
+            let at = points.len() - 1;
+            points.insert(at, kyc);
+        }
+    }
+    Ok(points)
+}
+
+#[allow(dead_code)]
+pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]) -> Option<Vec<String>> {
+    let head = match sk_key(service_line, item_names) {
+        "KSO" => "## Wise Network Partnership / KSO",
+        "TRANSIT" => "## Wise Network Transit",
         "NETWORK" => "## Wise Network General",
         "MANAGED" => "## Wise Managed",
         _ => "## Wise Cloud",

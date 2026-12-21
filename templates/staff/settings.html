@@ -2,7 +2,7 @@
 {% import "macros.html" as ui %}
 {% block content %}
 <div class="toolbar glass"><nav class="tabs" data-panels="settings">
-  <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a>
+  <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a><a href="#terms">{{ t("Quotation Terms") }}</a>
 </nav></div>
 <form method="post" action="/backend/settings" id="settings-form">
 <div data-panel="company" id="company">
@@ -142,6 +142,25 @@
     </tbody>
   </table></div>
   {{ ui.pager(qpager) }}
+</section>
+</div>
+<div data-panel="terms" id="terms">
+<section class="card glass">
+  <div class="card-head"><h2>{{ t("Quotation Terms") }}</h2></div>
+  <p class="muted small">{{ t("Terms & conditions printed on Indonesian quotations, one point per line. The validity line is added automatically. Accepted quotations keep the terms they were accepted with.") }}</p>
+  {% for q in quote_terms %}
+  <form method="post" action="/backend/settings/quote-terms/{{ q.key }}" class="stack" style="margin-top:18px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+      <h3 style="margin:0">{{ q.label }}</h3>
+      <span class="badge {{ 'info' if q.custom else '' }}">{{ t("Edited") if q.custom else t("Default") }} · {{ q.count }} {{ t("points") }}</span>
+    </div>
+    <textarea name="text" rows="10" required>{{ q.text }}</textarea>
+    <div style="display:flex;gap:8px">
+      <button class="btn primary">{{ t("Save") }}</button>
+      {% if q.custom %}<button class="btn" name="reset" value="1">{{ t("Restore default") }}</button>{% endif %}
+    </div>
+  </form>
+  {% endfor %}
 </section>
 </div>
 {% endblock %}
