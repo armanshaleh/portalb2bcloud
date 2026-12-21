@@ -307,7 +307,8 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
 /// Records the customer's acceptance; for a prospect, sends the registration invitation.
 /// Returns whether an invitation was emailed.
 async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
-    let terms = terms.filter(|t| matches!(t.as_str(), "FULL" | "HALF" | "STAGED" | "DP70"));
+    // Barang: lunas di awal, atau DP 70% + 30% saat dikirim kurir kami. (Termin 50-30-20 untuk proyek instalasi menyusul.)
+    let terms = terms.filter(|t| matches!(t.as_str(), "FULL" | "DP70"));
     let res = sqlx::query(
         "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3, payment_terms = COALESCE($4, payment_terms),
                 status = CASE WHEN status = 'APPROVED' THEN 'SENT'::billing_doc_status ELSE status END
