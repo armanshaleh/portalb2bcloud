@@ -292,7 +292,10 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
   Menu staf & klien dari `nav_for` (src/routes/api_v1.rs), sama dengan `templates/layout.html`. Pelanggan (`/app/users?tab=customers`) dan Akun Staf (`?tab=staff`) halaman terpisah.
 - **Tahap 2 (selesai)**: template auth (login, lupa/reset, 2FA, registrasi, selesai, undangan tidak valid) memakai markup kanvas `.auth`. Wizard registrasi 6 langkah;
   Verifikasi Dasar (KTP_DIRECTOR + NPWP) wajib, Lanjutan opsional (AKTA + no/tgl/notaris, AKTA_PERUBAHAN atau `no_akta_perubahan`, SK no/tgl, NIB). Kolom baru di migrasi 0027.
-- **Berikutnya**: 3 Penjualan (Prospek & SPH, Pesanan + Permintaan, Produk & Harga + kategori), 4 Pelanggan (tab Terverifikasi/Verifikasi Lanjutan/Menunggu/Ditangguhkan/Semua,
+- **Selesai juga (21 Des malam)**: Pelanggan (saringan verifikasi + badge Dasar/Lanjutan + detail akta/SK/PIC), Pesanan Pembelian (jenis item, satuan, Tanggal Diperlukan,
+  Lokasi, Masa Berlangganan, PDF "PESANAN PEMBELIAN" + ketentuan baru, email vendor), email HTML berdesain kanvas (`mail::html_email`), aturan pesanan Cloud/Network wajib
+  Verifikasi Lanjutan untuk pelanggan baru (migrasi 0028, pelanggan sebelum 22 Des 2026 dikecualikan), portal pelanggan "Lengkapi Verifikasi Lanjutan" (`POST /user/verification`).
+- **Berikutnya (sisa)**: 3 Penjualan (Prospek & SPH, Pesanan + Permintaan, Produk & Harga + kategori), 4 Pelanggan (tab Terverifikasi/Verifikasi Lanjutan/Menunggu/Ditangguhkan/Semua,
   badge Dasar/Lanjutan dari `customer_verification_level`, detail pelanggan + review dokumen), 5 Layanan (SPK, Layanan Aktif, Dokumen), 6 Keuangan (Tagihan, Pesanan Pembelian:
   form PO Baru dengan jenis item barang/jasa berlangganan + satuan + Tanggal Diperlukan + Lokasi, Laporan), 7 Operasional & Sistem (Tiket, Monitor, Pengumuman, Akun Staf, Log Audit,
   Pengaturan), 8 Portal pelanggan (termasuk Akun, Verifikasi Lanjutan dari Profil Perusahaan), 9 PDF dokumen cetak & email (logo Wise Zone, footer 3 kolom).
