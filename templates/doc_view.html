@@ -17,15 +17,13 @@
   </div>
 </div>
 {% if doc.revision_note and doc.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><b>{{ t("Please correct:") }}</b> {{ doc.revision_note }}</div>{% endif %}
-<div class="g gmain">
+<div class="g gmain"><div class="stack">
   <div class="wz-card">
     <div class="wz-card__head"><div><h2 class="wz-card__title">{{ kind_name }}</h2><p class="wz-card__sub">{{ doc.doc_number }}</p></div>{{ ui.line_badge(doc.service_line) }}</div>
     <div class="kv">
       <span>{{ t("Customer") }}</span><span>{{ doc.customer_name }} <span class="mono small">{{ doc.customer_code }}</span></span>
       {% if doc.quotation_number %}<span>{{ t("Quotation") }}</span><span>{% if staff %}<a class="mono" href="/backend/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% else %}<a class="mono" href="/user/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% endif %}</span>{% endif %}
       {% if doc.parent_number %}<span>{{ t("Subscription Form") }}</span><span>{% if staff %}<a class="mono" href="/backend/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% else %}<a class="mono" href="/user/docs/{{ doc.parent_id }}">{{ doc.parent_number }}</a>{% endif %}</span>{% endif %}
-      {% if doc.approved_at %}<span>{{ t("Approved") }}</span><span>{{ doc.approved_at|datetime }}</span>{% endif %}
-      {% if doc.signed_at %}<span>{{ t("Signed") }}</span><span>{{ doc.signed_at|datetime }}{% if doc.signed_name %} · {{ doc.signed_name }}{% endif %} · {{ {"PORTAL": "in the portal", "STAFF": "uploaded by staff"}[doc.signed_via]|t }}</span>{% endif %}
     </div>
     {% if items %}
     <div class="wz-table-wrap" style="margin-top:12px"><table class="wz-table">
@@ -151,7 +149,7 @@
   </div>
   {% elif is_ba %}
   <div class="wz-card">
-    <h2 class="wz-card__title">{{ t("Schedule & Payment") }}</h2>
+    {% if doc.status == "DRAFT" and staff %}<h2 class="wz-card__title">{{ t("Schedule & Payment") }}</h2>{% endif %}
     {% if doc.status == "DRAFT" and staff %}
     <form method="post" action="{{ base }}">
       <div class="g g2">
@@ -182,15 +180,8 @@
         <button class="wz-btn wz-btn--primary shrink" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") }}</button>
       </div>
     </form>
-    {% else %}
-    <div class="kv">
-      <span>{{ t("Installation Date") }}</span><span>{{ doc.data.install_date|date if doc.data.install_date else "—" }}{% if doc.data.install_time %} · {{ doc.data.install_time }} WIB{% endif %}</span>
-      <span>{{ t("OTC Payment Date") }}</span><span>{{ doc.data.otc_due_date|date if doc.data.otc_due_date else "—" }}</span>
-      <span>{{ t("Instalments") }}</span><span>{% if doc.data.otc_terms == "STAGED" %}{{ t("Termin 50% DP · 30% after BAA · 20% after BAST") }}{% elif doc.data.otc_terms == "DP70" %}{{ t("DP 70% · 30% on delivery (BAST)") }}{% elif doc.data.otc_terms == "HALF" %}{{ t("2 instalments (50/50)") }}{% elif doc.data.otc_terms == "CUSTOM" %}{{ doc.data.otc_custom }} % · {{ doc.data.otc_interval }} {{ t("days apart") }}{% else %}{{ t("Paid in full") }}{% endif %}</span>
-      {% if doc.data.notes %}<span>{{ t("Notes") }}</span><span>{{ doc.data.notes }}</span>{% endif %}
-    </div>
     {% endif %}
-    <h3 style="margin-top:16px">{{ t("Installation Site") }}</h3>
+    {% if doc.status == "DRAFT" and staff %}<h3 style="margin-top:16px">{{ t("Installation Site") }}</h3>{% else %}{{ wz.card_head("Installation Site") }}{% endif %}
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address or "—" }}</span>
       <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}{% if doc.data.site_phone %} · {{ doc.data.site_phone }}{% endif %}</span>
@@ -218,10 +209,26 @@
     {% endif %}
   </div>
   {% endif %}
-</div>
-
+</div><div class="stack">
+<section class="wz-card">{{ wz.card_head("History") }}
+  <div class="tl">
+    <div class="tl__step"><span class="tl__dot">{{ wi("check") }}</span><div><p class="tl__t">{{ t("Created") }}</p><p class="cap">{{ doc.created_at|datetime }}</p></div></div>
+    <div class="tl__step"><span class="tl__dot{% if not doc.approved_at %} tl__dot--todo{% endif %}">{{ wi("check" if doc.approved_at else "clock") }}</span><div><p class="tl__t">{{ t("Approved") if doc.approved_at else (t("Cancelled") if doc.status == "CANCELLED" else (t("Pending Approval") if doc.status == "PENDING_APPROVAL" else t("Approval"))) }}</p><p class="cap">{{ doc.approved_at|datetime if doc.approved_at else "—" }}</p></div></div>
+    <div class="tl__step"><span class="tl__dot{% if not doc.signed_at %} tl__dot--todo{% endif %}">{{ wi("check" if doc.signed_at else "clock") }}</span><div><p class="tl__t">{{ t("Signed") if doc.signed_at else t("Signature") }}</p><p class="cap">{% if doc.signed_at %}{{ doc.signed_at|datetime }}{% if doc.signed_name %} · {{ doc.signed_name }}{% endif %} · {{ {"PORTAL": "in the portal", "STAFF": "uploaded by staff", "AUTO": "automatically"}[doc.signed_via]|t }}{% else %}{{ t("Waiting for the customer's signature.") if doc.status == "APPROVED" else "—" }}{% endif %}</p></div></div>
+  </div>
+</section>
+{% if is_ba and not is_change and not (doc.status == "DRAFT" and staff) %}
+<section class="wz-card">{{ wz.card_head("Schedule & Payment") }}
+    <div class="kv kv-r">
+      <span>{{ t("Installation Date") }}</span><span>{{ doc.data.install_date|date if doc.data.install_date else "—" }}{% if doc.data.install_time %} · {{ doc.data.install_time }} WIB{% endif %}</span>
+      <span>{{ t("OTC Payment Date") }}</span><span>{{ doc.data.otc_due_date|date if doc.data.otc_due_date else "—" }}</span>
+      <span>{{ t("Instalments") }}</span><span>{% if doc.data.otc_terms == "STAGED" %}{{ t("Termin 50% DP · 30% after BAA · 20% after BAST") }}{% elif doc.data.otc_terms == "DP70" %}{{ t("DP 70% · 30% on delivery (BAST)") }}{% elif doc.data.otc_terms == "HALF" %}{{ t("2 instalments (50/50)") }}{% elif doc.data.otc_terms == "CUSTOM" %}{{ doc.data.otc_custom }} % · {{ doc.data.otc_interval }} {{ t("days apart") }}{% else %}{{ t("Paid in full") }}{% endif %}</span>
+      {% if doc.data.notes %}<span>{{ t("Notes") }}</span><span>{{ doc.data.notes }}</span>{% endif %}
+    </div>
+</section>
+{% endif %}
 {% if staff and (children or invoices or work_orders or technicians) %}
-<div class="g g2">
+<div class="stack">
   {% if children or invoices %}
   <div class="wz-card">
     <h2 class="wz-card__title">{{ t("Follow-Up") }}</h2>
@@ -250,7 +257,7 @@
           <label class="check"><input type="radio" name="executor" value="VENDOR"> {{ t("A vendor (recorded by NOC)") }}</label></div>
         <div class="field"><label>{{ t("Teknisi") }}</label>
           {% for tk in technicians %}<label class="check"><input type="checkbox" name="technicians" value="{{ tk.id }}"> {{ tk.name }} <span class="cap">{{ tk.email }}</span></label>{% else %}<p class="cap">{{ t("No teknisi accounts yet. Add one in Users & clients with the Teknisi role.") }}</p>{% endfor %}</div>
-        <div class="g g3">
+        <div class="stack">
           <div class="field"><label for="vn">{{ t("Vendor Name") }}</label><input id="vn" name="vendor_name" maxlength="120"></div>
           <div class="field"><label for="vp">{{ t("Vendor PIC") }}</label><input id="vp" name="vendor_pic" maxlength="120"></div>
           <div class="field"><label for="vh">{{ t("Vendor Phone") }}</label><input id="vh" name="vendor_phone" type="tel" maxlength="32"></div>
@@ -326,5 +333,6 @@
 {% elif doc.status == "PENDING_APPROVAL" %}
 <div class="wz-banner wz-banner--info">{{ t("Thank you. Our team is checking the form and will send it back for your signature.") }}</div>
 {% endif %}
+</div></div>
 </div>
 {% endblock %}

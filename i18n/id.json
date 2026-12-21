@@ -2542,5 +2542,9 @@
  "Determines which service lines you can order": "Menentukan lini layanan yang dapat Anda pesan",
  "Basic Verified": "Terverifikasi Dasar",
  "Verification incomplete": "Verifikasi belum lengkap",
- "Can order Wise Managed.": "Dapat memesan Wise Managed."
+ "Can order Wise Managed.": "Dapat memesan Wise Managed.",
+ "Signature": "Tanda Tangan",
+ "automatically": "otomatis",
+ "Steps": "Langkah",
+ "PPN 12% (DPP 11/12)": "PPN 12% (DPP 11/12)"
 }
