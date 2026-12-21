@@ -473,6 +473,13 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         } else {
             "This quotation becomes binding once you approve it in the Wise Zone portal."
         }));
+        // Versi Indonesia: Syarat & Ketentuan final per lini dari docs/SK_PENAWARAN.md (kanvas), poin KYC untuk calon pelanggan.
+        if lang == "id" {
+            if let Some(points) = sk_points(doc.service_line.as_deref(), doc.customer_id.is_none()) {
+                terms = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
+                terms.extend(points);
+            }
+        }
         let term_lines: Vec<(usize, Vec<String>)> = terms.iter().enumerate().map(|(i, x)| (i + 1, wrap_mm(x, 8.3, right - left - 6.0))).collect();
         let note_lines: Vec<String> = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map(|n| wrap_mm(n, 8.3, right - left)).unwrap_or_default().into_iter().take(6).collect();
         let needed = 6.0 + term_lines.iter().map(|(_, l)| l.len() as f32 * 4.0 + 0.8).sum::<f32>() + if note_lines.is_empty() { 0.0 } else { 7.0 + note_lines.len() as f32 * 4.0 } + 44.0;
@@ -489,6 +496,15 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.text(&t("Terms & conditions"), 7.5, left, ly, true);
         ly -= 4.8;
         for (n, lines) in &term_lines {
+            // S&K boleh lanjut ke halaman berikutnya; poin tidak terpotong.
+            if ly - lines.len() as f32 * 4.0 < 47.0 {
+                footer(&pen);
+                let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
+                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+                pen.color(INK);
+                pen.text(&format!("{label} {number}"), 9.0, left, 284.0, true);
+                ly = 270.0;
+            }
             pen.color(MUTED);
             pen.text(&format!("{n}."), 8.3, left, ly, false);
             pen.color(INK);
@@ -508,6 +524,15 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                 pen.text(l, 8.3, left, ly, false);
                 ly -= 4.0;
             }
+        }
+        // Blok tanda tangan selalu utuh: pindah halaman bila tidak muat.
+        if ly - 50.0 < 47.0 {
+            footer(&pen);
+            let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
+            pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+            pen.color(INK);
+            pen.text(&format!("{label} {number}"), 9.0, left, 284.0, true);
+            ly = 270.0;
         }
         let sy = ly - 6.0;
         // Customer approval (left).
@@ -820,4 +845,36 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     }
     draw_footer(&pen, head, &doc.number, lang);
     pdf.save_to_bytes()
+}
+
+const SK_MD: &str = include_str!("../../docs/SK_PENAWARAN.md");
+
+/// Poin S&K penawaran per lini (template General) dari docs/SK_PENAWARAN.md; untuk calon pelanggan poin KYC disisipkan sebelum poin terakhir.
+pub fn sk_points(service_line: Option<&str>, prospect: bool) -> Option<Vec<String>> {
+    let head = match service_line.unwrap_or("CLOUD") {
+        "NETWORK" => "## Wise Network General",
+        "MANAGED" => "## Wise Managed",
+        _ => "## Wise Cloud",
+    };
+    let start = SK_MD.find(head)?;
+    let rest = &SK_MD[start + head.len()..];
+    let end = rest.find("\n## ").unwrap_or(rest.len());
+    let mut points: Vec<String> = rest[..end]
+        .lines()
+        .filter_map(|l| {
+            let l = l.trim();
+            let (num, text) = l.split_once(". ")?;
+            num.chars().all(|c| c.is_ascii_digit()).then(|| text.trim().to_string())
+        })
+        .collect();
+    if points.is_empty() {
+        return None;
+    }
+    if prospect {
+        if let Some(kyc) = SK_MD.lines().find_map(|l| l.strip_prefix("> ")) {
+            let at = points.len() - 1;
+            points.insert(at, kyc.trim().to_string());
+        }
+    }
+    Some(points)
 }
