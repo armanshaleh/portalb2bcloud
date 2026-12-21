@@ -347,3 +347,9 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Baru: faktur tagihan terbit (e-inv, mailbox Billing, PDF) saat INV disetujui, dan pembayaran diterima (e-paid, mailbox Finance, kuitansi) saat ditandai lunas — `routes/doc_mail.rs`. Notifikasi "New document" untuk QUO/INV tidak diemail ulang (migrasi 0039). e-tax (faktur pajak) belum: belum ada unggahan faktur pajak di sistem.
 - Pesan dinamis diterjemahkan lewat kunci `{}` di i18n/id.json (`i18n::tr_pattern`). Istilah UI: "invoice" → "faktur tagihan"/"Faktur".
 - Nama file unduhan memakai tanda hubung (`INV-ENT-ATT-26-12-0003.pdf`).
+
+## Bahasa (keputusan 22 Des 2026, menggantikan catatan lama)
+
+- UI portal (template lama dan Svelte) bawaan **bahasa Inggris** untuk semua: pengunjung yang belum login, akun baru, dan semua akun lama (migrasi 0040). Pengguna bebas pindah ke Bahasa Indonesia lewat pilihan bahasa (cookie / Akun Saya); pilihan itu tersimpan.
+- Terjemahan Indonesia tetap lengkap di i18n/id.json (teks baru wajib ditambah di sana).
+- Dokumen cetak (PDF) dan email ke pelanggan tetap bahasa Indonesia seperti kanvas.
