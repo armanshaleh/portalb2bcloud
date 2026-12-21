@@ -6,7 +6,7 @@
 <div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/billing/{{ doc.id }}">{{ wi("arrow-left") }}{{ doc.doc_number }}</a><span class="cap">{{ t("Saving recomputes the totals and sends the document back for approval. The number stays the same.") }}</span></div>
 {% if doc.status == "REJECTED" and doc.revision_note %}<div class="wz-banner wz-banner--danger small"><span class="title">{{ t("Revision requested:") }}</span> {{ doc.revision_note }}</div>{% endif %}
 <form method="post" action="/backend/billing/{{ doc.id }}/edit" class="wz-card">
-  <div class="grid g4">
+  <div class="f2">
     <div class="field"><label>{{ t("Type") }}</label><input type="text" value="{{ t(label) }}" readonly></div>
     <div class="field"><label>{{ t("Customer") }}</label><select id="customer" disabled><option value="" data-ctype="{{ doc.customer_type }}" selected>{{ doc.customer_code or t("Prospect") }} · {{ doc.customer_name }}</option></select></div>
     <div class="field"><label>{{ t("Service Line") }}</label>{{ ui.line_select("service_line", doc.service_line, merged=true) }}</div>

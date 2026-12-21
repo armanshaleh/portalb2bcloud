@@ -1,24 +1,26 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
 {% import "wz.html" as wz %}
 {% block content %}
 <div class="wz-page stack">
-<div class="between">{% include "staff/_reports_tabs.html" %}</div>
-<form method="get" class="between">
-  <div class="form-row" style="flex:1;max-width:420px"><div><label>{{ t("From") }}</label><input type="date" name="from" value="{{ from }}"></div><div><label>{{ t("To") }}</label><input type="date" name="to" value="{{ to }}"></div></div>
-  <div class="group report-actions"><a class="wz-btn wz-btn--outline" href="/backend/reports/export.xlsx?from={{ from }}&to={{ to }}">{{ wi("download") }}{{ t("Export Excel") }}</a><button class="wz-btn wz-btn--primary" type="submit">{{ t("Apply") }}</button></div>
+<form method="get" class="stack">
+  <div class="rp-top">{{ wz.tabsx([("/backend/reports", "Revenue", none, true), ("/backend/reports/costs", "Costs", none, false)], 200) }}
+    <a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/reports/export.xlsx?from={{ from }}&to={{ to }}">{{ wi("download") }}{{ t("Export Excel") }}</a></div>
+  <div class="rp-dates"><input class="wz-input" type="date" name="from" value="{{ from }}" aria-label="{{ t("From") }}"><span class="dash">–</span><input class="wz-input" type="date" name="to" value="{{ to }}" aria-label="{{ t("To") }}"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Apply") }}</button></div>
 </form>
-<div class="grid g4">
-  <div class="stat glass"><div class="k">{{ t("Invoiced") }}</div><div class="v">{{ totals.invoiced|idr }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Paid") }}</div><div class="v">{{ totals.paid|idr }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Outstanding") }}</div><div class="v">{{ totals.outstanding|idr }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("VAT Collected") }}</div><div class="v">{{ totals.vat|idr }}</div></div>
+<div class="wz-stats">
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Invoiced") }}</p><p class="wz-stat__v"><span class="rp">{{ totals.invoiced|idr }}</span></p><p class="wz-stat__h">{{ docs|length }} {{ t("documents") }}</p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Paid") }}</p><p class="wz-stat__v"><span class="rp">{{ totals.paid|idr }}</span></p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Unpaid") }}</p><p class="wz-stat__v"><span class="rp">{{ totals.outstanding|idr }}</span></p><p class="wz-stat__h">{{ t("Including overdue") }}</p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("VAT Collected") }}</p><p class="wz-stat__v"><span class="rp">{{ totals.vat|idr }}</span></p><p class="wz-stat__h">{{ t("From paid invoices") }}</p></div>
 </div>
-<div class="wz-card"><div class="table-wrap"><table class="stack-sm">
+<section class="wz-card">
+  {{ wz.card_head("Documents") }}
+  <div class="wz-table-wrap"><table class="wz-table wz-table--stack">
   <thead><tr><th>{{ t("Number") }}</th><th>{{ t("Customer") }}</th><th>{{ t("Status") }}</th><th class="num">{{ t("Total") }}</th><th>{{ t("Created") }}</th></tr></thead>
   <tbody>
-  {% for d in docs %}<tr><td class="mono small">{{ d.doc_number }}</td><td class="small">{{ d.customer_code or t("prospect") }} · {{ d.customer_name }}</td><td>{{ wz.doc_status(d.status) }}</td><td class="num">{{ d.total|idr }}</td><td class="small nowrap">{{ d.created_at|date }}</td></tr>
-  {% else %}<tr><td colspan="5" class="empty">{{ t("No documents in this period.") }}</td></tr>{% endfor %}
-  </tbody></table></div></div>
+  {% for d in docs %}<tr><td data-label="{{ t("Number") }}" class="code">{{ d.doc_number }}</td><td data-label="{{ t("Customer") }}">{{ d.customer_code or t("prospect") }} · {{ d.customer_name }}</td><td data-label="{{ t("Status") }}">{{ wz.doc_status(d.status) }}</td><td data-label="{{ t("Total") }}" class="num"><span class="rp">{{ d.total|idr }}</span></td><td data-label="{{ t("Created") }}">{{ d.created_at|date }}</td></tr>
+  {% else %}<tr><td colspan="5">{{ wz.empty("chart-bar", "No documents in this period.") }}</td></tr>{% endfor %}
+  </tbody></table></div>
+</section>
 </div>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "layout.html" %}
 {% import "wz.html" as wz %}
 {% block content %}
-{% macro f(label, name, value="", type="text", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" type="{{ type }}" value="{{ value }}" {{ attrs }}></label>{%- endmacro %}
+{% macro f(label, name, value="", type="text", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" type="{{ type }}" value="{{ value }}" {{ attrs|safe }}></label>{%- endmacro %}
 {% macro file(label, name) -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input type="file" name="{{ name }}" accept=".pdf,.jpg,.jpeg,.png"></label>{%- endmacro %}
 <div class="wz-page stack">
 {% if not customer %}

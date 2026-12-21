@@ -2,7 +2,7 @@
 {% import "wz.html" as wz %}
 {% block content %}
 {% set sl = {"ACTIVE": ("success", "Active"), "SUSPENDED": ("danger", "Suspended"), "TERMINATED": ("neutral", "Terminated"), "PENDING_ACTIVATION": ("warning", "Pending Activation")} %}
-{% macro f(label, name, value="", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" value="{{ value }}" {{ attrs }}></label>{%- endmacro %}
+{% macro f(label, name, value="", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" value="{{ value }}" {{ attrs|safe }}></label>{%- endmacro %}
 <div class="wz-page stack">
 <div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/services" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Active Services") }}</a>
   <div class="row">{% set b = sl[s.status] or ("neutral", s.status) %}{{ wz.badge(b[0], t(b[1])) }}<a class="cap" href="/backend/customers/{{ s.customer_id }}">{{ s.customer_code }} · {{ s.customer_name }}</a></div></div>

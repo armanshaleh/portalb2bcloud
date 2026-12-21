@@ -3,11 +3,12 @@
 {% import "wz.html" as wz %}
 {% block content %}
 <div class="wz-page stack">
-<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/billing">{{ wi("arrow-left") }}{{ t("Billing") }}</a><span class="cap">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
+<div class="row"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/billing" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Billing") }}</a></div>
+<div class="wz-banner wz-banner--info">{{ wi("info-circle") }}<div><span class="wz-banner__text">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div></div>
 <form method="post" action="/backend/billing" class="wz-card sectioned">
   {% if inquiry %}<input type="hidden" name="inquiry_id" value="{{ inquiry }}">{% if inquiry_info %}<div class="wz-banner wz-banner--info small"><span class="title">{{ t("Service inquiry") }}</span> {{ inquiry_info[1] }}</div>{% endif %}{% endif %}
-  <h3 class="form-sec"><span class="sec-num">1</span>{{ t("Customer") }}</h3>
-  <div class="grid g4">
+  <p class="wz-sec"><span class="wz-sec__num">1</span>{{ t("Customer") }}</p>
+  <div class="f2">
     <div class="field"><label>{{ t("Type") }}</label><select name="doc_type">{% if can_invoice %}<option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option>{% endif %}<option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>
     <div class="field"><label for="customer">{{ t("Customer or Prospect") }}</label><select id="customer" name="recipient" required><option value="">{{ t("Choose a customer or prospect…") }}</option>
       <optgroup label="{{ t("Customers (verified)") }}">{% for r in recipients if not r.prospect %}<option value="{{ r.value }}" data-ctype="{{ r.customer_type }}" {{ 'selected' if r.value == selected }}>{{ r.label }}</option>{% endfor %}</optgroup>
@@ -16,7 +17,7 @@
     <div class="field"><label>{{ t("Service Line") }}</label>{{ ui.line_select("service_line", "CLOUD", merged=true) }}<div class="hint">{{ t("Sets the logo and the default payment term.") }}</div></div>
     <div class="field"><label>{{ t("Due Date / Valid Until") }}</label><input type="date" name="due_date"><div class="hint">{{ t("Invoice — empty: Cloud 7, Network 14, Managed 21, merged 7 days. Quotation: valid until (empty: 14 days).") }}</div></div>
   </div>
-  <h3 class="form-sec"><span class="sec-num">2</span>{{ t("Items") }}</h3>
+  <p class="wz-sec"><span class="wz-sec__num">2</span>{{ t("Items") }}</p>
   <div class="form-row" style="align-items:flex-end;margin-bottom:10px">
     <div style="flex:3"><label for="catalog">{{ t("Add from Catalogue") }}</label><select id="catalog" data-catalog><option value="">{{ t("Choose a product to add as a line…") }}</option>
       {% for line in ["CLOUD", "NETWORK", "MANAGED"] %}<optgroup label="{{ ui.line_name(line) }}">{% for p in catalog if p.service_line == line %}<option value="{{ p.code }}" data-name="{{ p.name }}" data-line="{{ p.service_line }}" data-price="{{ p.unit_price }}" data-setup="{{ p.setup_fee }}" data-kind="{% if p.charge_type == 'MONTHLY' %}MRC{% elif 'perangkat' in p.category|lower %}PERANGKAT{% elif p.charge_type == 'PER_ACTION' or p.service_line == 'MANAGED' %}JASA{% else %}OTC{% endif %}">{{ p.code }} · {{ p.name }} · {{ p.unit_price|idr }}{% if p.charge_type == "MONTHLY" %}{{ t("/ mo") }}{% elif p.charge_type == "PER_ACTION" %}{{ t("/ action") }}{% endif %}</option>{% endfor %}</optgroup>{% endfor %}
@@ -33,7 +34,7 @@
     </div>
   </div>
   <button class="wz-btn wz-btn--outline wz-btn--sm" type="button" id="add-line">{{ wi("plus") }}{{ t("Add Line") }}</button>
-  <h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
+  <p class="wz-sec"><span class="wz-sec__num">3</span>{{ t("Notes") }}</p>
   <div class="field" style="margin-top:12px"><label for="chg">{{ t("Change of an Existing Service (Quotation Only, Optional)") }}</label><select id="chg" name="change_service_id"><option value="">—</option>{% for s in change_services %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select><div class="hint">{{ t("When accepted it becomes BA ke-2 (upgrade / downgrade): the first monthly line is the new service, other lines are one-time fees.") }}</div></div>
   <label class="check" style="margin-top:12px"><input type="checkbox" name="own_courier" value="1"> {{ t("Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)") }}</label>
   <div class="field" style="margin-top:12px"><label>{{ t("Notes (Optional)") }}</label><textarea name="notes" maxlength="2000"></textarea></div>

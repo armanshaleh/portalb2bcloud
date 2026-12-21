@@ -16,10 +16,10 @@
     {% if doc.signed_original_name %}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/docs/{{ doc.id }}/signed" target="_blank" rel="noopener">{{ wi("paperclip") }}{{ t("Signed Copy") }}</a>{% endif %}
   </div>
 </div>
-{% if doc.revision_note and doc.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><span class="title">{{ t("Please correct:") }}</span> {{ doc.revision_note }}</div>{% endif %}
-<div class="g g3">
-  <div class="wz-card" style="grid-column: span 2">
-    <div class="wz-card__head"><h2 class="wz-card__title">{{ kind_name }} <span class="mono small muted">{{ doc.doc_number }}</span></h2>{{ ui.line_badge(doc.service_line) }}</div>
+{% if doc.revision_note and doc.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><b>{{ t("Please correct:") }}</b> {{ doc.revision_note }}</div>{% endif %}
+<div class="g gmain">
+  <div class="wz-card">
+    <div class="wz-card__head"><div><h2 class="wz-card__title">{{ kind_name }}</h2><p class="wz-card__sub">{{ doc.doc_number }}</p></div>{{ ui.line_badge(doc.service_line) }}</div>
     <div class="kv">
       <span>{{ t("Customer") }}</span><span>{{ doc.customer_name }} <span class="mono small">{{ doc.customer_code }}</span></span>
       {% if doc.quotation_number %}<span>{{ t("Quotation") }}</span><span>{% if staff %}<a class="mono" href="/backend/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% else %}<a class="mono" href="/user/billing/{{ doc.quotation_id }}">{{ doc.quotation_number }}</a>{% endif %}</span>{% endif %}
@@ -28,7 +28,7 @@
       {% if doc.signed_at %}<span>{{ t("Signed") }}</span><span>{{ doc.signed_at|datetime }}{% if doc.signed_name %} · {{ doc.signed_name }}{% endif %} · {{ {"PORTAL": "in the portal", "STAFF": "uploaded by staff"}[doc.signed_via]|t }}</span>{% endif %}
     </div>
     {% if items %}
-    <div class="table-wrap" style="margin-top:12px"><table class="lines">
+    <div class="wz-table-wrap" style="margin-top:12px"><table class="wz-table">
       <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num c-qty">{{ t("Qty") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
       <tbody>{% for i in items %}<tr><td class="small muted nowrap">{{ ui.kind_label(i.line_kind) }}</td><td>{{ i.description }}<div class="line-sub">{{ t("Qty") }} {{ i.quantity|num }}</div></td><td class="num c-qty">{{ i.quantity|num }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}</tbody>
     </table></div>

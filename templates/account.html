@@ -2,7 +2,7 @@
 {% import "wz.html" as wz %}
 {% import "macros.html" as ui %}
 {% block content %}
-{% macro pw(label, name, ac, attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" type="password" name="{{ name }}" autocomplete="{{ ac }}" {{ attrs }} required></label>{%- endmacro %}
+{% macro pw(label, name, ac, attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" type="password" name="{{ name }}" autocomplete="{{ ac }}" {{ attrs|safe }} required></label>{%- endmacro %}
 <div class="wz-page stack">
 {% if require_2fa and not me.totp_enabled %}<div class="wz-banner wz-banner--warning">{{ wi("shield-lock") }}<div><b>{{ t("Two-factor authentication is required for staff.") }}</b><span class="wz-banner__text">{{ t("Set it up below to continue to the backend.") }}</span></div></div>{% endif %}
 <div class="g g2">

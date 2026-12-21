@@ -1,7 +1,8 @@
 {% extends "layout.html" %}
 {% block content %}
 <div class="wz-page stack">
-<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement">{{ wi("arrow-left") }}{{ t("Procurement") }}</a><span class="cap">{{ t("Approval: up to Rp 1.000.000 by C Level, above by the Administrator.") }}</span></div>
+<div class="row"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Procurement") }}</a></div>
+<div class="wz-banner wz-banner--info">{{ wi("info-circle") }}<div><span class="wz-banner__text">{{ t("Approval: up to Rp 1.000.000 by C Level, above by the Administrator.") }}</span></div></div>
 <form method="post" action="/backend/procurement" class="wz-card sectioned">
   {% include "staff/_po_fields.html" %}
   <div class="form-foot"><button class="wz-btn wz-btn--outline" type="submit">{{ t("Save Draft") }}</button><button class="wz-btn wz-btn--primary" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") }}</button></div>

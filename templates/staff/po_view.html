@@ -5,21 +5,21 @@
 <div class="wz-page stack">
 {% set base = "/backend/procurement/" ~ po.id %}
 <div class="between no-print">
-  <a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement">{{ wi("arrow-left") }}{{ t("Back") }}</a>
-  <div class="group">{{ ui.po_status(po.status) }}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/po/{{ po.id }}/pdf" target="_blank" rel="noopener">{{ wi("download") }}PDF</a></div>
+  <a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a>
+  <div class="row">{{ ui.po_status(po.status) }}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/po/{{ po.id }}/pdf" target="_blank" rel="noopener">{{ wi("download") }}PDF</a></div>
 </div>
-{% if po.revision_note and po.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><span class="title">{{ t("Please correct:") }}</span> {{ po.revision_note }}</div>{% endif %}
+{% if po.revision_note and po.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><b>{{ t("Please correct:") }}</b> {{ po.revision_note }}</div>{% endif %}
 {% if po.status == "DRAFT" %}
 <form method="post" action="{{ base }}" class="wz-card sectioned">
-  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2></div>
+  <div class="wz-card__head"><div><h2 class="wz-card__title">{{ t("Purchase Order") }}</h2><p class="wz-card__sub">{{ po.po_number or t("Draft") }}</p></div></div>
   {% include "staff/_po_fields.html" %}
-  <div class="form-foot"><button class="wz-btn wz-btn--outline" type="submit">{{ t("Save Draft") }}</button><button class="wz-btn wz-btn--primary" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") }}</button></div>
+  <div class="row-end"><button class="wz-btn wz-btn--outline" type="submit">{{ t("Save Draft") }}</button><button class="wz-btn wz-btn--primary" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") }}</button></div>
 </form>
-<div class="danger-zone no-print"><form method="post" action="{{ base }}/cancel" class="inline-form" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ wi("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div>
+<div class="wz-danger no-print"><form method="post" action="{{ base }}/cancel" class="inline-form" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ wi("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div>
 {% else %}
-<div class="g g3">
-  <div class="wz-card" style="grid-column: span 2">
-    <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2>{% if po.service_line %}{{ ui.line_badge(po.service_line) }}{% endif %}</div>
+<div class="g gmain">
+  <div class="wz-card">
+    <div class="wz-card__head"><div><h2 class="wz-card__title">{{ t("Purchase Order") }}</h2><p class="wz-card__sub">{{ po.po_number or t("Draft") }}</p></div>{% if po.service_line %}{{ ui.line_badge(po.service_line) }}{% endif %}</div>
     <div class="kv">
       <span>{{ t("Vendor") }}</span><span><a href="/backend/procurement/vendors/{{ po.vendor_id }}">{{ po.vendor_name }}</a>{% if po.attn %} · Attn {{ po.attn }}{% endif %}</span>
       <span>{{ t("Order Date") }}</span><span>{{ po.order_date|date }}</span>
@@ -34,7 +34,7 @@
       {% if po.vendor_invoice_no %}<span>{{ t("Vendor Invoice") }}</span><span>{{ po.vendor_invoice_no }} · {{ po.vendor_invoice_date|date }} · {{ po.vendor_invoice_amount|idr }}{% if mismatch %} <span class="wz-badge wz-badge--warning">{{ t("Differs from PO") }}</span>{% endif %}{% if po.invoice_match_note %} · {{ po.invoice_match_note }}{% endif %}</span>{% endif %}
       {% if po.paid_at %}<span>{{ t("Paid") }}</span><span>{{ po.paid_at|date }} · {{ po.paid_amount|idr }}{% if po.paid_ref %} · {{ po.paid_ref }}{% endif %}</span>{% endif %}
     </div>
-    <div class="table-wrap" style="margin-top:12px"><table class="lines">
+    <div class="wz-table-wrap" style="margin-top:12px"><table class="wz-table">
       <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num c-qty">{{ t("Qty") }}</th><th class="num c-price">{{ t("Unit Price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
       <tbody>{% for i in items %}<tr><td class="small nowrap">{{ i.cost_class }}{% if i.monthly %} <span class="muted">· {{ t("monthly") }}</span>{% endif %}</td><td>{{ i.description }}<div class="line-sub">{{ i.quantity|num }} × {{ i.unit_price|idr }}</div></td><td class="num c-qty">{{ i.quantity|num }}</td><td class="num c-price">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}</tbody>
     </table></div>

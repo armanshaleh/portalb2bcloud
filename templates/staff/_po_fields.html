@@ -1,5 +1,5 @@
 {# Purchase order fields, shared by the new form and the draft edit form. `po` may be none. #}
-<h3 class="form-sec"><span class="sec-num">1</span>{{ t("Order") }}</h3>
+<p class="wz-sec"><span class="wz-sec__num">1</span>{{ t("Order") }}</p>
 <div class="g g3">
   <div class="field"><label for="vendor">{{ t("Vendor") }}</label><select id="vendor" name="vendor_id" required><option value="">{{ t("Choose a vendor…") }}</option>
     {% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if po and po.vendor_id == v.id }}>{{ v.vendor_code }} · {{ v.name }}</option>{% endfor %}</select>
@@ -14,7 +14,7 @@
   <div class="field"><label for="lq">{{ t("For Customer Quotation (HPP Margin)") }}</label><select id="lq" name="quotation_id"><option value="">—</option>{% for q in quotes %}<option value="{{ q.id }}" {{ 'selected' if po and po.quotation_id|string == q.id|string }}>{{ q.label }}</option>{% endfor %}</select></div>
   <div class="field"><label for="ls">{{ t("For Customer Service (OPEX Margin)") }}</label><select id="ls" name="service_id"><option value="">—</option>{% for s in services %}<option value="{{ s.id }}" {{ 'selected' if po and po.service_id|string == s.id|string }}>{{ s.label }}</option>{% endfor %}</select></div>
 </div>
-<h3 class="form-sec"><span class="sec-num">2</span>{{ t("Items") }}</h3>
+<p class="wz-sec"><span class="wz-sec__num">2</span>{{ t("Items") }}</p>
 <div id="po-lines">
   {% for it in (items if items else [none]) %}
   <div class="line form-row" style="margin-bottom:8px">
@@ -32,5 +32,5 @@
 <button class="wz-btn wz-btn--outline wz-btn--sm" type="button" id="po-add-line">{{ wi("plus") }}{{ t("Add Line") }}</button>
 <p class="hint">{{ t("CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.") }}</p>
 <p class="hint">{{ t("Item type: Goods or Subscription Service only (an initial fee such as registration = subscription service, one-off). Unit: pcs for goods, Mbps/Gbps for local loop & IP transit, U for colocation.") }}</p>
-<h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
+<p class="wz-sec"><span class="wz-sec__num">3</span>{{ t("Notes") }}</p>
 <div class="field" style="margin-top:12px"><label for="pn">{{ t("Notes (Optional)") }}</label><textarea id="pn" name="notes" maxlength="2000">{{ po.notes if po and po.notes else '' }}</textarea></div>

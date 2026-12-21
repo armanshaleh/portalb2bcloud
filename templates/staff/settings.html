@@ -6,70 +6,59 @@
 <div class="between"><nav class="tabs" data-panels="settings">
   <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a><a href="#terms">{{ t("Quotation Terms") }}</a>
 </nav></div>
-<form method="post" action="/backend/settings" id="settings-form">
-<div data-panel="company" id="company">
-  <div class="g g2">
-    <section class="wz-card">
-      <h2 class="wz-card__title">{{ t("Letterhead") }}</h2>
-      <p class="hint">{{ t("Printed at the top of every document, next to the logo.") }}</p>
-      <div class="field"><label for="phone">{{ t("Phone") }}</label><input id="phone" name="phone" value="{{ s.phone }}" minlength="3" maxlength="100" required></div>
-      <div class="field"><label for="website">{{ t("Website") }}</label><input id="website" name="website" value="{{ s.website }}" minlength="3" maxlength="100" required></div>
-      <div class="g g2">
-        <div class="field"><label for="email_billing">{{ t("Billing Email") }}</label><input id="email_billing" name="email_billing" type="email" value="{{ s.email_billing }}" maxlength="120" required><p class="hint">{{ t("On invoices.") }}</p></div>
-        <div class="field"><label for="email_sales">{{ t("Sales Email") }}</label><input id="email_sales" name="email_sales" type="email" value="{{ s.email_sales }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On quotations; customers reply here.") }}</p></div>
-        <div class="field"><label for="email_finance">{{ t("Finance Email") }}</label><input id="email_finance" name="email_finance" type="email" value="{{ s.email_finance }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("For payment proofs, in the payment block.") }}</p></div>
-        <div class="field"><label for="email_procurement">{{ t("Procurement Email") }}</label><input id="email_procurement" name="email_procurement" type="email" value="{{ s.email_procurement }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On purchase orders to vendors.") }}</p></div>
-        <div class="field"><label for="email_legal">{{ t("Legal Email") }}</label><input id="email_legal" name="email_legal" type="email" value="{{ s.email_legal }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On subscription forms, work orders, activation and handover reports, and agreements.") }}</p></div>
-      </div>
-      <div class="field"><label for="npwp">{{ t("Company NPWP") }}</label><input id="npwp" name="npwp" value="{{ s.npwp }}" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"><p class="hint">{{ t("Shown under the payment accounts on enterprise invoices.") }}</p></div>
-    </section>
-    <section class="wz-card">
-    <h2 class="wz-card__title">{{ t("Offices") }}</h2>
-    <p class="hint">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave an office empty to hide it.") }}</p>
-    <div class="office-list">
-      {% for o in offices %}
-      <div>
-        <div class="field"><label for="ol{{ loop.index }}">{{ t("Office Name") }}</label><input id="ol{{ loop.index }}" name="office_label" value="{{ o.label }}" maxlength="40"></div>
-        <div class="field"><label for="oa{{ loop.index }}">{{ t("Address") }}</label><textarea id="oa{{ loop.index }}" name="office_address" rows="3" maxlength="300">{{ o.address }}</textarea></div>
-      </div>
-      {% endfor %}
-    </div>
-  </section>
-
-  </div>
-  <div class="wz-card save-bar" data-save-bar>
-    {% if updated_at %}<span class="cap">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
-    {% else %}<span class="wz-badge wz-badge--warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
-    <span class="wz-badge wz-badge--warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
-    <button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Save Settings") }}</button>
-  </div>
+{% macro sf(label, name, value, hint="", type="text", attrs="") -%}<label class="set-f wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" id="{{ name }}" name="{{ name }}" type="{{ type }}" value="{{ value }}" {{ attrs|safe }}>{% if hint %}<p class="cap">{{ t(hint) }}</p>{% endif %}</label>{%- endmacro %}
+{% macro savebar() -%}
+<div class="wz-foot save-bar" data-save-bar>
+  {% if updated_at %}<span class="cap" style="margin-right:auto">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
+  {% else %}<span class="wz-badge wz-badge--warning" style="margin-right:auto" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
+  <span class="wz-badge wz-badge--warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
+  <button class="wz-btn wz-btn--primary" type="submit">{{ wi("device-floppy") }}{{ t("Save Settings") }}</button>
 </div>
-<div data-panel="payments" id="payments">
-  <section class="wz-card">
-    <h2 class="wz-card__title">{{ t("Payment Accounts") }}</h2>
-    <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.") }}</p>
-    <div class="g g2">
-      <div class="field"><label for="payment_info">{{ t("Enterprise (with Tax Invoice)") }}</label><textarea id="payment_info" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="hint">{{ t("Company accounts.") }}</p></div>
-      <div class="field"><label for="payment_info_personal">{{ t("Personal (Without Tax Invoice)") }}</label><textarea id="payment_info_personal" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="hint">{{ t("The director's personal accounts.") }}</p></div>
+{%- endmacro %}
+<form method="post" action="/backend/settings" id="settings-form" class="stack">
+<div data-panel="company" id="company" class="stack">
+<section class="wz-card">
+  {{ wz.card_head("Letterhead", t("Printed at the top of every document, next to the logo.")) }}
+  <div class="set-g">
+    {{ sf("Phone", "phone", s.phone, "Separate several numbers with “ / ” (max 4). All are printed on the letterhead.", attrs='minlength="3" maxlength="100" required') }}
+    <div class="set-col">
+      {{ sf("Website", "website", s.website, attrs='minlength="3" maxlength="100" required') }}
+      {{ sf("Company NPWP", "npwp", s.npwp, "Shown under the payment accounts on enterprise invoices.", attrs='maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"') }}
     </div>
-  </section>
-
-  <section class="wz-card">
-      <h2 class="wz-card__title">{{ t("Payment Terms") }}</h2>
-      <p class="hint">{{ t("Days from the issue date until an invoice is due.") }}</p>
-      <div class="grid g4 terms-grid">
-        <div class="field"><label for="due_cloud">Wise Cloud</label><div class="input-group"><input id="due_cloud" name="due_cloud" type="number" min="1" max="90" value="{{ s.due_cloud }}" required><span class="suffix">{{ t("days") }}</span></div></div>
-        <div class="field"><label for="due_network">Wise Network</label><div class="input-group"><input id="due_network" name="due_network" type="number" min="1" max="90" value="{{ s.due_network }}" required><span class="suffix">{{ t("days") }}</span></div></div>
-        <div class="field"><label for="due_managed">Wise Managed</label><div class="input-group"><input id="due_managed" name="due_managed" type="number" min="1" max="90" value="{{ s.due_managed }}" required><span class="suffix">{{ t("days") }}</span></div></div>
-        <div class="field"><label for="due_merged">{{ t("Merged Invoice") }}</label><div class="input-group"><input id="due_merged" name="due_merged" type="number" min="1" max="90" value="{{ s.due_merged }}" required><span class="suffix">{{ t("days") }}</span></div></div>
-      </div>
-  </section>
-  <div class="wz-card save-bar" data-save-bar>
-    {% if updated_at %}<span class="cap">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
-    {% else %}<span class="wz-badge wz-badge--warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
-    <span class="wz-badge wz-badge--warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
-    <button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Save Settings") }}</button>
+    {{ sf("Sales Email", "email_sales", s.email_sales, "On quotations; customers reply here.", "email", 'maxlength="120" placeholder="' ~ s.email_billing ~ '"') }}
+    {{ sf("Billing Email", "email_billing", s.email_billing, "On invoices.", "email", 'maxlength="120" required') }}
+    {{ sf("Finance Email", "email_finance", s.email_finance, "For payment proofs, in the payment block.", "email", 'maxlength="120" placeholder="' ~ s.email_billing ~ '"') }}
+    {{ sf("Procurement Email", "email_procurement", s.email_procurement, "On purchase orders to vendors.", "email", 'maxlength="120" placeholder="' ~ s.email_billing ~ '"') }}
+    {{ sf("Legal Email", "email_legal", s.email_legal, "On subscription forms, work orders, activation and handover reports, and agreements.", "email", 'maxlength="120" placeholder="' ~ s.email_billing ~ '"') }}
   </div>
+  <div class="of-wrap">
+    <div><p class="wz-label">{{ t("Office Addresses") }}</p><p class="cap">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave an office empty to hide it.") }}</p></div>
+    <div class="of-g">
+    {% for o in offices %}
+      <div class="of-c"><div class="of-h"><input class="wz-input" aria-label="{{ t("Office Name") }} {{ loop.index }}" name="office_label" value="{{ o.label }}" maxlength="40"></div><textarea class="wz-input" name="office_address" rows="4" maxlength="300" aria-label="{{ t("Address") }} {{ loop.index }}">{{ o.address }}</textarea></div>
+    {% endfor %}
+    </div>
+  </div>
+</section>
+{{ savebar() }}
+</div>
+<div data-panel="payments" id="payments" class="stack">
+<section class="wz-card">
+  {{ wz.card_head("Payment Accounts", t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.")) }}
+  <div class="f2">
+    <label class="wz-field"><span class="wz-label">{{ t("Enterprise (with Tax Invoice)") }}</span><textarea class="wz-input" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="cap">{{ t("Company accounts.") }}</p></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Personal (Without Tax Invoice)") }}</span><textarea class="wz-input" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="cap">{{ t("The director's personal accounts.") }}</p></label>
+  </div>
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Payment Terms", t("Days from the issue date until an invoice is due.")) }}
+  <div class="g g3" style="grid-template-columns:repeat(auto-fit,minmax(160px,1fr))">
+    {% for k, l in [("due_cloud", "Wise Cloud"), ("due_network", "Wise Network"), ("due_managed", "Wise Managed"), ("due_merged", "Merged Invoice")] %}
+    <label class="wz-field"><span class="wz-label">{{ t(l) }}</span><div class="row" style="flex-wrap:nowrap"><input class="wz-input" name="{{ k }}" type="number" min="1" max="90" value="{{ s[k] }}" required><span class="cap">{{ t("days") }}</span></div></label>
+    {% endfor %}
+  </div>
+</section>
+{{ savebar() }}
 </div>
 </form>
 <div data-panel="email" id="email">

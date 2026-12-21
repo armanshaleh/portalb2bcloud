@@ -834,7 +834,7 @@
  "Merge invoices": "Gabungkan invoice",
  "Merged": "Gabungan",
  "Merged (company logo)": "Gabungan (logo perusahaan)",
- "Merged Invoice": "Invoice Gabungan",
+ "Merged Invoice": "Faktur Gabungan",
  "Merged invoice": "Invoice gabungan",
  "Message": "Pesan",
  "Mobile Phone": "Nomor HP",
@@ -2498,5 +2498,9 @@
  "No further actions.": "Tidak ada tindakan lanjutan.",
  "History": "Riwayat",
  "Approval": "Persetujuan",
- "Sent to Customer": "Dikirim ke Pelanggan"
+ "Sent to Customer": "Dikirim ke Pelanggan",
+ "Separate several numbers with “ / ” (max 4). All are printed on the letterhead.": "Pisahkan beberapa nomor dengan “ / ” (maks 4). Semua nomor dicetak di kop.",
+ "Office Addresses": "Alamat Kantor",
+ "Including overdue": "Termasuk jatuh tempo",
+ "From paid invoices": "Dari faktur tagihan lunas"
 }
