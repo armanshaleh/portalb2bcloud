@@ -971,6 +971,36 @@ pub async fn create_category(State(state): State<AppState>, Staff(user): Staff, 
     }
 }
 
+#[derive(Deserialize)]
+pub struct CategoryEditForm {
+    name: String,
+    #[serde(default)]
+    sk_template: String,
+}
+
+/// Renames a category and/or changes its S&K template (Transit/KSO only for Wise Network).
+pub async fn update_category(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<CategoryEditForm>) -> AppResult<Response> {
+    let back = "/backend/products";
+    let name = f.name.split_whitespace().collect::<Vec<_>>().join(" ");
+    if !len_between(&name, 2, 60) {
+        return Err(AppError::flash(back, "Enter a category name of 2 to 60 characters."));
+    }
+    let line: String = sqlx::query_scalar("SELECT service_line::text FROM product_categories WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    let sk = match (line.as_str(), f.sk_template.as_str()) {
+        ("NETWORK", t @ ("TRANSIT" | "KSO")) => t,
+        _ => "GENERAL",
+    };
+    let mut tx = state.db.begin().await?;
+    let res = sqlx::query("UPDATE product_categories SET name = $2, sk_template = $3 WHERE id = $1").bind(id).bind(&name).bind(sk).execute(&mut *tx).await;
+    if let Err(e) = res {
+        let e: AppError = e.into();
+        return Err(if e.is_unique_violation() { AppError::flash(back, "That category already exists in this service line.") } else { e });
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "category.updated", "product_category", Some(id), Some(serde_json::json!({ "name": name, "sk_template": sk }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(back, "Category updated."))
+}
+
 /// Removes an unused category; categories with products stay.
 pub async fn delete_category(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let back = "/backend/products";

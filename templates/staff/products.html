@@ -32,7 +32,13 @@
     <div class="kat-group"><p class="wz-label kat-lini">{{ wz.line_name(line) }}</p><div class="kat-box">
     {% for c in categories if c.service_line == line %}
       <div class="kat-row"><span class="kat-name">{{ c.name }}<small class="kat-sk">S&amp;K {{ c.sk_template|title }}</small></span><span class="kat-pill">{{ c.products }} {{ t("products") }}</span>
+        <button class="wz-iconbtn" type="button" data-toggle="#cat-{{ c.id }}" aria-expanded="false" aria-controls="cat-{{ c.id }}" aria-label="{{ t("Edit category") }}" style="width:28px;height:28px">{{ wi("pencil") }}</button>
         {% if c.products == 0 %}<form method="post" action="/backend/categories/{{ c.id }}/delete" data-confirm="{{ t("Remove this category?") }}" style="display:contents"><button class="wz-iconbtn" type="submit" aria-label="{{ t("Remove") }}" style="color:var(--danger);width:28px;height:28px">{{ wi("trash") }}</button></form>{% else %}<span style="width:28px"></span>{% endif %}</div>
+      <form method="post" action="/backend/categories/{{ c.id }}" id="cat-{{ c.id }}" class="kat-row" style="flex-wrap:wrap;padding:10px 12px 10px 16px" hidden>
+        <input class="wz-input" name="name" value="{{ c.name }}" minlength="2" maxlength="60" required aria-label="{{ t("Category Name") }}" style="flex:1 1 160px">
+        {% if line == "NETWORK" %}<select class="wz-input" name="sk_template" aria-label="{{ t("S&K Template") }}" style="flex:0 1 140px">{% for v, l in [("GENERAL", "General"), ("TRANSIT", "Transit"), ("KSO", "KSO")] %}<option value="{{ v }}"{% if c.sk_template == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% endif %}
+        <button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Save") }}</button>
+      </form>
     {% else %}<div class="kat-row"><span class="cap">{{ t("No categories yet.") }}</span></div>{% endfor %}
     </div></div>
   {% endfor %}

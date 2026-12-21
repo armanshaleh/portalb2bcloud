@@ -113,7 +113,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
     let sk = if doc.doc_type == "QUO" && lang == "id" {
         let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
         let snapshot: Option<Vec<String>> = sqlx::query_scalar("SELECT terms_snapshot FROM billing_documents WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
-        Some(sk_points_for(&state.db, snapshot, sk_key(doc.service_line.as_deref(), &descs), doc.customer_id.is_none()).await?)
+        Some(sk_points_for(&state.db, snapshot, sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?, doc.customer_id.is_none()).await?)
     } else {
         None
     };
@@ -1053,6 +1053,28 @@ const SK_MD: &str = include_str!("../../docs/SK_PENAWARAN.md");
 /// Poin S&K penawaran per lini (template General) dari docs/SK_PENAWARAN.md; untuk calon pelanggan poin KYC disisipkan sebelum poin terakhir.
 /// Template S&K untuk penawaran: CLOUD, NETWORK, TRANSIT, KSO atau MANAGED.
 /// Network dipilih dari item: IP Transit → TRANSIT, KSO/Kerja Sama Operasi → KSO, selain itu NETWORK (General).
+/// S&K template for a quotation: the template set on the category of a catalogue product in the quotation
+/// (Transit/KSO, Wise Network only) wins; otherwise the item names decide (see `sk_key`).
+pub async fn sk_key_for(db: &sqlx::PgPool, service_line: Option<&str>, item_names: &[&str]) -> AppResult<&'static str> {
+    if service_line == Some("NETWORK") {
+        let names: Vec<String> = item_names.iter().map(|n| n.trim().to_lowercase()).collect();
+        let cat: Option<String> = sqlx::query_scalar(
+            "SELECT pc.sk_template FROM products p JOIN product_categories pc ON pc.id = p.category_id
+             WHERE pc.service_line = 'NETWORK' AND pc.sk_template IN ('TRANSIT', 'KSO') AND lower(p.name) = ANY($1)
+             ORDER BY (pc.sk_template = 'KSO') DESC LIMIT 1",
+        )
+        .bind(&names)
+        .fetch_optional(db)
+        .await?;
+        match cat.as_deref() {
+            Some("KSO") => return Ok("KSO"),
+            Some("TRANSIT") => return Ok("TRANSIT"),
+            _ => {}
+        }
+    }
+    Ok(sk_key(service_line, item_names))
+}
+
 pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
     let has = |w: &str| item_names.iter().any(|n| n.to_lowercase().contains(w));
     match service_line.unwrap_or("CLOUD") {

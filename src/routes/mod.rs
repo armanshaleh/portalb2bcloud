@@ -230,6 +230,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/products/new", get(staff::product_form))
         .route("/backend/products/{id}", get(staff::product_form).post(staff::update_product))
         .route("/backend/categories", post(staff::create_category))
+        .route("/backend/categories/{id}", post(staff::update_category))
         .route("/backend/categories/{id}/delete", post(staff::delete_category))
         .route("/backend/prices", post(staff::save_price))
         .route("/backend/prices/{id}/delete", post(staff::delete_price))

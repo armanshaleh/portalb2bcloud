@@ -328,7 +328,7 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms
     // Simpan salinan S&K saat disetujui (perubahan template di Pengaturan hanya berlaku untuk penawaran baru).
     let items = super::shared::doc_items(&state.db, doc.id).await?;
     let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
-    let key = super::billing_pdf::sk_key(doc.service_line.as_deref(), &descs);
+    let key = super::billing_pdf::sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?;
     let points = super::billing_pdf::sk_points_for(&state.db, None, key, doc.customer_id.is_none()).await?;
     sqlx::query("UPDATE billing_documents SET terms_snapshot = $2 WHERE id = $1 AND terms_snapshot IS NULL").bind(doc.id).bind(&points).execute(&state.db).await?;
     let number = doc.doc_number.clone().unwrap_or_default();

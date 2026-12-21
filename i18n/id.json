@@ -2569,5 +2569,8 @@
  "Point": "Poin",
  "Delete point": "Hapus poin",
  "Add Point": "Tambah Poin",
- "Write 1 to 40 points, each at most 1,500 characters.": "Tulis 1–40 poin, masing-masing maksimal 1.500 karakter."
+ "Write 1 to 40 points, each at most 1,500 characters.": "Tulis 1–40 poin, masing-masing maksimal 1.500 karakter.",
+ "Edit category": "Ubah kategori",
+ "Category updated.": "Kategori diperbarui.",
+ "Enter a category name of 2 to 60 characters.": "Isi nama kategori 2–60 karakter."
 }
