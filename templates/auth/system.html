@@ -1,0 +1,8 @@
+{% extends "auth/base.html" %}
+{% block title %}{{ t(title) }}{% endblock %}
+{% block content %}
+<div class="stack-s" style="align-items: flex-start"><span class="wz-empty__icon"{% if warning %} style="background: var(--warning-soft, #fff4e0); color: var(--warning, #a15c00)"{% endif %}>{{ wi(icon) }}</span>
+<h1>{{ t(title) }}</h1><p class="muted">{{ t(body) }}</p></div>
+{% if note %}<p class="cap">{{ note }}</p>{% endif %}
+{% if action_href %}<a class="wz-btn wz-btn--primary grow" href="{{ action_href }}" style="color: var(--primary-ink)">{{ t(action_label) }}</a>{% endif %}
+{% endblock %}

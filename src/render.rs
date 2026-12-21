@@ -411,3 +411,34 @@ mod tests {
         let _ = build_env(7);
     }
 }
+
+/// System pages in the canvas sign-in layout (404, 403, session ended, maintenance, errors).
+/// Rendered without request state, so they use a shared environment built once.
+pub struct SystemPage<'a> {
+    pub icon: &'a str,
+    pub title: &'a str,
+    pub body: &'a str,
+    pub note: String,
+    pub action: Option<(&'a str, &'a str)>,
+    pub warning: bool,
+}
+
+pub fn system_page(status: axum::http::StatusCode, p: SystemPage) -> Response {
+    use std::sync::OnceLock;
+    static ENV: OnceLock<Environment<'static>> = OnceLock::new();
+    let env = ENV.get_or_init(|| build_env(7));
+    let lang = crate::i18n::current();
+    let html = env.get_template("auth/system.html").and_then(|t| {
+        t.render(context! {
+            lang => lang, flash => Option::<flash::Flash>::None, icon => p.icon, title => p.title, body => p.body, note => p.note,
+            action_href => p.action.map(|a| a.0), action_label => p.action.map(|a| a.1), warning => p.warning,
+        })
+    });
+    match html {
+        Ok(h) => (status, Html(h)).into_response(),
+        Err(e) => {
+            tracing::error!(error = %e, "system page");
+            (status, Html(format!("<!doctype html><title>{0}</title><h1>{0}</h1><p>{1}</p><p><a href=\"/\">Wise Zone</a></p>", crate::i18n::tr(p.title), crate::i18n::tr(p.body)))).into_response()
+        }
+    }
+}

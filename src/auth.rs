@@ -147,6 +147,18 @@ impl Caps {
     }
 }
 
+/// The lowest level that opens a backend area (shown on the 403 page).
+pub fn min_level(path: &str) -> &'static str {
+    let under = |x: &str| path == x || path.starts_with(&format!("{x}/"));
+    if under("/backend/settings") {
+        "Administrator"
+    } else if under("/backend/audit-logs") || under("/backend/quote-terms") || path.starts_with("/app/users") {
+        "C Level"
+    } else {
+        "Staff of the related division"
+    }
+}
+
 /// Whether a backend path is open for these capabilities (the Staff extractor checks every backend request).
 pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
     let under = |x: &str| path == x || path.starts_with(&format!("{x}/"));
@@ -382,7 +394,12 @@ impl FromRequestParts<AppState> for MaybeUser {
 impl FromRequestParts<AppState> for CurrentUser {
     type Rejection = AppError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
-        MaybeUser::from_request_parts(parts, state).await?.0.ok_or(AppError::Unauthenticated)
+        match MaybeUser::from_request_parts(parts, state).await?.0 {
+            Some(u) => Ok(u),
+            // A session cookie that no longer matches a live session: show "session ended" rather than the bare sign-in page.
+            None if cookie(&parts.headers, SESSION_COOKIE).is_some_and(|t| t.len() == 64) && parts.method == axum::http::Method::GET => Err(AppError::SessionExpired),
+            None => Err(AppError::Unauthenticated),
+        }
     }
 }
 
@@ -404,6 +421,9 @@ impl FromRequestParts<AppState> for Staff {
             let home = if u.caps.dashboard { "/backend/dashboard" } else if u.caps.spk { "/backend/spk" } else { "/account" };
             if parts.uri.path() == "/backend/dashboard" {
                 return Err(AppError::Redirect(home.to_string()));
+            }
+            if parts.method == axum::http::Method::GET {
+                return Err(AppError::ForbiddenLevel(min_level(parts.uri.path())));
             }
             return Err(AppError::flash(home, "Your role has no access to that page."));
         }

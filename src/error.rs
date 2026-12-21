@@ -1,7 +1,7 @@
 //! One error type for every handler. Form flows use `Flash` to bounce back with a message.
 
 use axum::http::{header, StatusCode};
-use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::response::{IntoResponse, Redirect, Response};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AppError {
@@ -10,8 +10,14 @@ pub enum AppError {
     #[allow(dead_code)]
     #[error("forbidden")]
     Forbidden,
+    /// 403 page naming the minimum level for the page (e.g. "C Level").
+    #[error("forbidden")]
+    ForbiddenLevel(&'static str),
     #[error("sign-in required")]
     Unauthenticated,
+    /// The session cookie is there but the session ended (4 hours idle, or signed out elsewhere).
+    #[error("session ended")]
+    SessionExpired,
     /// Plain redirect (no message).
     #[error("redirect")]
     Redirect(String),
@@ -57,21 +63,33 @@ pub fn guard_to_flash(err: AppError, to: &str) -> AppError {
 }
 
 fn error_page(status: StatusCode, title: &str, body: &str) -> Response {
-    let html = format!(
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
-<title>{title} · Wise Zone</title><link rel=\"stylesheet\" href=\"/static/app.css\"></head>\
-<body class=\"center-page\"><div class=\"card narrow\"><h1>{title}</h1><p class=\"muted\">{body}</p>\
-<p><a class=\"btn\" href=\"/\">Back to portal</a></p></div></body></html>"
-    );
-    (status, Html(html)).into_response()
+    let (icon, note) = match status {
+        StatusCode::NOT_FOUND => ("search", "Kode 404"),
+        StatusCode::FORBIDDEN => ("lock", "Kode 403"),
+        _ => ("alert-triangle", ""),
+    };
+    let note = if note.is_empty() { format!("{} {}", crate::i18n::tr("Code"), status.as_u16()) } else { note.replace("Kode", &crate::i18n::tr("Code")) };
+    crate::render::system_page(status, crate::render::SystemPage { icon, title, body, note, action: Some(("/", "Back to Overview")), warning: false })
 }
 
 impl IntoResponse for AppError {
     fn into_response(self) -> Response {
         match self {
-            AppError::NotFound => error_page(StatusCode::NOT_FOUND, "Not found", "This page or record does not exist, or you cannot access it."),
-            AppError::Forbidden => error_page(StatusCode::FORBIDDEN, "Access denied", "Your account does not have permission for this page."),
+            AppError::NotFound => error_page(StatusCode::NOT_FOUND, "Page not found", "The link you opened is wrong or the page has moved."),
+            AppError::Forbidden => error_page(StatusCode::FORBIDDEN, "You do not have access", "This page needs a higher account level. Ask the Administrator to raise your account level if needed."),
+            AppError::ForbiddenLevel(level) => {
+                let body = format!("{} {}. {}", crate::i18n::tr("This page is only for the level"), crate::i18n::tr(level), crate::i18n::tr("Ask the Administrator to raise your account level if needed."));
+                crate::render::system_page(
+                    StatusCode::FORBIDDEN,
+                    crate::render::SystemPage { icon: "lock", title: "You do not have access", body: &body, note: format!("{} 403", crate::i18n::tr("Code")), action: Some(("/", "Back to Overview")), warning: false },
+                )
+            }
             AppError::Unauthenticated => Redirect::to("/auth").into_response(),
+            AppError::SessionExpired => (
+                StatusCode::SEE_OTHER,
+                [(header::LOCATION, "/session-expired".to_string()), (header::SET_COOKIE, "wc_session=; Path=/; Max-Age=0; HttpOnly; SameSite=Lax".to_string())],
+            )
+                .into_response(),
             AppError::Redirect(to) => Redirect::to(&to).into_response(),
             AppError::BadRequest(msg) => error_page(StatusCode::BAD_REQUEST, "Invalid request", &html_escape(&msg)),
             AppError::Flash { to, msg } => {

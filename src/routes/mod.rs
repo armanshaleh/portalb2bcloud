@@ -64,6 +64,55 @@ async fn client_ip(State(state): State<AppState>, mut req: Request, next: Next) 
 
 pub const CSP: &str = "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self'; frame-ancestors 'self'; form-action 'self'; base-uri 'none'; object-src 'none'";
 
+async fn not_found() -> crate::error::AppError {
+    crate::error::AppError::NotFound
+}
+
+/// "Sesi berakhir" (kanvas): after 4 hours without activity the session ends; sign in again.
+async fn session_expired() -> Response {
+    crate::render::system_page(
+        axum::http::StatusCode::OK,
+        crate::render::SystemPage {
+            icon: "clock",
+            title: "Your session has ended",
+            body: "For security you are signed out automatically after 4 hours without activity. Sign in again to continue.",
+            note: crate::i18n::tr("Unsaved changes are lost."),
+            action: Some(("/auth", "Sign In Again")),
+            warning: false,
+        },
+    )
+}
+
+/// Maintenance mode (kanvas "Sedang pemeliharaan"): with `MAINTENANCE_UNTIL` set (e.g. "03:00 WIB") every page shows the
+/// maintenance notice; static files, health check and machine endpoints keep working. Network services are not affected.
+async fn maintenance(req: Request, next: Next) -> Response {
+    let until = std::env::var("MAINTENANCE_UNTIL").ok().filter(|v| !v.trim().is_empty());
+    let path = req.uri().path();
+    let Some(until) = until else { return next.run(req).await };
+    if path.starts_with("/static/") || path == "/healthz" || path.starts_with("/api/public/") {
+        return next.run(req).await;
+    }
+    let body = format!(
+        "{} {}. {}",
+        crate::i18n::tr("The Wise Zone portal is under maintenance and is back at about"),
+        until.trim(),
+        crate::i18n::tr("Your network and server services keep running normally.")
+    );
+    let mut res = crate::render::system_page(
+        axum::http::StatusCode::SERVICE_UNAVAILABLE,
+        crate::render::SystemPage {
+            icon: "settings",
+            title: "Under maintenance",
+            body: &body,
+            note: std::env::var("MAINTENANCE_NOTE").unwrap_or_default(),
+            action: None,
+            warning: true,
+        },
+    );
+    res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("600"));
+    res
+}
+
 async fn security_headers(req: Request, next: Next) -> Response {
     let mut res = next.run(req).await;
     let h = res.headers_mut();
@@ -127,6 +176,7 @@ pub fn router(state: AppState) -> Router {
         // Public
         .route("/", get(public::index))
         .route("/healthz", get(public::healthz))
+        .route("/session-expired", get(session_expired))
         .route("/speculation-rules.json", get(speculation_rules))
         .route("/static/{*path}", get(public::static_file))
         .route("/captcha.svg", get(public::captcha))
@@ -287,6 +337,8 @@ pub fn router(state: AppState) -> Router {
         .route("/api/public/uptime/webhook", post(api::uptime_webhook))
         .layer(DefaultBodyLimit::max(MB))
         .merge(uploads)
+        .fallback(not_found)
+        .layer(middleware::from_fn(maintenance))
         .layer(middleware::from_fn(api_v1::json_actions))
         .layer(middleware::from_fn_with_state(state.clone(), same_origin))
         .layer(middleware::from_fn_with_state(state.clone(), client_ip))
