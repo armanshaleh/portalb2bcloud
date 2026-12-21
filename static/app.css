@@ -1085,3 +1085,18 @@ th a.sort.on { color: var(--ink); } th a.sort.on .sort-ico { opacity: 1; color: 
   .topbar .right-side > .dd { display: none; }
   .topbar .right-side .hide-mobile[data-theme-toggle] { display: inline-grid !important; }
 }
+
+/* Toast (kanvas): kanan bawah di desktop, di atas bottom bar pada tablet/HP; tombol "Urungkan". */
+.toast { left: auto; right: 24px; top: auto; bottom: calc(24px + env(safe-area-inset-bottom)); transform: none; animation: toast-up .18s ease-out; align-items: center; }
+@media (max-width: 1023px) { .toast { right: 16px; left: 16px; max-width: none; bottom: calc(96px + env(safe-area-inset-bottom)); } }
+@keyframes toast-up { from { transform: translateY(8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.toast .toast-undo { display: contents; }
+.toast .toast-undo button { order: 1; width: auto; height: auto; padding: 4px 10px; font-size: 13px; font-weight: 600; color: var(--primary); }
+.toast .toast-undo button:hover { background: color-mix(in srgb, var(--primary) 10%, transparent); color: var(--primary); }
+.toast.out { opacity: 0; transition: opacity .18s; }
+
+dialog.confirm .confirm-code { display: flex; flex-direction: column; gap: 6px; margin: 0 0 16px; font-size: 13px; font-weight: 600; }
+dialog.confirm .confirm-code[hidden] { display: none; }
+dialog.confirm .confirm-code input { width: 100%; }
+dialog.confirm [data-yes]:disabled { opacity: .45; cursor: not-allowed; }
+@media (max-width: 767px) { dialog.confirm .form-actions { display: grid; grid-template-columns: 1fr 1fr; } }

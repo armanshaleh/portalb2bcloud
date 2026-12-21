@@ -111,31 +111,48 @@ function wzBoot(ROOT, again) {
   // Toasts.
   $$(".toast").forEach(function (t) {
     var close = function () { if (t.classList.contains("out")) return; t.classList.add("out"); setTimeout(function () { t.remove(); }, 190); };
-    var b = $("button", t); if (b) b.addEventListener("click", close);
-    setTimeout(close, t.classList.contains("error") ? 5000 : 4000);
+    var b = $("button[data-close]", t) || $("button", t); if (b) b.addEventListener("click", close);
+    setTimeout(close, t.classList.contains("has-undo") ? 10000 : (t.classList.contains("error") ? 5000 : 4000));
   });
 
   // Confirmation for destructive actions: an accessible <dialog> (Escape / Cancel keep the form unsent).
   var en = document.documentElement.lang === "en";
-  var confirmDialog = function (message, danger, onOk) {
-    if (typeof HTMLDialogElement !== "function") { if (window.confirm(message)) onOk(); return; }
+  // opts: { title, yes, code } — `code`: the user must type it before the red button works (heavy / permanent actions).
+  var confirmDialog = function (message, danger, onOk, opts) {
+    opts = opts || {};
+    if (typeof HTMLDialogElement !== "function") {
+      if (opts.code) { if (window.prompt(message + "\n\n" + (en ? "Type " : "Ketik ") + opts.code) === opts.code) onOk(opts.code); return; }
+      if (window.confirm(message)) onOk(); return;
+    }
     var d = document.createElement("dialog");
     d.className = "confirm";
+    d.setAttribute("role", "alertdialog");
     d.setAttribute("aria-labelledby", "confirm-title");
-    d.innerHTML = '<h2 id="confirm-title"></h2><p></p><div class="form-actions"><button type="button" class="btn outline" data-no></button><button type="button" class="btn" data-yes></button></div>';
-    $("h2", d).textContent = en ? "Are you sure?" : "Anda yakin?";
+    d.innerHTML = '<h2 id="confirm-title"></h2><p></p><label class="confirm-code" hidden><span></span><input class="wz-input" autocomplete="off" spellcheck="false"></label><div class="form-actions"><button type="button" class="btn outline" data-no></button><button type="button" class="btn" data-yes></button></div>';
+    $("h2", d).textContent = opts.title || (en ? "Are you sure?" : "Anda yakin?");
     $("p", d).textContent = message;
     $("[data-no]", d).textContent = en ? "Cancel" : "Batal";
     var yes = $("[data-yes]", d);
-    yes.textContent = en ? "Continue" : "Lanjutkan";
-    if (danger) yes.classList.add("danger");
+    yes.textContent = opts.yes || (en ? "Continue" : "Lanjutkan");
+    if (danger || opts.code) yes.classList.add("danger");
+    var input = $(".confirm-code input", d);
+    if (opts.code) {
+      var lab = $(".confirm-code", d); lab.hidden = false;
+      $(".confirm-code span", d).textContent = (en ? "Type " : "Ketik ") + opts.code + (en ? " to confirm" : " untuk konfirmasi");
+      yes.disabled = true;
+      input.addEventListener("input", function () { yes.disabled = input.value.trim() !== opts.code; });
+      input.addEventListener("keydown", function (e) { if (e.key === "Enter" && !yes.disabled) { e.preventDefault(); yes.click(); } });
+    }
     document.body.appendChild(d);
     var done = function () { d.close(); d.remove(); };
     $("[data-no]", d).addEventListener("click", done);
     d.addEventListener("cancel", function (e) { e.preventDefault(); done(); });
-    yes.addEventListener("click", function () { done(); onOk(); });
+    yes.addEventListener("click", function () { if (yes.disabled) return; var v = input.value.trim(); done(); onOk(v); });
     d.showModal();
-    $("[data-no]", d).focus();
+    (opts.code ? input : $("[data-no]", d)).focus();
+  };
+  var confirmOpts = function (el) {
+    return { title: el.getAttribute("data-confirm-title") || "", yes: el.getAttribute("data-confirm-yes") || "", code: el.getAttribute("data-confirm-code") || "" };
   };
   // Dropdown saring / per halaman (kanvas): pilihan = tautan.
   $$("select[data-nav]").forEach(function (sel) {
@@ -147,10 +164,14 @@ function wzBoot(ROOT, again) {
       e.preventDefault();
       e.stopImmediatePropagation();
       var danger = !!$("button.danger, button.danger-outline", f) || /delete|hapus|terminate|remove|archive|arsip/i.test(f.getAttribute("action") || "");
-      confirmDialog(f.getAttribute("data-confirm"), danger, function () {
+      confirmDialog(f.getAttribute("data-confirm"), danger, function (typed) {
+        if (f.hasAttribute("data-confirm-code")) {
+          var h = $("input[name=confirm]", f); if (!h) { h = document.createElement("input"); h.type = "hidden"; h.name = "confirm"; f.appendChild(h); }
+          h.value = typed || "";
+        }
         f.dataset.confirmed = "1";
         if (f.requestSubmit) f.requestSubmit(e.submitter || undefined); else f.submit();
-      });
+      }, confirmOpts(f));
     });
   });
 
@@ -162,7 +183,7 @@ function wzBoot(ROOT, again) {
       confirmDialog(b.getAttribute("data-confirm"), false, function () {
         b.dataset.confirmed = "1";
         var f = b.form; if (f && f.requestSubmit) f.requestSubmit(b); else b.click();
-      });
+      }, confirmOpts(b));
     });
   });
 

@@ -260,6 +260,9 @@ pub async fn customer_status(State(state): State<AppState>, Staff(user): Staff, 
     if f.action == "verify" {
         super::docs::ensure_fabs_for_customer(&state, id, Some((user.id, &user.email))).await?;
     }
+    if f.action == "suspend" {
+        return Ok(crate::flash::redirect_ok_undo(&back, msg, &format!("/backend/customers/{id}/status?action=reactivate")));
+    }
     Ok(redirect_ok(&back, msg))
 }
 
@@ -647,7 +650,10 @@ pub async fn set_active(State(state): State<AppState>, Manager(user): Manager, P
         auth::revoke_all_sessions(&state.db, target).await?;
     }
     audit(&state.db, Some(user.id), Some(&user.email), if active { "STAFF_ENABLED" } else { "STAFF_DISABLED" }, "user", Some(target), None).await?;
-    Ok(redirect_ok(back, if active { "Account enabled." } else { "Account disabled and signed out." }))
+    if !active {
+        return Ok(crate::flash::redirect_ok_undo(back, "Account disabled and signed out.", &format!("/backend/users/{target}/active?active=true")));
+    }
+    Ok(redirect_ok(back, "Account enabled."))
 }
 
 #[derive(Deserialize)]
@@ -1594,8 +1600,11 @@ pub async fn create_announcement(State(state): State<AppState>, Staff(user): Sta
 }
 
 pub async fn toggle_announcement(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
-    sqlx::query("UPDATE announcements SET is_published = NOT is_published WHERE id = $1").bind(id).execute(&state.db).await?;
+    let published: Option<bool> = sqlx::query_scalar("UPDATE announcements SET is_published = NOT is_published WHERE id = $1 RETURNING is_published").bind(id).fetch_optional(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "announcement.toggled", "announcement", Some(id), None).await?;
+    if published == Some(false) {
+        return Ok(crate::flash::redirect_ok_undo("/backend/announcements", "Announcement withdrawn.", &format!("/backend/announcements/{id}/toggle")));
+    }
     Ok(redirect_ok("/backend/announcements", "Announcement updated."))
 }
 

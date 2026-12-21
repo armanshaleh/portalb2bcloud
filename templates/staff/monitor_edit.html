@@ -3,7 +3,7 @@
 {% block content %}
 <div class="wz-page stack">
 <div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/monitors" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Monitors") }}</a>
-  <form method="post" action="/backend/monitors/{{ m.id }}/delete" data-confirm="{{ t("Delete this monitor? Its history and customer access are removed.") }}"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit" aria-label="{{ t("Delete Monitor") }}">{{ wi("trash") }}<span class="lbl">{{ t("Delete Monitor") }}</span></button></form></div>
+  <form method="post" action="/backend/monitors/{{ m.id }}/delete" data-confirm="{{ t("Its history and customer access are removed. This cannot be undone.") }}" data-confirm-title="{{ t("Delete monitor") }} {{ m.name }}?" data-confirm-yes="{{ t("Delete") }}" data-confirm-code="{{ m.name }}"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit" aria-label="{{ t("Delete Monitor") }}">{{ wi("trash") }}<span class="lbl">{{ t("Delete Monitor") }}</span></button></form></div>
 <div class="g g2">
 <section class="wz-card">
   {{ wz.card_head("Settings") }}

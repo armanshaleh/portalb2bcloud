@@ -327,6 +327,8 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
 #[derive(Deserialize)]
 pub struct StatusForm {
     action: String,
+    #[serde(default)]
+    confirm: Option<String>,
 }
 
 pub async fn set_status(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<StatusForm>) -> AppResult<Response> {
@@ -362,6 +364,10 @@ pub async fn set_status(State(state): State<AppState>, Staff(user): Staff, Path(
             "Service suspended."
         }
         ("terminate", "PENDING_ACTIVATION" | "ACTIVE" | "SUSPENDED") => {
+            let code: String = sqlx::query_scalar("SELECT service_code FROM user_services WHERE id = $1").bind(id).fetch_one(&mut *tx).await?;
+            if f.confirm.as_deref().map(str::trim) != Some(code.as_str()) {
+                return Err(AppError::flash(back, format!("Type {code} to confirm termination.")));
+            }
             sqlx::query("UPDATE user_services SET status = 'TERMINATED', terminated_at = now() WHERE id = $1").bind(id).execute(&mut *tx).await?;
             "Service terminated."
         }
@@ -376,6 +382,9 @@ pub async fn set_status(State(state): State<AppState>, Staff(user): Staff, Path(
         if let Some(number) = super::collections::penalty_on_termination(&state, id, &user).await? {
             return Ok(redirect_ok(&back, &format!("{msg} {} {number}.", crate::i18n::tr_in(&user.language, "Penalty invoice drafted:"))));
         }
+    }
+    if f.action == "suspend" {
+        return Ok(crate::flash::redirect_ok_undo(&back, msg, &format!("/backend/services/{id}/status?action=activate")));
     }
     Ok(redirect_ok(&back, msg))
 }

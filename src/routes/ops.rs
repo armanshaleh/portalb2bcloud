@@ -382,6 +382,8 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
 pub struct TransitionForm {
     action: String,
     note: Option<String>,
+    #[serde(default)]
+    confirm: Option<String>,
 }
 
 /// Approve/reject = superuser only. Send/paid/cancel = staff, only after approval.
@@ -409,6 +411,16 @@ pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staf
         "send" if status != "APPROVED" => return Err(AppError::flash(back, "Only approved documents can be sent.")),
         "mark_paid" if status != "APPROVED" && status != "SENT" => return Err(AppError::flash(back, "Document must be approved first.")),
         "cancel" if status == "PAID" || status == "CANCELLED" => return Err(AppError::flash(back, "Paid or cancelled documents cannot be cancelled.")),
+        "cancel" if doc_type == "QUO" => {
+            // Batalkan SPH: ketik nomor urut (4 digit terakhir nomor penawaran).
+            let number: Option<String> = sqlx::query_scalar("SELECT doc_number FROM billing_documents WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+            if let Some(n) = number {
+                let seq: String = n.chars().rev().take(4).collect::<Vec<_>>().into_iter().rev().collect();
+                if f.confirm.as_deref().map(str::trim) != Some(seq.as_str()) {
+                    return Err(AppError::flash(back, format!("Type {seq} to confirm cancelling the quotation.")));
+                }
+            }
+        }
         "send" | "mark_paid" | "cancel" => {}
         _ => return Err(AppError::BadRequest("Unknown action".into())),
     }
@@ -923,7 +935,17 @@ pub async fn save_monitor(State(state): State<AppState>, Staff(user): Staff, For
     Ok(redirect_ok(back, "Monitor saved."))
 }
 
-pub async fn delete_monitor(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct ConfirmForm {
+    #[serde(default)]
+    confirm: String,
+}
+
+pub async fn delete_monitor(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ConfirmForm>) -> AppResult<Response> {
+    let name: String = sqlx::query_scalar("SELECT name FROM network_monitors WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if f.confirm.trim() != name.trim() {
+        return Err(AppError::flash(format!("/backend/monitors/{id}"), "Type the monitor name to confirm deletion."));
+    }
     sqlx::query("DELETE FROM network_monitors WHERE id = $1").bind(id).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "monitor.deleted", "network_monitor", Some(id), None).await?;
     Ok(redirect_ok("/backend/monitors", "Monitor deleted."))

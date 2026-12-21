@@ -341,7 +341,7 @@ pub async fn page(state: &AppState, headers: &HeaderMap, user: Option<&CurrentUs
         strip_internal(&mut data);
         return Ok(axum::Json(serde_json::json!({ "page": data, "unread": unread, "lang": lang })).into_response());
     }
-    let fl = flash::read(headers).map(|f| flash::Flash { msg: crate::i18n::tr(&f.msg), kind: f.kind });
+    let fl = flash::read(headers).map(|f| flash::Flash { msg: crate::i18n::tr(&f.msg), ..f });
     let full = context! {
         me => user,
         notifications => notifications,

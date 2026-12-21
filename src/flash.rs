@@ -45,6 +45,9 @@ pub fn clear_cookie() -> &'static str {
 pub struct Flash {
     pub kind: String,
     pub msg: String,
+    /// "Urungkan": POST target of the undo action and its form fields (set only by server code).
+    pub undo_action: Option<String>,
+    pub undo_fields: Vec<(String, String)>,
 }
 
 pub fn read(headers: &HeaderMap) -> Option<Flash> {
@@ -60,13 +63,34 @@ pub fn read(headers: &HeaderMap) -> Option<Flash> {
     }
     let decoded = decode(raw);
     let (kind, msg) = decoded.split_once('|')?;
-    Some(Flash { kind: if kind == "error" { "error".into() } else { "success".into() }, msg: msg.to_string() })
+    if kind == "undo" {
+        // undo|<path>?<k=v&…>|<message>
+        let (undo, msg) = msg.split_once('|')?;
+        let (path, query) = undo.split_once('?').unwrap_or((undo, ""));
+        if !path.starts_with("/backend/") {
+            return Some(Flash { kind: "success".into(), msg: msg.to_string(), undo_action: None, undo_fields: Vec::new() });
+        }
+        let fields = query.split('&').filter_map(|kv| kv.split_once('=')).map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        return Some(Flash { kind: "success".into(), msg: msg.to_string(), undo_action: Some(path.to_string()), undo_fields: fields });
+    }
+    Some(Flash { kind: if kind == "error" { "error".into() } else { "success".into() }, msg: msg.to_string(), undo_action: None, undo_fields: Vec::new() })
 }
 
 /// 303 redirect that shows a success toast on the next page.
 pub fn redirect_ok(to: &str, msg: &str) -> Response {
     let mut res = (StatusCode::SEE_OTHER, [(header::LOCATION, to.to_string())]).into_response();
     if let Ok(v) = HeaderValue::from_str(&cookie_value("success", msg)) {
+        res.headers_mut().append(header::SET_COOKIE, v);
+    }
+    res
+}
+
+/// Success toast with an "Urungkan" (undo) button that POSTs `undo` (`/backend/…?field=value&…`).
+pub fn redirect_ok_undo(to: &str, msg: &str, undo: &str) -> Response {
+    let mut res = (StatusCode::SEE_OTHER, [(header::LOCATION, to.to_string())]).into_response();
+    let msg: String = msg.chars().take(200).collect();
+    let v = format!("{COOKIE}={}; Path=/; Max-Age=60; HttpOnly; SameSite=Lax", encode(&format!("undo|{undo}|{msg}")));
+    if let Ok(v) = HeaderValue::from_str(&v) {
         res.headers_mut().append(header::SET_COOKIE, v);
     }
     res

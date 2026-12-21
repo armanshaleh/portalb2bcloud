@@ -80,7 +80,7 @@
 <section class="wz-card">
   {% call wz.card_head("Actions") %}{% if can_edit or can_cancel %}<div class="row"><details class="wz-menu"><summary class="wz-btn wz-btn--outline wz-btn--sm" aria-label="{{ t('More actions') }}">{{ wi("dots") }}</summary><div class="wz-menu__pop">
     {% if can_edit %}<a class="wz-menu__row" href="/backend/billing/{{ doc.id }}/edit">{{ wi("pencil") }}{{ t("Edit Before Approval") }}</a>{% endif %}
-    {% if can_cancel %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" data-confirm="{{ t("Cancel this document? This cannot be undone.") }}"><input type="hidden" name="action" value="cancel"><button class="wz-menu__row wz-menu__row--danger" type="submit">{{ wi("ban") }}{{ t("Cancel Document") }}</button></form>{% endif %}
+    {% if can_cancel %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" data-confirm="{{ t("Cancel this document? This cannot be undone.") }}"{% if doc.doc_type == "QUO" and doc.doc_number %} data-confirm-title="{{ t("Cancel quotation") }} {{ doc.doc_number }}?" data-confirm-yes="{{ t("Cancel Quotation") }}" data-confirm-code="{{ doc.doc_number[-4:] }}"{% endif %}><input type="hidden" name="action" value="cancel"><button class="wz-menu__row wz-menu__row--danger" type="submit">{{ wi("ban") }}{{ t("Cancel Document") }}</button></form>{% endif %}
   </div></details></div>{% endif %}{% endcall %}
   {% if can_approve and doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
     <div class="row-end">

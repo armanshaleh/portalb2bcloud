@@ -2616,5 +2616,15 @@
  "Automatic": "Otomatis",
  "open": "buka",
  "Waiting for SHC": "Menunggu SHC",
- "From the SHC date": "Mulai dari tanggal SHC"
+ "From the SHC date": "Mulai dari tanggal SHC",
+ "Undo": "Urungkan",
+ "Announcement withdrawn.": "Pengumuman ditarik.",
+ "Its history and customer access are removed. This cannot be undone.": "Riwayat dan akses pelanggan ikut terhapus. Tindakan ini tidak dapat dibatalkan.",
+ "The service stops for good and billing ends. This cannot be undone.": "Layanan berhenti permanen dan tagihan berakhir. Tindakan ini tidak dapat dibatalkan.",
+ "Terminate service": "Hentikan layanan",
+ "The customer is notified. It can be activated again.": "Pelanggan diberi tahu. Layanan dapat diaktifkan kembali.",
+ "Suspend service": "Tangguhkan layanan",
+ "Cancel quotation": "Batalkan penawaran",
+ "Cancel Quotation": "Batalkan",
+ "Type the monitor name to confirm deletion.": "Ketik nama monitor untuk mengonfirmasi penghapusan."
 }

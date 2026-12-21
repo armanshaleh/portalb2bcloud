@@ -148,7 +148,7 @@
   </div>
 </div>
 {% endif %}
-{% if flash %}<div class="toast {{ flash.kind }}" role="status"><span class="msg-text">{{ flash.msg }}</span><button type="button" aria-label="{{ t("Close") }}">×</button></div>{% endif %}
+{% if flash %}<div class="toast {{ flash.kind }}{% if flash.undo_action %} has-undo{% endif %}" role="status"><span class="msg-text">{{ flash.msg }}</span>{% if flash.undo_action %}<form method="post" action="{{ flash.undo_action }}" class="toast-undo">{% for k, v in flash.undo_fields %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button type="submit">{{ t("Undo") }}</button></form>{% endif %}<button type="button" aria-label="{{ t("Close") }}" data-close>×</button></div>{% endif %}
 <script src="/static/app.js?v={{ asset_v }}"></script>
 </body>
 </html>
