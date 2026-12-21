@@ -1478,6 +1478,31 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             (t("Director"), opt(&c.director_name)),
             (t("Director KTP number"), opt(&c.director_ktp_number)),
         ]);
+        // Formulir Berlangganan (kanvas): data penanggung jawab dan legalitas lengkap (migrasi 0026/0027).
+        let x: (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+            "SELECT NULLIF(concat_ws(', ', director_birth_place, to_char(director_birth_date, 'DD-MM-YYYY')), ''),
+                    NULLIF(concat_ws(' · ', director_position, director_phone, director_email), ''),
+                    website,
+                    NULLIF(concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary), ''),
+                    CASE WHEN no_akta_perubahan THEN '-' ELSE NULLIF(concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary), '') END,
+                    to_char(kemenkumham_sk_date, 'DD-MM-YYYY')
+             FROM customers WHERE id = $1",
+        )
+        .bind(doc.customer_id)
+        .fetch_one(&state.db)
+        .await?;
+        for (label, v) in [
+            (t("Place / Date of Birth"), x.0),
+            (t("Position · Mobile · Email"), x.1),
+            (t("Website"), x.2),
+            (t("Deed of Establishment"), x.3),
+            (t("Latest Deed of Amendment"), x.4),
+            (t("SK Date"), x.5),
+        ] {
+            if let Some(v) = v {
+                customer_rows.push((label, v));
+            }
+        }
     } else {
         customer_rows.extend([(t("Full name"), opt(&c.full_name)), (t("KTP number"), opt(&c.ktp_number))]);
     }
