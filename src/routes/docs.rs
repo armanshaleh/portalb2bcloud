@@ -468,13 +468,16 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str,
     let n = plan.len();
     let mut created = Vec::new();
     let mut ba_index = 0_i64;
+    // Wise Managed tanpa Berita Acara Aktivasi (keputusan 21 Des 2026): termin "setelah BAA" ditagih bersama BAST.
+    let managed = ba.service_line.as_deref() == Some("MANAGED");
     for (ti, (pct, when)) in plan.iter().enumerate() {
-        let dated = *when == "BA";
+        let when: &str = if managed && *when == "BAA" { "BAST" } else { when };
+        let dated = when == "BA";
         let due = if dated { first_due + Duration::days(interval * ba_index) } else { today + Duration::days(due_days) };
         if dated {
             ba_index += 1;
         }
-        if *when != milestone {
+        if when != milestone {
             continue;
         }
         let termin = (ti + 1) as i16;
@@ -600,6 +603,10 @@ pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>
         return Ok(None);
     }
     let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+    // Wise Managed: setelah SPK selesai langsung Berita Acara Serah Terima (tanpa Berita Acara Aktivasi).
+    if line == "MANAGED" {
+        return ensure_bast(state, &ba, actor).await;
+    }
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
     let extra = serde_json::json!({
         "activation_date": today, "service_detail": "", "device_sn": device_sn.unwrap_or_default(), "device_ip": device_ip.unwrap_or_default(),
