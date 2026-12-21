@@ -2228,5 +2228,11 @@
  "PAID INVOICE": "KUITANSI",
  "PURCHASE ORDER": "PESANAN PEMBELIAN",
  "Place / Date of Birth": "Tempat / Tanggal Lahir",
- "Position · Mobile · Email": "Jabatan · Seluler · Email"
+ "Position · Mobile · Email": "Jabatan · Seluler · Email",
+ "Payment Method": "Cara Bayar",
+ "Full payment up front": "Lunas di muka",
+ "Down payment 50% + settlement 50%": "DP 50% + pelunasan 50%",
+ "Down payment 70% + settlement 30%": "DP 70% + pelunasan 30%",
+ "Instalments 50% · 30% · 20%": "Termin 50% · 30% · 20%",
+ "Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.": "Pengiriman ke luar Jabodetabek dan Jawa Barat wajib lunas di muka."
 }

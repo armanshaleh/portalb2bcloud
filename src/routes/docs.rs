@@ -156,13 +156,23 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
     .fetch_optional(&state.db)
     .await?;
     let Some((customer_id, address, phone, name)) = row else { return Ok(None) };
+    // Keputusan 21 Des 2026: cara bayar dipilih saat penawaran disetujui; tanpa Berita Acara proyek yang harus diisi/ditandatangani.
+    // Catatan termin tetap disimpan sebagai dokumen internal yang langsung sah, lalu faktur termin pertama dibuat.
+    let (terms, has_job): (Option<String>, bool) = sqlx::query_as(
+        "SELECT payment_terms, EXISTS (SELECT 1 FROM billing_items i WHERE i.document_id = q.id AND i.line_kind::text IN ('JASA', 'OTC'))
+         FROM billing_documents q WHERE q.id = $1",
+    )
+    .bind(quotation_id)
+    .fetch_one(&state.db)
+    .await?;
     let data = serde_json::json!({
         "install_address": address.unwrap_or_default(), "site_pic": "", "site_phone": phone.unwrap_or_default(),
-        "install_date": "", "install_time": "", "otc_due_date": "", "otc_terms": "FULL", "otc_custom": "", "otc_interval": "30", "notes": "", "with_install": "1"
+        "install_date": "", "install_time": "", "otc_due_date": "", "otc_terms": terms.unwrap_or_else(|| "FULL".into()), "otc_custom": "", "otc_interval": "30",
+        "notes": "", "with_install": if has_job { "1" } else { "0" }, "auto": "1"
     });
     let inserted: Option<(Uuid, String)> = sqlx::query_as(
-        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by)
-         VALUES ('BA', $1, $2, 'MANAGED', $3, $4) ON CONFLICT DO NOTHING RETURNING id, doc_number",
+        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by, status)
+         VALUES ('BA', $1, $2, 'MANAGED', $3, $4, 'SIGNED') ON CONFLICT DO NOTHING RETURNING id, doc_number",
     )
     .bind(customer_id)
     .bind(quotation_id)
@@ -171,8 +181,15 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
     .fetch_optional(&state.db)
     .await?;
     let Some((id, number)) = inserted else { return Ok(None) };
-    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "BA", "number": number, "line": "MANAGED" }))).await?;
-    notify_roles(state, &["direktur", "cto", "manager"], "Berita Acara to complete", &format!("{number} · {name}"), &format!("/backend/docs/{id}")).await?;
+    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "BA", "number": number, "line": "MANAGED", "auto": true }))).await?;
+    let ba = load(state, id).await?;
+    create_otc_invoices_by(state, &ba, "BA", actor).await?;
+    // Barang saja (tanpa jasa): setelah dikirim dicatat dalam Berita Acara Serah Terima.
+    if !has_job {
+        let extra = serde_json::json!({ "handover_date": "", "trial_notes": "", "serial_numbers": "" });
+        create_child(state, "BAST", Some(&ba), ba.customer_id, ba.quotation_id, "MANAGED", extra, actor).await?;
+    }
+    let _ = name;
     Ok(Some(id))
 }
 
@@ -448,6 +465,10 @@ pub async fn ensure_ba(state: &AppState, fab: &ServiceDoc, actor: Option<(Uuid, 
 /// the quotation (OTC for Network, project value for Managed), split by the agreed termin. They wait for approval in
 /// Billing like any other invoice. Each instalment is invoiced once.
 async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str, actor: &CurrentUser) -> AppResult<usize> {
+    create_otc_invoices_by(state, ba, milestone, Some((actor.id, actor.email.as_str()))).await
+}
+
+async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &str, actor: Option<(Uuid, &str)>) -> AppResult<usize> {
     let items: Vec<BillingItem> = if ba.field("change") == "1" {
         // BA ke-2: the one-time fee written on the BA (from the quotation's one-time lines, or typed by staff).
         let amount: i64 = ba.field("otc_amount").parse().unwrap_or(0);
@@ -519,7 +540,7 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str,
         .bind(issue)
         .bind(due)
         .bind(&note)
-        .bind(actor.id)
+        .bind(actor.map(|a| a.0))
         .bind(t.subtotal)
         .bind(t.dpp)
         .bind(t.vat)
@@ -541,7 +562,7 @@ async fn create_otc_invoices(state: &AppState, ba: &ServiceDoc, milestone: &str,
                 .execute(&mut *tx)
                 .await?;
         }
-        audit(&mut *tx, Some(actor.id), Some(&actor.email), "billing.otc_from_ba", "billing_document", Some(doc_id), Some(serde_json::json!({ "doc_number": doc_number, "ba": number, "termin": ti + 1, "of": n, "milestone": milestone, "total": t.total })))
+        audit(&mut *tx, actor.map(|a| a.0), actor.map(|a| a.1), "billing.otc_from_ba", "billing_document", Some(doc_id), Some(serde_json::json!({ "doc_number": doc_number, "ba": number, "termin": ti + 1, "of": n, "milestone": milestone, "total": t.total })))
             .await?;
         created.push(doc_number);
     }

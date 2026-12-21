@@ -306,15 +306,17 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
 
 /// Records the customer's acceptance; for a prospect, sends the registration invitation.
 /// Returns whether an invitation was emailed.
-async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
+async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
+    let terms = terms.filter(|t| matches!(t.as_str(), "FULL" | "HALF" | "STAGED" | "DP70"));
     let res = sqlx::query(
-        "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3,
+        "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3, payment_terms = COALESCE($4, payment_terms),
                 status = CASE WHEN status = 'APPROVED' THEN 'SENT'::billing_doc_status ELSE status END
          WHERE id = $1 AND doc_type = 'QUO' AND accepted_at IS NULL AND status IN ('APPROVED', 'SENT')",
     )
     .bind(doc.id)
     .bind(via)
     .bind(name)
+    .bind(&terms)
     .execute(&state.db)
     .await?;
     if res.rows_affected() != 1 {
@@ -407,7 +409,7 @@ pub async fn staff_accept(State(state): State<AppState>, Staff(user): Staff, Pat
         return Err(AppError::flash(back, "Only an approved quotation that is not yet accepted can be accepted."));
     }
     store_signed(&state, &doc, &f, Some(user.id), &back).await?;
-    let invited = accept(&state, &doc, "STAFF", &name, Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "STAFF", &name, f.opt("payment_terms"), Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, if invited { "Accepted on the customer's behalf. Invitation emailed to the prospect." } else { "Accepted on the customer's behalf." }))
 }
 
@@ -427,7 +429,7 @@ pub async fn client_accept(State(state): State<AppState>, Client(user): Client, 
         return Err(AppError::flash(back, "This quotation can no longer be accepted."));
     }
     store_signed(&state, &doc, &f, Some(user.id), &back).await?;
-    let invited = accept(&state, &doc, "PORTAL", &name, Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "PORTAL", &name, f.opt("payment_terms"), Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, accepted_message(invited)))
 }
 
@@ -469,6 +471,6 @@ pub async fn public_accept(State(state): State<AppState>, headers: HeaderMap, Pa
         return Err(AppError::flash(back, "This quotation can no longer be accepted."));
     }
     store_signed(&state, &doc, &f, None, &back).await?;
-    let invited = accept(&state, &doc, "LINK", &name, None).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "LINK", &name, f.opt("payment_terms"), None).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, accepted_message(invited)))
 }
