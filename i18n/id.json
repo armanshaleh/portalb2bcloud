@@ -2456,5 +2456,20 @@
  "OTHERS": "LAINNYA",
  "Signed agreements and other files (MSA, SLA, NDA, addendum). The customer can view them.": "Perjanjian bertanda tangan dan file lain (MSA, SLA, NDA, addendum). Pelanggan bisa melihatnya.",
  "Photo max 3 MB · PDF max 10 MB": "Foto maks 3 MB · PDF maks 10 MB",
- "File": "File"
+ "File": "File",
+ "Customer suspended": "Pelanggan ditangguhkan",
+ "Fill these in so our team can handle it right away.": "Lengkapi agar tim kami bisa langsung menanganinya.",
+ "Hidden from customers.": "Tidak terlihat oleh pelanggan.",
+ "Interested again?": "Tertarik lagi?",
+ "Mark Read": "Tandai Dibaca",
+ "Opened": "Dibuka",
+ "Prospect no longer interested?": "Prospek tidak lagi tertarik?",
+ "Reject this ticket?": "Tolak tiket ini?",
+ "Related Service (Optional)": "Layanan Terkait (Opsional)",
+ "Reply": "Balasan",
+ "Revision Notes (Required for Rejection)": "Catatan Revisi (Wajib untuk Penolakan)",
+ "Shown to the customer": "Ditampilkan ke pelanggan",
+ "Start Processing": "Mulai Proses",
+ "Suspend this customer? Their services stop and they are notified.": "Tangguhkan pelanggan ini? Layanannya berhenti dan pelanggan diberi tahu.",
+ "Suspending stops all services of this customer.": "Menangguhkan akan menghentikan semua layanan pelanggan ini."
 }

@@ -1,47 +1,62 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass">
-  <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
-  <div class="group"><span class="badge outline">{{ t(category) }}</span>{{ ui.ticket_status(ticket.status) }}<span class="small muted">{{ ticket.created_at|datetime }}</span></div>
-</div>
+{% set names = {"OPEN": "Open", "IN_PROGRESS": "In Progress", "APPROVED": "Approved", "REJECTED": "Rejected", "CLOSED": "Closed"} %}
 {% set has_epass = ticket.epass_code and ticket.status == "APPROVED" %}
-<div class="{{ 'grid g3' if has_epass else '' }}">
-  <div{% if has_epass %} style="grid-column: span 2"{% endif %}>
-    <div class="card glass">
-      {% if staff and ticket.status != "CLOSED" %}
-      <div class="ticket-actions">
-        <details class="more-menu"><summary class="btn ghost sm" aria-label="{{ t('More actions') }}" title="{{ t('More actions') }}">⋯</summary><div class="menu-pop">
-          <form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Close this ticket? Closed tickets accept no replies.") }}"><input type="hidden" name="status" value="CLOSED"><button class="menu-row danger-text" type="submit">{{ icon("x") }}{{ t("Close Ticket") }}</button></form>
-        </div></details>
-        {% if ticket.status != "REJECTED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="REJECTED"><button class="btn outline sm" type="submit">{{ t("Reject") }}</button></form>{% endif %}
-        {% if ticket.status == "OPEN" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="IN_PROGRESS"><button class="btn outline sm" type="submit">{{ t("Start") }}</button></form>{% endif %}
-        {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" class="inline-form"><input type="hidden" name="status" value="APPROVED"><button class="btn sm" type="submit">{{ ("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve")|t }}</button></form>{% endif %}
-      </div>
-      {% elif staff %}<p class="small muted">{{ t("Closed tickets cannot change status.") }}</p>{% endif %}
-      {% if staff %}<p class="small muted"><a href="/backend/customers/{{ ticket.customer_id }}">{{ ticket.customer_code }} · {{ ticket.customer_name }}</a></p>{% endif %}
-      {% if ticket.service_id %}<p class="small">{{ icon("server-2") }} {{ t("Service") }}: {% if staff %}<a href="/backend/services/{{ ticket.service_id }}">{{ ticket.service_code }} · {{ ticket.service_name }}</a>{% else %}<b>{{ ticket.service_code }} · {{ ticket.service_name }}</b>{% endif %}</p>{% endif %}
-      {% if ticket.description %}<p style="white-space:pre-wrap">{{ ticket.description }}</p>{% else %}<p class="muted small">{{ t("No description.") }}</p>{% endif %}
-      {% if details %}<div class="kv" style="margin-top:12px">{% for k, v in details %}<span>{{ t(k) }}</span><span>{{ v or "—" }}</span>{% endfor %}</div>{% endif %}
-      {% if ticket.has_attachment %}<p style="margin-top:12px"><a class="btn outline sm" href="/files/ticket/{{ ticket.id }}" target="_blank" rel="noopener">{{ icon("paperclip") }}{{ t("View Attachment") }}</a></p>{% endif %}
+<div class="wz-page stack">
+<div class="row"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="{{ back }}" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a></div>
+<div class="g gmain">
+<div class="stack">
+<section class="wz-card">
+  <div class="between"><p class="wz-card__title">{{ ticket.subject }}</p>
+  {% if staff and ticket.status != "CLOSED" %}
+    <div class="row">
+      {% if ticket.status != "REJECTED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Reject this ticket?") }}"><input type="hidden" name="status" value="REJECTED"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ t("Reject") }}</button></form>{% endif %}
+      {% if ticket.status == "OPEN" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="IN_PROGRESS"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Start Processing") }}</button></form>{% endif %}
+      {% if ticket.status != "APPROVED" %}<form method="post" action="/backend/tickets/{{ ticket.id }}/status"><input type="hidden" name="status" value="APPROVED"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Approve & Issue E-Pass" if ticket.category == "VISIT_DC" else "Approve") }}</button></form>{% endif %}
+      <details class="wz-menu"><summary class="wz-btn wz-btn--outline wz-btn--sm" aria-label="{{ t('More actions') }}">{{ wi("dots") }}</summary><div class="wz-menu__pop">
+        <form method="post" action="/backend/tickets/{{ ticket.id }}/status" data-confirm="{{ t("Close this ticket? Closed tickets accept no replies.") }}"><input type="hidden" name="status" value="CLOSED"><button class="wz-menu__row wz-menu__row--danger" type="submit">{{ wi("x") }}{{ t("Close Ticket") }}</button></form>
+      </div></details>
     </div>
-    <div class="card glass">
-      <h2>{{ t("Conversation") }}</h2>
-      <div class="thread">
-        {% for m in messages %}
-          <div class="msg {{ 'staff' if m.is_staff else 'cust' }}"><div class="who">{{ ("Wise Zone NOC" if m.is_staff else "Customer")|t }} · {{ m.created_at|datetime }}</div><div class="body">{{ m.body }}</div></div>
-        {% else %}<p class="small muted">{{ t("No replies yet.") }}</p>{% endfor %}
-      </div>
-      {% if ticket.status != "CLOSED" %}
-      <form method="post" action="{{ '/backend' if staff else '/user' }}/tickets/{{ ticket.id }}/reply">
-        <div class="field"><textarea name="body" rows="3" maxlength="4000" placeholder="{{ t("Write a reply…") }}" required></textarea></div>
-        <button class="btn" type="submit">{{ icon("send") }}{{ t("Send Reply") }}</button>
-      </form>
-      {% else %}<p class="small muted">{{ t("This ticket is closed.") }}</p>{% endif %}
-    </div>
+  {% else %}{{ wz.badge("success" if ticket.status in ["APPROVED", "CLOSED"] else ("danger" if ticket.status == "REJECTED" else "warning"), t(names[ticket.status] or ticket.status)) }}{% endif %}
   </div>
-  {% if has_epass %}
-  <div><div class="epass card"><div class="small">{{ t("E-Pass code (show at DC security)") }}</div><div class="code">{{ ticket.epass_code }}</div></div></div>
-  {% endif %}
+  {% if ticket.description %}<p class="muted" style="white-space:pre-wrap">{{ ticket.description }}</p>{% else %}<p class="cap">{{ t("No description.") }}</p>{% endif %}
+  {% if details %}<dl class="kv">{% for k, v in details %}<dt>{{ t(k) }}</dt><dd>{{ v or "—" }}</dd>{% endfor %}</dl>{% endif %}
+  {% if ticket.has_attachment %}<div><a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/ticket/{{ ticket.id }}" target="_blank" rel="noopener">{{ wi("paperclip") }}{{ t("View Attachment") }}</a></div>{% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Conversation") }}
+  <div class="stack">
+  {% for m in messages %}
+    <div class="msg{% if m.is_staff == staff %} msg--me{% endif %}"><p style="white-space:pre-wrap">{{ m.body }}</p><small>{{ t("Wise Zone NOC" if m.is_staff else "Customer") }} · {{ m.created_at|datetime }}</small></div>
+  {% else %}<p class="cap">{{ t("No replies yet.") }}</p>{% endfor %}
+  </div>
+</section>
+{% if ticket.status != "CLOSED" %}
+<section class="wz-card">
+  <form method="post" action="{{ '/backend' if staff else '/user' }}/tickets/{{ ticket.id }}/reply" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Reply") }}</span><textarea class="wz-input" name="body" rows="3" maxlength="4000" placeholder="{{ t("Write a reply…") }}" required></textarea></label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("Send Reply") }}</button></div>
+  </form>
+</section>
+{% else %}<p class="cap">{{ t("This ticket is closed.") }}</p>{% endif %}
+</div>
+<div class="stack">
+<section class="wz-card">
+  {{ wz.card_head("Ticket Info") }}
+  <dl class="kv">
+    <dt>{{ t("Number") }}</dt><dd class="code">{{ ticket.ticket_no }}</dd>
+    {% if staff %}<dt>{{ t("Customer") }}</dt><dd><a href="/backend/customers/{{ ticket.customer_id }}">{{ ticket.customer_name }}</a></dd>{% endif %}
+    {% if ticket.service_id %}<dt>{{ t("Service") }}</dt><dd>{% if staff %}<a href="/backend/services/{{ ticket.service_id }}">{{ ticket.service_code }}</a>{% else %}{{ ticket.service_code }}{% endif %}</dd>{% endif %}
+    <dt>{{ t("Category") }}</dt><dd>{{ t(category) }}</dd>
+    <dt>{{ t("Status") }}</dt><dd>{{ t(names[ticket.status] or ticket.status) }}</dd>
+    <dt>{{ t("Opened") }}</dt><dd>{{ ticket.created_at|datetime }}</dd>
+  </dl>
+</section>
+{% if has_epass %}
+<section class="wz-card"><p class="cap">{{ t("E-Pass code (show at DC security)") }}</p><p class="code" style="font-size:28px;letter-spacing:.12em">{{ ticket.epass_code }}</p></section>
+{% endif %}
+</div>
+</div>
 </div>
 {% endblock %}

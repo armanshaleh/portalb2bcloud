@@ -1,23 +1,19 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="card glass notif-page">
-  <div class="list-head">
-    <nav class="tabs">
-      <a href="/notifications" class="{{ 'on' if not unread_only }}">{{ t("All") }}</a>
-      <a href="/notifications?tab=unread" class="{{ 'on' if unread_only }}">{{ t("Unread") }}{% if unread_total %} <span class="new-count">{{ unread_total if unread_total < 100 else "99+" }}</span>{% endif %}</a>
-    </nav>
-    {% if unread_total %}<form method="post" action="/notifications/read-all" class="inline-form"><button class="btn ghost sm mark-all" type="submit">{{ icon("check") }}{{ t("Mark All Read") }}</button></form>{% endif %}
+<div class="wz-page stack">
+<section class="wz-card">
+  <div class="nt-bar">
+    {{ wz.tabsx([("/notifications", "All", none, not unread_only), ("/notifications?tab=unread", "Unread", unread_total if unread_total else none, unread_only)], 230) }}
+    {% if unread_total %}<form method="post" action="/notifications/read-all"><button class="wz-btn wz-btn--ghost wz-btn--sm nt-mark" type="submit">{{ wi("check") }}<span class="l">{{ t("Mark All Read") }}</span><span class="s">{{ t("Mark Read") }}</span></button></form>{% endif %}
   </div>
+  {% if all %}
+  <div>
   {% for n in all %}
-    <a class="notif-row{% if not n.read_at %} unread{% endif %}" href="/notifications/{{ n.id }}">
-      <span class="notif-dot" aria-hidden="true"></span>
-      <span class="notif-text"><span class="t">{{ n.title|t|title_words }}</span>{% if not n.read_at %}<span class="sr-only"> ({{ t("Unread") }})</span>{% endif %}
-        {% if n.body %}<span class="b">{{ n.body|status_words }}</span>{% endif %}
-        <span class="tm">{{ n.created_at|datetime }}</span></span>
-    </a>
-  {% else %}
-    {{ ui.empty("bell", "You're all caught up" if unread_only else "No notifications yet", "New updates about your documents and tickets appear here.") }}
+    <a class="wz-notif{% if not n.read_at %} wz-notif--unread{% endif %}" href="/notifications/{{ n.id }}"><span class="wz-notif__dot"></span><div style="min-width:0"><p class="wz-notif__t">{{ n.title|t|title_words }}</p>{% if n.body %}<p class="wz-notif__b">{{ n.body|status_words }}</p>{% endif %}</div><span class="wz-notif__time">{{ n.created_at|datetime }}</span></a>
   {% endfor %}
+  </div>
+  {% else %}{{ wz.empty("bell", "You're all caught up" if unread_only else "No notifications yet", "New updates about your documents and tickets appear here.") }}{% endif %}
+</section>
 </div>
 {% endblock %}

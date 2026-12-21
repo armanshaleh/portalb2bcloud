@@ -1,49 +1,55 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/sales">{{ icon("arrow-left") }}{{ t("Sales") }}</a>
-  <div class="group">{{ ui.prospect_status(p.status) }}
-    {% if p.status in ["OPEN", "INVITED"] %}<a class="btn sm" href="/backend/billing/new?prospect={{ p.id }}">{{ icon("plus") }}{{ t("New Quotation") }}</a>{% endif %}
-    {% if p.customer_id %}<a class="btn outline sm" href="/backend/customers/{{ p.customer_id }}">{{ icon("user") }}{{ t("Open Customer") }}</a>{% endif %}
-  </div>
+<div class="wz-page stack">
+<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/sales" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a>
+  <div class="row">{{ wz.prospect_status(p.status) }}
+    {% if p.customer_id %}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/customers/{{ p.customer_id }}">{{ wi("user") }}{{ t("Open Customer") }}</a>{% endif %}
+    {% if p.status in ["OPEN", "INVITED"] %}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new?prospect={{ p.id }}">{{ wi("plus") }}{{ t("New Quotation") }}</a>{% endif %}
+  </div></div>
+<div class="g gmain">
+<section class="wz-card">
+  {{ wz.card_head("Quotations", quotes|length ~ " " ~ t("quotation(s)")) }}
+  {% if quotes %}
+  <ul class="wz-list">
+  {% for d in quotes %}
+    <li><a class="wz-lrow" href="/backend/billing/{{ d.id }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ d.doc_number }}</p><p class="wz-lrow__meta">{{ wz.line_name(d.service_line) }} · {{ d.issue_date|date }}{% if d.sent_at %} · {{ t("sent") }} {{ d.sent_at|date }}{% endif %}{% if d.accepted_at %} · {{ t("accepted") }} {{ d.accepted_at|date }}{% endif %}</p></div>
+      <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ d.total|idr }}</span></span>{% if d.accepted_at %}{{ wz.badge("success", t("Accepted by customer")) }}{% else %}{{ wz.doc_status(d.status) }}{% endif %}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("file-text", "No quotations yet.", "", ("/backend/billing/new?prospect=" ~ p.id) if p.status == "OPEN" else "", "Create the first quotation") }}{% endif %}
+  {% if invitation %}
+  <div class="between" style="border-top:1px solid var(--line);padding-top:12px"><span class="muted">{{ t("Invitation sent") }} {{ invitation[0]|datetime }}</span>
+    {% if invitation[1] %}{{ wz.badge("success", t("Registered")) }}{% elif invitation[2] %}{{ wz.badge("danger", t("Expired")) }}{% else %}{{ wz.badge("info", t("Awaiting sign-up")) }}{% endif %}</div>
+  {% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Prospect") }}
+  {% if p.status in ["OPEN", "LOST"] %}
+  <form method="post" action="/backend/sales/prospects/{{ p.id }}" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Type") }}</span><select class="wz-input" name="customer_type"><option value="ENT" {{ 'selected' if p.customer_type == 'ENT' }}>{{ t("Enterprise (company)") }}</option><option value="IND" {{ 'selected' if p.customer_type == 'IND' }}>{{ t("Personal") }}</option></select></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Company / Full Name") }}</span><input class="wz-input" name="name" value="{{ p.name }}" minlength="2" maxlength="200" required></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Email") }}</span><input class="wz-input" name="email" type="email" value="{{ p.email }}" maxlength="255" required></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Phone") }}</span><input class="wz-input" name="phone" type="tel" value="{{ p.phone }}" maxlength="32" required></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Notes (Optional)") }}</span><textarea class="wz-input" name="notes" rows="3" maxlength="2000">{{ p.notes or "" }}</textarea></label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("device-floppy") }}{{ t("Save") }}</button></div>
+  </form>
+  {% else %}
+  <dl class="kv">
+    <dt>{{ t("Type") }}</dt><dd>{{ t("Enterprise (company)") if p.customer_type == "ENT" else t("Personal") }}</dd>
+    <dt>{{ t("Email") }}</dt><dd>{{ p.email }}</dd>
+    <dt>{{ t("Phone") }}</dt><dd>{{ p.phone }}</dd>
+    {% if p.notes %}<dt>{{ t("Notes") }}</dt><dd style="white-space:pre-line">{{ p.notes }}</dd>{% endif %}
+  </dl>
+  {% endif %}
+  {% if p.status in ["OPEN", "LOST"] %}
+  <form method="post" action="/backend/sales/prospects/{{ p.id }}/status" class="wz-danger" {% if p.status == "OPEN" %}data-confirm="{{ t("Mark this prospect as lost?") }}"{% endif %}>
+    <span class="wz-danger__label">{{ t("Prospect no longer interested?") if p.status == "OPEN" else t("Interested again?") }}</span>
+    {% if p.status == "OPEN" %}<input type="hidden" name="status" value="LOST"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ t("Mark as Lost") }}</button>
+    {% else %}<input type="hidden" name="status" value="OPEN"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Reopen") }}</button>{% endif %}
+  </form>
+  {% endif %}
+</section>
 </div>
-<div class="grid g3">
-  <div class="card glass" style="grid-column: span 2">
-    <h2>{{ t("Quotations") }}</h2>
-    {% for d in quotes %}
-      <a class="row-item" href="/backend/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}</div>
-        <div class="meta">{{ d.total|idr }} · {{ d.issue_date|date }}{% if d.sent_at %} · {{ t("sent") }} {{ d.sent_at|date }}{% endif %}{% if d.accepted_at %} · {{ t("accepted") }} {{ d.accepted_at|date }}{% endif %}</div></div>
-        <span class="end">{% if d.accepted_at %}<span class="badge success">{{ t("Accepted by customer") }}</span>{% else %}{{ ui.doc_status(d.status) }}{% endif %}</span></a>
-    {% else %}<p class="empty">{{ t("No quotations yet.") }} {% if p.status == "OPEN" %}<a href="/backend/billing/new?prospect={{ p.id }}">{{ t("Create the first quotation") }}</a>{% endif %}</p>{% endfor %}
-    {% if invitation %}
-      <hr>
-      <p class="small">{{ icon("mail") }} {{ t("Invitation sent") }} {{ invitation[0]|datetime }} ·
-        {% if invitation[1] %}<span class="badge success">{{ t("Registered") }}</span>{% elif invitation[2] %}<span class="badge danger">{{ t("Expired") }}</span>{% else %}<span class="badge info">{{ t("Awaiting sign-up") }}</span>{% endif %}</p>
-    {% endif %}
-  </div>
-  <div class="card glass">
-    <h2>{{ t("Prospect") }}</h2>
-    {% if p.status in ["OPEN", "LOST"] %}
-    <form method="post" action="/backend/sales/prospects/{{ p.id }}">
-      <div class="field"><label for="p-type">{{ t("Type") }}</label><select id="p-type" name="customer_type"><option value="ENT" {{ 'selected' if p.customer_type == 'ENT' }}>{{ t("Enterprise (company)") }}</option><option value="IND" {{ 'selected' if p.customer_type == 'IND' }}>{{ t("Personal") }}</option></select></div>
-      <div class="field"><label for="p-name">{{ t("Company / Full Name") }}</label><input id="p-name" name="name" value="{{ p.name }}" minlength="2" maxlength="200" required></div>
-      <div class="field"><label for="p-email">{{ t("Email") }}</label><input id="p-email" name="email" type="email" value="{{ p.email }}" maxlength="255" required></div>
-      <div class="field"><label for="p-phone">{{ t("Phone") }}</label><input id="p-phone" name="phone" type="tel" value="{{ p.phone }}" maxlength="32" required></div>
-      <div class="field"><label for="p-notes">{{ t("Notes (Optional)") }}</label><textarea id="p-notes" name="notes" rows="3" maxlength="2000">{{ p.notes or "" }}</textarea></div>
-      <button class="btn outline block" type="submit">{{ t("Save") }}</button>
-    </form>
-    {% else %}
-    <div class="kv">
-      <span>{{ t("Type") }}</span><span>{{ p.customer_type }}</span>
-      <span>{{ t("Email") }}</span><span>{{ p.email }}</span>
-      <span>{{ t("Phone") }}</span><span>{{ p.phone }}</span>
-      {% if p.notes %}<span>{{ t("Notes") }}</span><span style="white-space:pre-line">{{ p.notes }}</span>{% endif %}
-    </div>
-    {% endif %}
-    <form method="post" action="/backend/sales/prospects/{{ p.id }}/status" style="margin-top:12px" {% if p.status == "OPEN" %}data-confirm="{{ t("Mark this prospect as lost?") }}"{% endif %}>
-      {% if p.status == "OPEN" %}<input type="hidden" name="status" value="LOST"><button class="btn ghost block" type="submit">{{ t("Mark as Lost") }}</button>
-      {% elif p.status == "LOST" %}<input type="hidden" name="status" value="OPEN"><button class="btn ghost block" type="submit">{{ t("Reopen") }}</button>{% endif %}
-    </form>
-  </div>
 </div>
 {% endblock %}

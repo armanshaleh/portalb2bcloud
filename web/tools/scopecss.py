@@ -61,12 +61,12 @@ def scope(s):
 
 SKIP = re.compile(r'(^|\s|,)(\.sb\b|\.wz-side|\.wz-head\b|\.wz-bottombar|\.has-shell|\.wz-col\b|\.sb-toggle|\.wz-shell|\.wz-phone)')
 
-def convert(css, out, seen):
+def convert(css, out, seen, ctx=''):
     for sel, body in split_rules(css):
         if sel.startswith('@'):
             if sel.startswith('@media') or sel.startswith('@supports') or sel.startswith('@container'):
                 inner = []
-                convert(body, inner, seen)
+                convert(body, inner, seen, ctx + sel)
                 if inner: out.append(f'{sel}{{{"".join(inner)}}}')
             elif sel.startswith('@keyframes') or sel.startswith('@font-face'):
                 if sel not in seen: seen.add(sel); out.append(f'{sel}{{{body}}}')
@@ -78,7 +78,7 @@ def convert(css, out, seen):
             groups.setdefault(''.join(sorted(devs)), []).append(scope(s2))
         for key, sels in groups.items():
             rule = f'{",".join(sels)}{{{body.strip()}}}'
-            k = (key, rule)
+            k = (ctx, key, rule)
             if k in seen: continue
             seen.add(k)
             if not key: out.append(rule)

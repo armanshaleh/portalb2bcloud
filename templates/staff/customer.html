@@ -1,110 +1,116 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/dashboard">{{ icon("arrow-left") }}{{ t("Customers") }}</a><div class="group">{{ ui.customer_status(c.status) }}{% if c.archived_at %}<span class="badge danger">{{ t("Archived") }} {{ c.archived_at|date }}</span>{% endif %}</div></div>
-<div class="grid g2">
-  <div class="card glass">
-    <h2>{{ t("Identity") }}</h2>
-    <div class="kv">
-      <span>{{ t("Type") }}</span><span>{{ c.customer_type }}</span>
-      {% if c.customer_type == "ENT" %}
-      <span>{{ t("Company") }}</span><span>{{ c.company_name }}</span><span>{{ t("NPWP") }}</span><span>{{ c.npwp_number or "—" }}</span><span>{{ t("NIB") }}</span><span>{{ c.nib_number or "—" }}</span>
-      <span>{{ t("Kemenkumham SK") }}</span><span>{{ c.kemenkumham_sk or "—" }}</span><span>{{ t("Director") }}</span><span>{{ c.director_name or "—" }}</span><span>{{ t("Director KTP") }}</span><span>{{ c.director_ktp_number or "—" }}</span>
-      {% else %}
-      <span>{{ t("Full Name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
-      {% endif %}
-      <span>{{ t("Verification") }}</span><span>{% if kyc.level == "ADVANCED" %}<span class="badge success">{{ t("Advanced") }}</span>{% elif kyc.level == "BASIC" %}<span class="badge info">{{ t("Basic") }}</span>{% else %}<span class="badge warning">{{ t("Incomplete") }}</span>{% endif %}</span>
-      {% if c.customer_type == "ENT" %}
-      {% if kyc.website %}<span>{{ t("Website") }}</span><span>{{ kyc.website }}</span>{% endif %}
-      {% if kyc.business_type %}<span>{{ t("Business Type") }}</span><span>{{ kyc.business_type }}</span>{% endif %}
-      {% if kyc.director_position %}<span>{{ t("Person in Charge") }}</span><span>{{ c.director_name }} · {{ kyc.director_position }}{% if kyc.director_phone %} · {{ kyc.director_phone }}{% endif %}</span>{% endif %}
-      <span>{{ t("Deed of Establishment") }}</span><span>{{ kyc.akta_pendirian or "—" }}</span>
-      <span>{{ t("Latest Deed of Amendment") }}</span><span>{{ t("No deed of amendment") if kyc.akta_perubahan == "none" else (kyc.akta_perubahan or "—") }}</span>
-      {% if kyc.sk_date %}<span>{{ t("SK Date") }}</span><span>{{ kyc.sk_date }}</span>{% endif %}
-      {% endif %}
-      <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ c.address or "—" }}</span>
-      {% if kyc.city %}<span>{{ t("City") }}</span><span>{{ kyc.city }}, {{ kyc.province }} {{ kyc.postal_code }}</span>{% endif %}
-      {% if kyc.billing_address %}<span>{{ t("Billing Address") }}</span><span style="white-space:pre-line">{{ kyc.billing_address }}</span>{% endif %}
-      <span>{{ t("Phone") }}</span><span>{{ c.phone or "—" }}</span>
-      <span>{{ t("Registered") }}</span><span>{{ c.created_at|datetime }}</span>
-      {% if c.verified_at %}<span>{{ t("Verified") }}</span><span>{{ c.verified_at|datetime }}</span>{% endif %}
-      {% if c.status == "REJECTED" and c.rejection_reason %}<span>{{ t("Rejection Reason") }}</span><span class="danger-text">{{ c.rejection_reason }}</span>{% endif %}
-    </div>
-    {% if not c.archived_at %}
-    <details class="disclosure">
-      <summary>{{ icon("pencil") }}{{ t("Edit Address & Phone") }}</summary>
-      <form method="post" action="/backend/customers/{{ c.id }}/address">
-        <div class="field"><label for="c-address">{{ t("Address") }}</label><textarea id="c-address" name="address" rows="3" maxlength="300" required>{{ c.address or "" }}</textarea><p class="hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></div>
-        <div class="form-row"><div class="field"><label for="c-phone">{{ t("Phone") }}</label><input id="c-phone" name="phone" type="tel" maxlength="32" value="{{ c.phone or "" }}" required></div><div class="shrink"><button class="btn sm" type="submit">{{ t("Save") }}</button></div></div>
-      </form>
-    </details>
+{% set cst = {"VERIFIED": ("success", "Verified"), "PENDING_VERIFICATION": ("warning", "Pending Verification"), "SUSPENDED": ("danger", "Suspended"), "REJECTED": ("danger", "Rejected")} %}
+<div class="wz-page stack">
+<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/app/users?tab=customers" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Customers") }}</a>
+  <div class="row">{% set s = cst[c.status] or ("neutral", c.status) %}{{ wz.badge(s[0], t(s[1])) }}{{ wz.badge("success" if kyc.level == "ADVANCED" else ("info" if kyc.level == "BASIC" else "warning"), t("Advanced") if kyc.level == "ADVANCED" else (t("Basic") if kyc.level == "BASIC" else t("Incomplete"))) }}{% if c.archived_at %}{{ wz.badge("danger", t("Archived") ~ " " ~ (c.archived_at|date)) }}{% endif %}</div></div>
+<div class="g g2">
+<section class="wz-card">
+  {% call wz.card_head("Identity", c.customer_code) %}{% if not c.archived_at %}<div class="row"><button type="button" class="wz-iconbtn" data-toggle="#edit-addr" aria-expanded="false" aria-label="{{ t("Edit Address & Phone") }}">{{ wi("pencil") }}</button></div>{% endif %}{% endcall %}
+  <dl class="kv">
+    <dt>{{ t("Type") }}</dt><dd>{{ t("Enterprise (company)") if c.customer_type == "ENT" else t("Personal") }}</dd>
+    {% if c.customer_type == "ENT" %}
+    <dt>{{ t("Company") }}</dt><dd>{{ c.company_name }}</dd><dt>NPWP</dt><dd>{{ c.npwp_number or "—" }}</dd><dt>NIB</dt><dd>{{ c.nib_number or "—" }}</dd>
+    <dt>{{ t("Kemenkumham SK") }}</dt><dd>{{ c.kemenkumham_sk or "—" }}{% if kyc.sk_date %} · {{ kyc.sk_date }}{% endif %}</dd>
+    <dt>{{ t("Director") }}</dt><dd>{{ c.director_name or "—" }}</dd><dt>{{ t("Director KTP") }}</dt><dd>{{ c.director_ktp_number or "—" }}</dd>
+    {% if kyc.director_position %}<dt>{{ t("Person in Charge") }}</dt><dd>{{ kyc.director_position }}{% if kyc.director_phone %} · {{ kyc.director_phone }}{% endif %}</dd>{% endif %}
+    {% if kyc.website %}<dt>{{ t("Website") }}</dt><dd>{{ kyc.website }}</dd>{% endif %}
+    {% if kyc.business_type %}<dt>{{ t("Business Type") }}</dt><dd>{{ kyc.business_type }}</dd>{% endif %}
+    <dt>{{ t("Deed of Establishment") }}</dt><dd>{{ kyc.akta_pendirian or "—" }}</dd>
+    <dt>{{ t("Latest Deed of Amendment") }}</dt><dd>{{ t("No deed of amendment") if kyc.akta_perubahan == "none" else (kyc.akta_perubahan or "—") }}</dd>
+    {% else %}
+    <dt>{{ t("Full Name") }}</dt><dd>{{ c.full_name }}</dd><dt>KTP</dt><dd>{{ c.ktp_number or "—" }}</dd>
     {% endif %}
-    <hr>
-    <h3>{{ t("Documents") }}</h3>
-    {% for d in documents %}
-      <div class="row-item" style="flex-wrap:wrap">
-        <a href="/files/legal/{{ d.id }}" target="_blank" rel="noopener" style="color:inherit">{{ icon("file-text") }} {{ d.doc_type|label }} <span class="meta">({{ d.original_name }} · {{ d.file_size|filesize }})</span></a>
-        <span class="end"><span class="badge {{ 'success' if d.status == 'VERIFIED' else ('danger' if d.status == 'REJECTED' else 'warning') }}">{{ d.status|label }}</span></span>
-        {% if d.review_note %}<div class="small danger-text" style="flex-basis:100%">{{ d.review_note }}</div>{% endif %}
+    <dt>{{ t("Address") }}</dt><dd style="white-space:pre-line">{{ c.address or "—" }}</dd>
+    {% if kyc.city %}<dt>{{ t("City") }}</dt><dd>{{ kyc.city }}, {{ kyc.province }} {{ kyc.postal_code }}</dd>{% endif %}
+    {% if kyc.billing_address %}<dt>{{ t("Billing Address") }}</dt><dd style="white-space:pre-line">{{ kyc.billing_address }}</dd>{% endif %}
+    <dt>{{ t("Phone") }}</dt><dd>{{ c.phone or "—" }}</dd>
+    <dt>{{ t("Registered") }}</dt><dd>{{ c.created_at|datetime }}</dd>
+    {% if c.verified_at %}<dt>{{ t("Verified") }}</dt><dd>{{ c.verified_at|datetime }}</dd>{% endif %}
+    {% if c.status == "REJECTED" and c.rejection_reason %}<dt>{{ t("Rejection Reason") }}</dt><dd style="color:var(--danger)">{{ c.rejection_reason }}</dd>{% endif %}
+  </dl>
+  {% if not c.archived_at %}
+  <form method="post" action="/backend/customers/{{ c.id }}/address" class="stack" id="edit-addr" hidden>
+    <label class="wz-field"><span class="wz-label">{{ t("Address") }}</span><textarea class="wz-input" name="address" rows="3" maxlength="300" required>{{ c.address or "" }}</textarea><p class="wz-hint">{{ t("Printed on invoices and contracts. Up to four lines.") }}</p></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Phone") }}</span><input class="wz-input" name="phone" type="tel" maxlength="32" value="{{ c.phone or "" }}" required></label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("device-floppy") }}{{ t("Save") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+<div class="stack">
+<section class="wz-card">
+  {{ wz.card_head("Documents", documents|length ~ " " ~ t("documents")) }}
+  {% if documents %}
+  <ul class="wz-list">
+  {% for d in documents %}
+    <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title"><a href="/files/legal/{{ d.id }}" target="_blank" rel="noopener">{{ d.doc_type|label }}</a></p><p class="wz-lrow__meta">{{ d.original_name }} · {{ d.file_size|filesize }}{% if d.review_note %} · <span style="color:var(--danger)">{{ d.review_note }}</span>{% endif %}</p>
+      {% if not c.archived_at and d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" id="reup-{{ d.id }}" class="row" hidden style="margin-top:8px;flex-wrap:nowrap"><input type="hidden" name="action" value="reject"><input class="wz-input" name="note" placeholder="{{ t("What must the customer fix?") }}" aria-label="{{ t("What must the customer fix?") }}" maxlength="500" required><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Send") }}</button></form>{% endif %}</div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if d.status == "VERIFIED" else ("danger" if d.status == "REJECTED" else "warning"), d.status|label|title_words) }}
         {% if not c.archived_at %}
-        <div class="action-bar" style="flex-basis:100%">
-          {% if d.status != "REJECTED" %}<button type="button" class="btn outline sm" data-toggle="#reup-{{ d.id }}" aria-expanded="false" aria-controls="reup-{{ d.id }}">{{ t("Ask Re-upload") }}</button>{% endif %}
-          {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" class="inline-form"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
-        </div>
-        {% if d.status != "REJECTED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review" id="reup-{{ d.id }}" class="reveal-form" hidden style="flex-basis:100%"><input type="hidden" name="action" value="reject">
-          <div class="input-group"><input name="note" placeholder="{{ t("What must the customer fix?") }}" aria-label="{{ t("What must the customer fix?") }}" maxlength="500" required><button class="btn outline sm" type="submit">{{ t("Send") }}</button></div></form>{% endif %}
-        {% endif %}
-      </div>
-    {% else %}<p class="small muted">{{ t("No documents uploaded.") }}</p>{% endfor %}
-  </div>
-  <div class="card glass">
-    <h2>{{ t("Contacts") }}</h2>
-    {% for ct in contacts %}{{ ui.contact(ct) }}{% else %}<p class="small muted">{{ t("No contacts recorded.") }}</p>{% endfor %}
-    <hr>
-    {% if not c.archived_at %}
-      {% if c.status == "PENDING_VERIFICATION" %}
-        <h3>{{ t("Verification Decision") }}</h3>
-        <form method="post" action="/backend/customers/{{ c.id }}/status" style="margin-bottom:10px"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve") }}</button></form>
-        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reject">
-          <div class="field"><textarea name="note" placeholder="{{ t("Revision notes (required for rejection, shown to the customer)") }}" maxlength="1000" required></textarea></div>
-          <button class="btn danger" type="submit">{{ t("Reject") }}</button></form>
-      {% elif c.status == "REJECTED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="verify"><button class="btn" type="submit">{{ t("Verify After Revision") }}</button></form>
-      {% elif c.status == "VERIFIED" %}
-        <div class="danger-zone"><span class="dz-label">{{ t("Account") }}</span><form method="post" action="/backend/customers/{{ c.id }}/status" class="inline-form" data-confirm="Suspend {{ c.customer_code }}? Their services stop and they are notified."><input type="hidden" name="action" value="suspend"><button class="btn sm danger-ghost" type="submit">{{ icon("ban") }}{{ t("Suspend Customer") }}</button></form></div>
-      {% elif c.status == "SUSPENDED" %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status"><input type="hidden" name="action" value="reactivate"><button class="btn outline" type="submit">{{ t("Re-activate Customer") }}</button></form>
-      {% endif %}
-    {% else %}<p class="small muted">{{ t("Archived customers are restored from Users → Customers → Archived.") }}</p>{% endif %}
-  </div>
+        {% if d.status != "REJECTED" %}<button type="button" class="wz-btn wz-btn--ghost wz-btn--sm" data-toggle="#reup-{{ d.id }}" aria-expanded="false" aria-controls="reup-{{ d.id }}">{{ t("Ask Re-upload") }}</button>{% endif %}
+        {% if d.status != "VERIFIED" %}<form method="post" action="/backend/customers/{{ c.id }}/documents/{{ d.id }}/review"><input type="hidden" name="action" value="verify"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ t("Accept") }}</button></form>{% endif %}
+        {% endif %}</div></div></li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="muted">{{ t("No documents uploaded.") }}</p>{% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Contacts & Account") }}
+  {% if contacts %}
+  <dl class="kv">{% for ct in contacts %}<dt>{{ t("Billing") if ct.contact_type == "BILLING" else t("Technical") }}</dt><dd>{{ ct.name }}{% if ct.position %} · {{ ct.position }}{% endif %}<br><span class="cap">{{ ct.email }}{% if ct.phone %} · {{ ct.phone }}{% endif %}</span></dd>{% endfor %}</dl>
+  {% else %}<p class="muted">{{ t("No contacts recorded.") }}</p>{% endif %}
+  {% if not c.archived_at %}
+    {% if c.status == "PENDING_VERIFICATION" %}
+      <p class="wz-sec">{{ t("Verification Decision") }}</p>
+      <form method="post" action="/backend/customers/{{ c.id }}/status" class="stack"><input type="hidden" name="action" value="reject">
+        <label class="wz-field"><span class="wz-label">{{ t("Revision Notes (Required for Rejection)") }}</span><textarea class="wz-input" name="note" rows="2" maxlength="1000" placeholder="{{ t("Shown to the customer") }}"></textarea></label>
+        <div class="row-end"><button class="wz-btn wz-btn--danger-ghost" type="submit">{{ t("Reject") }}</button><button class="wz-btn wz-btn--primary" type="submit" form="verify-form">{{ wi("check") }}{{ t("Approve") }}</button></div></form>
+      <form method="post" action="/backend/customers/{{ c.id }}/status" id="verify-form" hidden><input type="hidden" name="action" value="verify"></form>
+    {% elif c.status == "REJECTED" %}
+      <form method="post" action="/backend/customers/{{ c.id }}/status" class="row-end"><input type="hidden" name="action" value="verify"><button class="wz-btn wz-btn--primary" type="submit">{{ t("Verify After Revision") }}</button></form>
+    {% elif c.status == "VERIFIED" %}
+      <form method="post" action="/backend/customers/{{ c.id }}/status" class="wz-danger" data-confirm="{{ t("Suspend this customer? Their services stop and they are notified.") }}"><span class="wz-danger__label">{{ t("Suspending stops all services of this customer.") }}</span><input type="hidden" name="action" value="suspend"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ wi("ban") }}{{ t("Suspend Customer") }}</button></form>
+    {% elif c.status == "SUSPENDED" %}
+      <div class="wz-banner wz-banner--danger">{{ wi("ban") }}<div><b>{{ t("Customer suspended") }}</b></div></div>
+      <form method="post" action="/backend/customers/{{ c.id }}/status" class="row-end"><input type="hidden" name="action" value="reactivate"><button class="wz-btn wz-btn--primary" type="submit">{{ t("Re-activate Customer") }}</button></form>
+    {% endif %}
+  {% else %}<p class="cap">{{ t("Archived customers are restored from Users → Customers → Archived.") }}</p>{% endif %}
+</section>
 </div>
-<div class="card glass">
-  <div class="card-head"><h2>{{ t("Services") }}</h2>{% if c.status == "VERIFIED" and not c.archived_at %}<a class="btn sm" href="/backend/services?customer={{ c.id }}">{{ icon("plus") }}{{ t("Add Service") }}</a>{% endif %}</div>
-  <form method="post" action="/backend/customers/{{ c.id }}/merge-invoices" class="banner info small" style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-    <div><span class="title">{{ t("Invoices:") }}</span> {% if c.merge_invoices %}{{ t("merged into one invoice (company logo, due in 7 days).") }}{% else %}{{ t("one invoice per service line (Wise Cloud / Network / Managed).") }}{% endif %}</div>
-    {% if c.merge_invoices %}<button class="btn outline sm" type="submit">{{ t("Split per Service Line") }}</button>{% else %}<input type="hidden" name="merge" value="1"><button class="btn outline sm" type="submit">{{ t("Merge Invoices") }}</button>{% endif %}
+</div>
+<section class="wz-card">
+  {% call wz.card_head("Services", services|length ~ " " ~ t("services")) %}{% if c.status == "VERIFIED" and not c.archived_at %}<div class="row"><a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/services?customer={{ c.id }}">{{ wi("plus") }}{{ t("Add Service") }}</a></div>{% endif %}{% endcall %}
+  <form method="post" action="/backend/customers/{{ c.id }}/merge-invoices" class="wz-banner wz-banner--info" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
+    <div><span class="wz-banner__text"><b style="display:inline">{{ t("Invoices:") }}</b> {% if c.merge_invoices %}{{ t("merged into one invoice (company logo, due in 7 days).") }}{% else %}{{ t("one invoice per service line (Wise Cloud / Network / Managed).") }}{% endif %}</span></div>
+    {% if c.merge_invoices %}<button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Split per Service Line") }}</button>{% else %}<input type="hidden" name="merge" value="1"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Merge Invoices") }}</button>{% endif %}
   </form>
+  {% if services %}
+  <ul class="wz-list">
   {% for s in services %}
-    <a class="row-item" href="/backend/services/{{ s.id }}"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span> {{ ui.line_badge(s.service_line) }}
-      <div class="meta">{{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}{% if s.rack %} {{ t("· Rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}</div></div>
-      <span class="badge {% if s.status == 'ACTIVE' %}success{% elif s.status == 'SUSPENDED' %}danger{% elif s.status == 'TERMINATED' %}secondary{% else %}warning{% endif %}">{{ s.status|label }}</span></a>
-  {% else %}<p class="small muted">{{ t("No services yet.") }}</p>{% endfor %}
-</div>
+    <li><a class="wz-lrow" href="/backend/services/{{ s.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ s.service_name }}</p><p class="wz-lrow__meta"><span class="code">{{ s.service_code }}</span> · {{ wz.line_name(s.service_line) }} · {{ t({"MONTHLY": "monthly", "QUARTERLY": "quarterly", "ANNUALLY": "annually"}[s.billing_cycle] or s.billing_cycle) }}{% if s.rack %} · {{ t("rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}</p></div>
+      <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ s.unit_price|idr }}</span></span>{{ wz.badge("success" if s.status == "ACTIVE" else ("danger" if s.status == "SUSPENDED" else ("neutral" if s.status == "TERMINATED" else "warning")), s.status|label|title_words) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}<p class="muted">{{ t("No services yet.") }}</p>{% endif %}
+</section>
+<div class="g g2">
 {% if me.caps.finance or me.caps.customers %}
-<div class="card glass" id="promises">
-  <h2>{{ t("Payment Promises") }}</h2>
-  <p class="small muted">{{ t("A promise postpones the suspend task (three unpaid months) until its date.") }}</p>
-  <form method="post" action="/backend/customers/{{ c.id }}/promises" class="form-row" style="margin-bottom:12px">
-    <div><label for="pd">{{ t("Promised Payment Date") }}</label><input id="pd" type="date" name="promise_date" required></div>
-    <div style="flex:2"><label for="pn">{{ t("Note") }}</label><input id="pn" name="note" maxlength="500" placeholder="{{ t("e.g. confirmed by phone with finance") }}"></div>
-    <div class="shrink"><button class="btn outline" type="submit">{{ t("Record Promise") }}</button></div>
+<section class="wz-card" id="promises">
+  {{ wz.card_head("Payment Promises", t("A promise postpones the suspend task (three unpaid months) until its date.")) }}
+  <form method="post" action="/backend/customers/{{ c.id }}/promises" class="stack">
+    <div class="f2"><label class="wz-field"><span class="wz-label">{{ t("Promised Payment Date") }}</span><input class="wz-input" type="date" name="promise_date" required></label>
+      <label class="wz-field"><span class="wz-label">{{ t("Note") }}</span><input class="wz-input" name="note" maxlength="500" placeholder="{{ t("e.g. confirmed by phone with finance") }}"></label></div>
+    <div class="row-end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Record Promise") }}</button></div>
   </form>
-  {% for p in promises %}<div class="row-item"><div><div class="strong">{{ p.promise_date|date }}</div><div class="meta">{{ p.note or "" }} · {{ p.created_by_name or "" }} · {{ p.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No payment promises.") }}</p>{% endfor %}
-</div>
+  {% if promises %}<ul class="wz-list">{% for p in promises %}<li><div class="wz-lrow"><div><p class="wz-lrow__title">{{ p.promise_date|date }}</p><p class="wz-lrow__meta">{% if p.note %}{{ p.note }} · {% endif %}{{ p.created_by_name or "" }} · {{ p.created_at|datetime }}</p></div></div></li>{% endfor %}</ul>{% else %}<p class="muted">{{ t("No payment promises.") }}</p>{% endif %}
+</section>
 {% endif %}
-<div class="card glass">
-  <h2>{{ t("Internal Notes") }} <span class="small muted">{{ t("(hidden from clients)") }}</span></h2>
-  <form method="post" action="/backend/customers/{{ c.id }}/notes" class="form-row" style="margin-bottom:12px"><div><input name="note" maxlength="2000" placeholder="{{ t("Add an internal note…") }}" required></div><div class="shrink"><button class="btn" type="submit">{{ t("Save") }}</button></div></form>
-  {% for n in notes %}<div class="row-item"><div><div>{{ n.note }}</div><div class="meta">{{ n.author_email or "system" }} · {{ n.created_at|datetime }}</div></div></div>{% else %}<p class="small muted">{{ t("No notes yet.") }}</p>{% endfor %}
+<section class="wz-card">
+  {{ wz.card_head("Internal Notes", t("Hidden from customers.")) }}
+  <form method="post" action="/backend/customers/{{ c.id }}/notes" class="row" style="flex-wrap:nowrap"><input class="wz-input" name="note" maxlength="2000" placeholder="{{ t("Add an internal note…") }}" required aria-label="{{ t("Internal Notes") }}"><button class="wz-btn wz-btn--primary" type="submit">{{ t("Save") }}</button></form>
+  {% if notes %}<ul class="wz-list">{% for n in notes %}<li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__meta" style="color:var(--ink)">{{ n.note }}</p><p class="wz-lrow__meta">{{ n.author_email or t("System") }} · {{ n.created_at|datetime }}</p></div></div></li>{% endfor %}</ul>{% else %}<p class="muted">{{ t("No notes yet.") }}</p>{% endif %}
+</section>
+</div>
 </div>
 {% endblock %}
