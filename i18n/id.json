@@ -2471,5 +2471,19 @@
  "Shown to the customer": "Ditampilkan ke pelanggan",
  "Start Processing": "Mulai Proses",
  "Suspend this customer? Their services stop and they are notified.": "Tangguhkan pelanggan ini? Layanannya berhenti dan pelanggan diberi tahu.",
- "Suspending stops all services of this customer.": "Menangguhkan akan menghentikan semua layanan pelanggan ini."
+ "Suspending stops all services of this customer.": "Menangguhkan akan menghentikan semua layanan pelanggan ini.",
+ "Create Change": "Buat Perubahan",
+ "Delete this monitor? Its history and customer access are removed.": "Hapus monitor ini? Riwayat dan akses pelanggannya ikut terhapus.",
+ "Item": "Barang",
+ "Open in Maps": "Buka di Maps",
+ "Rack / U": "Rak / U",
+ "Suspend this service? The customer is notified. It can be activated again.": "Tangguhkan layanan ini? Pelanggan diberi tahu. Layanan bisa diaktifkan lagi.",
+ "Suspended since": "Ditangguhkan sejak",
+ "Terminate this service? This cannot be undone.": "Hentikan layanan ini? Tindakan ini tidak bisa dibatalkan.",
+ "Work no longer needed?": "Pekerjaan tidak diperlukan lagi?",
+ "items": "barang",
+ "photos": "foto",
+ "Activate Again": "Aktifkan Lagi",
+ "Customer Access": "Akses Pelanggan",
+ "Service Change": "Perubahan Layanan"
 }

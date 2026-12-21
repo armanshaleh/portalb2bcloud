@@ -187,7 +187,10 @@ pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user)
     .await?;
     let can_work = can_work(&wo, &user, assigned);
     let title = wo.wo_number.clone().unwrap_or_default();
-    page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle => "Work order (SPK)", wo, files, can_work, min_photos => MIN_PHOTOS }).await
+    let (materials, checklist, coords): (serde_json::Value, Vec<String>, Option<String>) =
+        sqlx::query_as("SELECT materials, checklist, site_coords FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let subtitle = format!("{} {} · {}", wo.customer_name, wo.customer_code, wo.scheduled_at.map(|d| (d + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default());
+    page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle, wo, files, can_work, min_photos => MIN_PHOTOS, materials, checklist, coords }).await
 }
 
 /// Who may move the work order forward: its teknisi, or NOC (always for vendor work).

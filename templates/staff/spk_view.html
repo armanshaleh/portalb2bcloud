@@ -1,96 +1,106 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
 {% set base = "/backend/spk/" ~ wo.id %}
-<div class="toolbar glass no-print">
-  <a class="btn ghost sm" href="/backend/spk">{{ icon("arrow-left") }}{{ t("Back") }}</a>
-  <div class="group">{{ ui.spk_status(wo.status) }}
-    <a class="btn outline sm" href="/files/spk/{{ wo.id }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}PDF</a>
-  </div>
+{% set st = {"ASSIGNED": ("warning", "Scheduled"), "ON_THE_WAY": ("info", "On the Way"), "ON_SITE": ("info", "On Site"), "DONE": ("success", "Done"), "CANCELLED": ("neutral", "Cancelled")} %}
+<div class="wz-page stack">
+<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/spk" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a>
+  <div class="row">{% set b = st[wo.status] or ("neutral", wo.status) %}{{ wz.badge(b[0], t(b[1])) }}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/spk/{{ wo.id }}/pdf" target="_blank" rel="noopener">{{ wi("download") }}{{ t("Download PDF") }}</a></div></div>
+<div class="g gmain">
+<section class="wz-card">
+  {{ wz.card_head("Work Order", wo.wo_number) }}
+  <dl class="kv">
+    <dt>{{ t("Customer") }}</dt><dd>{{ wo.customer_name }} · {{ wo.customer_code }}</dd>
+    {% if wo.ba_number %}<dt>{{ t("Reference") }}</dt><dd>{% if me.caps.noc or me.caps.approve %}<a class="code" href="/backend/docs/{{ wo.ba_id }}">{{ wo.ba_number }}</a>{% else %}{{ wo.ba_number }}{% endif %}</dd>{% endif %}
+    <dt>{{ t("Schedule") }}</dt><dd>{{ wo.scheduled_at|datetime if wo.scheduled_at else "—" }}</dd>
+    <dt>{{ t("Done by") }}</dt><dd>{% if wo.executor == "VENDOR" %}{{ t("Vendor") }}: {{ wo.vendor_name }}{% if wo.vendor_pic %} · {{ wo.vendor_pic }}{% endif %}{% if wo.vendor_phone %} · {{ wo.vendor_phone }}{% endif %}{% else %}{{ wo.assignees or "—" }}{% endif %}</dd>
+    {% if wo.instructions %}<dt>{{ t("Instructions") }}</dt><dd style="white-space:pre-line">{{ wo.instructions }}</dd>{% endif %}
+    {% if wo.started_at %}<dt>{{ t("On the Way") }}</dt><dd>{{ wo.started_at|datetime }}</dd>{% endif %}
+    {% if wo.arrived_at %}<dt>{{ t("On Site") }}</dt><dd>{{ wo.arrived_at|datetime }}</dd>{% endif %}
+    {% if wo.completed_at %}<dt>{{ t("Completed") }}</dt><dd>{{ wo.completed_at|datetime }}</dd>{% endif %}
+  </dl>
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Installation Site") }}
+  <dl class="kv">
+    <dt>{{ t("Address") }}</dt><dd style="white-space:pre-line">{{ wo.site_address or "—" }}</dd>
+    {% if coords %}<dt>{{ t("Coordinates") }}</dt><dd><a href="https://www.google.com/maps?q={{ coords|replace(" ", "") }}" target="_blank" rel="noopener">{{ coords }} · {{ t("Open in Maps") }}</a></dd>{% endif %}
+    <dt>{{ t("Site Contact") }}</dt><dd>{{ wo.site_pic or "—" }}</dd>
+    <dt>{{ t("Phone") }}</dt><dd>{% if wo.site_phone %}<a href="tel:{{ wo.site_phone }}">{{ wo.site_phone }}</a>{% else %}—{% endif %}</dd>
+  </dl>
+</section>
 </div>
-<div class="grid g3">
-  <div class="card glass" style="grid-column: span 2">
-    <div class="card-head"><h2>{{ t("Work Order (SPK)") }} <span class="mono small muted">{{ wo.wo_number }}</span></h2></div>
-    <div class="kv">
-      <span>{{ t("Customer") }}</span><span>{{ wo.customer_name }} <span class="mono small">{{ wo.customer_code }}</span></span>
-      {% if wo.ba_number %}<span>{{ t("Berita Acara") }}</span><span>{% if me.caps.noc or me.caps.approve %}<a class="mono" href="/backend/docs/{{ wo.ba_id }}">{{ wo.ba_number }}</a>{% else %}<span class="mono">{{ wo.ba_number }}</span>{% endif %}</span>{% endif %}
-      <span>{{ t("Schedule") }}</span><span>{{ wo.scheduled_at|datetime if wo.scheduled_at else "—" }}</span>
-      <span>{{ t("Done by") }}</span><span>{% if wo.executor == "VENDOR" %}{{ t("Vendor") }}: {{ wo.vendor_name }}{% if wo.vendor_pic %} · {{ wo.vendor_pic }}{% endif %}{% if wo.vendor_phone %} · {{ wo.vendor_phone }}{% endif %}{% else %}{{ wo.assignees or "—" }}{% endif %}</span>
-      {% if wo.instructions %}<span>{{ t("Instructions") }}</span><span style="white-space:pre-line">{{ wo.instructions }}</span>{% endif %}
-      {% if wo.started_at %}<span>{{ t("On the Way") }}</span><span>{{ wo.started_at|datetime }}</span>{% endif %}
-      {% if wo.arrived_at %}<span>{{ t("On Site") }}</span><span>{{ wo.arrived_at|datetime }}</span>{% endif %}
-      {% if wo.completed_at %}<span>{{ t("Completed") }}</span><span>{{ wo.completed_at|datetime }}</span>{% endif %}
-    </div>
-  </div>
-  <div class="card glass">
-    <h2>{{ icon("map-pin") }} {{ t("Installation Site") }}</h2>
-    <div class="kv">
-      <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ wo.site_address or "—" }}</span>
-      <span>{{ t("Site Contact") }}</span><span>{{ wo.site_pic or "—" }}</span>
-      <span>{{ t("Phone") }}</span><span>{% if wo.site_phone %}<a href="tel:{{ wo.site_phone }}">{{ wo.site_phone }}</a>{% else %}—{% endif %}</span>
-    </div>
-  </div>
+{% if materials or checklist %}
+<div class="g g2">
+{% if materials %}
+<section class="wz-card">
+  {{ wz.card_head("Devices / Materials", materials|length ~ " " ~ t("items")) }}
+  <div class="wz-table-wrap"><table class="wz-table"><thead><tr><th>{{ t("Item") }}</th><th class="num">{{ t("Qty") }}</th><th>SN</th></tr></thead>
+  <tbody>{% for m in materials %}<tr><td>{{ m.name }}</td><td class="num">{{ m.qty }}</td><td class="code">{{ m.sn or "—" }}</td></tr>{% endfor %}</tbody></table></div>
+</section>
+{% endif %}
+{% if checklist %}
+<section class="wz-card">
+  {{ wz.card_head("Work Checklist") }}
+  <ul class="stack-s" style="margin:0;padding:0;list-style:none">{% for c in checklist %}<li class="row" style="flex-wrap:nowrap;align-items:flex-start;gap:10px"><span style="color:{{ 'var(--success)' if wo.status == 'DONE' else 'var(--ink-3)' }}">{{ wi("circle-check" if wo.status == "DONE" else "circle-check") }}</span><span>{{ c }}</span></li>{% endfor %}</ul>
+</section>
+{% endif %}
 </div>
-
+{% endif %}
 {% if can_work %}
-<div class="card glass no-print">
-  <h2>{{ t("Progress") }}</h2>
-  <div class="form-row">
+<section class="wz-card">
+  {{ wz.card_head("Progress") }}
+  <div class="row">
     {% if wo.executor == "TEKNISI" and wo.status == "ASSIGNED" %}
-      <form method="post" action="{{ base }}/status" class="shrink"><input type="hidden" name="action" value="start"><button class="btn" type="submit">{{ icon("send") }}{{ t("I'm on my way") }}</button></form>
+      <form method="post" action="{{ base }}/status"><input type="hidden" name="action" value="start"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("I'm on my way") }}</button></form>
     {% elif wo.executor == "TEKNISI" and wo.status == "ON_THE_WAY" %}
-      <form method="post" action="{{ base }}/status" class="shrink"><input type="hidden" name="action" value="arrive"><button class="btn" type="submit">{{ icon("map-pin") }}{{ t("Arrived on Site") }}</button></form>
+      <form method="post" action="{{ base }}/status"><input type="hidden" name="action" value="arrive"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("map-pin") }}{{ t("Arrived on Site") }}</button></form>
     {% endif %}
     {% if wo.executor == "VENDOR" or wo.status == "ON_SITE" %}
-      <form method="post" action="{{ base }}/status" class="shrink" data-confirm="{{ t("Mark this work order as done?") }}"><input type="hidden" name="action" value="done"><button class="btn" type="submit" {{ 'disabled' if wo.photo_count < min_photos }}>{{ icon("circle-check") }}{{ t("Mark as Done") }}</button></form>
+      <form method="post" action="{{ base }}/status" data-confirm="{{ t("Mark this work order as done?") }}"><input type="hidden" name="action" value="done"><button class="wz-btn wz-btn--primary" type="submit" {{ 'disabled' if wo.photo_count < min_photos }}>{{ wi("circle-check") }}{{ t("Mark as Done") }}</button></form>
     {% endif %}
   </div>
-  {% if wo.photo_count < min_photos %}<p class="hint">{{ t("At least 3 photos are needed before the work order can be closed.") }} ({{ wo.photo_count }}/{{ min_photos }})</p>{% endif %}
-</div>
+  {% if wo.photo_count < min_photos %}<p class="wz-hint">{{ t("At least 3 photos are needed before the work order can be closed.") }} ({{ wo.photo_count }}/{{ min_photos }})</p>{% endif %}
+</section>
 {% endif %}
-
-<div class="grid g2">
-  <div class="card glass">
-    <h2>{{ t("Photos & Files") }} <span class="small muted">{{ wo.photo_count }}</span></h2>
-    {% set photos = files|selectattr("kind", "equalto", "PHOTO")|list %}
-    {% if photos %}
-    <div class="photo-grid">
-      {% for f in photos %}<a href="/files/spk/{{ wo.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><img src="/files/spk/{{ wo.id }}/f/{{ f.id }}" alt="{{ f.original_name }}" loading="lazy"></a>{% endfor %}
+<div class="g g2">
+<section class="wz-card">
+  {{ wz.card_head("Photos & Files", wo.photo_count ~ " " ~ t("photos")) }}
+  {% set photos = files|selectattr("kind", "equalto", "PHOTO")|list %}
+  {% if photos %}<div class="photo-grid">{% for f in photos %}<a href="/files/spk/{{ wo.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><img src="/files/spk/{{ wo.id }}/f/{{ f.id }}" alt="{{ f.original_name }}" loading="lazy"></a>{% endfor %}</div>{% endif %}
+  {% set reports = files|selectattr("kind", "equalto", "REPORT")|list %}
+  {% if reports %}<ul class="wz-list">{% for f in reports %}<li><a class="wz-lrow" href="/files/spk/{{ wo.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><div style="min-width:0"><p class="wz-lrow__title">{{ f.original_name }}</p><p class="wz-lrow__meta">{{ t("Report") }} · {{ f.uploaded_by_name or "" }} · {{ f.created_at|datetime }}</p></div></a></li>{% endfor %}</ul>{% endif %}
+  {% if not files %}<p class="muted">{{ t("No photos yet.") }}</p>{% endif %}
+  {% if can_work %}
+  <form method="post" action="{{ base }}/files" enctype="multipart/form-data" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Photos (Up to 10 at Once)") }}</span><input type="file" name="photos" accept=".jpg,.jpeg,.png" multiple data-max-files="10"></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Report File (Optional)") }}</span><input type="file" name="report" accept=".pdf,.jpg,.jpeg,.png"></label>
+    <div class="row-end"><button class="wz-btn wz-btn--outline" type="submit">{{ wi("upload") }}{{ t("Upload") }}</button></div>
+  </form>
+  {% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Work Report") }}
+  {% if can_work %}
+  <form method="post" action="{{ base }}/report" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Notes") }}</span><textarea class="wz-input" name="report_notes" rows="4" maxlength="4000">{{ wo.report_notes or "" }}</textarea></label>
+    <div class="f2">
+      <label class="wz-field"><span class="wz-label">{{ t("Device Serial Number") }}</span><input class="wz-input" name="device_sn" value="{{ wo.device_sn or '' }}" maxlength="200"></label>
+      <label class="wz-field"><span class="wz-label">{{ t("Device IP") }}</span><input class="wz-input" name="device_ip" value="{{ wo.device_ip or '' }}" maxlength="200"></label>
     </div>
-    {% endif %}
-    {% for f in files if f.kind == "REPORT" %}
-      <a class="row-item" href="/files/spk/{{ wo.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><div><div class="strong">{{ icon("file-text") }} {{ f.original_name }}</div><div class="meta">{{ t("Report") }} · {{ f.uploaded_by_name or "" }} · {{ f.created_at|datetime }}</div></div></a>
-    {% endfor %}
-    {% if not files %}<p class="small muted">{{ t("No photos yet.") }}</p>{% endif %}
-    {% if can_work %}
-    <form method="post" action="{{ base }}/files" enctype="multipart/form-data" style="margin-top:12px">
-      <div class="field"><label for="ph">{{ t("Photos (Up to 10 at Once)") }}</label><input id="ph" type="file" name="photos" accept=".jpg,.jpeg,.png" multiple data-max-files="10"></div>
-      <div class="field"><label for="rp">{{ t("Report File (Optional)") }}</label><input id="rp" type="file" name="report" accept=".pdf,.jpg,.jpeg,.png"></div>
-      <button class="btn outline" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button>
-    </form>
-    {% endif %}
-  </div>
-  <div class="card glass">
-    <h2>{{ t("Work Report") }}</h2>
-    {% if can_work %}
-    <form method="post" action="{{ base }}/report">
-      <div class="field"><label for="rn">{{ t("Notes") }}</label><textarea id="rn" name="report_notes" rows="4" maxlength="4000">{{ wo.report_notes or "" }}</textarea></div>
-      <div class="grid g2">
-        <div class="field"><label for="sn">{{ t("Device Serial Number") }}</label><input id="sn" name="device_sn" value="{{ wo.device_sn or '' }}" maxlength="200"></div>
-        <div class="field"><label for="ip">{{ t("Device IP") }}</label><input id="ip" name="device_ip" value="{{ wo.device_ip or '' }}" maxlength="200"></div>
-      </div>
-      <button class="btn outline" type="submit">{{ t("Save Report") }}</button>
-    </form>
-    {% else %}
-    <div class="kv">
-      <span>{{ t("Notes") }}</span><span style="white-space:pre-line">{{ wo.report_notes or "—" }}</span>
-      <span>{{ t("Device Serial Number") }}</span><span>{{ wo.device_sn or "—" }}</span>
-      <span>{{ t("Device IP") }}</span><span>{{ wo.device_ip or "—" }}</span>
-    </div>
-    {% endif %}
-  </div>
+    <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("device-floppy") }}{{ t("Save Report") }}</button></div>
+  </form>
+  {% else %}
+  <dl class="kv">
+    <dt>{{ t("Notes") }}</dt><dd style="white-space:pre-line">{{ wo.report_notes or "—" }}</dd>
+    <dt>{{ t("Device Serial Number") }}</dt><dd>{{ wo.device_sn or "—" }}</dd>
+    <dt>{{ t("Device IP") }}</dt><dd>{{ wo.device_ip or "—" }}</dd>
+  </dl>
+  {% endif %}
+</section>
 </div>
 {% if me.caps.noc_manage and wo.status not in ["DONE", "CANCELLED"] %}
-<form method="post" action="{{ base }}/cancel" class="no-print" data-confirm="{{ t("Cancel this work order?") }}"><button class="btn ghost sm" type="submit">{{ t("Cancel Work Order") }}</button></form>
+<form method="post" action="{{ base }}/cancel" class="wz-danger" data-confirm="{{ t("Cancel this work order?") }}"><span class="wz-danger__label">{{ t("Work no longer needed?") }}</span><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ t("Cancel Work Order") }}</button></form>
 {% endif %}
+</div>
 {% endblock %}

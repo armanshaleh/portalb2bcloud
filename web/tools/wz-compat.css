@@ -16,3 +16,4 @@
 .wz-page .money{flex:1;min-width:0}
 .wz-page .pw-wrap .wz-input,.wz-page .pw .wz-input{padding-right:44px}
 .wz-page .eqrow .wz-bars{min-height:176px}
+.wz-page [hidden]{display:none !important}
