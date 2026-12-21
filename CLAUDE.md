@@ -296,6 +296,9 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
   Lokasi, Masa Berlangganan, PDF "PESANAN PEMBELIAN" + ketentuan baru, email vendor), email HTML berdesain kanvas (`mail::html_email`), aturan pesanan Cloud/Network wajib
   Verifikasi Lanjutan untuk pelanggan baru (migrasi 0028, pelanggan sebelum 22 Des 2026 dikecualikan), portal pelanggan "Lengkapi Verifikasi Lanjutan" (`POST /user/verification`).
 - **PDF**: judul Indonesia (PENAWARAN HARGA, FAKTUR TAGIHAN, KUITANSI, PESANAN PEMBELIAN); Penawaran memakai S&K final per lini dari docs/SK_PENAWARAN.md (`billing_pdf::sk_points`; template Transit/KSO dipilih dari nama item; editor S&K di Pengaturan belum). PDF Formulir Berlangganan memuat data penanggung jawab + akta/SK.
+- **Wise Managed (kode)**: SPK selesai → langsung Berita Acara Serah Terima (tanpa BAA; termin "setelah BAA" ditagih bersama BAST); penawaran dengan baris bulanan (MRC)
+  → Formulir Berlangganan dulu, tanpa baris bulanan → langsung BA proyek (catatan termin pembayaran internal) → faktur → SPK/BAST; tanpa PKS/MSA. Tagihan bulanan pertama di tanggal 1
+  sudah berisi prorata bulan sebelumnya + bulan berjalan (`jobs::periods_until`). Sisa: BA proyek Managed masih tampil sebagai dokumen "Berita Acara" — perlu diputuskan apakah disembunyikan/diganti nama.
 - **Berikutnya (sisa)**: 3 Penjualan (Prospek & SPH, Pesanan + Permintaan, Produk & Harga + kategori), 4 Pelanggan (tab Terverifikasi/Verifikasi Lanjutan/Menunggu/Ditangguhkan/Semua,
   badge Dasar/Lanjutan dari `customer_verification_level`, detail pelanggan + review dokumen), 5 Layanan (SPK, Layanan Aktif, Dokumen), 6 Keuangan (Tagihan, Pesanan Pembelian:
   form PO Baru dengan jenis item barang/jasa berlangganan + satuan + Tanggal Diperlukan + Lokasi, Laporan), 7 Operasional & Sistem (Tiket, Monitor, Pengumuman, Akun Staf, Log Audit,
