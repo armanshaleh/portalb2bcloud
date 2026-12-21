@@ -224,7 +224,7 @@
  "Berita Acara to complete": "Berita Acara perlu dilengkapi",
  "Bill to": "Ditagihkan kepada",
  "Billing": "Tagihan",
- "Billing & Invoices": "Tagihan & Invoice",
+ "Billing & Invoices": "Tagihan & Faktur",
  "Billing & invoices": "Tagihan & invoice",
  "Billing Contact": "Kontak Penagihan",
  "Billing Cycle": "Siklus Tagihan",
@@ -2115,5 +2115,12 @@
  "· uploaded": "· diunggah",
  "— Custom service —": "— Layanan custom —",
  "— our team verifies your documents manually. This usually takes 1 business day. Full portal access opens once verification completes.": "— tim kami memverifikasi dokumen Anda secara manual. Biasanya butuh 1 hari kerja. Akses penuh portal dibuka setelah verifikasi selesai.",
- "— our team verifies your documents manually. You can sign in now; full portal access opens once verification completes.": "— tim kami memverifikasi dokumen Anda secara manual. Anda bisa masuk sekarang; akses penuh portal dibuka setelah verifikasi selesai."
+ "— our team verifies your documents manually. You can sign in now; full portal access opens once verification completes.": "— tim kami memverifikasi dokumen Anda secara manual. Anda bisa masuk sekarang; akses penuh portal dibuka setelah verifikasi selesai.",
+ "Prospects & Quotations": "Prospek & SPH",
+ "Orders": "Pesanan",
+ "Active Services": "Layanan Aktif",
+ "Vendor Procurement": "Pengadaan Vendor",
+ "Staff Accounts": "Akun Staf",
+ "Operations": "Operasional",
+ "Expand": "Lebarkan"
 }

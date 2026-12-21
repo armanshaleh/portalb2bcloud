@@ -77,6 +77,7 @@ struct NavItem {
 }
 
 fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
+    // Menu order and groups follow the Wise Zone design canvas (CLAUDE.md, "Menu staf").
     if !user.is_staff {
         let client: [(&str, &str, &str, &str); 7] = [
             ("/app/user/dashboard", "Overview", "layout-dashboard", ""),
@@ -93,21 +94,22 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
             .collect();
     }
     let c = &user.caps;
-    let staff: [(&str, &str, &str, &str, bool); 16] = [
+    let staff: [(&str, &str, &str, &str, bool); 17] = [
         ("/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
-        ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "", c.spk),
-        ("/app/users", "Users & Clients", "users", "Clients", c.customers || c.manage_staff),
-        ("/backend/sales", "Sales", "target", "Services & Sales", c.sales),
-        ("/backend/orders", "Pre-orders", "shopping-cart", "Services & Sales", c.sales),
-        ("/backend/services", "Services", "server-2", "Services & Sales", c.noc),
-        ("/backend/products", "Products & Pricing", "package", "Services & Sales", c.sales),
-        ("/backend/docs", "Service Documents", "file-text", "Services & Sales", c.sales || c.legal || c.approve || c.noc),
+        ("/backend/sales", "Prospects & Quotations", "target", "Sales", c.sales),
+        ("/backend/orders", "Orders", "shopping-cart", "Sales", c.sales),
+        ("/backend/products", "Products & Pricing", "package", "Sales", c.sales),
+        ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
+        ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
+        ("/backend/services", "Active Services", "server-2", "Services", c.noc),
+        ("/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
         ("/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
-        ("/backend/procurement", "Procurement", "truck-delivery", "Finance", c.procurement),
+        ("/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", c.procurement),
         ("/backend/reports", "Reports", "chart-bar", "Finance", c.finance || c.investor || c.procurement),
-        ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC", c.noc),
-        ("/backend/monitors", "Network Monitor", "activity", "Operations & NOC", c.noc),
-        ("/backend/announcements", "Announcements", "speakerphone", "Operations & NOC", c.noc),
+        ("/backend/tickets", "Support Tickets", "lifebuoy", "Operations", c.noc),
+        ("/backend/monitors", "Network Monitor", "activity", "Operations", c.noc),
+        ("/backend/announcements", "Announcements", "speakerphone", "Operations", c.noc),
+        ("/app/users?tab=staff", "Staff Accounts", "user", "System", c.manage_staff),
         ("/backend/audit-logs", "Audit Logs", "history", "System", c.audit),
         ("/backend/settings", "Settings", "settings", "System", c.settings),
     ];
