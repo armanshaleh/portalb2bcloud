@@ -11,6 +11,7 @@ mod mail;
 mod render;
 mod routes;
 mod security;
+mod seed;
 mod settings;
 mod signature;
 mod state;
@@ -48,6 +49,14 @@ enum Cmd {
     Lifecycle,
     /// Create due recurring invoices once and exit.
     Recurring,
+    /// Fill the portal with demo data (emails @demo.example.com). `--remove` deletes it again.
+    /// Password for all demo logins: --password or DEMO_PASSWORD, else a random one is printed.
+    SeedDemo {
+        #[arg(long)]
+        remove: bool,
+        #[arg(long, env = "DEMO_PASSWORD")]
+        password: Option<String>,
+    },
 }
 
 #[tokio::main]
@@ -84,6 +93,10 @@ async fn main() -> Result<()> {
             let n = routes::jobs::run_recurring(&state).await.map_err(|e| anyhow::anyhow!("{e}"))?;
             println!("Recurring billing created {n} invoice(s).");
             Ok(())
+        }
+        Cmd::SeedDemo { remove, password } => {
+            let state = build_state(cfg, db).await?;
+            seed::run(&state, password, remove).await
         }
         Cmd::Serve => serve(cfg, db).await,
     }
