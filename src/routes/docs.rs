@@ -499,10 +499,9 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
     let n = plan.len();
     let mut created = Vec::new();
     let mut ba_index = 0_i64;
-    // Wise Managed tanpa Berita Acara Aktivasi (keputusan 21 Des 2026): termin "setelah BAA" ditagih bersama BAST.
-    let managed = ba.service_line.as_deref() == Some("MANAGED");
+    // Wise Managed (proyek instalasi, termin 50-30-20): 50% saat penawaran disetujui, 30% saat SPK selesai, 20% saat BAST sah.
     for (ti, (pct, when)) in plan.iter().enumerate() {
-        let when: &str = if managed && *when == "BAA" { "BAST" } else { when };
+        let when: &str = when;
         let dated = when == "BA";
         let due = if dated { first_due + Duration::days(interval * ba_index) } else { today + Duration::days(due_days) };
         if dated {
@@ -634,8 +633,10 @@ pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>
         return Ok(None);
     }
     let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
-    // Wise Managed: setelah SPK selesai langsung Berita Acara Serah Terima (tanpa Berita Acara Aktivasi).
+    // Wise Managed: setelah SPK selesai langsung Berita Acara Serah Terima (tanpa Berita Acara Aktivasi);
+    // termin "SPK selesai" (30% pada 50-30-20) ditagih sekarang.
     if line == "MANAGED" {
+        create_otc_invoices_by(state, &ba, "BAA", Some(actor)).await?;
         return ensure_bast(state, &ba, actor).await;
     }
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();

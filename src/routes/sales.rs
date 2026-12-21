@@ -308,7 +308,9 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
 /// Returns whether an invitation was emailed.
 async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
     // Barang: lunas di awal, atau DP 70% + 30% saat dikirim kurir kami. (Termin 50-30-20 untuk proyek instalasi menyusul.)
-    let terms = terms.filter(|t| t == "FULL" || (t == "DP70" && doc.dp70_allowed));
+    let project: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind::text IN ('JASA', 'OTC'))").bind(doc.id).fetch_one(&state.db).await?;
+    // Termin 50-30-20 khusus proyek instalasi (ada jasa sekali bayar).
+    let terms = terms.filter(|t| t == "FULL" || (t == "DP70" && doc.dp70_allowed) || (t == "STAGED" && project));
     let res = sqlx::query(
         "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3, payment_terms = COALESCE($4, payment_terms),
                 status = CASE WHEN status = 'APPROVED' THEN 'SENT'::billing_doc_status ELSE status END
