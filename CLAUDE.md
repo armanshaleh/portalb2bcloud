@@ -282,3 +282,18 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 ### UI
 - Tab filter di tablet: jika tab tidak muat di baris toolbar (mis. Pelanggan, 5 tab), berubah jadi dropdown seperti HP.
 
+
+## Status build baru (sesuai kanvas) — diperbarui 21 Des 2026 malam
+Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per grup, setiap tahap di-push ke `main` (user setuju merge ke main per tahap).
+- **Sistem desain**: `web/src/lib/wz/wz.css` (= `static/wz.css`) dibuat dari CSS kanvas (`combined.css` + CSS kerangka/komponen) dengan `web/tools/devcss.py`
+  (kelas `.dev-d/.dev-t/.dev-m` kanvas → media query ≥1024 / 768–1023 / ≤767). Jika kanvas berubah, generate ulang file ini, jangan edit manual.
+  Penyesuaian aplikasi: `web/src/lib/wz/app-shell.css` (Svelte) dan `static/wz-auth.css` + `static/wz-auth.js` (template auth). CSP melarang script inline → semua JS di file statis.
+- **Tahap 1 (selesai)**: kerangka `/app` (Svelte) memakai markup kanvas `wz-root has-shell sb` → `wz-side` / `wz-col` > `wz-head` + `wz-main` / `wz-bottombar`.
+  Menu staf & klien dari `nav_for` (src/routes/api_v1.rs), sama dengan `templates/layout.html`. Pelanggan (`/app/users?tab=customers`) dan Akun Staf (`?tab=staff`) halaman terpisah.
+- **Tahap 2 (selesai)**: template auth (login, lupa/reset, 2FA, registrasi, selesai, undangan tidak valid) memakai markup kanvas `.auth`. Wizard registrasi 6 langkah;
+  Verifikasi Dasar (KTP_DIRECTOR + NPWP) wajib, Lanjutan opsional (AKTA + no/tgl/notaris, AKTA_PERUBAHAN atau `no_akta_perubahan`, SK no/tgl, NIB). Kolom baru di migrasi 0027.
+- **Berikutnya**: 3 Penjualan (Prospek & SPH, Pesanan + Permintaan, Produk & Harga + kategori), 4 Pelanggan (tab Terverifikasi/Verifikasi Lanjutan/Menunggu/Ditangguhkan/Semua,
+  badge Dasar/Lanjutan dari `customer_verification_level`, detail pelanggan + review dokumen), 5 Layanan (SPK, Layanan Aktif, Dokumen), 6 Keuangan (Tagihan, Pesanan Pembelian:
+  form PO Baru dengan jenis item barang/jasa berlangganan + satuan + Tanggal Diperlukan + Lokasi, Laporan), 7 Operasional & Sistem (Tiket, Monitor, Pengumuman, Akun Staf, Log Audit,
+  Pengaturan), 8 Portal pelanggan (termasuk Akun, Verifikasi Lanjutan dari Profil Perusahaan), 9 PDF dokumen cetak & email (logo Wise Zone, footer 3 kolom).
+- Cara tes lokal: Postgres 16 di /tmp/pgt (port 55432), `CAPTCHA_DISABLED=true`, superuser `create-superuser`, login via POST `/auth` dengan header `Origin`.
