@@ -1,9 +1,11 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing">{{ icon("arrow-left") }}{{ t("Billing") }}</a><span class="small muted">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
-<form method="post" action="/backend/billing" class="card glass sectioned">
-  {% if inquiry %}<input type="hidden" name="inquiry_id" value="{{ inquiry }}">{% if inquiry_info %}<div class="banner info small"><span class="title">{{ t("Service inquiry") }}</span> {{ inquiry_info[1] }}</div>{% endif %}{% endif %}
+<div class="wz-page stack">
+<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/billing">{{ wi("arrow-left") }}{{ t("Billing") }}</a><span class="cap">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
+<form method="post" action="/backend/billing" class="wz-card sectioned">
+  {% if inquiry %}<input type="hidden" name="inquiry_id" value="{{ inquiry }}">{% if inquiry_info %}<div class="wz-banner wz-banner--info small"><span class="title">{{ t("Service inquiry") }}</span> {{ inquiry_info[1] }}</div>{% endif %}{% endif %}
   <h3 class="form-sec"><span class="sec-num">1</span>{{ t("Customer") }}</h3>
   <div class="grid g4">
     <div class="field"><label>{{ t("Type") }}</label><select name="doc_type">{% if can_invoice %}<option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option>{% endif %}<option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>
@@ -27,10 +29,10 @@
       <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300" aria-label="{{ t("Description") }}"></div>
       <div style="flex:.7;min-width:80px"><input name="qty" value="1" inputmode="decimal" placeholder="{{ t("Qty") }}" aria-label="{{ t("Qty") }}"></div>
       <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit Price") }}" aria-label="{{ t("Unit Price") }}"></div>
-      <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
+      <div class="shrink"><button class="wz-btn wz-btn--ghost wz-btn--sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ wi("trash") }}</button></div>
     </div>
   </div>
-  <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
+  <button class="wz-btn wz-btn--outline wz-btn--sm" type="button" id="add-line">{{ wi("plus") }}{{ t("Add Line") }}</button>
   <h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
   <div class="field" style="margin-top:12px"><label for="chg">{{ t("Change of an Existing Service (Quotation Only, Optional)") }}</label><select id="chg" name="change_service_id"><option value="">—</option>{% for s in change_services %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select><div class="hint">{{ t("When accepted it becomes BA ke-2 (upgrade / downgrade): the first monthly line is the new service, other lines are one-time fees.") }}</div></div>
   <label class="check" style="margin-top:12px"><input type="checkbox" name="own_courier" value="1"> {{ t("Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)") }}</label>
@@ -40,6 +42,7 @@
     <div id="t-vat-row" hidden><dt>{{ t("DPP 11/12 · PPN 12%") }}</dt><dd id="t-vat">{{ t("Rp 0") }}</dd></div>
     <div class="total"><dt>{{ t("Total") }}</dt><dd id="t-total">{{ t("Rp 0") }}</dd></div>
   </dl></div>
-  <div class="form-foot"><div class="ff-total"><span>{{ t("Total") }}</span><b data-mirror="#t-total">{{ t("Rp 0") }}</b></div><button class="btn" type="submit">{{ icon("send") }}{{ t("Submit for Approval") }}</button></div>
+  <div class="form-foot"><div class="ff-total"><span>{{ t("Total") }}</span><b data-mirror="#t-total">{{ t("Rp 0") }}</b></div><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("Submit for Approval") }}</button></div>
 </form>
+</div>
 {% endblock %}

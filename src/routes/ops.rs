@@ -371,7 +371,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => label, subtitle => doc.doc_number.clone(), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
                    can_approve, approver, valid_until, service_docs },
     )
     .await

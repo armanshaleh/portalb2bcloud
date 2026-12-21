@@ -2485,5 +2485,18 @@
  "photos": "foto",
  "Activate Again": "Aktifkan Lagi",
  "Customer Access": "Akses Pelanggan",
- "Service Change": "Perubahan Layanan"
+ "Service Change": "Perubahan Layanan",
+ "Revision requested": "Revisi diminta",
+ "with tax invoice (PPN)": "berfaktur (PPN)",
+ "without tax invoice": "tanpa faktur pajak",
+ "Issue Date": "Tanggal Terbit",
+ "Valid Until": "Berlaku Sampai",
+ "Payment proofs and supporting files appear here.": "Bukti bayar dan file pendukung akan muncul di sini.",
+ "uploaded": "diunggah",
+ "Cancel this document? This cannot be undone.": "Batalkan dokumen ini? Tindakan ini tidak bisa dibatalkan.",
+ "Mark this invoice as paid?": "Tandai faktur ini lunas?",
+ "No further actions.": "Tidak ada tindakan lanjutan.",
+ "History": "Riwayat",
+ "Approval": "Persetujuan",
+ "Sent to Customer": "Dikirim ke Pelanggan"
 }

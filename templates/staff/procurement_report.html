@@ -1,10 +1,11 @@
 {% extends "layout.html" %}
 {% block content %}
+<div class="wz-page stack">
 {% set months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] %}
-<div class="toolbar glass">{% include "staff/_reports_tabs.html" %}
+<div class="between">{% include "staff/_reports_tabs.html" %}
   <form method="get" class="group year-pick"><label for="yr">{{ t("Year") }}</label>
     <select id="yr" name="year" data-autosubmit>{% for y in years %}<option value="{{ y }}" {{ 'selected' if y == year }}>{{ y }}</option>{% endfor %}</select>
-    <noscript><button class="btn outline sm" type="submit">{{ t("Show") }}</button></noscript></form>
+    <noscript><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Show") }}</button></noscript></form>
 </div>
 <div class="grid g4">
   <div class="stat glass"><div class="k">CAPEX</div><div class="v">{{ totals.capex|idr }}</div></div>
@@ -12,43 +13,44 @@
   <div class="stat glass"><div class="k">HPP</div><div class="v">{{ totals.hpp|idr }}</div></div>
   <div class="stat glass"><div class="k">{{ t("Total") }} {{ year }}</div><div class="v">{{ totals.total|idr }}</div></div>
 </div>
-<div class="card glass commit-card">
+<div class="wz-card commit-card">
   <div><div class="k">{{ t("Monthly OPEX Commitment") }}</div><div class="v">{{ commitment|idr }}</div></div>
-  <div class="small muted">{{ t("12-month projection") }}: <b>{{ (commitment * 12)|idr }}</b></div>
+  <div class="cap">{{ t("12-month projection") }}: <b>{{ (commitment * 12)|idr }}</b></div>
 </div>
-<div class="card glass">
-  <h2>{{ t("Per Month") }}</h2>
+<div class="wz-card">
+  <h2 class="wz-card__title">{{ t("Per Month") }}</h2>
   <div class="table-wrap"><table class="stack-sm">
     <thead><tr><th>{{ t("Month") }}</th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th><th class="num">{{ t("Total") }}</th></tr></thead>
     <tbody>{% for m in month_rows %}<tr><td>{{ t(months[m.month - 1]) }} {{ year }}</td><td class="num">{{ m.capex|idr }}</td><td class="num">{{ m.opex|idr }}</td><td class="num">{{ m.hpp|idr }}</td><td class="num strong">{{ m.total|idr }}</td></tr>{% endfor %}</tbody>
   </table></div>
 </div>
-<div class="grid g2">
+<div class="g g2">
   {% for title, rows in [("Per Vendor", vendor_rows), ("Per Service Line", line_rows)] %}
-  <div class="card glass">
-    <h2>{{ t(title) }}</h2>
+  <div class="wz-card">
+    <h2 class="wz-card__title">{{ t(title) }}</h2>
     {% if rows %}<div class="table-wrap"><table class="stack-sm">
       <thead><tr><th></th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th></tr></thead>
       <tbody>{% for r in rows %}<tr><td>{{ {"CLOUD": "Wise Cloud", "NETWORK": "Wise Network", "MANAGED": "Wise Managed"}[r.name] or r.name }}</td><td class="num">{{ r.capex|idr }}</td><td class="num">{{ r.opex|idr }}</td><td class="num">{{ r.hpp|idr }}</td></tr>{% endfor %}</tbody>
-    </table></div>{% else %}<p class="small muted">{{ t("No approved purchase orders in this year.") }}</p>{% endif %}
+    </table></div>{% else %}<p class="cap">{{ t("No approved purchase orders in this year.") }}</p>{% endif %}
   </div>
   {% endfor %}
 </div>
-<div class="grid g2">
-  <div class="card glass">
-    <h2>{{ t("Project Margin (HPP)") }}</h2>
+<div class="g g2">
+  <div class="wz-card">
+    <h2 class="wz-card__title">{{ t("Project Margin (HPP)") }}</h2>
     {% if project_rows %}<div class="table-wrap"><table class="stack-sm">
       <thead><tr><th>{{ t("Quotation") }}</th><th class="num">{{ t("Revenue") }}</th><th class="num">HPP</th><th class="num">{{ t("Margin") }}</th></tr></thead>
-      <tbody>{% for r in project_rows %}<tr><td><a class="mono" href="/backend/billing/{{ r.id }}">{{ r.number }}</a><div class="small muted">{{ r.customer }}</div></td><td class="num">{{ r.revenue|idr }}</td><td class="num">{{ r.hpp|idr }}</td><td class="num strong">{{ r.margin|idr }} <span class="small muted">({{ r.pct }}%)</span></td></tr>{% endfor %}</tbody>
-    </table></div>{% else %}<p class="small muted">{{ t("Link a purchase order to a customer quotation to see its margin.") }}</p>{% endif %}
+      <tbody>{% for r in project_rows %}<tr><td><a class="mono" href="/backend/billing/{{ r.id }}">{{ r.number }}</a><div class="cap">{{ r.customer }}</div></td><td class="num">{{ r.revenue|idr }}</td><td class="num">{{ r.hpp|idr }}</td><td class="num strong">{{ r.margin|idr }} <span class="cap">({{ r.pct }}%)</span></td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="cap">{{ t("Link a purchase order to a customer quotation to see its margin.") }}</p>{% endif %}
   </div>
-  <div class="card glass">
-    <h2>{{ t("Service Margin (Monthly)") }}</h2>
+  <div class="wz-card">
+    <h2 class="wz-card__title">{{ t("Service Margin (Monthly)") }}</h2>
     {% if service_rows %}<div class="table-wrap"><table class="stack-sm">
       <thead><tr><th>{{ t("Service") }}</th><th class="num">MRC</th><th class="num">OPEX</th><th class="num">{{ t("Margin") }}</th></tr></thead>
-      <tbody>{% for r in service_rows %}<tr><td><a href="/backend/services/{{ r.id }}">{{ r.code }}</a><div class="small muted">{{ r.name }}</div></td><td class="num">{{ r.mrc|idr }}</td><td class="num">{{ r.opex|idr }}</td><td class="num strong">{{ r.margin|idr }}</td></tr>{% endfor %}</tbody>
-    </table></div>{% else %}<p class="small muted">{{ t("Link a monthly purchase order to a customer service to see its margin.") }}</p>{% endif %}
+      <tbody>{% for r in service_rows %}<tr><td><a href="/backend/services/{{ r.id }}">{{ r.code }}</a><div class="cap">{{ r.name }}</div></td><td class="num">{{ r.mrc|idr }}</td><td class="num">{{ r.opex|idr }}</td><td class="num strong">{{ r.margin|idr }}</td></tr>{% endfor %}</tbody>
+    </table></div>{% else %}<p class="cap">{{ t("Link a monthly purchase order to a customer service to see its margin.") }}</p>{% endif %}
   </div>
 </div>
-<p class="small muted">{{ t("Amounts before VAT, from approved purchase orders by order date. A fixed-asset register (serial number, location, depreciation) comes later.") }}</p>
+<p class="cap">{{ t("Amounts before VAT, from approved purchase orders by order date. A fixed-asset register (serial number, location, depreciation) comes later.") }}</p>
+</div>
 {% endblock %}

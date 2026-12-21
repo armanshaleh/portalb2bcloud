@@ -1,18 +1,20 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><nav class="tabs" data-panels="settings">
+<div class="wz-page stack">
+<div class="between"><nav class="tabs" data-panels="settings">
   <a href="#company" class="on">{{ t("Company") }}</a><a href="#payments">{{ t("Payments") }}</a><a href="#email">{{ t("Email") }}</a><a href="#terms">{{ t("Quotation Terms") }}</a>
 </nav></div>
 <form method="post" action="/backend/settings" id="settings-form">
 <div data-panel="company" id="company">
-  <div class="grid g2">
-    <section class="card glass">
-      <h2>{{ t("Letterhead") }}</h2>
+  <div class="g g2">
+    <section class="wz-card">
+      <h2 class="wz-card__title">{{ t("Letterhead") }}</h2>
       <p class="hint">{{ t("Printed at the top of every document, next to the logo.") }}</p>
       <div class="field"><label for="phone">{{ t("Phone") }}</label><input id="phone" name="phone" value="{{ s.phone }}" minlength="3" maxlength="100" required></div>
       <div class="field"><label for="website">{{ t("Website") }}</label><input id="website" name="website" value="{{ s.website }}" minlength="3" maxlength="100" required></div>
-      <div class="grid g2">
+      <div class="g g2">
         <div class="field"><label for="email_billing">{{ t("Billing Email") }}</label><input id="email_billing" name="email_billing" type="email" value="{{ s.email_billing }}" maxlength="120" required><p class="hint">{{ t("On invoices.") }}</p></div>
         <div class="field"><label for="email_sales">{{ t("Sales Email") }}</label><input id="email_sales" name="email_sales" type="email" value="{{ s.email_sales }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On quotations; customers reply here.") }}</p></div>
         <div class="field"><label for="email_finance">{{ t("Finance Email") }}</label><input id="email_finance" name="email_finance" type="email" value="{{ s.email_finance }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("For payment proofs, in the payment block.") }}</p></div>
@@ -21,8 +23,8 @@
       </div>
       <div class="field"><label for="npwp">{{ t("Company NPWP") }}</label><input id="npwp" name="npwp" value="{{ s.npwp }}" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"><p class="hint">{{ t("Shown under the payment accounts on enterprise invoices.") }}</p></div>
     </section>
-    <section class="card glass">
-    <h2>{{ t("Offices") }}</h2>
+    <section class="wz-card">
+    <h2 class="wz-card__title">{{ t("Offices") }}</h2>
     <p class="hint">{{ t("Printed in the document footer exactly as typed (up to four lines). Leave an office empty to hide it.") }}</p>
     <div class="office-list">
       {% for o in offices %}
@@ -35,25 +37,25 @@
   </section>
 
   </div>
-  <div class="card glass save-bar" data-save-bar>
-    {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
-    {% else %}<span class="badge warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
-    <span class="badge warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
-    <button class="btn" type="submit">{{ icon("check") }}{{ t("Save Settings") }}</button>
+  <div class="wz-card save-bar" data-save-bar>
+    {% if updated_at %}<span class="cap">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
+    {% else %}<span class="wz-badge wz-badge--warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
+    <span class="wz-badge wz-badge--warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
+    <button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Save Settings") }}</button>
   </div>
 </div>
 <div data-panel="payments" id="payments">
-  <section class="card glass">
-    <h2>{{ t("Payment Accounts") }}</h2>
+  <section class="wz-card">
+    <h2 class="wz-card__title">{{ t("Payment Accounts") }}</h2>
     <p class="hint">{{ t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.") }}</p>
-    <div class="grid g2">
+    <div class="g g2">
       <div class="field"><label for="payment_info">{{ t("Enterprise (with Tax Invoice)") }}</label><textarea id="payment_info" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="hint">{{ t("Company accounts.") }}</p></div>
       <div class="field"><label for="payment_info_personal">{{ t("Personal (Without Tax Invoice)") }}</label><textarea id="payment_info_personal" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="hint">{{ t("The director's personal accounts.") }}</p></div>
     </div>
   </section>
 
-  <section class="card glass">
-      <h2>{{ t("Payment Terms") }}</h2>
+  <section class="wz-card">
+      <h2 class="wz-card__title">{{ t("Payment Terms") }}</h2>
       <p class="hint">{{ t("Days from the issue date until an invoice is due.") }}</p>
       <div class="grid g4 terms-grid">
         <div class="field"><label for="due_cloud">Wise Cloud</label><div class="input-group"><input id="due_cloud" name="due_cloud" type="number" min="1" max="90" value="{{ s.due_cloud }}" required><span class="suffix">{{ t("days") }}</span></div></div>
@@ -62,41 +64,41 @@
         <div class="field"><label for="due_merged">{{ t("Merged Invoice") }}</label><div class="input-group"><input id="due_merged" name="due_merged" type="number" min="1" max="90" value="{{ s.due_merged }}" required><span class="suffix">{{ t("days") }}</span></div></div>
       </div>
   </section>
-  <div class="card glass save-bar" data-save-bar>
-    {% if updated_at %}<span class="small muted">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
-    {% else %}<span class="badge warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
-    <span class="badge warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
-    <button class="btn" type="submit">{{ icon("check") }}{{ t("Save Settings") }}</button>
+  <div class="wz-card save-bar" data-save-bar>
+    {% if updated_at %}<span class="cap">{{ t("Last changed") }} {{ updated_at|datetime }}{% if updated_by %} · {{ updated_by }}{% endif %}</span>
+    {% else %}<span class="wz-badge wz-badge--warning" tabindex="0" title="{{ t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.') }}">{{ t("Using server defaults") }}</span>{% endif %}
+    <span class="wz-badge wz-badge--warning" data-dirty hidden>{{ t("Unsaved changes") }}</span>
+    <button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Save Settings") }}</button>
   </div>
 </div>
 </form>
 <div data-panel="email" id="email">
-<section class="card glass" id="smtp">
-  <div class="card-head"><h2>{{ t("Email Accounts (SMTP)") }}</h2></div>
+<section class="wz-card" id="smtp">
+  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Email Accounts (SMTP)") }}</h2></div>
   {% if noreply %}
-  <div class="banner info small"><span class="title">{{ t("No-reply") }}</span> <span class="tip" tabindex="0" title="{{ noreply.host }}:{{ noreply.port }}">{{ noreply.from }}</span> — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
-  <div class="grid g2" style="margin:14px 0">
+  <div class="wz-banner wz-banner--info small"><span class="title">{{ t("No-reply") }}</span> <span class="tip" tabindex="0" title="{{ noreply.host }}:{{ noreply.port }}">{{ noreply.from }}</span> — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
+  <div class="g g2" style="margin:14px 0">
   <form method="post" action="/backend/settings/noreply/test" class="panel">
     <label for="nr-to">{{ t("Test No-reply: Send to") }}</label>
     <div class="input-group"><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required>
-      <button class="btn outline" type="submit">{{ icon("send") }}{{ t("Send Test") }}</button></div>
+      <button class="wz-btn wz-btn--outline" type="submit">{{ wi("send") }}{{ t("Send Test") }}</button></div>
     <p class="hint">{{ t("Sends a short test email through the no-reply account.") }}</p>
   </form>
   {% include "staff/_email_interval.html" %}
   </div>
   {% else %}
-  <div class="banner danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
+  <div class="wz-banner wz-banner--danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
   {% endif %}
   {% if not noreply %}<div style="margin:14px 0">{% include "staff/_email_interval.html" %}</div>{% endif %}
   <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
-  <div class="grid g2">
+  <div class="g g2">
     {% for m in mailboxes %}
     <form method="post" action="/backend/settings/smtp/{{ m.key }}" class="doc" id="smtp-{{ m.key }}" style="padding:16px 18px">
-      <div class="card-head" style="margin-bottom:6px"><h3 style="margin:0">{{ {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] }} <span class="small muted" style="font-weight:500">{{ m.address }}</span></h3>
+      <div class="wz-card__head" style="margin-bottom:6px"><h3 style="margin:0">{{ {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] }} <span class="cap" style="font-weight:500">{{ m.address }}</span></h3>
         <span class="badge {{ 'success' if m.active else 'info' }}">{{ t("Own mailbox") if m.active else t("Via no-reply") }}</span></div>
       <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if m.enabled }}> {{ t("Send from this mailbox") }}</label>
       <div class="smtp-fields">
-      <div class="grid g3" style="margin-top:8px">
+      <div class="g g3" style="margin-top:8px">
         <div class="field" style="grid-column: span 2"><label for="h-{{ m.key }}">{{ t("Host") }}</label><input id="h-{{ m.key }}" name="host" value="{{ m.host }}" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off"></div>
         <div class="field"><label for="p-{{ m.key }}">{{ t("Port") }}</label><input id="p-{{ m.key }}" name="port" type="number" min="1" max="65535" value="{{ m.port }}"></div>
       </div>
@@ -104,22 +106,22 @@
         <option value="starttls" {{ 'selected' if m.security == 'starttls' }}>STARTTLS (587)</option>
         <option value="tls" {{ 'selected' if m.security == 'tls' }}>SSL/TLS (465)</option>
         <option value="none" {{ 'selected' if m.security == 'none' }}>{{ t("None (local relay)") }}</option></select></div>
-      <div class="grid g2">
+      <div class="g g2">
         <div class="field"><label for="u-{{ m.key }}">{{ t("Username") }}</label><input id="u-{{ m.key }}" name="username" value="{{ m.username }}" maxlength="255" placeholder="{{ m.address }}" autocomplete="off"></div>
         <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="off" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
       </div>
       {% if m.has_password %}<label class="check small"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the Saved Password") }}</label>{% endif %}
       </div>
       <div class="actions-end" style="margin-top:12px">
-        <button class="btn outline sm" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ icon("send") }}{{ t("Send Test Email") }}</button>
-        <button class="btn sm" type="submit">{{ icon("check") }}{{ t("Save") }}</button>
+        <button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ wi("send") }}{{ t("Send Test Email") }}</button>
+        <button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Save") }}</button>
       </div>
     </form>
     {% endfor %}
   </div>
   <p class="hint" style="margin-top:10px">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
   <hr>
-  <div id="email-queue" class="card-head"><h3 style="margin:0">{{ t("Email Queue") }}</h3><span class="small muted">{{ queued }} {{ t("waiting") }}</span></div>
+  <div id="email-queue" class="wz-card__head"><h3 style="margin:0">{{ t("Email Queue") }}</h3><span class="cap">{{ queued }} {{ t("waiting") }}</span></div>
   {%- set qb = "?" ~ ("q=" ~ qsearch_enc ~ "&" if qsearch else "") ~ "sort=" ~ qpager.sort ~ "&dir=" ~ qpager.dir ~ "&per=" ~ qpager.per -%}
   <div class="queue-tools">
     <nav class="tabs">
@@ -139,15 +141,15 @@
     <tbody>
     {% for q in queue %}<tr><td class="nowrap small">{{ q.created_at|datetime }}</td><td class="small">{{ q.to_addr }}</td><td class="small">{{ q.subject }}</td><td class="small nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>
       <td class="small"><span class="badge {{ 'success' if q.status == 'SENT' else ('danger' if q.status == 'FAILED' else 'warning') }}">{{ {"SENT": "Sent", "FAILED": "Failed", "QUEUED": "Queued"}[q.status]|t }}</span>{% if q.attempts and q.status != "SENT" %} <span class="muted">· {{ q.attempts }}×</span>{% endif %}{% if q.last_error and q.status != "SENT" %}<div class="danger-text">{{ q.last_error }}</div>{% endif %}</td></tr>
-    {% else %}<tr><td colspan="5" class="small muted">{{ t("No emails found.") if qsearch or qstatus else t("No emails yet.") }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="5" class="cap">{{ t("No emails found.") if qsearch or qstatus else t("No emails yet.") }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
   {{ ui.pager(qpager) }}
 </section>
 </div>
 <div data-panel="terms" id="terms">
-<section class="card glass">
-  <div class="card-head"><h2>{{ t("Quotation Terms") }}</h2></div>
+<section class="wz-card">
+  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Quotation Terms") }}</h2></div>
   <p class="muted small">{{ t("Terms & conditions printed on Indonesian quotations, one point per line. The validity line is added automatically. Accepted quotations keep the terms they were accepted with.") }}</p>
   {% for q in quote_terms %}
   <form method="post" action="/backend/settings/quote-terms/{{ q.key }}" class="stack" style="margin-top:18px">
@@ -157,11 +159,12 @@
     </div>
     <textarea name="text" rows="10" required>{{ q.text }}</textarea>
     <div style="display:flex;gap:8px">
-      <button class="btn primary">{{ t("Save") }}</button>
-      {% if q.custom %}<button class="btn" name="reset" value="1">{{ t("Restore default") }}</button>{% endif %}
+      <button class="wz-btn wz-btn--primary primary">{{ t("Save") }}</button>
+      {% if q.custom %}<button class="wz-btn wz-btn--primary" name="reset" value="1">{{ t("Restore default") }}</button>{% endif %}
     </div>
   </form>
   {% endfor %}
 </section>
+</div>
 </div>
 {% endblock %}

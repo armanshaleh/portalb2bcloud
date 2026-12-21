@@ -1,163 +1,139 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass no-print">
-  <a class="btn ghost sm" href="{{ back }}">{{ icon("arrow-left") }}{{ t("Back") }}</a>
-  <div class="group">
-    {% if staff and doc.status == "REJECTED" and doc.revision_note %}<span class="badge danger">{{ t("Revision:") }} {{ doc.revision_note }}</span>{% endif %}
-    <a class="btn outline sm" href="/files/billing/{{ doc.id }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}PDF</a>
-    <button class="btn ghost sm" type="button" data-print>{{ icon("printer") }}{{ t("Print") }}</button>
-  </div>
-</div>
-<div class="doc">
-  <div class="doc-head">
-    <div>
-      <div class="strong" style="font-size:16px">{{ ui.line_name(doc.service_line) if doc.service_line else brand_name }}</div>
-      <div class="small muted">{{ brand_legal }}</div>
-      <div style="margin-top:6px">{{ ui.line_badge(doc.service_line) }} <span class="badge outline">{{ t("With tax invoice (PPN)") if doc.customer_type == "ENT" else t("Without tax invoice") }}</span></div>
-    </div>
-    <div class="right">
-      <div class="doc-type">{{ t(label) }}</div>
-      <div class="mono">{{ doc.doc_number }}</div>
-      <div style="margin-top:4px">{{ ui.doc_status(doc.status) }}</div>
-    </div>
-  </div>
-  <div class="grid g2" style="margin-bottom:12px">
-    <div><div class="small muted">{{ t("To") if doc.doc_type == "QUO" else t("Bill to") }}</div><div class="strong">{{ doc.customer_name }}</div>
-      <div class="small mono">{% if doc.customer_code %}{{ doc.customer_code }}{% elif staff and doc.prospect_id %}<a href="/backend/sales/prospects/{{ doc.prospect_id }}">{{ t("Prospect") }}</a>{% endif %}</div></div>
-    {% if doc.doc_type == "QUO" %}
-    <div class="right"><div class="small muted">{{ t("Issue date · Valid until") }}</div><div>{{ doc.issue_date|date }} · {{ (valid_until or doc.due_date)|date }}</div></div>
-    {% else %}
-    <div class="right"><div class="small muted">{{ t("Issue date · Due date") }}</div><div>{{ doc.issue_date|date }} · {{ doc.due_date|date }}</div></div>
-    {% endif %}
-  </div>
-  <div class="table-wrap"><table class="lines">
-    <thead><tr><th>{{ t("Type") }}</th><th>{{ t("Description") }}</th><th class="num c-qty">{{ t("Qty") }}</th><th class="num c-price">{{ t("Unit Price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
-    <tbody>
-    {% for i in items %}<tr><td class="nowrap small muted">{{ ui.kind_label(i.line_kind) }}</td><td>{{ i.description }}<div class="line-sub">{{ i.quantity|num }} × {{ i.unit_price|idr }}</div></td><td class="num c-qty">{{ i.quantity|num }}</td><td class="num c-price">{{ i.unit_price|idr }}</td><td class="num">{{ i.amount|idr }}</td></tr>{% endfor %}
-    </tbody>
-  </table></div>
-  <dl>
-    <div><dt>{{ t("Subtotal") }}</dt><dd>{{ doc.subtotal|idr }}</dd></div>
-    {% if doc.customer_type == "ENT" %}
-    <div><dt>{{ t("DPP (11/12)") }}</dt><dd>{{ doc.dpp|idr }}</dd></div>
-    <div><dt>{{ t("PPN 12%") }}</dt><dd>{{ doc.vat|idr }}</dd></div>
-    {% endif %}
-    <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ doc.total|idr }}</dd></div>
-  </dl>
-  {% if doc.notes %}<p class="small muted" style="margin-top:12px;white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}
-</div>
-
-{% if staff and service_docs %}
-<div class="banner info no-print small" style="margin-top:16px">{% for sd in service_docs %}<a class="mono" href="/backend/docs/{{ sd[0] }}">{{ sd[2] }}</a> {{ ui.service_doc_status(sd[3]) }}{% if not loop.last %} · {% endif %}{% endfor %}</div>
-{% endif %}
-{% if doc.doc_type == "QUO" and doc.accepted_at %}
-<div class="banner success no-print" style="margin-top:16px"><span class="title">{{ t("Accepted by customer") }}</span> {{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %} · {{ {"PORTAL": "via the portal", "LINK": "via the emailed link", "STAFF": "uploaded by staff"}[doc.accepted_via]|t }}</div>
-{% endif %}
-{% if not staff and doc.doc_type == "QUO" and doc.status == "SENT" and not doc.accepted_at %}
-<div class="card glass no-print" style="margin-top:16px">
-  <h2>{{ t("Accept This Quotation") }}</h2>
-  <form method="post" action="/user/billing/{{ doc.id }}/accept" enctype="multipart/form-data">
-      {% if doc.service_line == "MANAGED" %}<div class="field"><label for="a-terms">{{ t("Payment Method") }}</label><select id="a-terms" name="payment_terms" required><option value="FULL">{{ t("Full payment up front") }}</option>{% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}{% if ns_p.project %}<option value="STAGED">{{ t("Project instalments 50% · 30% · 20%") }}</option>{% endif %}{% if doc.dp70_allowed %}<option value="DP70">{{ t("Down payment 70% + 30% on delivery (our courier)") }}</option>{% endif %}</select><p class="hint">{{ t("Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.") }}</p></div>{% endif %}
-    <div class="form-row">
-      <div class="field"><label for="a-name">{{ t("Name of the Person Approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></div>
-      {% if doc.customer_type == "ENT" %}<div class="field"><label for="a-file">{{ t("Signed & Stamped Quotation (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input id="a-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>{% endif %}
-    </div>
-    {% if doc.customer_type == "ENT" %}<p class="hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p>
-    <button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload & Accept") }}</button>
-    {% else %}<label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
-    <div class="actions-end"><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></div>{% endif %}
-  </form>
-</div>
-{% endif %}
-
+{% set kinds = {"PROOF_OF_TRANSFER": "Proof of transfer", "PPH23_CERTIFICATE": "PPh 23 certificate", "SIGNED_DOCUMENT": "Signed & stamped scan"} %}
+{% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}
+{% macro terms_select(id) -%}
+<label class="wz-field"><span class="wz-label">{{ t("Payment Method") }}</span><select class="wz-input" id="{{ id }}" name="payment_terms" required><option value="FULL">{{ t("Full payment up front") }}</option>{% if ns_p.project %}<option value="STAGED">{{ t("Project instalments 50% · 30% · 20%") }}</option>{% endif %}{% if doc.dp70_allowed %}<option value="DP70">{{ t("Down payment 70% + 30% on delivery (our courier)") }}</option>{% endif %}</select><p class="wz-hint">{{ t("Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.") }}</p></label>
+{%- endmacro %}
 {% set can_cancel = staff and doc.status not in ["PAID", "CANCELLED"] %}
-{% set has_main = staff and (doc.status in ["PENDING_APPROVAL", "REJECTED"] or (doc.doc_type == "QUO" and doc.status in ["APPROVED", "SENT"] and not doc.accepted_at) or (doc.doc_type != "QUO" and doc.status in ["APPROVED", "SENT"])) %}
-<div class="card glass no-print" style="margin-top:16px">
-  <h2>{{ t("Attachments") }}</h2>
-  {% set kinds = {"PROOF_OF_TRANSFER": "Proof of transfer", "PPH23_CERTIFICATE": "PPh 23 certificate", "SIGNED_DOCUMENT": "Signed & stamped scan"} %}
+{% set can_edit = staff and doc.status == "PENDING_APPROVAL" %}
+<div class="wz-page stack">
+<div class="between no-print"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="{{ back }}" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a>
+  <div class="row">{{ wz.doc_status(doc.status) }}
+    <a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/billing/{{ doc.id }}/pdf" target="_blank" rel="noopener" aria-label="{{ t("Download PDF") }}">{{ wi("download") }}<span class="lbl">{{ t("Download PDF") }}</span></a>
+    <button class="wz-btn wz-btn--outline wz-btn--sm" type="button" data-print aria-label="{{ t("Print") }}">{{ wi("printer") }}<span class="lbl">{{ t("Print") }}</span></button></div></div>
+{% if staff and doc.status == "REJECTED" and doc.revision_note %}<div class="wz-banner wz-banner--danger">{{ wi("pencil") }}<div><b>{{ t("Revision requested") }}</b><span class="wz-banner__text">{{ doc.revision_note }}</span></div></div>{% endif %}
+{% if doc.doc_type == "QUO" and doc.accepted_at %}<div class="wz-banner wz-banner--success">{{ wi("circle-check") }}<div><b>{{ t("Accepted by customer") }}</b><span class="wz-banner__text">{{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %} · {{ t({"PORTAL": "via the portal", "LINK": "via the emailed link", "STAFF": "uploaded by staff"}[doc.accepted_via] or "") }}</span></div></div>{% endif %}
+<div class="g gmain">
+<div class="stack">
+<div class="paper">
+  <div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={{ asset_v }}" alt="{{ brand_name }}"><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={{ asset_v }}" alt="{{ brand_name }}">
+    <div><p class="code">{{ t(label)|upper }}</p><p class="cap">{{ wz.line_name(doc.service_line) if doc.service_line else brand_name }} · {{ t("with tax invoice (PPN)") if doc.customer_type == "ENT" else t("without tax invoice") }}</p></div></div>
+  <dl class="kv">
+    <dt>{{ t("To") if doc.doc_type == "QUO" else t("Bill to") }}</dt><dd>{{ doc.customer_name }}{% if doc.customer_code %} · {{ doc.customer_code }}{% elif staff and doc.prospect_id %} · <a href="/backend/sales/prospects/{{ doc.prospect_id }}">{{ t("Prospect") }}</a>{% endif %}</dd>
+    <dt>{{ t("Issue Date") }}</dt><dd>{{ doc.issue_date|date }}</dd>
+    {% if doc.doc_type == "QUO" %}<dt>{{ t("Valid Until") }}</dt><dd>{{ (valid_until or doc.due_date)|date }}</dd>{% elif doc.due_date %}<dt>{{ t("Due Date") }}</dt><dd>{{ doc.due_date|date }}</dd>{% endif %}
+  </dl>
+  <div class="wz-table-wrap"><table class="wz-table wz-lines"><thead><tr><th>{{ t("Description") }}</th><th class="num c-qty">{{ t("Qty") }}</th><th class="num c-price">{{ t("Unit Price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
+  <tbody>{% for i in items %}<tr><td class="desc"><b>{{ i.description }}</b><small>{{ i.quantity|num }} × <span class="rp">{{ i.unit_price|idr }}</span></small><span class="cap">{{ {"MRC": "MRC", "OTC": "OTC", "JASA": t("Service"), "PERANGKAT": t("Device")}[i.line_kind] or i.line_kind }}</span></td><td class="num c-qty">{{ i.quantity|num }}</td><td class="num c-price"><span class="rp">{{ i.unit_price|idr }}</span></td><td class="num"><span class="rp">{{ i.amount|idr }}</span></td></tr>{% endfor %}</tbody></table></div>
+  <dl class="wz-totals"><dt>{{ t("Subtotal") }}</dt><dd><span class="rp">{{ doc.subtotal|idr }}</span></dd>
+    {% if doc.customer_type == "ENT" %}<dt>{{ t("DPP (11/12)") }}</dt><dd><span class="rp">{{ doc.dpp|idr }}</span></dd><dt>{{ t("PPN 12%") }}</dt><dd><span class="rp">{{ doc.vat|idr }}</span></dd>{% endif %}
+    <dt class="grand">{{ t("Total") }}</dt><dd class="grand"><span class="rp">{{ doc.total|idr }}</span></dd></dl>
+  {% if doc.notes %}<p class="cap" style="white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}
+</div>
+<section class="wz-card no-print">
+  {{ wz.card_head("Attachments") }}
+  {% if attachments %}
+  <ul class="wz-list">
   {% for a in attachments %}
-    <div class="row-item" style="flex-wrap:wrap">
-      <a href="/files/attachment/{{ a.id }}" target="_blank" rel="noopener" style="color:inherit"><div>{{ icon("file-text") }} {{ t(kinds[a.kind]) }} · {{ a.original_name }}</div><div class="meta">{{ a.file_size|filesize }} {{ t("· uploaded") }} {{ a.created_at|datetime }}</div></a>
-      <div class="end">
-        <span class="badge {{ 'success' if a.status == 'VERIFIED' else ('danger' if a.status == 'REJECTED' else 'warning') }}">{{ ("Accepted" if a.status == "VERIFIED" else ("Rejected" if a.status == "REJECTED" else "Awaiting Review"))|t }}</span>
-      </div>
-      {% if a.review_note %}<div class="small {{ 'danger-text' if a.status == 'REJECTED' else 'muted' }}" style="flex-basis:100%">{{ t("Note:") }} {{ a.review_note }}{% if a.reviewed_at %} · {{ a.reviewed_at|datetime }}{% endif %}</div>{% endif %}
+    <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title"><a href="/files/attachment/{{ a.id }}" target="_blank" rel="noopener">{{ t(kinds[a.kind]) }} · {{ a.original_name }}</a></p>
+      <p class="wz-lrow__meta">{{ a.file_size|filesize }} · {{ t("uploaded") }} {{ a.created_at|datetime }}{% if a.review_note %} · <span style="color:{{ 'var(--danger)' if a.status == 'REJECTED' else 'inherit' }}">{{ a.review_note }}</span>{% endif %}</p>
       {% if staff and a.status == "PENDING" %}
-      <div class="action-bar" style="flex-basis:100%">
-        {% if a.kind == "PROOF_OF_TRANSFER" and doc.status in ["APPROVED", "SENT"] %}<label class="check small" style="margin:0 auto 0 0"><input type="checkbox" name="mark_paid" value="1" checked form="acc-{{ a.id }}"> {{ t("and mark") }} {{ label|lower }} {{ t("as paid") }}</label>{% endif %}
-        <button type="button" class="btn outline sm" data-toggle="#rej-{{ a.id }}" aria-expanded="false" aria-controls="rej-{{ a.id }}">{{ t("Reject") }}</button>
-        <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" id="acc-{{ a.id }}" class="inline-form"><input type="hidden" name="action" value="verify"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Accept") }}</button></form>
-      </div>
-      <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" id="rej-{{ a.id }}" class="reveal-form" hidden style="flex-basis:100%">
-        <input type="hidden" name="action" value="reject">
-        <div class="input-group"><input name="note" placeholder="{{ t("Reason (shown to the customer)") }}" aria-label="{{ t("Reason (shown to the customer)") }}" maxlength="500" required><button class="btn outline sm" type="submit">{{ t("Send") }}</button></div>
-      </form>
-      {% endif %}
-    </div>
-  {% else %}<p class="small muted">{{ t("No attachments yet.") }}</p>{% endfor %}
+      <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" id="rej-{{ a.id }}" class="row" hidden style="margin-top:8px;flex-wrap:nowrap"><input type="hidden" name="action" value="reject"><input class="wz-input" name="note" placeholder="{{ t("Reason (shown to the customer)") }}" aria-label="{{ t("Reason (shown to the customer)") }}" maxlength="500" required><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Send") }}</button></form>
+      {% if a.kind == "PROOF_OF_TRANSFER" and doc.status in ["APPROVED", "SENT"] %}<label class="row cap" style="gap:6px;margin-top:6px"><input type="checkbox" name="mark_paid" value="1" checked form="acc-{{ a.id }}"> {{ t("and mark") }} {{ t(label)|lower }} {{ t("as paid") }}</label>{% endif %}
+      {% endif %}</div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if a.status == "VERIFIED" else ("danger" if a.status == "REJECTED" else "warning"), t("Accepted" if a.status == "VERIFIED" else ("Rejected" if a.status == "REJECTED" else "Awaiting Review"))) }}
+        {% if staff and a.status == "PENDING" %}<button type="button" class="wz-btn wz-btn--ghost wz-btn--sm" data-toggle="#rej-{{ a.id }}" aria-expanded="false" aria-controls="rej-{{ a.id }}">{{ t("Reject") }}</button>
+        <form method="post" action="/backend/billing/{{ doc.id }}/attachments/{{ a.id }}/review" id="acc-{{ a.id }}"><input type="hidden" name="action" value="verify"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Accept") }}</button></form>{% endif %}</div></div></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("paperclip", "No attachments yet.", "Payment proofs and supporting files appear here.") }}{% endif %}
   {% if can_upload %}
-  <form method="post" action="/user/billing/{{ doc.id }}/attachments" enctype="multipart/form-data" class="form-row" style="margin-top:12px">
-    <div><label>{{ t("Type") }}</label><select name="kind"><option value="PROOF_OF_TRANSFER">{{ t("Proof of transfer") }}</option><option value="PPH23_CERTIFICATE">{{ t("PPh 23 certificate") }}</option><option value="SIGNED_DOCUMENT">{{ t("Signed & stamped scan") }}</option></select></div>
-    <div><label>{{ t("File (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
-    <div class="shrink"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button></div>
+  <form method="post" action="/user/billing/{{ doc.id }}/attachments" enctype="multipart/form-data" class="stack">
+    <div class="f2"><label class="wz-field"><span class="wz-label">{{ t("Type") }}</span><select class="wz-input" name="kind"><option value="PROOF_OF_TRANSFER">{{ t("Proof of transfer") }}</option><option value="PPH23_CERTIFICATE">{{ t("PPh 23 certificate") }}</option><option value="SIGNED_DOCUMENT">{{ t("Signed & stamped scan") }}</option></select></label>
+      <label class="wz-field"><span class="wz-label">{{ t("File") }}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required><p class="wz-hint">{{ t("Photo max 3 MB · PDF max 10 MB") }}</p></label></div>
+    <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("upload") }}{{ t("Upload") }}</button></div>
   </form>
   {% endif %}
-  {% if can_cancel and not has_main %}<div class="danger-zone"><form method="post" action="/backend/billing/{{ doc.id }}/transition" class="inline-form" data-confirm="Cancel {{ doc.doc_number }}? This cannot be undone."><input type="hidden" name="action" value="cancel"><button class="btn sm danger-ghost" type="submit">{{ icon("ban") }}{{ t("Cancel Document") }}</button></form></div>{% endif %}
+</section>
 </div>
-
-{% if has_main %}
-{% set can_edit = doc.status == "PENDING_APPROVAL" %}
-<div class="card glass no-print actions-card">
-  <div class="card-head"><h2>{{ t("Actions") }}</h2>
-    {% if can_edit or can_cancel %}
-    <details class="more-menu"><summary class="btn ghost sm" aria-label="{{ t('More actions') }}" title="{{ t('More actions') }}">⋯</summary>
-      <div class="menu-pop">
-        {% if can_edit %}<a class="menu-row" href="/backend/billing/{{ doc.id }}/edit">{{ icon("pencil") }}{{ t("Edit Before Approval") }}</a>{% endif %}
-        {% if can_cancel %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" data-confirm="Cancel {{ doc.doc_number }}? This cannot be undone."><input type="hidden" name="action" value="cancel"><button class="menu-row danger-text" type="submit">{{ icon("ban") }}{{ t("Cancel Document") }}</button></form>{% endif %}
-      </div>
-    </details>{% endif %}
-  </div>
+<div class="stack no-print">
+{% if not staff and doc.doc_type == "QUO" and doc.status == "SENT" and not doc.accepted_at %}
+<section class="wz-card">
+  {{ wz.card_head("Accept This Quotation") }}
+  <form method="post" action="/user/billing/{{ doc.id }}/accept" enctype="multipart/form-data" class="stack">
+    {% if doc.service_line == "MANAGED" %}{{ terms_select("a-terms") }}{% endif %}
+    <label class="wz-field"><span class="wz-label">{{ t("Name of the Person Approving") }}</span><input class="wz-input" name="name" minlength="2" maxlength="120" value="{{ me.full_name }}" required></label>
+    {% if doc.customer_type == "ENT" %}
+    <label class="wz-field"><span class="wz-label">{{ t("Signed & Stamped Quotation") }}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required><p class="wz-hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p></label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit">{{ wi("upload") }}{{ t("Upload & Accept") }}</button></div>
+    {% else %}
+    <label class="row" style="gap:8px"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit">{{ wi("check") }}{{ t("Agree") }}</button></div>
+    {% endif %}
+  </form>
+</section>
+{% endif %}
+{% if staff %}
+<section class="wz-card">
+  {% call wz.card_head("Actions") %}{% if can_edit or can_cancel %}<div class="row"><details class="wz-menu"><summary class="wz-btn wz-btn--outline wz-btn--sm" aria-label="{{ t('More actions') }}">{{ wi("dots") }}</summary><div class="wz-menu__pop">
+    {% if can_edit %}<a class="wz-menu__row" href="/backend/billing/{{ doc.id }}/edit">{{ wi("pencil") }}{{ t("Edit Before Approval") }}</a>{% endif %}
+    {% if can_cancel %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" data-confirm="{{ t("Cancel this document? This cannot be undone.") }}"><input type="hidden" name="action" value="cancel"><button class="wz-menu__row wz-menu__row--danger" type="submit">{{ wi("ban") }}{{ t("Cancel Document") }}</button></form>{% endif %}
+  </div></details></div>{% endif %}{% endcall %}
   {% if can_approve and doc.status in ["PENDING_APPROVAL", "REJECTED"] %}
-    <div class="action-bar">
-      {% if doc.status == "PENDING_APPROVAL" %}<button type="button" class="btn outline" data-toggle="#rev-form" aria-expanded="false" aria-controls="rev-form">{{ icon("pencil") }}{{ t("Request Revision") }}</button>{% endif %}
-      <form method="post" action="/backend/billing/{{ doc.id }}/transition" class="inline-form"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve") }}</button></form>
+    <div class="row-end">
+      {% if doc.status == "PENDING_APPROVAL" %}<button type="button" class="wz-btn wz-btn--outline" data-toggle="#rev-form" aria-expanded="false" aria-controls="rev-form">{{ t("Request Revision") }}</button>{% endif %}
+      <form method="post" action="/backend/billing/{{ doc.id }}/transition"><input type="hidden" name="action" value="approve"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Approve") }}</button></form>
     </div>
     {% if doc.status == "PENDING_APPROVAL" %}
-    <form method="post" action="/backend/billing/{{ doc.id }}/transition" id="rev-form" class="reveal-form" hidden>
-      <input type="hidden" name="action" value="reject">
-      <label for="rev-note">{{ t("What needs to change?") }}</label>
-      <div class="input-group"><input id="rev-note" name="note" placeholder="{{ t("Sent to the creator with the document") }}" maxlength="1000" required><button class="btn outline" type="submit">{{ icon("send") }}{{ t("Send") }}</button></div>
-    </form>
+    <form method="post" action="/backend/billing/{{ doc.id }}/transition" id="rev-form" class="stack" hidden><input type="hidden" name="action" value="reject">
+      <label class="wz-field"><span class="wz-label">{{ t("What needs to change?") }}</span><textarea class="wz-input" name="note" rows="2" placeholder="{{ t("Sent to the creator with the document") }}" maxlength="1000" required></textarea></label>
+      <div class="row-end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ wi("send") }}{{ t("Send") }}</button></div></form>
     {% endif %}
-  {% elif doc.status == "PENDING_APPROVAL" %}
-    <p class="small muted">{{ t("Waiting for approval by") }} {{ t(approver) }} — {{ t("cannot be sent yet.") }}</p>
+  {% elif doc.status == "PENDING_APPROVAL" %}<p class="muted">{{ t("Waiting for approval by") }} {{ t(approver) }} — {{ t("cannot be sent yet.") }}</p>{% endif %}
+  {% if doc.status == "REJECTED" %}<div class="row-end"><a class="wz-btn wz-btn--primary" href="/backend/billing/{{ doc.id }}/edit">{{ wi("pencil") }}{{ t("Revise per Note") }}</a></div>{% endif %}
+  {% if doc.doc_type == "QUO" %}
+    {% if doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}<form method="post" action="/backend/billing/{{ doc.id }}/send-quote" class="row-end" {% if doc.sent_at %}data-confirm="{{ t("Send again? The previous link stops working.") }}"{% endif %}><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("Send Again by Email" if doc.sent_at else "Send by Email") }}</button></form>{% endif %}
+  {% else %}
+    <div class="row-end">
+    {% if doc.status in ["APPROVED", "SENT"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" data-confirm="{{ t("Mark this invoice as paid?") }}"><input type="hidden" name="action" value="mark_paid"><button class="wz-btn wz-btn--outline" type="submit">{{ t("Mark as Paid") }}</button></form>{% endif %}
+    {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition"><input type="hidden" name="action" value="send"><button class="wz-btn wz-btn--primary" type="submit">{{ t("Mark as Sent") }}</button></form>{% endif %}
+    </div>
   {% endif %}
-  {% if doc.status == "REJECTED" %}
-    <div class="action-bar"><a class="btn" href="/backend/billing/{{ doc.id }}/edit">{{ icon("pencil") }}{{ t("Revise per Note") }}</a></div>
-  {% endif %}
-  <div class="action-bar">
-    {% if doc.doc_type == "QUO" %}
-      {% if doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}<form method="post" action="/backend/billing/{{ doc.id }}/send-quote" class="shrink" {% if doc.sent_at %}data-confirm="{{ t("Send again? The previous link stops working.") }}"{% endif %}><button class="btn" type="submit">{{ icon("send") }}{{ ("Send Again by Email" if doc.sent_at else "Send by Email")|t }}</button></form>{% endif %}
-    {% else %}
-    {% if doc.status in ["APPROVED", "SENT"] %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink" data-confirm="Mark {{ doc.doc_number }} as paid?"><input type="hidden" name="action" value="mark_paid"><button class="btn outline" type="submit">{{ t("Mark as Paid") }}</button></form>{% endif %}
-    {% if doc.status == "APPROVED" %}<form method="post" action="/backend/billing/{{ doc.id }}/transition" class="shrink"><input type="hidden" name="action" value="send"><button class="btn" type="submit">{{ t("Mark as Sent") }}</button></form>{% endif %}
-    {% endif %}
-  </div>
   {% if doc.doc_type == "QUO" and doc.status in ["APPROVED", "SENT"] and not doc.accepted_at %}
-  <details class="disclosure">
-    <summary>{{ icon("upload") }}{{ t("Record the Customer's Approval") }}</summary>
-    <form method="post" action="/backend/billing/{{ doc.id }}/accept" enctype="multipart/form-data">
-      {% if doc.service_line == "MANAGED" %}<div class="field"><label for="s-terms">{{ t("Payment Method") }}</label><select id="s-terms" name="payment_terms" required><option value="FULL">{{ t("Full payment up front") }}</option>{% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}{% if ns_p.project %}<option value="STAGED">{{ t("Project instalments 50% · 30% · 20%") }}</option>{% endif %}{% if doc.dp70_allowed %}<option value="DP70">{{ t("Down payment 70% + 30% on delivery (our courier)") }}</option>{% endif %}</select><p class="hint">{{ t("Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.") }}</p></div>{% endif %}
-      <div class="form-row">
-        <div class="field"><label for="s-name">{{ t("Name of the Person Approving") }}</label><input id="s-name" name="name" minlength="2" maxlength="120" required></div>
-        <div class="field"><label for="s-file">{{ t("Signed & Stamped Quotation") if doc.customer_type == "ENT" else t("Proof of Approval (Optional)") }}</label><input id="s-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></div>
-        <div class="shrink"><button class="btn outline" type="submit">{{ t("Save Approval") }}</button></div>
-      </div>
-      <p class="hint">{{ t("Upload the copy the customer signed (logged in the audit trail). For a prospect, the registration invitation is emailed automatically.") }}</p>
+  <details>
+    <summary class="wz-btn wz-btn--ghost wz-btn--sm" style="width:max-content">{{ wi("upload") }}{{ t("Record the Customer's Approval") }}</summary>
+    <form method="post" action="/backend/billing/{{ doc.id }}/accept" enctype="multipart/form-data" class="stack" style="margin-top:12px">
+      {% if doc.service_line == "MANAGED" %}{{ terms_select("s-terms") }}{% endif %}
+      <label class="wz-field"><span class="wz-label">{{ t("Name of the Person Approving") }}</span><input class="wz-input" name="name" minlength="2" maxlength="120" required></label>
+      <label class="wz-field"><span class="wz-label">{{ t("Signed & Stamped Quotation") if doc.customer_type == "ENT" else t("Proof of Approval (Optional)") }}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" {{ 'required' if doc.customer_type == 'ENT' }}></label>
+      <p class="wz-hint">{{ t("Upload the copy the customer signed (logged in the audit trail). For a prospect, the registration invitation is emailed automatically.") }}</p>
+      <div class="row-end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{{ t("Save Approval") }}</button></div>
     </form>
   </details>
   {% endif %}
-</div>
+  {% if doc.status in ["PAID", "CANCELLED"] %}<p class="muted">{{ t("No further actions.") }}</p>{% endif %}
+</section>
+{% if service_docs %}
+<section class="wz-card">
+  {{ wz.card_head("Service Documents") }}
+  <ul class="wz-list">{% for sd in service_docs %}<li><a class="wz-lrow" href="/backend/docs/{{ sd[0] }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ sd[2] }}</p></div><div class="wz-lrow__end">{{ wz.doc_status(sd[3]) }}</div></a></li>{% endfor %}</ul>
+</section>
 {% endif %}
+{% endif %}
+<section class="wz-card">
+  {{ wz.card_head("History") }}
+  <div class="tl">
+    <div class="tl__step"><span class="tl__dot">{{ wi("check") }}</span><div><p class="tl__t">{{ t("Created") }}</p><p class="cap">{{ doc.created_at|datetime }}</p></div></div>
+    {% set approved = doc.status not in ["PENDING_APPROVAL", "REJECTED", "CANCELLED"] %}
+    <div class="tl__step"><span class="tl__dot{% if not approved %} tl__dot--todo{% endif %}">{{ wi("check" if approved else "clock") }}</span><div><p class="tl__t">{{ t("Approval") }}</p><p class="cap">{{ t("Approved") if approved else (t("Needs Revision") if doc.status == "REJECTED" else (t("Cancelled") if doc.status == "CANCELLED" else t("Pending Approval"))) }}</p></div></div>
+    <div class="tl__step"><span class="tl__dot{% if not doc.sent_at %} tl__dot--todo{% endif %}">{{ wi("check" if doc.sent_at else "clock") }}</span><div><p class="tl__t">{{ t("Sent to Customer") }}</p><p class="cap">{{ doc.sent_at|datetime if doc.sent_at else "—" }}</p></div></div>
+    {% if doc.doc_type == "QUO" %}<div class="tl__step"><span class="tl__dot{% if not doc.accepted_at %} tl__dot--todo{% endif %}">{{ wi("check" if doc.accepted_at else "clock") }}</span><div><p class="tl__t">{{ t("Accepted") }}</p><p class="cap">{{ doc.accepted_at|datetime if doc.accepted_at else "—" }}</p></div></div>
+    {% else %}<div class="tl__step"><span class="tl__dot{% if not doc.paid_at %} tl__dot--todo{% endif %}">{{ wi("check" if doc.paid_at else "clock") }}</span><div><p class="tl__t">{{ t("Paid") }}</p><p class="cap">{{ doc.paid_at|datetime if doc.paid_at else "—" }}</p></div></div>{% endif %}
+  </div>
+</section>
+</div>
+</div>
+</div>
 {% endblock %}

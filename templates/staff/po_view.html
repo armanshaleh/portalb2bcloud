@@ -1,23 +1,25 @@
 {% extends "layout.html" %}
 {% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
+<div class="wz-page stack">
 {% set base = "/backend/procurement/" ~ po.id %}
-<div class="toolbar glass no-print">
-  <a class="btn ghost sm" href="/backend/procurement">{{ icon("arrow-left") }}{{ t("Back") }}</a>
-  <div class="group">{{ ui.po_status(po.status) }}<a class="btn outline sm" href="/files/po/{{ po.id }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}PDF</a></div>
+<div class="between no-print">
+  <a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement">{{ wi("arrow-left") }}{{ t("Back") }}</a>
+  <div class="group">{{ ui.po_status(po.status) }}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/po/{{ po.id }}/pdf" target="_blank" rel="noopener">{{ wi("download") }}PDF</a></div>
 </div>
-{% if po.revision_note and po.status == "DRAFT" %}<div class="banner danger"><span class="title">{{ t("Please correct:") }}</span> {{ po.revision_note }}</div>{% endif %}
+{% if po.revision_note and po.status == "DRAFT" %}<div class="wz-banner wz-banner--danger"><span class="title">{{ t("Please correct:") }}</span> {{ po.revision_note }}</div>{% endif %}
 {% if po.status == "DRAFT" %}
-<form method="post" action="{{ base }}" class="card glass sectioned">
-  <div class="card-head"><h2>{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2></div>
+<form method="post" action="{{ base }}" class="wz-card sectioned">
+  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2></div>
   {% include "staff/_po_fields.html" %}
-  <div class="form-foot"><button class="btn outline" type="submit">{{ t("Save Draft") }}</button><button class="btn" type="submit" name="submit" value="1">{{ icon("send") }}{{ t("Submit for Approval") }}</button></div>
+  <div class="form-foot"><button class="wz-btn wz-btn--outline" type="submit">{{ t("Save Draft") }}</button><button class="wz-btn wz-btn--primary" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") }}</button></div>
 </form>
-<div class="danger-zone no-print"><form method="post" action="{{ base }}/cancel" class="inline-form" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="btn sm danger-ghost" type="submit">{{ icon("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div>
+<div class="danger-zone no-print"><form method="post" action="{{ base }}/cancel" class="inline-form" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ wi("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div>
 {% else %}
-<div class="grid g3">
-  <div class="card glass" style="grid-column: span 2">
-    <div class="card-head"><h2>{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2>{% if po.service_line %}{{ ui.line_badge(po.service_line) }}{% endif %}</div>
+<div class="g g3">
+  <div class="wz-card" style="grid-column: span 2">
+    <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Purchase Order") }} <span class="mono small muted">{{ po.po_number }}</span></h2>{% if po.service_line %}{{ ui.line_badge(po.service_line) }}{% endif %}</div>
     <div class="kv">
       <span>{{ t("Vendor") }}</span><span><a href="/backend/procurement/vendors/{{ po.vendor_id }}">{{ po.vendor_name }}</a>{% if po.attn %} · Attn {{ po.attn }}{% endif %}</span>
       <span>{{ t("Order Date") }}</span><span>{{ po.order_date|date }}</span>
@@ -29,7 +31,7 @@
       {% if po.sent_at %}<span>{{ t("Sent to Vendor") }}</span><span>{{ po.sent_at|datetime }}</span>{% endif %}
       {% if po.confirmed_at %}<span>{{ t("Confirmed by Vendor") }}</span><span>{{ po.confirmed_at|datetime }}</span>{% endif %}
       {% if po.received_at %}<span>{{ t("Received") }}</span><span>{{ po.received_at|datetime }}{% if po.received_note %} · {{ po.received_note }}{% endif %}</span>{% endif %}
-      {% if po.vendor_invoice_no %}<span>{{ t("Vendor Invoice") }}</span><span>{{ po.vendor_invoice_no }} · {{ po.vendor_invoice_date|date }} · {{ po.vendor_invoice_amount|idr }}{% if mismatch %} <span class="badge warning">{{ t("Differs from PO") }}</span>{% endif %}{% if po.invoice_match_note %} · {{ po.invoice_match_note }}{% endif %}</span>{% endif %}
+      {% if po.vendor_invoice_no %}<span>{{ t("Vendor Invoice") }}</span><span>{{ po.vendor_invoice_no }} · {{ po.vendor_invoice_date|date }} · {{ po.vendor_invoice_amount|idr }}{% if mismatch %} <span class="wz-badge wz-badge--warning">{{ t("Differs from PO") }}</span>{% endif %}{% if po.invoice_match_note %} · {{ po.invoice_match_note }}{% endif %}</span>{% endif %}
       {% if po.paid_at %}<span>{{ t("Paid") }}</span><span>{{ po.paid_at|date }} · {{ po.paid_amount|idr }}{% if po.paid_ref %} · {{ po.paid_ref }}{% endif %}</span>{% endif %}
     </div>
     <div class="table-wrap" style="margin-top:12px"><table class="lines">
@@ -42,37 +44,37 @@
       <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ po.total|idr }}</dd></div>
     </dl></div>
   </div>
-  <div class="card glass">
-    <h2>{{ t("Files") }}</h2>
-    {% for f in files %}<a class="row-item" href="/files/po/{{ po.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><div><div class="strong">{{ icon("paperclip") }} {{ f.original_name }}</div><div class="meta">{{ {"CONFIRMATION": "Vendor confirmation", "RECEIPT": "Receipt / BAST vendor", "VENDOR_INVOICE": "Vendor invoice", "PAYMENT": "Payment proof"}[f.kind]|t }} · {{ f.uploaded_by_name or "" }} · {{ f.created_at|datetime }}</div></div></a>{% else %}<p class="small muted">{{ t("No files yet.") }}</p>{% endfor %}
+  <div class="wz-card">
+    <h2 class="wz-card__title">{{ t("Files") }}</h2>
+    {% for f in files %}<a class="row-item" href="/files/po/{{ po.id }}/f/{{ f.id }}" target="_blank" rel="noopener"><div><div class="strong">{{ wi("paperclip") }} {{ f.original_name }}</div><div class="meta">{{ {"CONFIRMATION": "Vendor confirmation", "RECEIPT": "Receipt / BAST vendor", "VENDOR_INVOICE": "Vendor invoice", "PAYMENT": "Payment proof"}[f.kind]|t }} · {{ f.uploaded_by_name or "" }} · {{ f.created_at|datetime }}</div></div></a>{% else %}<p class="cap">{{ t("No files yet.") }}</p>{% endfor %}
   </div>
 </div>
-<div class="card glass no-print actions-card">
-  <div class="card-head"><h2>{{ t("Next Step") }}</h2>
-    {% if po.status not in ["PAID", "CANCELLED"] %}<details class="more-menu"><summary class="btn ghost sm" aria-label="{{ t('More actions') }}" title="{{ t('More actions') }}">⋯</summary><div class="menu-pop"><form method="post" action="{{ base }}/cancel" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="menu-row danger-text" type="submit">{{ icon("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div></details>{% endif %}</div>
+<div class="wz-card no-print actions-card">
+  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Next Step") }}</h2>
+    {% if po.status not in ["PAID", "CANCELLED"] %}<details class="more-menu"><summary class="wz-btn wz-btn--ghost wz-btn--sm" aria-label="{{ t('More actions') }}" title="{{ t('More actions') }}">⋯</summary><div class="menu-pop"><form method="post" action="{{ base }}/cancel" data-confirm="{{ t("Cancel this purchase order?") }}"><button class="menu-row danger-text" type="submit">{{ wi("ban") }}{{ t("Cancel Purchase Order") }}</button></form></div></details>{% endif %}</div>
   {% if po.status == "PENDING_APPROVAL" %}
     {% if can_approve %}
     <div class="action-bar">
-      <button type="button" class="btn outline" data-toggle="#po-rev" aria-expanded="false" aria-controls="po-rev">{{ icon("pencil") }}{{ t("Request Revision") }}</button>
-      <form method="post" action="{{ base }}/review" class="inline-form"><input type="hidden" name="action" value="approve"><button class="btn" type="submit">{{ icon("check") }}{{ t("Approve") }}</button></form>
+      <button type="button" class="wz-btn wz-btn--outline" data-toggle="#po-rev" aria-expanded="false" aria-controls="po-rev">{{ wi("pencil") }}{{ t("Request Revision") }}</button>
+      <form method="post" action="{{ base }}/review" class="inline-form"><input type="hidden" name="action" value="approve"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Approve") }}</button></form>
     </div>
     <form method="post" action="{{ base }}/review" id="po-rev" class="reveal-form" hidden><input type="hidden" name="action" value="reject">
       <label for="po-rev-note">{{ t("What needs to change?") }}</label>
-      <div class="input-group"><input id="po-rev-note" name="note" placeholder="{{ t("What must be corrected") }}" maxlength="1000" required><button class="btn outline" type="submit">{{ icon("send") }}{{ t("Send") }}</button></div></form>
-    {% else %}<p class="small muted">{{ t("Waiting for approval by") }} {{ t(approver) }}.</p>{% endif %}
+      <div class="input-group"><input id="po-rev-note" name="note" placeholder="{{ t("What must be corrected") }}" maxlength="1000" required><button class="wz-btn wz-btn--outline" type="submit">{{ wi("send") }}{{ t("Send") }}</button></div></form>
+    {% else %}<p class="cap">{{ t("Waiting for approval by") }} {{ t(approver) }}.</p>{% endif %}
   {% elif po.status in ["APPROVED", "SENT"] %}
-    <form method="post" action="{{ base }}/send" class="form-row" style="margin-bottom:12px"><div class="shrink"><button class="btn{{ ' outline' if po.status == 'SENT' }}" type="submit">{{ icon("send") }}{{ t("Email PDF to Vendor") if po.vendor_email else t("Mark as Sent") }}</button></div><div><p class="hint" style="margin:0">{{ po.vendor_email or t("The vendor has no email address; send the PDF yourself.") }}</p></div></form>
+    <form method="post" action="{{ base }}/send" class="form-row" style="margin-bottom:12px"><div class="shrink"><button class="wz-btn wz-btn--primary{{ ' outline' if po.status == 'SENT' }}" type="submit">{{ wi("send") }}{{ t("Email PDF to Vendor") if po.vendor_email else t("Mark as Sent") }}</button></div><div><p class="hint" style="margin:0">{{ po.vendor_email or t("The vendor has no email address; send the PDF yourself.") }}</p></div></form>
     {% if po.status == "SENT" %}
     <form method="post" action="{{ base }}/step/confirm" enctype="multipart/form-data" class="form-row">
       <div><label for="cf">{{ t("Vendor Confirmation (Optional)") }}</label><input id="cf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></div>
-      <div class="shrink"><button class="btn" type="submit">{{ icon("check") }}{{ t("Vendor Confirmed") }}</button></div>
+      <div class="shrink"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Vendor Confirmed") }}</button></div>
     </form>
     {% endif %}
   {% elif po.status == "CONFIRMED" %}
     <form method="post" action="{{ base }}/step/receive" enctype="multipart/form-data" class="form-row">
       <div><label for="rf">{{ t("Receipt / BAST Vendor (Optional)") }}</label><input id="rf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></div>
       <div style="flex:2"><label for="rn">{{ t("Note") }}</label><input id="rn" name="note" maxlength="1000" placeholder="{{ t("e.g. received complete, SN …") }}"></div>
-      <div class="shrink"><button class="btn" type="submit">{{ icon("check") }}{{ t("Goods / Service Received") }}</button></div>
+      <div class="shrink"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Goods / Service Received") }}</button></div>
     </form>
   {% elif po.status == "RECEIVED" %}
     <form method="post" action="{{ base }}/step/invoice" enctype="multipart/form-data">
@@ -83,7 +85,7 @@
         <div class="field"><label for="ifl">{{ t("Invoice Copy") }}</label><input id="ifl" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div>
       </div>
       <div class="field"><label for="imn">{{ t("Explanation If the Amount Differs (Optional)") }}</label><input id="imn" name="match_note" maxlength="1000"></div>
-      <button class="btn" type="submit">{{ icon("file-invoice") }}{{ t("Record Vendor Invoice") }}</button>
+      <button class="wz-btn wz-btn--primary" type="submit">{{ wi("file-invoice") }}{{ t("Record Vendor Invoice") }}</button>
     </form>
   {% elif po.status == "BILLED" %}
     <form method="post" action="{{ base }}/step/pay" enctype="multipart/form-data">
@@ -93,10 +95,11 @@
         <div class="field"><label for="pr">{{ t("Reference") }}</label><input id="pr" name="reference" maxlength="120" placeholder="{{ t("Transfer reference") }}"></div>
         <div class="field"><label for="pf">{{ t("Payment Proof (Optional)") }}</label><input id="pf" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png"></div>
       </div>
-      <button class="btn" type="submit">{{ icon("credit-card") }}{{ t("Record Payment") }}</button>
+      <button class="wz-btn wz-btn--primary" type="submit">{{ wi("credit-card") }}{{ t("Record Payment") }}</button>
     </form>
-  {% elif po.status == "PAID" %}<p class="small muted">{{ t("Completed.") }}</p>
-  {% else %}<p class="small muted">{{ t("Cancelled.") }}</p>{% endif %}
+  {% elif po.status == "PAID" %}<p class="cap">{{ t("Completed.") }}</p>
+  {% else %}<p class="cap">{{ t("Cancelled.") }}</p>{% endif %}
 </div>
 {% endif %}
+</div>
 {% endblock %}

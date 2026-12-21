@@ -1,6 +1,6 @@
 {# Purchase order fields, shared by the new form and the draft edit form. `po` may be none. #}
 <h3 class="form-sec"><span class="sec-num">1</span>{{ t("Order") }}</h3>
-<div class="grid g3">
+<div class="g g3">
   <div class="field"><label for="vendor">{{ t("Vendor") }}</label><select id="vendor" name="vendor_id" required><option value="">{{ t("Choose a vendor…") }}</option>
     {% for v in vendors %}<option value="{{ v.id }}" {{ 'selected' if po and po.vendor_id == v.id }}>{{ v.vendor_code }} · {{ v.name }}</option>{% endfor %}</select>
     <p class="hint"><a href="/backend/procurement/vendors">{{ t("Add a vendor") }}</a></p></div>
@@ -25,11 +25,11 @@
     <div style="flex:.8;min-width:70px"><input name="unit" value="{{ it.unit if it else 'pcs' }}" maxlength="20" placeholder="pcs / Mbps / Gbps / U" aria-label="{{ t("Unit") }}"></div>
     <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit Price") }}" aria-label="{{ t("Unit Price") }}" value="{{ it.unit_price if it else '' }}"></div>
     <div style="flex:1.3;min-width:120px"><select name="monthly" aria-label="{{ t("Repeats") }}"><option value="0">{{ t("One-off") }}</option><option value="1" {{ 'selected' if it and it.monthly }}>{{ t("Monthly") }}</option></select></div>
-    <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
+    <div class="shrink"><button class="wz-btn wz-btn--ghost wz-btn--sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ wi("trash") }}</button></div>
   </div>
   {% endfor %}
 </div>
-<button class="btn outline sm" type="button" id="po-add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
+<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" id="po-add-line">{{ wi("plus") }}{{ t("Add Line") }}</button>
 <p class="hint">{{ t("CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.") }}</p>
 <p class="hint">{{ t("Item type: Goods or Subscription Service only (an initial fee such as registration = subscription service, one-off). Unit: pcs for goods, Mbps/Gbps for local loop & IP transit, U for colocation.") }}</p>
 <h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
