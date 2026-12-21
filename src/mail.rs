@@ -47,11 +47,14 @@ pub async fn send_with(
     if let Some(r) = reply_to.and_then(|r| parse_mailbox(r).ok()) {
         builder = builder.reply_to(r);
     }
+    // Teks biasa + versi HTML berdesain kanvas Wise Zone (logo Wise Zone, footer 3 kantor).
+    let html = html_email(&body, &cfg.from);
+    let alt = lettre::message::MultiPart::alternative_plain_html(body, html);
     let msg = match attachment {
-        None => builder.header(ContentType::TEXT_PLAIN).body(body)?,
+        None => builder.multipart(alt)?,
         Some((name, bytes, mime)) => builder.multipart(
             lettre::message::MultiPart::mixed()
-                .singlepart(lettre::message::SinglePart::plain(body))
+                .multipart(alt)
                 .singlepart(lettre::message::Attachment::new(name).body(bytes, ContentType::parse(mime)?)),
         )?,
     };
@@ -153,4 +156,67 @@ mod tests {
         assert!(parse_mailbox("Wise Zone").is_err());
         assert!(parse_mailbox("Wise Zone <not-an-email>").is_err());
     }
+}
+
+fn esc(s: &str) -> String {
+    s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
+}
+
+/// HTML email in the Wise Zone card style (template "Template Email" on the design canvas):
+/// Wise Zone logo, the message as paragraphs, and a footer with the three offices in columns.
+pub fn html_email(body: &str, from: &str) -> String {
+    let base = std::env::var("APP_URL").unwrap_or_default().trim_end_matches('/').to_string();
+    let sender = from.rsplit('<').next().unwrap_or(from).trim_end_matches('>').trim().to_string();
+    let paras: String = body
+        .split("\n\n")
+        .filter(|p| !p.trim().is_empty())
+        .map(|p| {
+            let p = esc(p.trim());
+            let p = p.split('\n').collect::<Vec<_>>().join("<br>");
+            let p = linkify(&p);
+            format!(r#"<p style="margin:0 0 12px">{p}</p>"#)
+        })
+        .collect();
+    let col = |title: &str, lines: [&str; 3], first: bool| {
+        let border = if first { "" } else { "border-left:1px solid #c9cfdc;" };
+        format!(
+            r#"<td valign="top" style="{border}padding:0 10px;font-size:10px;line-height:15px;color:#5a6480;white-space:nowrap"><b style="display:block;color:#1b2552;font-size:11.5px">{title}</b>{}<br>{}<br>{}</td>"#,
+            lines[0], lines[1], lines[2]
+        )
+    };
+    let offices = format!(
+        "{}{}{}",
+        col("Head Office", ["Jl. Patriot, RT.001/RW.003", "Jakasampurna, Kec. Bekasi Barat", "Kota Bekasi, Jawa Barat 17145"], true),
+        col("Registered Office", ["Jl. Gading Kirana Tim. No.A-11/15", "Kel. Kelapa Gading Barat", "Jakarta Utara, DKI Jakarta 14240"], false),
+        col("NOC", ["Jl. Al-Ikhlas No.4, RT.010/RW.005", "Jakasampurna, Kec. Bekasi Barat", "Kota Bekasi, Jawa Barat 17145"], false),
+    );
+    let noreply = if sender.starts_with("no-reply") { ". Mohon jangan membalas email ini" } else { "" };
+    format!(
+        r#"<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#1b2552">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:28px 0"><tr><td align="center">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border:1px solid #d7dbe6;border-radius:12px;overflow:hidden">
+<tr><td style="padding:18px 28px;border-bottom:1px solid #e3e7ef"><img src="{base}/static/brand/wisezone-light.png" alt="Wise Zone" height="34" style="display:block;height:34px;width:auto"></td></tr>
+<tr><td style="padding:26px 28px 14px;font-size:14px;line-height:22px;color:#2a3352">{paras}</td></tr>
+<tr><td style="background:#f6f8fb;border-top:1px solid #e3e7ef;padding:16px 28px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e7ef;padding-bottom:12px;margin-bottom:10px"><tr>{offices}</tr></table>
+<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b> · wise.net.id · +62 21-89494376<br>Email ini dikirim dari {sender}{noreply}.</p>
+</td></tr></table></td></tr></table></body></html>"#,
+        sender = esc(&sender)
+    )
+}
+
+/// Turns bare https:// addresses (already escaped) into links.
+fn linkify(s: &str) -> String {
+    let mut out = String::new();
+    for (i, word) in s.split(' ').enumerate() {
+        if i > 0 {
+            out.push(' ');
+        }
+        if word.starts_with("https://") || word.starts_with("http://") {
+            out.push_str(&format!(r#"<a href="{word}" style="color:#1a6fbf;font-weight:700">{word}</a>"#));
+        } else {
+            out.push_str(word);
+        }
+    }
+    out
 }
