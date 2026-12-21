@@ -83,12 +83,14 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             .fetch_all(&state.db)
             .await?;
             let ov = if c.status == "VERIFIED" { Some(overview(&state.db, Some(c.id)).await?) } else { None };
+            let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
+            let ent: bool = sqlx::query_scalar("SELECT customer_type = 'ENT' FROM customers WHERE id = $1").bind(c.id).fetch_one(&state.db).await?;
             let billing = contacts.iter().find(|x| x.contact_type == "BILLING");
             let technical = contacts.iter().find(|x| x.contact_type == "TECHNICAL");
             context! {
                 title => "Overview",
                 subtitle => format!("{} · Wise Zone", c.customer_code),
-                customer => c, contacts => &contacts, billing, technical, documents, services, ov,
+                customer => c, contacts => &contacts, billing, technical, documents, services, ov, level, ent,
             }
         }
     };
@@ -602,4 +604,81 @@ pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Cl
     .await?;
     let rows = with_files(&state.db, rows).await?;
     page(&state, &headers, Some(&user), "client/announcements.html", context! { title => "Announcements", subtitle => "Official updates from Wise Zone", rows }).await
+}
+
+/// Verifikasi Lanjutan dari portal pelanggan (kanvas "c-verify"): akta pendirian, akta perubahan terakhir
+/// (atau "tidak ada"), SK Kemenkumham, NIB. Dokumen masuk sebagai PENDING untuk direview staf.
+pub async fn advanced_verification(State(state): State<AppState>, Client(user): Client, mp: Multipart) -> AppResult<Response> {
+    let back = "/user/dashboard";
+    let c = require_customer(&state, user.id).await?;
+    let f = read_multipart(mp, back).await?;
+    let no_amend = f.opt("no_akta_perubahan").is_some();
+    let mut files: Vec<(&str, &crate::storage::Upload)> = Vec::new();
+    for (field, prefix) in [("AKTA", Some("akta_pendirian")), ("AKTA_PERUBAHAN", Some("akta_perubahan")), ("SK_KEMENKUMHAM", None), ("NIB", None)] {
+        if field == "AKTA_PERUBAHAN" && no_amend {
+            continue;
+        }
+        if let Some(file) = f.file(field) {
+            if let Some(p) = prefix {
+                if f.opt(&format!("{p}_no")).is_none() || f.date(&format!("{p}_date")).is_none() || f.opt(&format!("{p}_notary")).is_none() {
+                    return Err(AppError::flash(back, "Fill in the deed number, date and notary for each deed you upload."));
+                }
+            }
+            crate::storage::validate(&file.file_name, &file.bytes).map_err(|m| AppError::flash(back, m))?;
+            files.push((field, file));
+        }
+    }
+    if files.is_empty() && !no_amend {
+        return Err(AppError::flash(back, "Choose at least one document."));
+    }
+    let mut saved = Vec::new();
+    for (field, file) in &files {
+        let st = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
+        saved.push((*field, st, clean_name(&file.file_name)));
+    }
+    let mut tx = state.db.begin().await?;
+    sqlx::query(
+        "UPDATE customers SET
+            akta_pendirian_no = COALESCE($2, akta_pendirian_no), akta_pendirian_date = COALESCE($3, akta_pendirian_date), akta_pendirian_notary = COALESCE($4, akta_pendirian_notary),
+            no_akta_perubahan = $5,
+            akta_perubahan_no = COALESCE($6, akta_perubahan_no), akta_perubahan_date = COALESCE($7, akta_perubahan_date), akta_perubahan_notary = COALESCE($8, akta_perubahan_notary),
+            kemenkumham_sk = COALESCE($9, kemenkumham_sk), kemenkumham_sk_date = COALESCE($10, kemenkumham_sk_date), nib_number = COALESCE($11, nib_number)
+         WHERE id = $1",
+    )
+    .bind(c.id)
+    .bind(f.opt("akta_pendirian_no"))
+    .bind(f.date("akta_pendirian_date"))
+    .bind(f.opt("akta_pendirian_notary"))
+    .bind(no_amend)
+    .bind(f.opt("akta_perubahan_no"))
+    .bind(f.date("akta_perubahan_date"))
+    .bind(f.opt("akta_perubahan_notary"))
+    .bind(f.opt("kemenkumham_sk"))
+    .bind(f.date("kemenkumham_sk_date"))
+    .bind(f.opt("nib_number"))
+    .execute(&mut *tx)
+    .await?;
+    for (field, st, name) in &saved {
+        sqlx::query("INSERT INTO legal_documents (customer_id, doc_type, storage_path, original_name, mime_type, file_size) VALUES ($1, $2::legal_doc_type, $3, $4, $5, $6)")
+            .bind(c.id)
+            .bind(*field)
+            .bind(&st.path)
+            .bind(name)
+            .bind(st.kind.mime())
+            .bind(st.size)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query(
+        "INSERT INTO notifications (user_id, title, body, link)
+         SELECT DISTINCT r.user_id, 'Advanced verification submitted', $1, '/backend/customers/' || $2::text
+         FROM user_roles r WHERE r.role IN ('direktur','cto','admin') AND account_enabled(r.user_id)",
+    )
+    .bind(c.customer_code.clone())
+    .bind(c.id)
+    .execute(&mut *tx)
+    .await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "customer.advanced_verification", "customer", Some(c.id), Some(serde_json::json!({ "documents": saved.len() }))).await?;
+    tx.commit().await?;
+    Ok(redirect_ok(back, "Documents sent. Our team will review them."))
 }

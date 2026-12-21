@@ -58,6 +58,31 @@
     </div>
   </div>
 
+  {% if ent and level != "ADVANCED" and customer.status != "SUSPENDED" %}
+  {# Kanvas "Lengkapi Verifikasi Lanjutan": wajib untuk memesan Wise Cloud & Wise Network. #}
+  <div class="card glass">
+    <div class="card-head"><h2>{{ t("Complete Advanced Verification") }}</h2><span class="badge {{ 'info' if level == 'BASIC' else 'warning' }}">{{ t("Basic") if level == "BASIC" else t("Incomplete") }}</span></div>
+    <p class="small muted">{{ t("Basic Verification is enough for Wise Managed. To order Wise Cloud or Wise Network, upload the documents below. Our team reviews them, usually within 1 business day.") }}</p>
+    <details class="disclosure">
+      <summary>{{ icon("upload") }}{{ t("Upload Advanced Verification Documents") }}</summary>
+      <form method="post" action="/user/verification" enctype="multipart/form-data">
+        <h3>{{ t("Deed of Establishment") }}</h3>
+        <div class="grid g3"><div class="field"><label>{{ t("Deed No.") }}</label><input name="akta_pendirian_no" maxlength="40"></div><div class="field"><label>{{ t("Deed Date") }}</label><input name="akta_pendirian_date" type="date"></div><div class="field"><label>{{ t("Notary Name") }}</label><input name="akta_pendirian_notary" maxlength="120"></div></div>
+        <div class="field"><label>{{ t("Deed of Establishment File") }}</label><input type="file" name="AKTA" accept=".pdf,.jpg,.jpeg,.png"></div>
+        <h3>{{ t("Latest Deed of Amendment") }}</h3>
+        <label class="check"><input type="checkbox" name="no_akta_perubahan" value="1"> {{ t("No deed of amendment") }}</label>
+        <div class="grid g3"><div class="field"><label>{{ t("Deed No.") }}</label><input name="akta_perubahan_no" maxlength="40"></div><div class="field"><label>{{ t("Deed Date") }}</label><input name="akta_perubahan_date" type="date"></div><div class="field"><label>{{ t("Notary Name") }}</label><input name="akta_perubahan_notary" maxlength="120"></div></div>
+        <div class="field"><label>{{ t("Latest Deed of Amendment File") }}</label><input type="file" name="AKTA_PERUBAHAN" accept=".pdf,.jpg,.jpeg,.png"></div>
+        <h3>{{ t("Kemenkumham SK") }}</h3>
+        <div class="grid g2"><div class="field"><label>{{ t("SK No.") }}</label><input name="kemenkumham_sk" maxlength="64"></div><div class="field"><label>{{ t("SK Date") }}</label><input name="kemenkumham_sk_date" type="date"></div></div>
+        <div class="field"><label>{{ t("Kemenkumham SK File") }}</label><input type="file" name="SK_KEMENKUMHAM" accept=".pdf,.jpg,.jpeg,.png"></div>
+        <h3>{{ t("NIB") }}</h3>
+        <div class="grid g2"><div class="field"><label>{{ t("NIB Number") }}</label><input name="nib_number" maxlength="32" inputmode="numeric"></div><div class="field"><label>{{ t("NIB File") }}</label><input type="file" name="NIB" accept=".pdf,.jpg,.jpeg,.png"></div></div>
+        <div class="actions-end"><button class="btn" type="submit">{{ icon("send") }}{{ t("Send for Verification") }}</button></div>
+      </form>
+    </details>
+  </div>
+  {% endif %}
   <div class="grid g2">
     <div class="card glass">
       <h2>{{ t("Verification Documents") }}</h2>

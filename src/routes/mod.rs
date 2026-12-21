@@ -111,6 +111,7 @@ pub fn router(state: AppState) -> Router {
                 .route("/user/docs/{id}/sign", post(docs::client_sign))
                 .route("/q/{token}/accept", post(sales::public_accept))
                 .route("/user/documents/{id}", post(client::reupload_document))
+                .route("/user/verification", post(client::advanced_verification))
                 .route("/user/tickets", get(client::tickets).post(client::ticket_create))
                 .route("/backend/contracts", get(staff::contracts).post(staff::upload_contract))
                 .layer(DefaultBodyLimit::max(11 * MB)),
