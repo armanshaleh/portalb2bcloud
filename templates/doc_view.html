@@ -214,6 +214,7 @@
           <label class="pay-opt"><input type="radio" name="otc_terms" value="STAGED"{% if doc.data.otc_terms == "STAGED" %} checked{% endif %}><span><b>{{ t("Instalments 50% · 30% · 20%") }}</b><span class="cap">{{ t("50% before installation, 30% after the activation report (SAC), 20% after the handover report (SHC).") }}</span></span></label>
         </div></div>
       {% endif %}
+      {% with edit = true %}{% include "_fab_tech.html" %}{% endwith %}
       <div class="form-row">
         <button class="wz-btn wz-btn--outline wz-btn--sm shrink" type="submit">{{ t("Save") }}</button>
         <button class="wz-btn wz-btn--primary wz-btn--sm shrink" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") if staff else t("Send") }}</button>
@@ -229,6 +230,7 @@
       {% if otc_total > 0 and doc.service_line == "NETWORK" %}<span>{{ t("Installation Fee Payment") }}</span><span>{{ t("Instalments 50% · 30% · 20%") if doc.data.otc_terms == "STAGED" else t("Paid in full") }}</span>{% endif %}
     </div>
     {% if doc.data.site_coords %}<div class="wz-map" data-map="{{ doc.data.site_coords }}" style="margin-top:12px;height:220px" aria-label="{{ t('Map of the installation point') }}"></div>{% endif %}
+    {% with edit = false %}{% include "_fab_tech.html" %}{% endwith %}
     {% endif %}
   </div>
   {% endif %}

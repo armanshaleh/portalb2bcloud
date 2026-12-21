@@ -65,18 +65,19 @@
       {% call wz.card_head("Contacts") %}{% if customer.customer_type == "ENT" %}<div class="row"><button type="button" class="wz-iconbtn" data-toggle="#contacts-edit" aria-label="{{ t("Edit") }}">{{ wi("pencil") }}</button></div>{% endif %}{% endcall %}
       {% if contacts %}
       <ul class="wz-list">
-      {% for c in contacts %}<li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ c.name }}</p><p class="wz-lrow__meta">{{ t("Billing") if c.contact_type == "BILLING" else t("Technical") }}{% if c.position %} · {{ c.position }}{% endif %} · {{ c.email }}{% if c.phone %} · {{ c.phone }}{% endif %}</p></div></div></li>{% endfor %}
+      {% for c in contacts %}<li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ c.name }}</p><p class="wz-lrow__meta">{{ {"BILLING": t("Billing"), "TECHNICAL": t("Technical"), "ADMIN": t("Administration"), "LEGAL": t("Legal")}[c.contact_type] }}{% if c.position %} · {{ c.position }}{% endif %} · {{ c.email }}{% if c.phone %} · {{ c.phone }}{% endif %}</p></div></div></li>{% endfor %}
       </ul>
       {% else %}<p class="muted">{{ t("No contacts recorded.") }}</p>{% endif %}
       {% if customer.customer_type == "ENT" %}
         <form id="contacts-edit" method="post" action="/user/contacts" class="stack" hidden>
           <p class="cap">{{ t("Keep your billing and technical contacts current so invoices and alerts reach the right people.") }}</p>
-          {% for it, c in [("billing", billing), ("technical", technical)] %}
-          <p class="wz-sec">{{ t("Billing PIC" if it == "billing" else "Technical PIC") }}</p>
+          {% for it, c in [("billing", billing), ("technical", technical), ("admin", admin), ("legal", legal)] %}
+          {% set opt = it in ["admin", "legal"] %}
+          <p class="wz-sec">{{ t({"billing": "Billing PIC", "technical": "Technical PIC", "admin": "Administration PIC", "legal": "Legal PIC"}[it]) }}{% if opt %} <span class="muted">({{ t("Optional") }})</span>{% endif %}</p>
           <div class="f2">
-            {{ f("Name", it ~ "_name", c.name if c else "", attrs='maxlength="120" required') }}
+            {{ f("Name", it ~ "_name", c.name if c else "", attrs=('maxlength="120"' if opt else 'maxlength="120" required')) }}
             {{ f("Position", it ~ "_position", (c.position or "") if c else "", attrs='maxlength="100"') }}
-            {{ f("Email", it ~ "_email", c.email if c else "", type="email", attrs='maxlength="200" required') }}
+            {{ f("Email", it ~ "_email", c.email if c else "", type="email", attrs=('maxlength="200"' if opt else 'maxlength="200" required')) }}
             {{ f("Phone", it ~ "_phone", (c.phone or "") if c else "", type="tel", attrs='maxlength="30" inputmode="tel"') }}
           </div>
           {% endfor %}

@@ -924,6 +924,48 @@ pub struct FormDoc {
     pub closing: Option<String>,
     /// Kotak paraf Pihak I | Pihak II di kanan footer, tanpa ornamen (MSA).
     pub paraf: bool,
+    /// Formulir Berlangganan (kanvas p-sof*): kotak Ringkasan Pesanan (sel, baris referensi).
+    pub summary: Option<(Vec<(String, String)>, (String, String))>,
+    /// Formulir Berlangganan: isi bernomor (bilah navy, isian dua kolom, biaya, simulasi tagihan…).
+    pub blocks: Vec<SofBlock>,
+}
+
+/// Blok isi Formulir Berlangganan (kanvas p-sof, p-sofn, p-sofnt, p-sofm).
+pub enum SofBlock {
+    /// Bilah navy: judul bernomor + keterangan kecil.
+    Bar(String, Option<String>),
+    /// Isian label–nilai dua kolom.
+    Kv(Vec<(String, String)>),
+    /// Isian label–nilai satu kolom lebar.
+    Wide(Vec<(String, String)>),
+    /// Subjudul navy tebal + keterangan abu.
+    Sub(String, Option<String>),
+    /// Dua subjudul berdampingan (kolom kiri dan kanan).
+    Sub2(String, String),
+    /// Daftar kotak centang (label, ada).
+    Checks(Vec<(String, bool)>),
+    /// Rincian biaya: (nama, "SKU · 1 × Rp", deskripsi, jumlah), label subtotal, subtotal.
+    Fees(Vec<(String, String, String, i64)>, String, i64),
+    /// Dua kotak simulasi tagihan berdampingan.
+    Boxes(Vec<BillBox>),
+    /// Langkah penagihan bernomor (judul, isi).
+    Steps(Vec<(String, String)>),
+    /// Paragraf kecil; awalan sebelum ':' ditebalkan bila `true`.
+    Note(String, bool),
+    /// Tabel bebas.
+    #[allow(dead_code)]
+    Table(FormTable),
+    /// Daftar bernomor.
+    Numbered(Vec<String>),
+    /// Halaman baru (mengikuti pembagian halaman kanvas).
+    PageBreak,
+}
+
+pub struct BillBox {
+    pub title: String,
+    pub hint: String,
+    pub rows: Vec<(String, i64)>,
+    pub total: i64,
 }
 
 pub struct FormTable {
@@ -955,6 +997,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     let (pdf, p1, l1) = PdfDocument::new(doc.number.clone(), Mm(210.0), Mm(297.0), "page");
     let regular = pdf.add_builtin_font(BuiltinFont::Helvetica)?;
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
+    let italic = pdf.add_builtin_font(BuiltinFont::HelveticaOblique)?;
     let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
     let mut pages = vec![(p1, l1)];
     let (left, right) = (18.0_f32, 191.0_f32);
@@ -1001,6 +1044,291 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             y -= 4.0;
         }
         y -= 3.0;
+    }
+
+    // ── Formulir Berlangganan (kanvas): Ringkasan Pesanan + blok bernomor.
+    if let Some((cells, (rk, rv))) = &doc.summary {
+        let h = 21.0_f32;
+        pen.frame(left, y - h + 2.0, right - left, h, 0.80);
+        pen.color(MUTED);
+        pen.text(&t("Order summary"), 6.4, left + 2.0, y - 1.6, false);
+        pen.line(left, y - 2.6, right, y - 2.6, 0.86, 0.3);
+        let cw = (right - left) / cells.len().max(1) as f32;
+        for (i, (k, v)) in cells.iter().enumerate() {
+            let x = left + i as f32 * cw;
+            if i > 0 {
+                pen.line(x, y - 2.6, x, y - 11.6, 0.86, 0.3);
+            }
+            pen.color(MUTED);
+            pen.text(k, 6.2, x + 2.0, y - 5.6, false);
+            pen.color(INK);
+            pen.text(v, 7.0, x + 2.0, y - 9.6, false);
+        }
+        pen.line(left, y - 11.6, right, y - 11.6, 0.86, 0.3);
+        pen.color(MUTED);
+        pen.text(rk, 6.2, left + 2.0, y - 14.4, false);
+        pen.color(INK);
+        pen.text(rv, 7.0, left + 2.0, y - 17.6, false);
+        y -= h + 3.0;
+    }
+    let money = |v: i64| format_idr(v);
+    for b in &doc.blocks {
+        match b {
+            SofBlock::PageBreak => {
+                let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
+                pages.push((p, l));
+                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+                y = 246.0;
+            }
+            SofBlock::Bar(title, hint) => {
+                room!(14.0);
+                pen.fill(left, y - 2.0, right - left, 5.8, NAVY);
+                pen.color((1.0, 1.0, 1.0));
+                pen.text(title, 7.0, left + 2.0, y, true);
+                if let Some(h) = hint {
+                    pen.text(h, 6.4, left + 3.5 + width_mm(&ascii(title), 7.0, true), y, false);
+                }
+                y -= 7.6;
+            }
+            SofBlock::Sub(title, hint) => {
+                room!(9.0);
+                y -= 1.0;
+                pen.color(NAVY);
+                pen.text(title, 7.2, left, y, true);
+                if let Some(h) = hint {
+                    pen.color(MUTED);
+                    pen.layer.use_text(ascii(&format!("· {h}")), 6.4, Mm(left + 1.5 + width_mm(&ascii(title), 7.2, true)), Mm(y), &italic);
+                }
+                y -= 4.6;
+            }
+            SofBlock::Sub2(a, c) => {
+                room!(9.0);
+                y -= 1.0;
+                pen.color(NAVY);
+                pen.text(a, 7.2, left, y, true);
+                pen.text(c, 7.2, left + (right - left) / 2.0, y, true);
+                y -= 4.6;
+            }
+            SofBlock::Kv(rows) => {
+                let half = (right - left) / 2.0;
+                let (label_w, value_w) = (28.0_f32, half - 31.0);
+                for pair in rows.chunks(2) {
+                    let wrapped: Vec<Vec<String>> = pair.iter().map(|(_, v)| v.lines().flat_map(|l| wrap_mm(if l.is_empty() { "-" } else { l }, 6.9, value_w)).collect()).collect();
+                    let h = wrapped.iter().map(|w| w.len().max(1)).max().unwrap_or(1) as f32 * 3.3 + 1.5;
+                    room!(h);
+                    for (col, ((k, _), lines)) in pair.iter().zip(wrapped.iter()).enumerate() {
+                        let x = left + col as f32 * half;
+                        pen.color(MUTED);
+                        pen.text(k, 6.6, x, y, false);
+                        pen.color(INK);
+                        for (i, l) in lines.iter().enumerate() {
+                            pen.text(l, 6.9, x + label_w, y - i as f32 * 3.3, false);
+                        }
+                    }
+                    y -= h;
+                }
+                y -= 1.5;
+            }
+            SofBlock::Wide(rows) => {
+                let label_w = 28.0_f32;
+                for (k, v) in rows {
+                    let lines: Vec<String> = v.lines().flat_map(|l| wrap_mm(if l.is_empty() { "-" } else { l }, 6.9, right - left - label_w)).collect();
+                    let h = lines.len().max(1) as f32 * 3.3 + 1.5;
+                    room!(h);
+                    pen.color(MUTED);
+                    pen.text(k, 6.6, left, y, false);
+                    pen.color(INK);
+                    for (i, l) in lines.iter().enumerate() {
+                        pen.text(l, 6.9, left + label_w, y - i as f32 * 3.3, false);
+                    }
+                    y -= h;
+                }
+                y -= 1.5;
+            }
+            SofBlock::Checks(items) => {
+                room!(6.0);
+                let mut x = left;
+                for (label, ok) in items {
+                    let w = width_mm(&ascii(label), 6.8, false) + 7.0;
+                    if x + w > right {
+                        x = left;
+                        y -= 4.4;
+                        room!(5.0);
+                    }
+                    pen.frame(x, y - 0.5, 2.6, 2.6, 0.45);
+                    if *ok {
+                        pen.line(x + 0.5, y + 0.9, x + 1.1, y + 0.1, 0.06, 0.45);
+                        pen.line(x + 1.1, y + 0.1, x + 2.2, y + 1.8, 0.06, 0.45);
+                    }
+                    pen.color(INK);
+                    pen.text(label, 6.8, x + 3.8, y, false);
+                    x += w;
+                }
+                y -= 6.0;
+            }
+            SofBlock::Fees(rows, sub_label, subtotal) => {
+                for (name, meta, desc, amount) in rows {
+                    let dl = if desc.is_empty() { Vec::new() } else { wrap_mm(desc, 6.4, right - left - 40.0) };
+                    let h = 7.4 + dl.len() as f32 * 3.0 + 1.5;
+                    room!(h);
+                    pen.color(INK);
+                    pen.text(name, 7.0, left, y, false);
+                    pen.right(&money(*amount), 7.0, right, y, false);
+                    pen.color(MUTED);
+                    pen.text(meta, 6.2, left, y - 3.3, false);
+                    for (i, l) in dl.iter().enumerate() {
+                        pen.text(l, 6.4, left, y - 6.4 - i as f32 * 3.0, false);
+                    }
+                    y -= h;
+                    pen.line(left, y + 2.2, right, y + 2.2, 0.88, 0.3);
+                }
+                room!(10.0);
+                pen.color(INK);
+                pen.right(&money(*subtotal), 7.2, right, y, true);
+                pen.right(sub_label, 7.2, right - 30.0, y, true);
+                let words = format!("{}: {}", t("In words"), terbilang(*subtotal));
+                pen.color(MUTED);
+                pen.layer.use_text(ascii(&words), 6.2, Mm(right - width_mm(&ascii(&words), 6.2, false)), Mm(y - 3.8), &italic);
+                y -= 9.0;
+            }
+            SofBlock::Boxes(boxes) => {
+                let gap = 5.0_f32;
+                let n = boxes.len().max(1) as f32;
+                let bw = (right - left - gap * (n - 1.0)) / n;
+                let rows_max = boxes.iter().map(|b| b.rows.len()).max().unwrap_or(0) as f32;
+                let h = 14.0 + rows_max * 4.0 + 8.5;
+                room!(h + 2.0);
+                for (i, bx) in boxes.iter().enumerate() {
+                    let x = left + i as f32 * (bw + gap);
+                    pen.frame(x, y - h + 2.0, bw, h, 0.82);
+                    pen.color(NAVY);
+                    pen.text(&bx.title, 7.2, x + 3.0, y - 2.4, true);
+                    pen.color(MUTED);
+                    pen.text(&bx.hint, 6.2, x + 3.0, y - 6.0, false);
+                    let mut ry = y - 11.0;
+                    for (k, v) in &bx.rows {
+                        pen.color(INK);
+                        pen.text(k, 6.7, x + 3.0, ry, false);
+                        pen.right(&money(*v), 6.7, x + bw - 3.0, ry, false);
+                        ry -= 4.0;
+                    }
+                    let ty = y - 11.0 - rows_max * 4.0;
+                    pen.line(x + 3.0, ty + 2.6, x + bw - 3.0, ty + 2.6, 0.30, 0.4);
+                    pen.color(INK);
+                    pen.text(&t("Total"), 7.2, x + 3.0, ty - 0.6, true);
+                    pen.right(&money(bx.total), 7.2, x + bw - 3.0, ty - 0.6, true);
+                    let words = format!("{}: {}", t("In words"), terbilang(bx.total));
+                    pen.color(MUTED);
+                    for (j, l) in wrap_mm(&words, 5.9, bw - 6.0).iter().take(2).enumerate() {
+                        pen.layer.use_text(ascii(l), 5.9, Mm(x + bw - 3.0 - width_mm(l, 5.9, false)), Mm(ty - 4.4 - j as f32 * 2.8), &italic);
+                    }
+                }
+                y -= h + 4.0;
+            }
+            SofBlock::Steps(steps) => {
+                let n = steps.len().max(1) as f32;
+                let cw = (right - left) / n;
+                let bodies: Vec<Vec<String>> = steps.iter().map(|(_, b)| wrap_mm(b, 6.1, cw - 5.0)).collect();
+                let h = 12.0 + bodies.iter().map(|b| b.len()).max().unwrap_or(1) as f32 * 2.9;
+                room!(h);
+                for (i, ((title, _), body)) in steps.iter().zip(bodies.iter()).enumerate() {
+                    let x = left + i as f32 * cw;
+                    // Lingkaran navy bernomor (kanvas).
+                    pen.color(NAVY);
+                    let (cx, cy, r) = (x + 2.2, y + 0.6, 2.3_f32);
+                    let pts: Vec<(Point, bool)> = (0..24).map(|k| {
+                        let a = k as f32 / 24.0 * std::f32::consts::TAU;
+                        (Point::new(Mm(cx + r * a.cos()), Mm(cy + r * a.sin())), false)
+                    }).collect();
+                    pen.layer.add_polygon(printpdf::Polygon { rings: vec![pts], mode: PaintMode::Fill, winding_order: printpdf::path::WindingOrder::NonZero });
+                    pen.color((1.0, 1.0, 1.0));
+                    let num = (i + 1).to_string();
+                    pen.text(&num, 6.4, x + 2.2 - width_mm(&num, 6.4, true) / 2.0, y - 0.1, true);
+                    if i + 1 < steps.len() {
+                        pen.line(x + 5.4, y + 0.6, x + cw - 1.5, y + 0.6, 0.75, 0.4);
+                    }
+                    pen.color(INK);
+                    for (j, l) in wrap_mm(title, 6.7, cw - 4.0).iter().take(2).enumerate() {
+                        pen.text(l, 6.7, x, y - 6.0 - j as f32 * 3.0, true);
+                    }
+                    pen.color(MUTED);
+                    let tl = wrap_mm(title, 6.7, cw - 4.0).len().min(2) as f32;
+                    for (j, l) in body.iter().enumerate() {
+                        pen.text(l, 6.1, x, y - 6.0 - tl * 3.0 - j as f32 * 2.9, false);
+                    }
+                }
+                y -= h + 1.0;
+            }
+            SofBlock::Note(text, lead) => {
+                let lines = wrap_mm(text, 6.4, right - left);
+                for (i, l) in lines.iter().enumerate() {
+                    room!(3.4);
+                    if i == 0 && *lead {
+                        if let Some((a, rest)) = l.split_once(':') {
+                            pen.color(INK);
+                            pen.text(&format!("{a}:"), 6.4, left, y, true);
+                            pen.color(MUTED);
+                            pen.text(rest, 6.4, left + width_mm(&format!("{a}:"), 6.4, true), y, false);
+                            y -= 3.1;
+                            continue;
+                        }
+                    }
+                    pen.color(MUTED);
+                    pen.text(l, 6.4, left, y, false);
+                    y -= 3.1;
+                }
+                y -= 2.5;
+            }
+            SofBlock::Numbered(points) => {
+                for (n, term) in points.iter().enumerate() {
+                    let lines = wrap_mm(term, 6.6, right - left - 6.0);
+                    room!(lines.len() as f32 * 3.2 + 1.0);
+                    pen.color(INK);
+                    pen.right(&format!("{}.", n + 1), 6.6, left + 4.2, y, false);
+                    for l in &lines {
+                        pen.text(l, 6.6, left + 6.0, y, false);
+                        y -= 3.2;
+                    }
+                    y -= 0.5;
+                }
+                y -= 2.0;
+            }
+            SofBlock::Table(tb) => {
+                let fixed: f32 = tb.cols.iter().map(|c| c.1).sum();
+                let flex = (right - left - fixed).max(20.0);
+                let mut xs = Vec::new();
+                let mut x = left;
+                for c in &tb.cols {
+                    let w = if c.1 == 0.0 { flex } else { c.1 };
+                    xs.push((x, x + w));
+                    x += w;
+                }
+                room!(14.0);
+                pen.fill(left, y - 2.2, right - left, 6.0, NAVY);
+                pen.color((1.0, 1.0, 1.0));
+                for (i, c) in tb.cols.iter().enumerate() {
+                    if c.2 { pen.right(&c.0, 6.6, xs[i].1 - 1.8, y, true) } else { pen.text(&c.0, 6.6, xs[i].0 + 1.8, y, true) }
+                }
+                y -= 7.0;
+                for row in &tb.rows {
+                    let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "—" } else { v }, 6.8, xs.get(i).map(|x| x.1 - x.0 - 3.6).unwrap_or(30.0))).collect();
+                    let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
+                    room!(n * 3.3 + 3.0);
+                    pen.color(INK);
+                    for (i, lines) in cells.iter().enumerate() {
+                        let Some(&(x0, x1)) = xs.get(i) else { continue };
+                        let ra = tb.cols.get(i).map(|c| c.2).unwrap_or(false);
+                        for (j, l) in lines.iter().enumerate() {
+                            if ra { pen.right(l, 6.8, x1 - 1.8, y - j as f32 * 3.3, false) } else { pen.text(l, 6.8, x0 + 1.8, y - j as f32 * 3.3, false) }
+                        }
+                    }
+                    let sep = y - (n - 1.0) * 3.3 - 2.2;
+                    pen.line(left, sep, right, sep, RULE, 0.3);
+                    y = sep - 3.8;
+                }
+                y -= 2.0;
+            }
+        }
     }
     for (title, rows) in &doc.sections {
         room!(12.0);
@@ -1231,11 +1559,18 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             pen.color(INK);
             put(&s.org, 7.6, sy - 4.1, false);
             if s.stamp {
-                let bx = match align { 0 => anchor, 2 => anchor - 26.0, _ => anchor - 13.0 };
+                // Formulir Berlangganan (kanvas): kotak meterai di tengah, di antara kedua pihak.
+                let bx = if !doc.blocks.is_empty() { (left + right) / 2.0 - 13.0 } else { match align { 0 => anchor, 2 => anchor - 26.0, _ => anchor - 13.0 } };
                 pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
                 pen.color(MUTED);
-                pen.text(&t("Stamp duty"), 6.8, bx + 3.0, sy - 19.0, false);
-                pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 3.0, sy - 22.5, false);
+                if doc.blocks.is_empty() {
+                    pen.text(&t("Stamp duty"), 6.8, bx + 3.0, sy - 19.0, false);
+                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 3.0, sy - 22.5, false);
+                } else {
+                    for (j, l) in ["Tempat meterai", "& cap perusahaan"].iter().enumerate() {
+                        pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
+                    }
+                }
             }
             if let Some(img) = &s.image {
                 // Fit within 46 × 18 mm above the name line.

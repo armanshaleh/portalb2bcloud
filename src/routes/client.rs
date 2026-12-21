@@ -89,10 +89,12 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             let ent: bool = sqlx::query_scalar("SELECT customer_type = 'ENT' FROM customers WHERE id = $1").bind(c.id).fetch_one(&state.db).await?;
             let billing = contacts.iter().find(|x| x.contact_type == "BILLING");
             let technical = contacts.iter().find(|x| x.contact_type == "TECHNICAL");
+            let admin = contacts.iter().find(|x| x.contact_type == "ADMIN");
+            let legal = contacts.iter().find(|x| x.contact_type == "LEGAL");
             context! {
                 title => "Overview",
                 subtitle => format!("{} · Wise Zone", c.customer_code),
-                customer => c, contacts => &contacts, billing, technical, documents, services, ov, level, ent, trials,
+                customer => c, contacts => &contacts, billing, technical, admin, legal, documents, services, ov, level, ent, trials,
             }
         }
     };
@@ -109,6 +111,23 @@ pub struct ContactsForm {
     technical_email: String,
     technical_phone: String,
     technical_position: String,
+    // Opsional (Formulir Berlangganan): kosongkan nama untuk menghapus.
+    #[serde(default)]
+    admin_name: String,
+    #[serde(default)]
+    admin_email: String,
+    #[serde(default)]
+    admin_phone: String,
+    #[serde(default)]
+    admin_position: String,
+    #[serde(default)]
+    legal_name: String,
+    #[serde(default)]
+    legal_email: String,
+    #[serde(default)]
+    legal_phone: String,
+    #[serde(default)]
+    legal_position: String,
 }
 
 fn valid_phone(p: &str) -> bool {
@@ -131,7 +150,22 @@ pub async fn save_contacts(State(state): State<AppState>, Client(user): Client, 
             return Err(AppError::flash(back, format!("{t}: enter a name, a valid email and a valid phone.")));
         }
     }
+    let optional = [
+        ("ADMIN", &f.admin_name, &f.admin_email, &f.admin_phone, &f.admin_position),
+        ("LEGAL", &f.legal_name, &f.legal_email, &f.legal_phone, &f.legal_position),
+    ];
+    for (t, name, email, phone, pos) in &optional {
+        if !name.trim().is_empty() && (!len_between(name, 2, 120) || !valid_email(email) || !valid_phone(phone.trim()) || pos.trim().chars().count() > 100) {
+            return Err(AppError::flash(back, format!("{t}: enter a name, a valid email and a valid phone.")));
+        }
+    }
     let mut tx = state.db.begin().await?;
+    for (t, name, ..) in &optional {
+        if name.trim().is_empty() {
+            sqlx::query("DELETE FROM customer_contacts WHERE customer_id = $1 AND contact_type = $2::contact_type").bind(c.id).bind(*t).execute(&mut *tx).await?;
+        }
+    }
+    let rows: Vec<_> = rows.into_iter().chain(optional.into_iter().filter(|r| !r.1.trim().is_empty())).collect();
     for (t, name, email, phone, pos) in rows {
         sqlx::query(
             "INSERT INTO customer_contacts (customer_id, contact_type, name, email, phone, position) VALUES ($1, $2::contact_type, $3, $4, NULLIF($5,''), NULLIF($6,''))
