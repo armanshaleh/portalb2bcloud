@@ -773,22 +773,19 @@ pub async fn issue_invitation(
     let link = format!("{}/register?token={token}", state.cfg.app_url);
     // Email the link when SMTP is configured; staff pages still show it so it can be resent by hand.
     let (email_sent, email_error) = if crate::settings::noreply_configured(state) {
+        // Kanvas e-invite.
+        let who = crate::mail::one_line(name);
         let body = format!(
-            "Halo {name},\n\n\
-             Anda diundang untuk membuat akun di portal pelanggan Wise Zone (PT Arta Teletama Teknologi).\n\
-             Buka link berikut untuk mendaftar dan melengkapi data perusahaan/identitas Anda:\n\n{link}\n\n\
-             Link ini hanya bisa dipakai sekali dan berlaku 14 hari.\n\
-             Jika Anda tidak merasa meminta undangan ini, abaikan email ini.\n\n\
-             ---\n\
-             Hello {name},\n\n\
-             You have been invited to create an account on the Wise Zone customer portal.\n\
-             Open the link above to register. It can be used once and expires in 14 days.\n\n\
-             Wise Zone — PT Arta Teletama Teknologi\n"
+            "# Aktivasi akun Wise Zone\n\nYth. {who},\n\n\
+             Anda telah didaftarkan di portal pelanggan Wise Zone. Lengkapi data perusahaan dan buat kata sandi untuk mulai memakai portal.\n\n\
+             [[Aktivasi Akun]] {link}\n\n\
+             ~ Tautan berlaku 14 hari dan hanya bisa dipakai sekali. Jika Anda tidak merasa mendaftar, abaikan email ini."
         );
+        let subject = format!("[Wise Zone] Aktivasi akun {who}");
         let out = crate::mail::Outgoing {
             mailbox: None,
             to: email,
-            subject: "Undangan portal Wise Zone / Wise Zone portal invitation",
+            subject: &subject,
             body,
             reply_to: None,
             attachment: None,

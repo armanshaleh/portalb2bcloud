@@ -218,7 +218,7 @@ async fn load_doc(state: &AppState, id: Uuid) -> AppResult<BillingDoc> {
 }
 
 /// The address a quotation goes to: the prospect, or the customer's billing contact (else the verified email).
-async fn recipient_email(state: &AppState, doc: &BillingDoc) -> AppResult<Option<String>> {
+pub async fn recipient_email(state: &AppState, doc: &BillingDoc) -> AppResult<Option<String>> {
     Ok(match (doc.customer_id, doc.prospect_id) {
         (Some(cid), _) => {
             sqlx::query_scalar(
@@ -253,21 +253,34 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
     let smtp_configured = route.is_some();
     let (email_sent, email_error) = if smtp_configured {
         let how_id = if personal { "klik tombol \"Setuju\"" } else { "unggah scan penawaran yang sudah ditandatangani dan dicap" };
-        let how_en = if personal { "click \"Agree\"" } else { "upload the signed and stamped scan" };
+        // Kanvas e-quo: lencana lini, ringkasan (Nomor, Layanan, Total, Berlaku Sampai), PDF, tombol Setujui di Portal.
+        let _ = &until;
+        let line = crate::mail::line_badge(doc.service_line.as_deref());
+        let items = doc_items(&state.db, id).await?;
+        let service = match items.iter().find(|i| i.line_kind == "MRC").or(items.first()) {
+            Some(i) => {
+                let more = items.len().saturating_sub(1);
+                let q = i.quantity.normalize();
+                let base = if q == rust_decimal::Decimal::ONE { i.description.clone() } else { format!("{} × {q}", i.description) };
+                if more > 0 { format!("{base} (+{more} item)") } else { base }
+            }
+            None => "-".into(),
+        };
+        let badge = if line.is_empty() { String::new() } else { format!("@@ {line}\n\n") };
+        let for_line = if line.is_empty() { String::new() } else { format!(" untuk layanan {line}") };
         let body = format!(
-            "Halo {name},\n\n\
-             Terlampir penawaran harga {number} dari PT Arta Teletama Teknologi (Wise Zone), berlaku sampai {until}.\n\
-             Untuk menyetujui, buka link berikut lalu {how_id}:\n\n{link}\n\n\
-             Hubungi kami jika ada pertanyaan.\n\n\
-             ---\n\
-             Hello {name},\n\n\
-             Please find attached quotation {number}, valid until {until}.\n\
-             To accept it, open the link above and {how_en}.\n\n\
-             Wise Zone — PT Arta Teletama Teknologi\n"
+            "{badge}# Surat Penawaran Harga\n\nYth. {},\n\nTerima kasih atas minat Anda. Berikut penawaran{for_line}:\n\n\
+             | Nomor: {number}\n| Layanan: {}\n| Total: {}\n| Berlaku Sampai: {}\n\n\
+             [[Setujui di Portal]] {link}\n\n\
+             ~ Untuk menyetujui, buka tombol di atas lalu {how_id}. Ada pertanyaan? Balas email ini dan pesan Anda langsung diterima tim sales.",
+            crate::mail::one_line(&name),
+            crate::mail::one_line(&service),
+            crate::render::format_idr(doc.total),
+            crate::mail::date_id(valid_until(&doc)),
         );
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc, "id").await?;
-        let subject = format!("Penawaran harga {number} — Wise Zone");
+        let subject = if line.is_empty() { format!("Surat Penawaran Harga {number}") } else { format!("Surat Penawaran Harga {number} · {line}") };
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Sales),
             to: &to,

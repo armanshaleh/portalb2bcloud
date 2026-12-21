@@ -69,18 +69,48 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         let lang = n.language.as_str();
         let title = i18n::tr_in(lang, &n.title);
         let url = format!("{}{}", state.cfg.app_url, n.link.as_deref().filter(|l| l.starts_with('/')).unwrap_or("/"));
+        // Kanvas e-due / e-ticket / e-bast: judul, ringkasan bila ada dokumen tagihan, tombol ke portal, catatan.
+        let mut facts = String::new();
+        let mut badge = String::new();
+        let mut note = i18n::tr_in(lang, "You receive this because email notifications are on in your account settings.");
+        let mut mailbox = None;
+        if let Some(bid) = n.link.as_deref().and_then(|l| l.strip_prefix("/user/billing/")).and_then(|v| Uuid::parse_str(v).ok()) {
+            let doc: Option<(Option<String>, i64, Option<chrono::NaiveDate>, Option<String>)> =
+                sqlx::query_as("SELECT doc_number, total, due_date, service_line::text FROM billing_documents WHERE id = $1").bind(bid).fetch_optional(&state.db).await?;
+            if let Some((number, total, due, line)) = doc {
+                facts = format!(
+                    "| {}: {}\n| Total: {}\n| {}: {}\n\n",
+                    i18n::tr_in(lang, "Number"),
+                    number.unwrap_or_default(),
+                    crate::render::format_idr(total),
+                    i18n::tr_in(lang, "Due date"),
+                    due.map(crate::mail::date_id).unwrap_or_else(|| "-".into())
+                );
+                let l = crate::mail::line_badge(line.as_deref());
+                if !l.is_empty() {
+                    badge = format!("@@ {l}\n\n");
+                }
+                note = i18n::tr_in(lang, "If you have already paid, ignore this email. Payments are recorded once the funds reach us.");
+                mailbox = Some(crate::settings::Mailbox::Billing);
+            }
+        }
+        let text = n.body.as_deref().map(|b| i18n::tr_in(lang, &crate::mail::one_line(b))).unwrap_or_default();
         let body = format!(
-            "{}\n\n{}\n{}\n\n{}: {url}\n\n— Wise Zone · PT Arta Teletama Teknologi\n{}",
+            "{badge}# {}\n\n{}\n\n{}{facts}[[{}]] {url}\n\n~ {note}",
+            crate::mail::one_line(&title),
             i18n::tr_in(lang, "Hello,"),
-            title,
-            n.body.as_deref().unwrap_or(""),
-            i18n::tr_in(lang, "Open in the portal"),
-            i18n::tr_in(lang, "You receive this because email notifications are on in your account settings."),
+            if text.is_empty() { String::new() } else { format!("{text}\n\n") },
+            i18n::tr_in(lang, match n.link.as_deref().unwrap_or("") {
+                l if l.starts_with("/user/billing") => "View Invoice",
+                l if l.starts_with("/user/tickets") => "View Ticket",
+                l if l.starts_with("/user/docs") || l.starts_with("/backend/docs") => "View Document",
+                _ => "Open in the portal",
+            }),
         );
         let subject = format!("[Wise Zone] {title}");
         let mut ok = true;
         for rcpt in &to {
-            let out = crate::mail::Outgoing { mailbox: None, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None, priority: 9 };
+            let out = crate::mail::Outgoing { mailbox, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None, priority: 9 };
             if let Err(e) = crate::mail::deliver(state, out).await {
                 tracing::warn!(error = %e, to = %rcpt, "notification email failed");
                 ok = false;

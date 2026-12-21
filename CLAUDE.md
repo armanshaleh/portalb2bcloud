@@ -339,3 +339,11 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Formulir Berlangganan: `docs::sof_content` → `FormDoc.summary` + `FormDoc.blocks` (`SofBlock`: Bar, Kv, Wide, Sub, Sub2, Checks, Fees, Boxes, Steps, Note, Numbered, PageBreak), pembagian halaman seperti kanvas per varian (`docs::fab_variant`: CLOUD, NETWORK, TRANSIT, MANAGED). Pernyataan Pelanggan = `terms`, tanda tangan Pihak Pertama | kotak meterai di tengah | Pihak Kedua.
 - Isian baru di data SOF (Network): kelengkapan teknis pelanggan (`tech_ip_mode`, `tech_jumbo`, `tech_mtu` 576–9216, `tech_ipv6`, `tech_rdns` ≤5), Transit (`bgp_*`), titik terminasi pelanggan (`site_name`, `site_building`, `site_device`, `site_backup`, `site_bm`, `site_hours`, `site_rules`); "Dari Kami" hanya staf (`tech_type`, `tech_routing`, `tech_capacity`, `tech_media`, `tech_p2p`, `tech_public`, `tech_vlan`, `tech_port`, `tech_iface`, `term_pop`, `term_path`, `term_ix`, `term_port`; kosong → "Dicantumkan di SAC"). Form: `templates/_fab_tech.html`.
 - Kontak pelanggan Administrasi & Legal (opsional, migrasi 0038 `contact_type` ADMIN/LEGAL), diisi di dashboard pelanggan; tampil di bagian Kontak Pelanggan SOF.
+
+## Email sesuai kanvas e-* (22 Des 2026)
+
+- Isi email ditulis dengan markup baris (`mail::html_email_with` / `mail::plain_text`): `@@ Lini` lencana, `# Judul`, `| Label: Nilai` kotak ringkasan, `[[Tombol]] url`, `~ catatan`; lampiran tampil sebagai chip PDF sebelum tombol.
+- Penawaran (e-quo), aktivasi akun (e-invite), atur kata sandi (e-reset), pesanan pembelian (e-po), permintaan layanan (e-inquiry), notifikasi (e-due/e-ticket/e-bast: judul, ringkasan faktur bila tautan `/user/billing/{id}`, tombol Lihat Faktur/Tiket/Dokumen).
+- Baru: faktur tagihan terbit (e-inv, mailbox Billing, PDF) saat INV disetujui, dan pembayaran diterima (e-paid, mailbox Finance, kuitansi) saat ditandai lunas — `routes/doc_mail.rs`. Notifikasi "New document" untuk QUO/INV tidak diemail ulang (migrasi 0039). e-tax (faktur pajak) belum: belum ada unggahan faktur pajak di sistem.
+- Pesan dinamis diterjemahkan lewat kunci `{}` di i18n/id.json (`i18n::tr_pattern`). Istilah UI: "invoice" → "faktur tagihan"/"Faktur".
+- Nama file unduhan memakai tanda hubung (`INV-ENT-ATT-26-12-0003.pdf`).

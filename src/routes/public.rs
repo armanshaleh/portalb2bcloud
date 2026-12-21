@@ -262,10 +262,14 @@ pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
         .execute(&state.db)
         .await?;
     let link = format!("{}/reset-password?token={token}", state.cfg.app_url);
+    // Kanvas e-reset.
     let body = format!(
-        "Hello,\n\nA password reset was requested for your Wise Zone portal account.\n\nSet a new password (valid for 1 hour):\n{link}\n\nIf you did not ask for this, ignore this email.\n\n— Wise Zone · PT Arta Teletama Teknologi"
+        "# Atur Kata Sandi Baru\n\nKami menerima permintaan untuk mengatur ulang kata sandi akun {}.\n\n\
+         [[Atur Kata Sandi Baru]] {link}\n\n\
+         ~ Tautan berlaku 1 jam dan hanya bisa dipakai sekali. Jika bukan Anda, abaikan email ini; kata sandi tidak berubah.",
+        crate::mail::one_line(email)
     );
-    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "Reset your Wise Zone password", body, reply_to: None, attachment: None, actor: None, priority: 1 };
+    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "[Wise Zone] Atur kata sandi baru", body, reply_to: None, attachment: None, actor: None, priority: 1 };
     match crate::mail::deliver(state, out).await {
         Ok(sent) => {
             if !sent {

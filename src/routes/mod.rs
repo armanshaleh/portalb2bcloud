@@ -10,6 +10,7 @@ pub mod procurement;
 pub mod public;
 pub mod quote_terms;
 pub mod docs;
+pub mod doc_mail;
 pub mod sales;
 pub mod services;
 pub mod settings_page;

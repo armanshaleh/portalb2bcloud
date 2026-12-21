@@ -607,7 +607,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang2 = lang.clone();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang2)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
-    let name: String = wo.wo_number.clone().unwrap_or_else(|| "spk".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let name: String = wo.wo_number.clone().unwrap_or_else(|| "spk".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
     Ok(pdf_response(bytes, &name))
 }
 

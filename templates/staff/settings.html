@@ -47,7 +47,7 @@
 </div>
 <div data-panel="payments" id="payments" class="stack">
 <section class="wz-card">
-  {{ wz.card_head("Payment Accounts", t("One account per line, e.g. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.")) }}
+  {{ wz.card_head("Payment Accounts", t("One account per line, e.g. “BCA [NOMOR REKENING] a.n. PT Arta Teletama Teknologi”. Only the Administrator can see this page.")) }}
   <div class="f2">
     <label class="wz-field"><span class="wz-label">{{ t("Enterprise (with Tax Invoice)") }}</span><textarea class="wz-input" name="payment_info" rows="4" maxlength="1000">{{ s.payment_info }}</textarea><p class="cap">{{ t("Company accounts.") }}</p></label>
     <label class="wz-field"><span class="wz-label">{{ t("Personal (Without Tax Invoice)") }}</span><textarea class="wz-input" name="payment_info_personal" rows="4" maxlength="1000">{{ s.payment_info_personal }}</textarea><p class="cap">{{ t("The director's personal accounts.") }}</p></label>

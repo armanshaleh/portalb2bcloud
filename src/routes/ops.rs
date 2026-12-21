@@ -441,6 +441,14 @@ pub async fn billing_transition(State(state): State<AppState>, Staff(user): Staf
     let details = (!note.is_empty()).then(|| serde_json::json!({ "note": note }));
     audit(&mut *tx, Some(user.id), Some(&user.email), &format!("billing.{}", f.action), "billing_document", Some(id), details).await?;
     tx.commit().await?;
+    // Kanvas e-inv / e-paid: faktur tagihan terbit dan pembayaran diterima dikirim ke pelanggan.
+    if doc_type == "INV" {
+        match f.action.as_str() {
+            "approve" => super::doc_mail::after_issue(&state, id, Some((user.id, &user.email))).await,
+            "mark_paid" => super::doc_mail::after_paid(&state, id, Some((user.id, &user.email))).await,
+            _ => {}
+        }
+    }
     Ok(redirect_ok(&back, "Document updated."))
 }
 
@@ -605,6 +613,9 @@ pub async fn review_attachment(
     )
     .await?;
     tx.commit().await?;
+    if paid {
+        super::doc_mail::after_paid(&state, id, Some((user.id, &user.email))).await;
+    }
     let msg = match (verify, paid) {
         (true, true) => "Payment accepted and the invoice is marked as paid.",
         (true, false) => "Document accepted.",
@@ -1031,7 +1042,7 @@ pub async fn run_lifecycle(state: &AppState) -> AppResult<u32> {
         // collections.rs); nothing is switched off or terminated automatically.
         let _ = customer_id;
         let (title, body) = calc::stage_copy(stage, d.doc_number.as_deref().unwrap_or("Invoice"));
-        sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, $2, $3, '/user/billing')").bind(user_id).bind(title).bind(body).execute(&mut *tx).await?;
+        sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, $2, $3, $4)").bind(user_id).bind(title).bind(body).bind(format!("/user/billing/{}", d.id)).execute(&mut *tx).await?;
         sqlx::query("UPDATE billing_documents SET lifecycle_stage = $2 WHERE id = $1").bind(d.id).bind(stage).execute(&mut *tx).await?;
         audit(&mut *tx, None, None, &format!("lifecycle.{stage}"), "billing_document", Some(d.id), None).await?;
         tx.commit().await?;

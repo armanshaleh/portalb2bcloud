@@ -614,14 +614,23 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
         let subject = format!("Pesanan Pembelian {number} · PT Arta Teletama Teknologi");
+        // Kanvas e-po: ringkasan Nomor PO, Item, Grand Total, Tanggal Diperlukan.
+        let item_names: Vec<String> = sqlx::query_scalar("SELECT description FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(po.id).fetch_all(&state.db).await.unwrap_or_default();
+        let line = crate::mail::line_badge(po.service_line.as_deref());
+        let mut facts = format!("| Nomor PO: {number}\n");
+        if !item_names.is_empty() {
+            facts.push_str(&format!("| Item: {}\n", crate::mail::one_line(&item_names.join(" + "))));
+        }
+        facts.push_str(&format!("| Grand Total: {}", format_idr(po.total)));
+        if let Some(d) = po.delivery_date {
+            facts.push_str(&format!("\n| Tanggal Diperlukan: {}", crate::mail::date_id(d)));
+        }
+        let finance = company.finance_email().to_string();
         let body = format!(
-            "Dengan hormat, Bapak/Ibu {},\n\nBersama ini kami kirimkan pesanan pembelian {number} senilai {}.\nMohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda, dan kirim kembali PO yang telah ditandatangani dalam 3 hari kerja. Kirim faktur tagihan beserta Faktur Pajak ke finance@artawise.com.\n\n\
-             Dear {},\n\nPlease find attached purchase order {number} ({}). Kindly quote the PO number on your quotation and invoice, and return it signed within 3 working days.\n\n\
-             Procurement — PT Arta Teletama Teknologi\n",
-            po.attn.clone().unwrap_or_else(|| po.vendor_name.clone()),
-            format_idr(po.total),
-            po.attn.clone().unwrap_or_else(|| po.vendor_name.clone()),
-            format_idr(po.total),
+            "{}# Pesanan Pembelian\n\nDengan hormat, Bapak/Ibu {},\n\nBersama ini kami kirimkan pesanan pembelian dengan rincian berikut:\n\n{facts}\n\n\
+             ~ Mohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda, dan kirim kembali PO yang telah ditandatangani dalam 3 hari kerja. Kirim faktur tagihan beserta Faktur Pajak ke {finance}.",
+            if line.is_empty() { String::new() } else { format!("@@ {line}\n\n") },
+            crate::mail::one_line(&po.attn.clone().unwrap_or_else(|| po.vendor_name.clone())),
         );
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Procurement),
@@ -867,7 +876,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
     };
     let lang = lang.to_string();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
-    let name: String = po.po_number.clone().unwrap_or_else(|| "po".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let name: String = po.po_number.clone().unwrap_or_else(|| "po".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
     Ok((bytes, name))
 }
 

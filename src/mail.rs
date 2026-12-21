@@ -48,8 +48,8 @@ pub async fn send_with(
         builder = builder.reply_to(r);
     }
     // Teks biasa + versi HTML berdesain kanvas Wise Zone (logo Wise Zone, footer 3 kantor).
-    let html = html_email(&body, &cfg.from);
-    let alt = lettre::message::MultiPart::alternative_plain_html(body, html);
+    let html = html_email_with(&body, &cfg.from, attachment.as_ref().map(|a| a.0.as_str()));
+    let alt = lettre::message::MultiPart::alternative_plain_html(plain_text(&body), html);
     let msg = match attachment {
         None => builder.multipart(alt)?,
         Some((name, bytes, mime)) => builder.multipart(
@@ -138,7 +138,7 @@ pub async fn send_now(state: &crate::state::AppState, smtp: Option<&SmtpConfig>,
 
 #[cfg(test)]
 mod tests {
-    use super::parse_mailbox;
+    use super::{html_email_with, parse_mailbox, plain_text};
 
     #[test]
     fn lenient_from_addresses() {
@@ -156,27 +156,146 @@ mod tests {
         assert!(parse_mailbox("Wise Zone").is_err());
         assert!(parse_mailbox("Wise Zone <not-an-email>").is_err());
     }
+
+    #[test]
+    fn email_markup_renders() {
+        let body = "@@ Wise Cloud\n\n# Faktur tagihan terbit\n\nYth. PT A,\n\n| Nomor: INV-1\n| Total: Rp 1\n\n[[Lihat Faktur]] https://x/y\n\n~ Catatan";
+        let html = html_email_with(body, "Wise Zone <billing@artawise.com>", Some("INV-1.pdf"));
+        assert!(html.contains("Faktur tagihan terbit</h1>") && html.contains("INV-1.pdf") && html.contains(">Lihat Faktur</a>") && html.contains("Wise Cloud</span>"));
+        assert_eq!(plain_text(body), "# Faktur tagihan terbit".trim_start_matches("# ").to_string() + "\n\nYth. PT A,\n\nNomor: INV-1\nTotal: Rp 1\n\nLihat Faktur: https://x/y\n\nCatatan");
+        // Pratinjau manual: EMAIL_PREVIEW=/tmp/x.html cargo test email_markup_renders
+        if let (Ok(path), Ok(src)) = (std::env::var("EMAIL_PREVIEW"), std::env::var("EMAIL_BODY_FILE").and_then(|f| std::fs::read_to_string(f).map_err(|_| std::env::VarError::NotPresent))) {
+            let att = std::env::var("EMAIL_ATTACHMENT").ok();
+            std::fs::write(path, html_email_with(&src, "Wise Zone <billing@artawise.com>", att.as_deref())).ok();
+        }
+    }
 }
 
 fn esc(s: &str) -> String {
     s.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;").replace('"', "&quot;")
 }
 
-/// HTML email in the Wise Zone card style (template "Template Email" on the design canvas):
-/// Wise Zone logo, the message as paragraphs, and a footer with the three offices in columns.
-pub fn html_email(body: &str, from: &str) -> String {
+/// Email body markup (one block per paragraph, blank line between blocks), rendered like the e-* boards on the canvas:
+/// `@@ Wise Cloud` badge beside the logo · `# Judul` heading · `| Label: Nilai` rows of the summary box ·
+/// `[[Tombol]] https://…` primary button · `~ catatan` small grey note. Anything else is a paragraph.
+/// The plain-text part drops the markers (`plain_text`).
+pub fn plain_text(body: &str) -> String {
+    body.lines()
+        .filter(|l| !l.starts_with("@@ "))
+        .map(|l| {
+            if let Some(t) = l.strip_prefix("# ") {
+                t.to_string()
+            } else if let Some(t) = l.strip_prefix("| ") {
+                t.to_string()
+            } else if let Some(t) = l.strip_prefix("~ ") {
+                t.to_string()
+            } else if let Some(rest) = l.strip_prefix("[[") {
+                match rest.split_once("]] ") {
+                    Some((label, url)) => format!("{label}: {url}"),
+                    None => l.to_string(),
+                }
+            } else {
+                l.to_string()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+        .trim_start()
+        .to_string()
+}
+
+/// Nama lini untuk lencana email.
+pub fn line_badge(line: Option<&str>) -> &'static str {
+    match line {
+        Some("CLOUD") => "Wise Cloud",
+        Some("NETWORK") => "Wise Network",
+        Some("MANAGED") => "Wise Managed",
+        _ => "",
+    }
+}
+
+/// "22 Des 2026".
+pub fn date_id(d: chrono::NaiveDate) -> String {
+    use chrono::Datelike;
+    const M: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+    format!("{} {} {}", d.day(), M[d.month0() as usize], d.year())
+}
+
+/// Removes characters that would break the line-based email markup.
+pub fn one_line(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// HTML email in the Wise Zone card style (e-* boards on the design canvas): Wise Zone logo (+ service-line badge),
+/// heading, paragraphs, summary box, PDF chip for the attachment, primary button, note, and the three offices.
+pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>) -> String {
     let base = std::env::var("APP_URL").unwrap_or_default().trim_end_matches('/').to_string();
     let sender = from.rsplit('<').next().unwrap_or(from).trim_end_matches('>').trim().to_string();
-    let paras: String = body
-        .split("\n\n")
-        .filter(|p| !p.trim().is_empty())
-        .map(|p| {
-            let p = esc(p.trim());
-            let p = p.split('\n').collect::<Vec<_>>().join("<br>");
-            let p = linkify(&p);
-            format!(r#"<p style="margin:0 0 12px">{p}</p>"#)
-        })
-        .collect();
+    let mut badge = String::new();
+    let mut parts: Vec<String> = Vec::new();
+    let attachment = attachment.filter(|a| !a.trim().is_empty());
+    let mut chip_done = attachment.is_none();
+    let chip = |name: &str| {
+        format!(
+            r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ef;border-radius:8px;margin:0 0 16px"><tr><td style="padding:9px 12px;font-size:12.5px;color:#1b2552"><span style="display:inline-block;background:#d93a3a;color:#fff;font-size:9.5px;font-weight:700;border-radius:4px;padding:3px 5px;margin-right:8px;vertical-align:middle">PDF</span>{}</td></tr></table>"#,
+            esc(name)
+        )
+    };
+    for block in body.split("\n\n").map(str::trim).filter(|b| !b.is_empty()) {
+        let lines: Vec<&str> = block.lines().collect();
+        if let Some(b) = lines[0].strip_prefix("@@ ") {
+            badge = format!(r#"<span style="display:inline-block;background:#e6effa;color:#1a6fbf;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px">{}</span>"#, esc(b.trim()));
+            continue;
+        }
+        if let Some(t) = lines[0].strip_prefix("# ") {
+            parts.push(format!(r#"<h1 style="margin:0 0 14px;font-size:19px;line-height:26px;color:#1b2552">{}</h1>"#, esc(t.trim())));
+            continue;
+        }
+        if lines.iter().all(|l| l.starts_with("| ")) {
+            let rows: String = lines
+                .iter()
+                .enumerate()
+                .map(|(i, l)| {
+                    let l = &l[2..];
+                    let (k, v) = l.split_once(": ").unwrap_or((l, ""));
+                    let top = if i == 0 { "" } else { "border-top:1px solid #e3e7ef;" };
+                    let mono = if k == "Nomor" || k.starts_with("Nomor ") { "font-family:Menlo,Consolas,monospace;" } else { "" };
+                    format!(
+                        r#"<tr><td style="{top}padding:9px 12px;font-size:13px;color:#5a6480">{}</td><td align="right" style="{top}padding:9px 12px;font-size:13px;font-weight:700;color:#1b2552;{mono}">{}</td></tr>"#,
+                        esc(k),
+                        esc(v)
+                    )
+                })
+                .collect();
+            parts.push(format!(r#"<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid #e3e7ef;border-radius:8px;margin:0 0 16px">{rows}</table>"#));
+            continue;
+        }
+        if let Some(rest) = lines[0].strip_prefix("[[") {
+            if let Some((label, url)) = rest.split_once("]] ") {
+                if !chip_done {
+                    parts.push(chip(attachment.unwrap_or_default()));
+                    chip_done = true;
+                }
+                parts.push(format!(
+                    r#"<p style="margin:4px 0 16px;text-align:center"><a href="{}" style="display:inline-block;background:#1a6fbf;color:#fff;text-decoration:none;font-weight:700;font-size:13.5px;border-radius:8px;padding:11px 22px">{}</a></p>"#,
+                    esc(url.trim()),
+                    esc(label)
+                ));
+                continue;
+            }
+        }
+        if lines[0].starts_with("~ ") {
+            let t = lines.iter().map(|l| esc(l.trim_start_matches("~ "))).collect::<Vec<_>>().join("<br>");
+            parts.push(format!(r#"<p style="margin:0 0 12px;font-size:12px;line-height:18px;color:#5a6480">{}</p>"#, linkify(&t)));
+            continue;
+        }
+        let p = lines.iter().map(|l| esc(l)).collect::<Vec<_>>().join("<br>");
+        parts.push(format!(r#"<p style="margin:0 0 12px">{}</p>"#, linkify(&p)));
+    }
+    if !chip_done {
+        parts.push(chip(attachment.unwrap_or_default()));
+    }
+    let paras = parts.concat();
     let col = |title: &str, lines: [&str; 3], first: bool| {
         let border = if first { "" } else { "border-left:1px solid #c9cfdc;" };
         format!(
@@ -195,7 +314,7 @@ pub fn html_email(body: &str, from: &str) -> String {
         r#"<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#1b2552">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:28px 0"><tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#fff;border:1px solid #d7dbe6;border-radius:12px;overflow:hidden">
-<tr><td style="padding:18px 28px;border-bottom:1px solid #e3e7ef"><img src="{base}/static/brand/wisezone-light.png" alt="Wise Zone" height="34" style="display:block;height:34px;width:auto"></td></tr>
+<tr><td style="padding:18px 28px;border-bottom:1px solid #e3e7ef"><table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td><img src="{base}/static/brand/wisezone-light.png" alt="Wise Zone" height="34" style="display:block;height:34px;width:auto"></td><td align="right">{badge}</td></tr></table></td></tr>
 <tr><td style="padding:26px 28px 14px;font-size:14px;line-height:22px;color:#2a3352">{paras}</td></tr>
 <tr><td style="background:#f6f8fb;border-top:1px solid #e3e7ef;padding:16px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e7ef;padding-bottom:12px;margin-bottom:10px"><tr>{offices}</tr></table>

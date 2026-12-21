@@ -278,7 +278,7 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
 }
 
 fn doc_number_file(doc: &BillingDoc) -> String {
-    doc.doc_number.clone().unwrap_or_else(|| "document".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect()
+    doc.doc_number.clone().unwrap_or_else(|| "document".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect()
 }
 
 /// Built-in PDF fonts only cover Latin-1; keep text printable.

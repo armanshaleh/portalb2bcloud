@@ -1644,7 +1644,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     }
     // Dokumen cetak selalu bahasa Indonesia (kanvas "Dokumen Cetak").
     let bytes = build_doc_pdf(&state, &doc, "id").await?;
-    let name: String = doc.doc_number.clone().unwrap_or_else(|| "document".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
+    let name: String = doc.doc_number.clone().unwrap_or_else(|| "document".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
     Ok(pdf_response(bytes, &name))
 }
 

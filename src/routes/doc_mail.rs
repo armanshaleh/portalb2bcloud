@@ -1,0 +1,116 @@
+//! Email dokumen tagihan ke pelanggan (kanvas e-inv, e-paid): faktur tagihan terbit (dari mailbox Billing, PDF
+//! terlampir) dan pembayaran diterima (dari mailbox Finance, kuitansi terlampir). Dikirim lewat antrean email.
+
+use super::billing_pdf::build_pdf;
+use super::shared::{BillingDoc, DOC_SELECT};
+use crate::error::AppResult;
+use crate::mail::{date_id, line_badge, one_line};
+use crate::render::format_idr;
+use crate::settings::{CompanySettings, Mailbox};
+use crate::state::AppState;
+use uuid::Uuid;
+
+async fn load(state: &AppState, id: Uuid) -> AppResult<Option<BillingDoc>> {
+    Ok(sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?)
+}
+
+fn badge(doc: &BillingDoc) -> String {
+    match line_badge(doc.service_line.as_deref()) {
+        "" => String::new(),
+        l => format!("@@ {l}\n\n"),
+    }
+}
+
+/// Faktur tagihan disetujui → email ke kontak Keuangan pelanggan dengan PDF faktur.
+pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<()> {
+    let Some(doc) = load(state, id).await? else { return Ok(()) };
+    if doc.doc_type != "INV" || doc.customer_id.is_none() {
+        return Ok(());
+    }
+    let Some(to) = super::sales::recipient_email(state, &doc).await? else { return Ok(()) };
+    let company = CompanySettings::load(&state.db, &state.cfg).await?;
+    let number = doc.doc_number.clone().unwrap_or_default();
+    let due = doc.due_date.map(date_id).unwrap_or_else(|| "-".into());
+    let months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+    let period = if doc.is_recurring {
+        use chrono::Datelike;
+        format!("| Periode: {} {}\n", months[doc.issue_date.month0() as usize], doc.issue_date.year())
+    } else {
+        String::new()
+    };
+    let accounts = company.payment_lines(doc.customer_type == "ENT");
+    let account = accounts.first().map(|a| one_line(a)).unwrap_or_else(|| "[NOMOR REKENING]".into());
+    let body = format!(
+        "{}# Faktur tagihan terbit\n\nYth. {},\n\n| Nomor: {number}\n{period}| Total: {}\n| Jatuh Tempo: {due}\n\n\
+         ~ Transfer ke rekening perusahaan {account} dan cantumkan nomor faktur di berita transfer.\n\n\
+         [[Lihat Faktur]] {}/user/billing/{id}",
+        badge(&doc),
+        one_line(&doc.customer_name),
+        format_idr(doc.total),
+        state.cfg.app_url,
+    );
+    let subject = format!("Faktur Tagihan {number} · jatuh tempo {due}");
+    let (pdf, file) = build_pdf(state, doc, "id").await?;
+    crate::mail::deliver(
+        state,
+        crate::mail::Outgoing {
+            mailbox: Some(Mailbox::Billing),
+            to: &to,
+            subject: &subject,
+            body,
+            reply_to: Some(company.finance_email()),
+            attachment: Some((format!("{file}.pdf"), pdf, "application/pdf")),
+            actor,
+            priority: 3,
+        },
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!(e))?;
+    Ok(())
+}
+
+/// Faktur tagihan lunas → email "pembayaran diterima" dengan kuitansi.
+pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<()> {
+    let Some(doc) = load(state, id).await? else { return Ok(()) };
+    if doc.doc_type != "INV" || doc.customer_id.is_none() || doc.status != "PAID" {
+        return Ok(());
+    }
+    let Some(to) = super::sales::recipient_email(state, &doc).await? else { return Ok(()) };
+    let company = CompanySettings::load(&state.db, &state.cfg).await?;
+    let number = doc.doc_number.clone().unwrap_or_default();
+    let paid = doc
+        .paid_at
+        .map(|t| date_id(t.with_timezone(&chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"))).date_naive()))
+        .unwrap_or_else(|| "-".into());
+    let body = format!(
+        "{}# Terima kasih, pembayaran diterima\n\nYth. {},\n\n| Faktur: {number}\n| Dibayar: {paid}\n| Jumlah: {}\n| Status: LUNAS\n\n\
+         [[Lihat Tagihan]] {}/user/billing/{id}\n\n~ Faktur pajak dikirim terpisah setelah terbit.",
+        badge(&doc),
+        one_line(&doc.customer_name),
+        format_idr(doc.total),
+        state.cfg.app_url,
+    );
+    let subject = format!("Pembayaran diterima · {number}");
+    let (pdf, file) = build_pdf(state, doc, "id").await?;
+    let name = if file.to_uppercase().starts_with("KUITANSI") { format!("{file}.pdf") } else { format!("KUITANSI-{file}.pdf") };
+    crate::mail::deliver(
+        state,
+        crate::mail::Outgoing { mailbox: Some(Mailbox::Finance), to: &to, subject: &subject, body, reply_to: Some(company.finance_email()), attachment: Some((name, pdf, "application/pdf")), actor, priority: 3 },
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!(e))?;
+    Ok(())
+}
+
+/// Kirim tanpa menggagalkan aksi yang memicunya (kesalahan hanya dicatat).
+pub async fn after_issue(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) {
+    if let Err(e) = invoice_issued(state, id, actor).await {
+        tracing::warn!(error = %e, %id, "invoice email not queued");
+    }
+}
+
+pub async fn after_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) {
+    if let Err(e) = invoice_paid(state, id, actor).await {
+        tracing::warn!(error = %e, %id, "receipt email not queued");
+    }
+}

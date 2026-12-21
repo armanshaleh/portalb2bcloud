@@ -363,8 +363,22 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         .unwrap_or_default();
     for (uid, email) in &sales {
         sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'New service inquiry', $2, '/backend/orders?tab=INQUIRY')").bind(uid).bind(&summary).execute(&state.db).await?;
-        let body = format!("Permintaan layanan baru dari {name}.\n\nLini: {line}\nKebutuhan: {need}\nLokasi: {location}\nTarget aktif: {target}\n\nBuka di portal: {}/backend/orders?tab=INQUIRY", state.cfg.app_url);
-        let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: "Permintaan layanan baru", body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
+        // Kanvas e-inquiry.
+        let badge = crate::mail::line_badge(Some(&line));
+        let dash = |v: &str| if v.trim().is_empty() { "-".to_string() } else { crate::mail::one_line(v) };
+        let files = if stored.is_some() { "\n| Lampiran: 1 file" } else { "" };
+        let body = format!(
+            "@@ {badge}\n\n# Permintaan Layanan baru\n\n{} ({}) mengirim kebutuhan di luar katalog:\n\n\
+             | Lini: {badge}\n| Kebutuhan: {}\n| Lokasi: {}\n| Target Aktif: {}{files}\n\n[[Buka di Pesanan]] {}/backend/orders?tab=INQUIRY",
+            crate::mail::one_line(&name),
+            c.customer_code,
+            dash(&need),
+            dash(&location),
+            dash(&target),
+            state.cfg.app_url
+        );
+        let subject = format!("[Wise Zone] Permintaan Layanan baru · {}", crate::mail::one_line(&name));
+        let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: &subject, body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
     }
     audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;
     Ok(redirect_ok(back, "Inquiry sent. Our sales team will contact you."))
