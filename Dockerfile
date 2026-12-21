@@ -15,6 +15,8 @@ COPY templates ./templates
 COPY static ./static
 COPY i18n ./i18n
 COPY assets ./assets
+# S&K penawaran bawaan dibaca saat kompilasi (include_str! di billing_pdf.rs).
+COPY docs/SK_PENAWARAN.md ./docs/SK_PENAWARAN.md
 RUN cargo build --release --locked
 
 FROM debian:bookworm-slim
