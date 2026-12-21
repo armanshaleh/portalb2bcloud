@@ -5,6 +5,7 @@ export type StaffRow = {
 export type CustomerRow = {
 	id: string; user_id: string; customer_code: string; name: string; verified_email: string; status: string;
 	archived_at: string | null; last_sign_in_at: string | null;
+	verification_level: 'NONE' | 'BASIC' | 'ADVANCED' | null; advanced_pending: boolean;
 };
 export type InvitationRow = { id: string; email: string; customer_type: string; display_name: string; state: string; created_at: string; earlier: number };
 export type UsersPayload = {

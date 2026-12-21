@@ -13,7 +13,18 @@
       {% else %}
       <span>{{ t("Full Name") }}</span><span>{{ c.full_name }}</span><span>{{ t("KTP") }}</span><span>{{ c.ktp_number or "—" }}</span>
       {% endif %}
+      <span>{{ t("Verification") }}</span><span>{% if kyc.level == "ADVANCED" %}<span class="badge success">{{ t("Advanced") }}</span>{% elif kyc.level == "BASIC" %}<span class="badge info">{{ t("Basic") }}</span>{% else %}<span class="badge warning">{{ t("Incomplete") }}</span>{% endif %}</span>
+      {% if c.customer_type == "ENT" %}
+      {% if kyc.website %}<span>{{ t("Website") }}</span><span>{{ kyc.website }}</span>{% endif %}
+      {% if kyc.business_type %}<span>{{ t("Business Type") }}</span><span>{{ kyc.business_type }}</span>{% endif %}
+      {% if kyc.director_position %}<span>{{ t("Person in Charge") }}</span><span>{{ c.director_name }} · {{ kyc.director_position }}{% if kyc.director_phone %} · {{ kyc.director_phone }}{% endif %}</span>{% endif %}
+      <span>{{ t("Deed of Establishment") }}</span><span>{{ kyc.akta_pendirian or "—" }}</span>
+      <span>{{ t("Latest Deed of Amendment") }}</span><span>{{ t("No deed of amendment") if kyc.akta_perubahan == "none" else (kyc.akta_perubahan or "—") }}</span>
+      {% if kyc.sk_date %}<span>{{ t("SK Date") }}</span><span>{{ kyc.sk_date }}</span>{% endif %}
+      {% endif %}
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ c.address or "—" }}</span>
+      {% if kyc.city %}<span>{{ t("City") }}</span><span>{{ kyc.city }}, {{ kyc.province }} {{ kyc.postal_code }}</span>{% endif %}
+      {% if kyc.billing_address %}<span>{{ t("Billing Address") }}</span><span style="white-space:pre-line">{{ kyc.billing_address }}</span>{% endif %}
       <span>{{ t("Phone") }}</span><span>{{ c.phone or "—" }}</span>
       <span>{{ t("Registered") }}</span><span>{{ c.created_at|datetime }}</span>
       {% if c.verified_at %}<span>{{ t("Verified") }}</span><span>{{ c.verified_at|datetime }}</span>{% endif %}

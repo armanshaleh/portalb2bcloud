@@ -192,12 +192,24 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
     let services: Vec<super::services::ServiceRow> =
         sqlx::query_as(&format!("{} WHERE s.customer_id = $1 ORDER BY s.created_at DESC", super::services::SERVICE_SELECT)).bind(id).fetch_all(&state.db).await?;
     let title = format!("{} · {}", c.customer_code, c.company_name.clone().or(c.full_name.clone()).unwrap_or_default());
+    // Verifikasi 2 level + data akta/SK (migrasi 0026/0027).
+    let kyc: serde_json::Value = sqlx::query_scalar(
+        "SELECT json_build_object('level', customer_verification_level(id), 'website', website, 'business_type', business_type, 'city', city, 'province', province,
+                'postal_code', postal_code, 'director_position', director_position, 'director_phone', director_phone, 'director_email', director_email,
+                'akta_pendirian', concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary),
+                'akta_perubahan', CASE WHEN no_akta_perubahan THEN 'none' ELSE concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary) END,
+                'sk_date', to_char(kemenkumham_sk_date, 'DD-MM-YYYY'), 'billing_address', billing_address)
+         FROM customers WHERE id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await?;
     page(
         &state,
         &headers,
         Some(&user),
         "staff/customer.html",
-        context! { title, subtitle => c.verified_email.clone(), c, contacts, documents, notes, services, promises => super::collections::promises_for(&state, id).await? },
+        context! { title, subtitle => c.verified_email.clone(), c, contacts, documents, notes, services, kyc, promises => super::collections::promises_for(&state, id).await? },
     )
     .await
 }
@@ -330,6 +342,10 @@ pub struct ManagedCustomer {
     status: String,
     archived_at: Option<DateTime<Utc>>,
     last_sign_in_at: Option<DateTime<Utc>>,
+    /// NONE / BASIC / ADVANCED (migrasi 0026, `customer_verification_level`).
+    verification_level: Option<String>,
+    /// Dokumen Verifikasi Lanjutan yang menunggu review staf.
+    advanced_pending: bool,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -371,7 +387,9 @@ pub async fn users_data(state: &AppState, view: Option<String>) -> AppResult<Use
     let view = view.unwrap_or_else(|| "active".into());
     let customers: Vec<ManagedCustomer> = sqlx::query_as(
         "SELECT c.id, c.user_id, c.customer_code, COALESCE(c.company_name, c.full_name, '-') AS name, c.verified_email, c.status::text AS status, c.archived_at,
-                u.last_sign_in_at
+                u.last_sign_in_at, customer_verification_level(c.id) AS verification_level,
+                EXISTS (SELECT 1 FROM legal_documents d WHERE d.customer_id = c.id AND d.status = 'PENDING'
+                        AND d.doc_type::text IN ('AKTA', 'AKTA_PERUBAHAN', 'SK_KEMENKUMHAM', 'NIB')) AS advanced_pending
          FROM customers c LEFT JOIN users u ON u.id = c.user_id WHERE (c.archived_at IS NOT NULL) = $1 ORDER BY c.created_at DESC",
     )
     .bind(view == "archived")

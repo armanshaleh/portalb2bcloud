@@ -2187,5 +2187,10 @@
  "Show password": "Tampilkan kata sandi",
  "Type the 6 characters in the image": "Ketik 6 huruf di gambar",
  "Customer archive & invitations": "Arsip pelanggan & undangan",
- "Internal team · levels · passwords": "Tim internal · level · kata sandi"
+ "Internal team · levels · passwords": "Tim internal · level · kata sandi",
+ "Basic": "Dasar",
+ "Advanced": "Lanjutan",
+ "Documents to review": "Dokumen perlu direview",
+ "Verification": "Verifikasi",
+ "Incomplete": "Belum Lengkap"
 }

@@ -56,7 +56,25 @@
 	const canCustomers = $derived(data?.can.customers ?? false);
 	const q = $derived(query.trim().toLowerCase());
 	const staff = $derived((data?.staff ?? []).filter((s) => !q || `${s.full_name} ${s.email}`.toLowerCase().includes(q)));
-	const customers = $derived((data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
+	// Saringan pelanggan aktif (kanvas): Terverifikasi · Verifikasi Lanjutan · Menunggu Verifikasi · Ditangguhkan · Semua.
+	let vfilter = $state(page.url.searchParams.get('f') ?? 'verified');
+	const VF: Record<string, (c: CustomerRow) => boolean> = {
+		verified: (c) => c.status === 'VERIFIED',
+		advanced: (c) => c.advanced_pending,
+		pending: (c) => c.status === 'PENDING_VERIFICATION',
+		suspended: (c) => c.status === 'SUSPENDED',
+		all: () => true
+	};
+	const allCustomers = $derived((data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
+	const customers = $derived(view === 'active' ? allCustomers.filter(VF[vfilter] ?? VF.all) : allCustomers);
+	const vfOptions = $derived([
+		{ value: 'verified', label: t('Verified'), count: allCustomers.filter(VF.verified).length },
+		{ value: 'advanced', label: t('Advanced Verification'), count: allCustomers.filter(VF.advanced).length },
+		{ value: 'pending', label: t('Pending Verification'), count: allCustomers.filter(VF.pending).length },
+		{ value: 'suspended', label: t('Suspended'), count: allCustomers.filter(VF.suspended).length },
+		{ value: 'all', label: t('All') }
+	]);
+	const LEVEL: Record<string, string> = { BASIC: 'Basic', ADVANCED: 'Advanced' };
 	const invitations = $derived((data?.invitations ?? []).filter((i) => !q || `${i.display_name} ${i.email}`.toLowerCase().includes(q)));
 	const tabOptions = $derived([
 		...(canStaff ? [{ value: 'staff', label: t('Staff'), count: data?.staff.length }] : []),
@@ -179,6 +197,7 @@
 			<Segmented options={viewOptions} bind:value={view} label={t('Customers')} onchange={onView} />
 			<span class="text-[12.5px] text-ink-3">{count} {view === 'invites' ? t('invitations') : t('customers')}</span>
 		</div>
+		{#if view === 'active'}<Segmented options={vfOptions} bind:value={vfilter} label={t('Verification')} />{/if}
 	{:else if data}
 		<p class="text-[12.5px] text-ink-3">{count} {t('accounts')}</p>
 	{/if}
@@ -268,7 +287,9 @@
 					<PersonRow name={c.name} email={c.verified_email} muted={!!c.archived_at}>
 						{#snippet tags()}
 							{#if c.archived_at}<Badge>{t('Archived')}</Badge>{:else}<Badge tone={statusTone(c.status)}>{t(statusLabel(c.status))}</Badge>{/if}
-							<span class="text-[13px] font-semibold text-ink-2">{c.customer_code}</span>
+							{#if c.verification_level && LEVEL[c.verification_level]}<Badge tone={c.verification_level === 'ADVANCED' ? 'success' : 'info'}>{t(LEVEL[c.verification_level])}</Badge>{/if}
+							{#if c.advanced_pending}<Badge tone="warning">{t('Documents to review')}</Badge>{/if}
+							<a class="text-[13px] font-semibold text-ink-2 hover:underline" href="/backend/customers/{c.id}" data-sveltekit-reload>{c.customer_code}</a>
 						{/snippet}
 						{#snippet sub()}
 							{#if c.archived_at}{t('Archived')} {dateTime(c.archived_at)}{:else if c.last_sign_in_at}{t('Last sign-in')} {dateTime(c.last_sign_in_at)}{:else}{t('Never signed in')}{/if}
