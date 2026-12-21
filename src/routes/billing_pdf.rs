@@ -475,7 +475,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }));
         // Versi Indonesia: Syarat & Ketentuan final per lini dari docs/SK_PENAWARAN.md (kanvas), poin KYC untuk calon pelanggan.
         if lang == "id" {
-            if let Some(points) = sk_points(doc.service_line.as_deref(), doc.customer_id.is_none()) {
+            let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
+            if let Some(points) = sk_points(doc.service_line.as_deref(), doc.customer_id.is_none(), &descs) {
                 terms = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
                 terms.extend(points);
             }
@@ -850,8 +851,12 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
 const SK_MD: &str = include_str!("../../docs/SK_PENAWARAN.md");
 
 /// Poin S&K penawaran per lini (template General) dari docs/SK_PENAWARAN.md; untuk calon pelanggan poin KYC disisipkan sebelum poin terakhir.
-pub fn sk_points(service_line: Option<&str>, prospect: bool) -> Option<Vec<String>> {
+pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]) -> Option<Vec<String>> {
+    // Template Network dipilih dari item: IP Transit → Transit, KSO/Kerja Sama Operasi → KSO, selain itu General.
+    let has = |w: &str| item_names.iter().any(|n| n.to_lowercase().contains(w));
     let head = match service_line.unwrap_or("CLOUD") {
+        "NETWORK" if has("kso") || has("kerja sama operasi") => "## Wise Network Partnership / KSO",
+        "NETWORK" if has("transit") => "## Wise Network Transit",
         "NETWORK" => "## Wise Network General",
         "MANAGED" => "## Wise Managed",
         _ => "## Wise Cloud",
