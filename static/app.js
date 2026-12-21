@@ -20,7 +20,7 @@ function wzBoot(ROOT, again) {
       // Menu items that share a page and differ by ?tab= (Pelanggan / Akun Staf on /backend/users).
       var want = new URLSearchParams(href.slice(q + 1)), have = new URLSearchParams(location.search), ok = navPath === href.slice(0, q) || navPath.indexOf(href.slice(0, q) + "/") === 0;
       want.forEach(function (v, k) { if ((have.get(k) || (k === "tab" ? "staff" : "")) !== v) ok = false; });
-      if (navPath.indexOf("/backend/customers/") === 0 && want.get("tab") === "customers") ok = true;
+      if ((navPath.indexOf("/backend/customers/") === 0 || navPath.indexOf("/backend/users") === 0) && want.get("tab") === (have.get("tab") || "customers")) ok = true;
       if (ok) a.classList.add("active");
       return;
     }

@@ -148,16 +148,13 @@
 	const statusLabel = (s: string) => ({ VERIFIED: 'Verified', PENDING_VERIFICATION: 'Pending Verification', SUSPENDED: 'Suspended', REJECTED: 'Rejected' })[s] ?? s;
 </script>
 
-<svelte:head><title>{t('Users')} · Wise Zone</title></svelte:head>
+<svelte:head><title>{tab === 'staff' ? t('Staff Accounts') : t('Customers')} · Wise Zone</title></svelte:head>
 
 <section class="flex flex-col gap-4 rounded-3xl border border-line bg-surface p-4 shadow-sm md:gap-5 md:p-5">
 	<!-- Card head: tabs left, search + main action right; wraps instead of overlapping. -->
 	<div class="flex flex-wrap items-center gap-3">
-		{#if tabOptions.length > 1}
-			<Segmented options={tabOptions} bind:value={tab} label={t('Users')} onchange={onTab} />
-		{:else}
-			<h2 class="text-base font-bold">{tab === 'staff' ? t('Internal Team') : t('Customers')}</h2>
-		{/if}
+		<!-- Pelanggan dan Akun Staf = dua menu terpisah (kanvas); tab dipilih dari URL, tanpa tombol pindah. -->
+
 		<div class="flex w-full min-w-0 flex-wrap items-center gap-2 md:ml-auto md:w-auto md:flex-nowrap">
 			<label class="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-xl border border-line-strong bg-surface px-3 focus-within:border-primary md:min-h-10 md:w-64 md:flex-none">
 				<span class="sr-only">{t('Search')}</span>
