@@ -309,7 +309,12 @@ function wzBoot(ROOT, again) {
         var q = parseFloat(($("[name=qty]", row).value || "0").replace(",", ".")) || 0;
         sub += Math.round(q * money($("[name=price]", row).value));
       });
-      var ent = ctypeOf() === "ENT";
+      var lineSel = $("[name=service_line]");
+      var docType = $("[name=doc_type]");
+      // KSO quotation (Wise Network): no DPP/PPN. The server decides from the catalogue category; this is a preview.
+      var kso = lineSel && lineSel.value === "NETWORK" && (!docType || docType.value === "QUO") &&
+        $$("[name=desc]", lines).some(function (i) { return /\bkso\b|kerja sama operasi/i.test(i.value); });
+      var ent = ctypeOf() === "ENT" && !kso;
       var dpp = ent ? Math.round(sub * 11 / 12) : sub;
       var vat = ent ? Math.round(dpp * 0.12) : 0;
       $("#t-sub").textContent = fmt(sub);
@@ -330,6 +335,7 @@ function wzBoot(ROOT, again) {
     });
     lines.addEventListener("input", recalc);
     $("#customer").addEventListener("change", recalc);
+    ["service_line", "doc_type"].forEach(function (n) { var el = $("select[name=" + n + "]"); if (el) el.addEventListener("change", recalc); });
     // Catalogue picker: fills the first empty line (or a new one); a setup fee becomes an extra OTC line.
     var catalog = $("[data-catalog]");
     var setLine = function (row, kind, desc, price) {

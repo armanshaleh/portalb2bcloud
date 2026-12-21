@@ -2591,5 +2591,8 @@
  "Template added. Edit its points, then save.": "Template ditambahkan. Ubah poinnya, lalu simpan.",
  "Template removed.": "Template dihapus.",
  "This template is still used by a product category. Move those categories to another template first.": "Template ini masih dipakai kategori produk. Pindahkan kategorinya ke template lain dulu.",
- "Choose an S&K template of this service line.": "Pilih template S&K dari lini ini."
+ "Choose an S&K template of this service line.": "Pilih template S&K dari lini ini.",
+ "KSO (without DPP/PPN)": "KSO (tanpa DPP/PPN)",
+ "KSO prices are shown without DPP/PPN; KSO is billed separately.": "Harga KSO tanpa DPP/PPN; penagihan KSO dilakukan terpisah.",
+ "Products from categories with different S&K templates (e.g. KSO and others) must go on separate quotations.": "Produk dari kategori dengan template S&K berbeda (mis. KSO dan lainnya) harus dibuat di penawaran terpisah."
 }

@@ -290,7 +290,8 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     let service_line = parse_service_line(&f.service_line, back)?;
     let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
-    let t = calc::compute_totals(&plain, ctype == "ENT");
+    one_terms_template(&state, &f.doc_type, &plain, back).await?;
+    let t = kso_totals(&state, &f.doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
     let mut tx = state.db.begin().await?;
     let issue = local_today(&state);
     // Invoices default to the service line's payment term (Cloud 7, Network 14, Managed 21, merged 7 days).
@@ -501,7 +502,8 @@ pub async fn billing_update(
         (d, _) => d,
     };
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
-    let t = calc::compute_totals(&plain, ctype == "ENT");
+    one_terms_template(&state, &doc_type, &plain, &back).await?;
+    let t = kso_totals(&state, &doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
     sqlx::query("DELETE FROM billing_items WHERE document_id = $1").bind(id).execute(&mut *tx).await?;
     insert_items(&mut tx, id, &lines).await?;
     sqlx::query(
@@ -1015,3 +1017,36 @@ pub async fn run_lifecycle(state: &AppState) -> AppResult<u32> {
     }
     Ok(applied)
 }
+
+/// KSO quotation (Wise Network): no DPP/PPN — the total is the subtotal (KSO is billed separately).
+async fn kso_totals(state: &AppState, doc_type: &str, line: Option<&str>, plain: &[Line], t: calc::Totals) -> AppResult<calc::Totals> {
+    if doc_type != "QUO" || line != Some("NETWORK") {
+        return Ok(t);
+    }
+    let descs: Vec<&str> = plain.iter().map(|l| l.description.as_str()).collect();
+    if super::billing_pdf::is_kso_quote(&state.db, line, &descs).await? {
+        return Ok(calc::Totals { subtotal: t.subtotal, dpp: t.subtotal, vat: 0, stamp_duty: t.stamp_duty, total: t.subtotal + t.stamp_duty });
+    }
+    Ok(t)
+}
+
+/// One quotation = one S&K template: catalogue products from categories with different templates go on separate quotations
+/// (so a KSO quotation never mixes with other products).
+async fn one_terms_template(state: &AppState, doc_type: &str, plain: &[Line], back: &str) -> AppResult<()> {
+    if doc_type != "QUO" {
+        return Ok(());
+    }
+    let names: Vec<String> = plain.iter().map(|l| l.description.trim().to_lowercase()).collect();
+    let n: i64 = sqlx::query_scalar(
+        "SELECT count(DISTINCT pc.service_line::text || ':' || COALESCE(pc.sk_template_id::text, pc.sk_template))
+         FROM products p JOIN product_categories pc ON pc.id = p.category_id WHERE lower(p.name) = ANY($1)",
+    )
+    .bind(&names)
+    .fetch_one(&state.db)
+    .await?;
+    if n > 1 {
+        return Err(AppError::flash(back, "Products from categories with different S&K templates (e.g. KSO and others) must go on separate quotations."));
+    }
+    Ok(())
+}
+

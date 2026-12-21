@@ -341,6 +341,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d))
     };
     let ent = doc.customer_type == "ENT";
+    // KSO quotation: saved without VAT although the customer is an enterprise.
+    let no_vat = ent && doc.doc_type == "QUO" && doc.service_line.as_deref() == Some("NETWORK") && doc.vat == 0 && doc.subtotal > 0;
     let number = doc.doc_number.clone().unwrap_or_default();
     let (pdf, p1, l1) = PdfDocument::new(number.clone(), Mm(210.0), Mm(297.0), "page");
     let regular = pdf.add_builtin_font(BuiltinFont::Helvetica)?;
@@ -412,7 +414,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         doc.due_date.filter(|_| doc.doc_type == "INV").map(|d| (t("Due date"), fmt(d))),
         (doc.doc_type == "QUO").then(|| (t("Valid until"), fmt(valid_until))),
         Some((t("Service"), line_name(doc.service_line.as_deref()).to_string())),
-        Some((t("Tax"), if ent { t("With tax invoice (PPN)") } else { t("Without tax invoice") })),
+        Some((t("Tax"), if no_vat { t("KSO (without DPP/PPN)") } else if ent { t("With tax invoice (PPN)") } else { t("Without tax invoice") })),
     ]
     .into_iter()
     .flatten()
@@ -484,7 +486,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     y -= 4.0;
     let tl = 128.0;
     let mut rows: Vec<(String, i64)> = vec![(t("Subtotal"), doc.subtotal)];
-    if ent {
+    if ent && !no_vat {
         rows.push((t("DPP (11/12)"), doc.dpp));
         rows.push((t("PPN 12%"), doc.vat));
     }
@@ -514,7 +516,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         // ── Quotation: terms, notes, then approval (customer, left) and Admin (right).
         let kinds: Vec<&str> = items.iter().map(|i| i.line_kind.as_str()).collect();
         let mut terms = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
-        terms.push(t(if ent {
+        terms.push(t(if no_vat {
+            "KSO prices are shown without DPP/PPN; KSO is billed separately."
+        } else if ent {
             "Prices are in Rupiah; PPN 12% is calculated from DPP (11/12 of the subtotal) and a tax invoice is issued."
         } else {
             "Prices are in Rupiah and are not subject to PPN (no tax invoice)."
@@ -1136,6 +1140,24 @@ pub async fn sk_key_for(db: &sqlx::PgPool, service_line: Option<&str>, item_name
     }
     // 3. Item names.
     Ok(sk_key(service_line, item_names).to_string())
+}
+
+/// A Wise Network KSO (Kerja Sama Operasi) quotation: priced without DPP/PPN rows (KSO is billed separately).
+pub async fn is_kso_quote(db: &sqlx::PgPool, service_line: Option<&str>, item_names: &[&str]) -> AppResult<bool> {
+    if service_line != Some("NETWORK") {
+        return Ok(false);
+    }
+    if sk_key_for(db, service_line, item_names).await? == "KSO" {
+        return Ok(true);
+    }
+    let names: Vec<String> = item_names.iter().map(|n| n.trim().to_lowercase()).collect();
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM products p JOIN product_categories pc ON pc.id = p.category_id
+          WHERE pc.service_line = 'NETWORK' AND pc.sk_template = 'KSO' AND lower(p.name) = ANY($1))",
+    )
+    .bind(&names)
+    .fetch_one(db)
+    .await?)
 }
 
 pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {

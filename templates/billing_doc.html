@@ -1,6 +1,7 @@
 {% extends "layout.html" %}
 {% import "wz.html" as wz %}
 {% block content %}
+{% set kso_novat = doc.customer_type == "ENT" and doc.doc_type == "QUO" and doc.service_line == "NETWORK" and doc.vat == 0 and doc.subtotal > 0 %}
 {% set kinds = {"PROOF_OF_TRANSFER": "Proof of transfer", "PPH23_CERTIFICATE": "PPh 23 certificate", "SIGNED_DOCUMENT": "Signed & stamped scan"} %}
 {% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}
 {% macro terms_select(id) -%}
@@ -19,7 +20,7 @@
 <div class="stack">
 <div class="paper">
   <div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={{ asset_v }}" alt="{{ brand_name }}"><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={{ asset_v }}" alt="{{ brand_name }}">
-    <div><p class="code">{{ t(label)|upper }}</p><p class="cap">{{ wz.line_name(doc.service_line) if doc.service_line else brand_name }} · {{ t("with tax invoice (PPN)") if doc.customer_type == "ENT" else t("without tax invoice") }}</p></div></div>
+    <div><p class="code">{{ t(label)|upper }}</p><p class="cap">{{ wz.line_name(doc.service_line) if doc.service_line else brand_name }} · {{ t("KSO (without DPP/PPN)") if kso_novat else (t("with tax invoice (PPN)") if doc.customer_type == "ENT" else t("without tax invoice")) }}</p></div></div>
   <dl class="kv">
     <dt>{{ t("To") if doc.doc_type == "QUO" else t("Bill to") }}</dt><dd>{{ doc.customer_name }}{% if doc.customer_code %} · {{ doc.customer_code }}{% elif staff and doc.prospect_id %} · <a href="/backend/sales/prospects/{{ doc.prospect_id }}">{{ t("Prospect") }}</a>{% endif %}</dd>
     <dt>{{ t("Issue Date") }}</dt><dd>{{ doc.issue_date|date }}</dd>
@@ -28,7 +29,7 @@
   <div class="wz-table-wrap"><table class="wz-table wz-lines"><thead><tr><th>{{ t("Description") }}</th><th class="num c-qty">{{ t("Qty") }}</th><th class="num c-price">{{ t("Unit Price") }}</th><th class="num">{{ t("Amount") }}</th></tr></thead>
   <tbody>{% for i in items %}<tr><td class="desc"><b>{{ i.description }}</b><small>{{ i.quantity|num }} × <span class="rp">{{ i.unit_price|idr }}</span></small><span class="cap">{{ {"MRC": "MRC", "OTC": "OTC", "JASA": t("Service"), "PERANGKAT": t("Device")}[i.line_kind] or i.line_kind }}</span></td><td class="num c-qty">{{ i.quantity|num }}</td><td class="num c-price"><span class="rp">{{ i.unit_price|idr }}</span></td><td class="num"><span class="rp">{{ i.amount|idr }}</span></td></tr>{% endfor %}</tbody></table></div>
   <dl class="wz-totals"><dt>{{ t("Subtotal") }}</dt><dd><span class="rp">{{ doc.subtotal|idr }}</span></dd>
-    {% if doc.customer_type == "ENT" %}<dt>{{ t("DPP (11/12)") }}</dt><dd><span class="rp">{{ doc.dpp|idr }}</span></dd><dt>{{ t("PPN 12%") }}</dt><dd><span class="rp">{{ doc.vat|idr }}</span></dd>{% endif %}
+    {% if doc.customer_type == "ENT" and not kso_novat %}<dt>{{ t("DPP (11/12)") }}</dt><dd><span class="rp">{{ doc.dpp|idr }}</span></dd><dt>{{ t("PPN 12%") }}</dt><dd><span class="rp">{{ doc.vat|idr }}</span></dd>{% endif %}
     <dt class="grand">{{ t("Total") }}</dt><dd class="grand"><span class="rp">{{ doc.total|idr }}</span></dd></dl>
   {% if doc.notes %}<p class="cap" style="white-space:pre-wrap">{{ doc.notes }}</p>{% endif %}
 </div>
