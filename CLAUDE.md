@@ -62,6 +62,7 @@ Setiap aksi yang menghapus, menghentikan, menyembunyikan, atau menolak sesuatu m
 - **Jalan kembali**: tab Nonaktif berisi tombol "Aktifkan kembali" (staf); layanan Ditangguhkan punya banner + tombol "Aktifkan Lagi".
 
 ## Alur dokumen (keputusan 17 Des 2026)
+> Sebagian sudah diganti oleh **Keputusan 21 Des 2026** di bagian akhir file ini (alur final per lini, tanpa FAB/BAA/MSA untuk Managed). Bila bertentangan, ikuti keputusan 21 Des.
 - **BA dihapus** untuk Network dan Managed (termasuk BA ke-2 perubahan layanan).
 - **Wise Network**: SPH → FAB (lokasi, PIC, jadwal pemasangan, cara bayar OTC lunas/termin 50-30-20) → invoice OTC → SPK → BAA → uji coba 7 hari → BAST → tagihan bulanan → PKS.
 - **Wise Managed** (tanpa FAB): SPH (jenis barang saja / dengan instalasi; pelanggan pilih cara bayar saat menyetujui: lunas / 50-30-20 / DP 70% + 30%) → bayar → SPK → BAA → BAST. Barang saja: SPH → bayar → BAST barang.
@@ -215,3 +216,67 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Pengaturan → Pembayaran (ikut portal lama): Rekening Enterprise (dengan faktur pajak, maks 2) & Personal Direktur (tanpa faktur pajak, maks 4), satu rekening per baris — nomor asli TIDAK pernah masuk kode/desain; Jatuh Tempo (hari): Cloud 7, Network 14, KSO 14, Managed 14 (default bila SOF tidak menentukan); invoice gabungan = tercepat (tanpa input).
 - Kode produk (SKU) maks 5 karakter (huruf besar + angka, unik). Nomor layanan (SVC-26-00001) bukan SKU, tidak dibatasi.
 - Belum: template dokumen SPK (alur kerja, dipakai Wise Managed & KSO) — isi perlu disepakati.
+
+## Keputusan 21 Des 2026 (menggantikan bagian lama bila bertentangan)
+
+### Alur dokumen final
+- **Wise Cloud**: SPH → SOF → SAC → tagihan mulai dari SAC (tanpa uji coba) → MSA.
+- **Wise Network** (Dedicated/Transit): SPH → SOF → faktur biaya instalasi (dibayar di muka, tidak dikembalikan) → SPK → SAC → uji coba 7 hari → SHC → tagihan & masa kontrak mulai dari SHC → MSA setelah SHC.
+- **Wise Managed** (tanpa MSA/PKS sama sekali):
+  - Barang: SPH → Faktur → kirim → SHC (penerimaan barang).
+  - Jasa sekali bayar (mis. instalasi & konfigurasi): SPH → Faktur → SPK → pekerjaan selesai → SHC. Tanpa SOF/FAB.
+  - Jasa berlangganan (pengelolaan bulanan): SPH → SOF → Faktur → SPK → tagihan rutin bulanan.
+    Tagihan pertama = prorata bulan sebelumnya + bulan berjalan; tagihan berikutnya = bulan berjalan saja. Prabayar, tanpa masa kontrak; berhenti dengan pemberitahuan 30 hari.
+  - Level layanan (nama sementara Easy/Middle/Hard) menurut jumlah & kompleksitas perangkat, contoh Middle = maks. 10 perangkat; tidak bisa turun level selama lingkup & perusahaan sama; perangkat wajib milik perusahaan pelanggan.
+  - Pengiriman barang di luar Jabodetabek dan Jawa Barat wajib lunas di muka. Area pengiriman ditulis di info penawaran.
+- Jatuh tempo default: Cloud 7 hari, Network 14 hari, Managed 7 hari.
+- Bea meterai (SOP internal): dokumen dengan total ≥ Rp10 juta termasuk PPN.
+
+### Penomoran dan nama dokumen (UI bahasa Indonesia)
+- **Nomor dokumen tidak boleh diubah formatnya.** SPK tetap `WO/ATT/…` (judul cetak "SURAT PERINTAH KERJA"); PO tetap `PO/ATT/…`.
+- Nama di UI/cetak: Penawaran Harga (QUO), Formulir Berlangganan (SOF), Faktur Tagihan / Faktur Tagihan Uang Muka Barang (INV),
+  Surat Perintah Kerja (WO), Berita Acara Aktivasi (SAC), Berita Acara Serah Terima (SHC), Perjanjian Kerja Sama (MSA),
+  **Pesanan Pembelian** (PO, sebelumnya "Purchase Order" — istilah lama tidak dipakai lagi di UI, menu, email, maupun cetak).
+
+### Formulir Berlangganan (SOF)
+- Informasi Penanggung Jawab: tanpa Jenis Kelamin. Informasi Perusahaan: Alamat, NIB, Akta Pendirian (No · tanggal · notaris),
+  Akta Perubahan Terakhir (No · tanggal · notaris), SK Kemenkumham (No · tanggal).
+- Kelengkapan dokumen Cloud/Network: KTP, NPWP, Akta Pendirian, Akta Perubahan Terakhir, SK Kemenkumham, NIB.
+  Managed: KTP, NPWP, NIB (opsional), Surat Pesanan/PO pelanggan (opsional) — diunggah lewat sistem.
+- SOF Network: Informasi Teknis (jenis layanan, routing, kapasitas & rasio, media, IP P2P, IP publik, VLAN, mode port, antarmuka RJ45/SFP),
+  Kelengkapan Teknis (mode IP, jumbo frame, MTU, IPv6, Reverse DNS/PTR maks 5 baris), Titik Terminasi (Sisi A POP/jalur, Sisi B lokasi pelanggan, kontak & jadwal akses).
+  Transit: tambah data BGP dan Titik Interkoneksi. Pernyataan pelanggan tidak mengulang isi S&K.
+- SOF Managed (3 halaman, khusus jasa berlangganan, tanpa MSA): simulasi tagihan pertama/kedua, Rincian Layanan (level & kuota perangkat; detail perangkat diisi staf saat input produk),
+  bagian 9 "Ketentuan Layanan" (4 poin: level/kuota & tidak bisa turun level; perangkat milik pelanggan; di luar lingkup ditagih terpisah; tanpa kontrak, berhenti 30 hari).
+
+### Verifikasi pelanggan (2 level)
+- **Verifikasi Dasar**: KTP penanggung jawab + NPWP perusahaan. Cukup untuk memesan Wise Managed.
+- **Verifikasi Lanjutan**: Akta Pendirian (no, tanggal, notaris, file), Akta Perubahan Terakhir (no, tanggal, notaris, file; ada pilihan "Tidak ada akta perubahan"),
+  SK Kemenkumham (no, tanggal, file), NIB (nomor, file). Wajib untuk memesan Wise Cloud dan Wise Network; bisa dilengkapi nanti dari Profil Perusahaan.
+- Wizard registrasi 6 langkah; "Situs Web" wajib. Badge level di daftar Pelanggan ("Dasar"/"Lanjutan"), tab "Verifikasi Lanjutan" untuk antrean review staf.
+- Skema DB: migrasi `0026_verifikasi_po_barang_jasa.sql`.
+
+### S&K penawaran
+- Isi final di `docs/SK_PENAWARAN.md` (diperbarui 21 Des 2026): "biaya registrasi" → **biaya instalasi** di semua lini; penutup Cloud/Network/Transit mengacu SOF + MSA;
+  Network: pengurangan kapasitas hanya setelah kontrak minimal (kecuali kembali ke kapasitas awal), pindah lokasi = instalasi baru; Managed 13 poin tanpa MSA.
+
+### Pesanan Pembelian (PO ke vendor)
+- Judul cetak "PESANAN PEMBELIAN", nomor `PO/ATT/…`, kop email procurement@artawise.com.
+- Kepada (urut): nama PIC, nama PT (tebal), alamat, no HP, email. Kanan: Lini Layanan, lalu NPWP kita. Salam "Dengan hormat, Bapak/Ibu,".
+- Tabel: No · Deskripsi Barang/Layanan (baris keterangan: jenis item = Barang / Jasa sekali bayar / Jasa berlangganan) · Jumlah · Harga Satuan · PPN · Total; Grand Total + terbilang, di bawahnya "PPN 12% dihitung dari DPP 11/12." (rata kanan).
+- **Satuan Jumlah**: barang = pcs; local loop / IP transit = kapasitas (Mbps/Gbps); colocation = U.
+- Ketentuan (urut): Referensi ("Mohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda"), Tanggal Diperlukan (barang tiba / layanan aktif),
+  Lokasi Pengiriman / Instalasi, Masa Berlangganan (khusus jasa berlangganan), Pembayaran, Penagihan, Konfirmasi (PO ditandatangani balik dalam 3 hari kerja), Pembatalan.
+- Penagihan: jasa berlangganan → faktur di awal bulan berjalan, tenggat bayar sampai tanggal 25 bulan berjalan; barang & jasa sekali bayar → faktur setelah barang diterima atau pekerjaan selesai.
+  Faktur tagihan beserta Faktur Pajak dikirim ke **finance@artawise.com**. Tidak ada kontak NOC di PO.
+- TTD: "Dipesan oleh" (PT Arta Teletama Teknologi) | "Disetujui dan dikonfirmasi oleh" (vendor).
+- Form PO Baru: Tanggal Diperlukan + Lokasi Pengiriman / Instalasi; item punya jenis (barang/jasa sekali/jasa berlangganan) dan satuan.
+
+### Email (template)
+- Semua email memakai **logo Wise Zone** (bukan logo per lini); lini layanan tampil sebagai label kecil di kanan atas kartu (email sistem tanpa label).
+- Footer email: alamat 3 kolom seperti footer dokumen cetak (Head Office | Registered Office | NOC, dipisah garis tegak), lalu baris tengah nama PT · website · telepon + keterangan pengirim.
+- Email PO = "Pesanan Pembelian" dari procurement@, catatan: cantumkan nomor PO, PO ditandatangani balik 3 hari kerja, faktur + Faktur Pajak ke finance@.
+
+### UI
+- Tab filter di tablet: jika tab tidak muat di baris toolbar (mis. Pelanggan, 5 tab), berubah jadi dropdown seperti HP.
+
