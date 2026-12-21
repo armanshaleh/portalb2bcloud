@@ -1,37 +1,34 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass">
-  <div class="tabs">
-    {% if me.caps.sales or me.caps.approve or me.caps.noc %}
-    <a href="/backend/docs?status=ALL">{{ t("All") }}</a>
-    <a href="/backend/docs?status=DRAFT">{{ t("To Complete") }}</a>
-    <a href="/backend/docs?status=PENDING_APPROVAL">{{ t("Pending Approval") }}</a>
-    <a href="/backend/docs?status=APPROVED">{{ t("Awaiting Signature") }}</a>
-    <a href="/backend/docs?status=SIGNED">{{ t("Signed") }}</a>
-    {% endif %}
-    <a href="/backend/contracts" class="on">{{ t("Other Documents") }}</a>
-  </div>
+<div class="wz-page stack">
+<div class="g gmain">
+<section class="wz-card">
+  {% set doc_tabs = [("/backend/docs?status=ALL", "All", none, false), ("/backend/docs?status=DRAFT", "To Complete", none, false), ("/backend/docs?status=PENDING_APPROVAL", "Pending Approval", none, false), ("/backend/docs?status=APPROVED", "Awaiting Signature", none, false), ("/backend/docs?status=SIGNED", "Signed", none, false)] if (me.caps.sales or me.caps.approve or me.caps.noc) else [] %}
+  {{ wz.tabsx(doc_tabs + [("/backend/contracts", "Other Documents", rows|length, true)], 750) }}
+  {% if rows %}
+  <ul class="wz-list">
+  {% for c in rows %}
+    <li><div class="wz-lrow"><a href="/backend/contracts/{{ c.id }}" style="min-width:0"><p class="wz-lrow__title">{{ c.title }}</p><p class="wz-lrow__meta">{{ c.customer_code }} · {{ c.customer_name }} · {{ c.start_date|date }} – {{ c.end_date|date }}</p></a>
+      <div class="wz-lrow__end"><span class="wz-badge wz-badge--neutral">{{ c.contract_type }}</span><form method="post" action="/backend/contracts/{{ c.id }}/delete" data-confirm="{{ t("Delete this contract and its file?") }}"><button class="wz-iconbtn" type="submit" aria-label="{{ t("Delete") }}" style="color:var(--danger)">{{ wi("trash") }}</button></form></div></div></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("file-text", "No documents uploaded yet", "Upload signed agreements such as an MSA, SLA or NDA.") }}{% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Upload Document", t("Signed agreements and other files (MSA, SLA, NDA, addendum). The customer can view them.")) }}
+  <form method="post" action="/backend/contracts" enctype="multipart/form-data" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Customer") }}</span><select class="wz-input" name="customer_id" required><option value="">{{ t("Choose a customer…") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Title") }}</span><input class="wz-input" name="title" minlength="2" maxlength="200" required></label>
+    <div class="f2">
+      <label class="wz-field"><span class="wz-label">{{ t("Type") }}</span><select class="wz-input" name="contract_type">{% for it in ["MSA","SLA","NDA","ADDENDUM","OTHER"] %}<option value="{{ it }}">{{ t("OTHERS") if it == "OTHER" else it }}</option>{% endfor %}</select></label>
+      <label class="wz-field"><span class="wz-label">{{ t("Start") }}</span><input class="wz-input" type="date" name="start_date"></label>
+      <label class="wz-field"><span class="wz-label">{{ t("End") }}</span><input class="wz-input" type="date" name="end_date"></label>
+    </div>
+    <label class="wz-field"><span class="wz-label">{{ t("File") }}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required><p class="wz-hint">{{ t("Photo max 3 MB · PDF max 10 MB") }}</p></label>
+    <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("upload") }}{{ t("Upload") }}</button></div>
+  </form>
+</section>
 </div>
-<div class="grid g3">
-  <div class="card glass" data-collapse-mobile="#contract-list">
-    <h2>{{ t("Upload Document") }}</h2>
-    <p class="small muted">{{ t("Signed agreements and other files from outside the portal (MSA, SLA, NDA, addendum). The customer can view them.") }}</p>
-    <form method="post" action="/backend/contracts" enctype="multipart/form-data">
-      <div class="field"><label>{{ t("Customer") }}</label><select name="customer_id" required><option value="">{{ t("Choose a customer…") }}</option>{% for c in customers %}<option value="{{ c.id }}">{{ c.customer_code }} · {{ c.name }}</option>{% endfor %}</select></div>
-      <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="2" maxlength="200" required></div>
-      <div class="field"><label>{{ t("Type") }}</label><select name="contract_type">{% for it in ["MSA","SLA","NDA","ADDENDUM","OTHER"] %}<option>{{ it }}</option>{% endfor %}</select></div>
-      <div class="grid g2"><div class="field"><label>{{ t("Start") }}</label><input type="date" name="start_date"></div><div class="field"><label>{{ t("End") }}</label><input type="date" name="end_date"></div></div>
-      <div class="field"><label>{{ t("File (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
-      <div class="actions-end"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload") }}</button></div>
-    </form>
-  </div>
-  <div class="card glass" style="grid-column: span 2">
-    <div class="card-head" id="contract-list"><h2>{{ t("Other Documents") }} <span class="head-count">{{ rows|length }}</span></h2></div>
-    {% for c in rows %}
-      <div class="row-item"><a href="/backend/contracts/{{ c.id }}" style="color:inherit"><div class="strong">{{ c.title }}</div><div class="meta">{{ c.customer_code }} · {{ c.customer_name }} · {{ c.start_date|date }} – {{ c.end_date|date }}</div></a>
-        <span class="end"><span class="badge secondary">{{ c.contract_type }}</span><form method="post" action="/backend/contracts/{{ c.id }}/delete" class="inline-form" data-confirm="{{ t("Delete this contract and its file?") }}"><button class="btn sm danger-ghost" type="submit">{{ icon("trash") }}</button></form></span></div>
-    {% else %}{{ ui.empty("file-text", "No documents uploaded yet", "Upload signed agreements such as an MSA, SLA or NDA.") }}{% endfor %}
-  </div>
 </div>
 {% endblock %}

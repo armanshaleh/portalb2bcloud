@@ -1,41 +1,42 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><a class="btn ghost sm" href="/backend/procurement">{{ icon("arrow-left") }}{{ t("Procurement") }}</a></div>
-<div class="grid g3">
-  <div class="card glass" style="grid-column: span 2">
-    <div class="card-head" id="vendor-list"><h2>{{ t("Vendors") }} <span class="head-count">{{ vendors|length }}</span></h2></div>
-    {% for v in vendors %}
-    <a class="row-item" href="/backend/procurement/vendors/{{ v.id }}">
-      <div><div class="strong">{{ v.name }} <span class="mono small muted">{{ v.vendor_code }}</span></div><div class="meta">{{ v.pic_name or "—" }} · {{ v.email or "—" }} · {{ v.phone or "—" }} · {{ t("Net") }} {{ v.payment_terms_days }} {{ t("days") }}</div></div>
-      <span class="end">{% if v.archived_at %}<span class="badge outline">{{ t("Archived") }}</span>{% elif v.is_pkp %}<span class="badge info">PKP</span>{% endif %}</span>
-    </a>
-    {% else %}{{ ui.empty("truck-delivery", "No vendors yet", "Add the suppliers you buy from to raise purchase orders.") }}{% endfor %}
-  </div>
-  <div class="card glass" {% if not edit %}data-collapse-mobile="#vendor-list"{% endif %}>
-    <h2>{{ edit.name if edit else t("Add a Vendor") }}</h2>
-    <form method="post" action="{{ '/backend/procurement/vendors/' ~ edit.id if edit else '/backend/procurement/vendors' }}">
-      <div class="field"><label for="vn">{{ t("Vendor Name") }}</label><input id="vn" name="name" maxlength="160" required value="{{ edit.name if edit else '' }}"></div>
-      <div class="field"><label for="vpic">PIC / Attn</label><input id="vpic" name="pic_name" maxlength="120" value="{{ (edit.pic_name if edit else '') or '' }}"></div>
-      <div class="grid g2">
-        <div class="field"><label for="ve">Email</label><input id="ve" type="email" name="email" maxlength="200" value="{{ (edit.email if edit else '') or '' }}"></div>
-        <div class="field"><label for="vp">{{ t("Phone") }}</label><input id="vp" type="tel" name="phone" maxlength="32" value="{{ (edit.phone if edit else '') or '' }}"></div>
-      </div>
-      <div class="field"><label for="va">{{ t("Address") }}</label><textarea id="va" name="address" rows="2" maxlength="400">{{ (edit.address if edit else '') or '' }}</textarea></div>
-      <div class="grid g2">
-        <div class="field"><label for="vnp">NPWP</label><input id="vnp" name="npwp" maxlength="40" value="{{ (edit.npwp if edit else '') or '' }}"></div>
-        <div class="field"><label for="vt">{{ t("Payment Terms (Days)") }}</label><input id="vt" type="number" min="0" max="180" name="payment_terms_days" value="{{ edit.payment_terms_days if edit else 30 }}"></div>
-      </div>
-      <label class="check"><input type="checkbox" name="is_pkp" value="1" {{ 'checked' if not edit or edit.is_pkp }}> {{ t("PKP (charges PPN)") }}</label>
-      <div class="grid g3" style="margin-top:10px">
-        <div class="field"><label for="vb">{{ t("Bank") }}</label><input id="vb" name="bank_name" maxlength="80" value="{{ (edit.bank_name if edit else '') or '' }}"></div>
-        <div class="field"><label for="vbh">{{ t("Account Name") }}</label><input id="vbh" name="bank_account_name" maxlength="120" value="{{ (edit.bank_account_name if edit else '') or '' }}"></div>
-        <div class="field"><label for="vbn">{{ t("Account Number") }}</label><input id="vbn" name="bank_account_no" maxlength="40" value="{{ (edit.bank_account_no if edit else '') or '' }}"></div>
-      </div>
-      <div class="field"><label for="vno">{{ t("Notes") }}</label><textarea id="vno" name="notes" rows="2" maxlength="1000">{{ (edit.notes if edit else '') or '' }}</textarea></div>
-      <button class="btn" type="submit">{{ t("Save") if edit else t("Add Vendor") }}</button>
-    </form>
-    {% if edit %}<form method="post" action="/backend/procurement/vendors/{{ edit.id }}/archive" style="margin-top:8px"><button class="btn ghost sm" type="submit">{{ t("Restore") if edit.archived_at else t("Archive") }}</button></form>{% endif %}
-  </div>
+{% macro f(label, name, value="", type="text", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" type="{{ type }}" value="{{ value }}" {{ attrs }}></label>{%- endmacro %}
+<div class="wz-page stack">
+<div class="row"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/backend/procurement" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Vendor Procurement") }}</a></div>
+<div class="g gmain">
+<section class="wz-card">
+  {{ wz.card_head("Vendors", vendors|length ~ " " ~ t("vendors")) }}
+  {% if vendors %}
+  <ul class="wz-list">
+  {% for v in vendors %}
+    <li><a class="wz-lrow" href="/backend/procurement/vendors/{{ v.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ v.name }}</p><p class="wz-lrow__meta">{{ v.vendor_code }}{% if v.pic_name %} · {{ v.pic_name }}{% endif %}{% if v.email %} · {{ v.email }}{% endif %}{% if v.phone %} · {{ v.phone }}{% endif %} · net {{ v.payment_terms_days }} {{ t("days") }}</p></div>
+      <div class="wz-lrow__end">{% if v.archived_at %}{{ wz.badge("neutral", t("Archived")) }}{% else %}{{ wz.badge("info" if v.is_pkp else "neutral", "PKP" if v.is_pkp else "Non-PKP") }}{% endif %}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("truck-delivery", "No vendors yet", "Add the suppliers you buy from to raise purchase orders.") }}{% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head(edit.name if edit else "Add Vendor") }}
+  <form method="post" action="{{ '/backend/procurement/vendors/' ~ edit.id if edit else '/backend/procurement/vendors' }}" class="stack">
+    {{ f("Vendor Name", "name", edit.name if edit else "", attrs='maxlength="160" required placeholder="PT Contoh Vendor"') }}
+    <div class="f2">
+      {{ f("PIC / Attn", "pic_name", (edit.pic_name if edit else "") or "", attrs='maxlength="120"') }}
+      {{ f("Email", "email", (edit.email if edit else "") or "", type="email", attrs='maxlength="200"') }}
+      {{ f("Phone", "phone", (edit.phone if edit else "") or "", type="tel", attrs='maxlength="32"') }}
+      {{ f("NPWP", "npwp", (edit.npwp if edit else "") or "", attrs='maxlength="40"') }}
+      {{ f("Payment Terms (Days)", "payment_terms_days", edit.payment_terms_days if edit else 30, type="number", attrs='min="0" max="180"') }}
+      {{ f("Bank", "bank_name", (edit.bank_name if edit else "") or "", attrs='maxlength="80"') }}
+      {{ f("Account Name", "bank_account_name", (edit.bank_account_name if edit else "") or "", attrs='maxlength="120"') }}
+      {{ f("Account Number", "bank_account_no", (edit.bank_account_no if edit else "") or "", attrs='maxlength="40"') }}
+    </div>
+    <label class="wz-field"><span class="wz-label">{{ t("Address") }}</span><textarea class="wz-input" name="address" rows="2" maxlength="400">{{ (edit.address if edit else '') or '' }}</textarea></label>
+    <label class="row" style="gap:8px"><input type="checkbox" name="is_pkp" value="1" {{ 'checked' if not edit or edit.is_pkp }}> {{ t("PKP (charges PPN)") }}</label>
+    <label class="wz-field"><span class="wz-label">{{ t("Notes") }}</span><textarea class="wz-input" name="notes" rows="2" maxlength="1000">{{ (edit.notes if edit else '') or '' }}</textarea></label>
+    <div class="row-end">{% if edit %}<button class="wz-btn wz-btn--ghost" type="submit" form="vendor-archive">{{ t("Restore") if edit.archived_at else t("Archive") }}</button>{% endif %}<button class="wz-btn wz-btn--primary" type="submit">{{ wi("device-floppy" if edit else "plus") }}{{ t("Save") if edit else t("Add Vendor") }}</button></div>
+  </form>
+  {% if edit %}<form id="vendor-archive" method="post" action="/backend/procurement/vendors/{{ edit.id }}/archive" hidden></form>{% endif %}
+</section>
+</div>
 </div>
 {% endblock %}
