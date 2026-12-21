@@ -257,7 +257,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         return Err(AppError::flash(back, "Work orders are issued by the NOC manager or C Level."));
     }
     let ba: Option<(Uuid, String, serde_json::Value, String)> =
-        sqlx::query_as("SELECT customer_id, status, data, COALESCE(doc_number, '') FROM service_docs WHERE id = $1 AND doc_kind = 'BA'").bind(f.ba_id).fetch_optional(&state.db).await?;
+        sqlx::query_as("SELECT customer_id, status, data, COALESCE(doc_number, '') FROM service_docs WHERE id = $1 AND doc_kind IN ('BA', 'FAB')").bind(f.ba_id).fetch_optional(&state.db).await?;
     let Some((customer_id, ba_status, data, ba_number)) = ba else { return Err(AppError::NotFound) };
     if ba_status != "SIGNED" {
         return Err(AppError::flash(back, "Issue the work order once the Berita Acara is signed."));

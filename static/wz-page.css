@@ -910,4 +910,7 @@ html.dark .wz-page .wz-logo-dark{display: inline;}
 /* Peta titik koordinat (Leaflet). */
 .wz-page .wz-map{height:280px;border-radius:12px;border:1px solid var(--line);overflow:hidden;z-index:0}
 .wz-page .wz-map .leaflet-control-attribution{font-size:10px}
+.wz-page .pay-opt{display:flex;gap:10px;align-items:center;padding:12px 14px;border:1px solid var(--line);border-radius:12px;cursor:pointer}
+.wz-page .pay-opt>span{display:flex;flex-direction:column;gap:2px}
+.wz-page .pay-opt:has(input:checked){border-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,transparent)}
 

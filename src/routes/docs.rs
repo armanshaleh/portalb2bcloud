@@ -444,6 +444,7 @@ async fn save_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curren
 }
 
 /// Creates the BA draft once the FAB is signed (one per FAB).
+#[allow(dead_code)]
 pub async fn ensure_ba(state: &AppState, fab: &ServiceDoc, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
     if fab.doc_kind != "FAB" || fab.status != "SIGNED" {
         return Ok(None);
@@ -495,10 +496,10 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
     let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
     let portions: Vec<Vec<i64>> = items.iter().map(|it| split_amount(it.amount, &pcts)).collect();
     let today = super::staff::local_today(state);
-    let first_due = NaiveDate::parse_from_str(&ba.field("otc_due_date"), "%Y-%m-%d").unwrap_or(today);
-    let interval: i64 = ba.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let due_days = company.due_days(ba.service_line.as_deref());
+    let first_due = NaiveDate::parse_from_str(&ba.field("otc_due_date"), "%Y-%m-%d").unwrap_or(today + Duration::days(due_days));
+    let interval: i64 = ba.field("otc_interval").parse().ok().filter(|n| (1..=180).contains(n)).unwrap_or(30);
     let ent = ba.customer_type == "ENT";
     let number = ba.doc_number.clone().unwrap_or_default();
     let label = if ba.service_line.as_deref() == Some("MANAGED") { "Project" } else { "OTC" };
@@ -638,7 +639,7 @@ async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, c
 /// BAA after the (first) work order of a BA is done; device data comes from the work order.
 pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>, device_ip: Option<String>, actor: (Uuid, &str)) -> AppResult<Option<Uuid>> {
     let ba = load(state, ba_id).await?;
-    if ba.doc_kind != "BA" || ba.status != "SIGNED" {
+    if !matches!(ba.doc_kind.as_str(), "BA" | "FAB") || ba.status != "SIGNED" {
         return Ok(None);
     }
     let line = ba.service_line.clone().unwrap_or_else(|| "NETWORK".into());
@@ -1096,7 +1097,8 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             create_child(state, "BAA", Some(doc), doc.customer_id, doc.quotation_id, "CLOUD", extra, Some(a)).await?;
         }
         "FAB" => {
-            ensure_ba(state, doc, Some(a)).await?;
+            // Alur baru: tanpa BA. Biaya instalasi ditagih sesuai cara bayar di SOF; SPK diterbitkan dari SOF.
+            create_otc_invoices(state, doc, "BA", actor).await?;
         }
         "BA" if doc.field("change") == "1" => {
             create_otc_invoices(state, doc, "BA", actor).await?;
@@ -1273,7 +1275,31 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
         None if f.site_coords.trim().is_empty() => String::new(),
         None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
     };
-    let data = serde_json::json!({ "install_address": address, "site_pic": pic, "site_phone": phone, "site_coords": coords });
+    // Alur baru (tanpa BA): jadwal pemasangan dan cara bayar biaya instalasi diisi di Formulir Berlangganan.
+    let has_otc: bool = match doc.quotation_id {
+        Some(q) => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind <> 'MRC' AND amount > 0)").bind(q).fetch_one(&state.db).await?,
+        None => false,
+    };
+    let needs_schedule = doc.service_line.as_deref() != Some("CLOUD");
+    let date = f.install_date.trim();
+    let time = f.install_time.trim();
+    if !date.is_empty() {
+        let d = NaiveDate::parse_from_str(date, "%Y-%m-%d").map_err(|_| AppError::flash(back, "Enter a valid installation date."))?;
+        if submit && d < super::staff::local_today(state) {
+            return Err(AppError::flash(back, "The installation date cannot be in the past."));
+        }
+    }
+    if !time.is_empty() && chrono::NaiveTime::parse_from_str(time, "%H:%M").is_err() {
+        return Err(AppError::flash(back, "Enter a valid installation time."));
+    }
+    if submit && needs_schedule && date.is_empty() {
+        return Err(AppError::flash(back, "Choose the preferred installation date."));
+    }
+    let terms = if has_otc && f.otc_terms.trim() == "STAGED" && doc.service_line.as_deref() == Some("NETWORK") { "STAGED" } else { "FULL" };
+    let data = serde_json::json!({
+        "install_address": address, "site_pic": pic, "site_phone": phone, "site_coords": coords,
+        "install_date": date, "install_time": time, "otc_terms": terms, "otc_custom": "", "otc_interval": "30", "otc_due_date": ""
+    });
     sqlx::query("UPDATE service_docs SET data = $2, status = $3, revision_note = CASE WHEN $4 THEN NULL ELSE revision_note END WHERE id = $1 AND status = 'DRAFT'")
         .bind(doc.id)
         .bind(sqlx::types::Json(data))
@@ -1386,8 +1412,9 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     let invoices: Vec<_> = invoices.into_iter().map(|(id, number, status, total, due)| context! { id, number, status, total, due }).collect();
     let work_orders = super::spk::for_ba(&state, id).await?;
     let installs = doc.field("with_install") != "0";
-    let technicians = if doc.doc_kind == "BA" && doc.status == "SIGNED" && user.caps.noc_manage && installs { super::spk::technicians(&state).await? } else { Vec::new() };
-    let paid = if doc.doc_kind == "BA" { first_instalment_paid(&state, id).await? } else { true };
+    let wo_root = doc.doc_kind == "BA" || (doc.doc_kind == "FAB" && doc.service_line.as_deref() != Some("CLOUD"));
+    let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { super::spk::technicians(&state).await? } else { Vec::new() };
+    let paid = if wo_root { first_instalment_paid(&state, id).await? } else { true };
     page(
         &state,
         &headers,
@@ -1963,11 +1990,42 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         _ => {
             sections.push((t("Service"), vec![(t("Quotation"), quote_no.clone()), (t("Service line"), line_name.to_string())]));
             show_items = true;
+            let cloud = doc.service_line.as_deref() == Some("CLOUD");
+            if !doc.field("install_date").is_empty() {
+                let time = doc.field("install_time");
+                sections.push((
+                    if cloud { t("Activation schedule") } else { t("Installation schedule") },
+                    vec![(t("Date"), dmy(&doc.field("install_date"))), (t("Time"), if time.is_empty() { "-".into() } else { format!("{time} WIB") })],
+                ));
+            }
+            let otc_total: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
+            if otc_total > 0 {
+                let plan = termin_plan(&doc.field("otc_terms"), "");
+                let gross = |v: i64| crate::calc::compute_totals(&[Line { description: String::new(), quantity: Decimal::ONE, unit_price: v }], ent).total;
+                let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
+                let parts = split_amount(gross(otc_total), &pcts);
+                let mut rows = vec![(t("Installation fee (OTC)"), format!("{} {}", crate::render::format_idr(gross(otc_total)), if ent { t("incl. VAT") } else { String::new() }).trim().to_string())];
+                let n = plan.len();
+                for (i, ((p, when), part)) in plan.iter().zip(parts.iter()).enumerate() {
+                    let due = match *when {
+                        "BA" => t("before installation"),
+                        "BAA" => t("after the activation report (SAC)"),
+                        _ => t("after the handover report (SHC)"),
+                    };
+                    let label = if n == 1 { t("Paid in full") } else { format!("{} {}/{} ({p}%)", t("Instalment"), i + 1, n) };
+                    rows.push((label, format!("{} · {due}", crate::render::format_idr(*part))));
+                }
+                sections.push((t("Installation payment"), rows));
+            }
             kind_terms = vec![
                 format!("{} {}.", t("This form is part of quotation"), quote_no),
                 t("The customer confirms that the data above is correct."),
-                t("Monthly fees (MRC) are invoiced after the handover report (BAST) is signed; installation (OTC) is paid on the date set in the Berita Acara."),
-                t("The service is activated according to the schedule agreed in the Berita Acara (BA)."),
+                if cloud {
+                    t("Monthly fees (MRC) are invoiced from the activation report (SAC); one-time fees are invoiced after this form is signed.")
+                } else {
+                    t("The installation fee (OTC) is invoiced after this form is signed, per the payment above; monthly fees (MRC) are invoiced from the handover report (SHC).")
+                },
+                if cloud { t("The service is activated on the schedule above.") } else { t("Installation takes place on the schedule above; the customer gives the team access to the site.") },
             ];
         }
     }
@@ -2013,8 +2071,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             Signer {
                 caption: if goods { t("Handed over by") } else { t("First Party") },
                 org: BRAND_LEGAL.to_string(),
-                name: approver_name.clone().unwrap_or_default(),
-                role: if kind == "PKS" { "Direktur".into() } else { "Chief Technology Officer".into() },
+                name: approver_name.clone().unwrap_or_else(|| if auto_note.is_some() { "Sistem Wise Zone".into() } else { String::new() }),
+                role: if kind == "PKS" { "Direktur".into() } else if auto_note.is_some() && approver_name.is_none() { t("approved automatically") } else { "Chief Technology Officer".into() },
                 stamp: false,
                 note: None,
                 image: image.take(),

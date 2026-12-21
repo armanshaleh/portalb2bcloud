@@ -5,6 +5,7 @@
 <div class="wz-page stack">
 {% set base = "/backend/docs/" ~ doc.id if staff else "/user/docs/" ~ doc.id %}
 {% set is_ba = doc.doc_kind == "BA" %}
+{% set ns = namespace(otc=0) %}{% for it in items %}{% if it.line_kind != "MRC" %}{% set ns.otc = ns.otc + it.amount %}{% endif %}{% endfor %}{% set otc_total = ns.otc %}
 {% set kind_names = {"FAB": "Subscription form (FAB)", "BA": "Berita Acara (BA)", "BAA": "Activation report (BAA)", "BAST": "Handover report (BAST)", "PKS": "Cooperation agreement (PKS)"} %}
 {% set is_change = is_ba and doc.data.change == "1" %}
 {% set kind_name = t("Service change (BA ke-2)") if is_change else t(kind_names[doc.doc_kind] or doc.doc_kind) %}
@@ -202,6 +203,17 @@
         </div></div>
       <div class="field"><label for="sp">{{ t("Site Contact (Name)") }}</label><input id="sp" name="site_pic" value="{{ doc.data.site_pic }}" maxlength="120"></div>
       <div class="field"><label for="sh">{{ t("Site Contact Phone") }}</label><input id="sh" name="site_phone" type="tel" value="{{ doc.data.site_phone }}" maxlength="32"></div>
+      <div class="f2">
+        <div class="field"><label for="idt">{{ t("Preferred Activation Date") if doc.service_line == "CLOUD" else t("Preferred Installation Date") }}{% if doc.service_line == "CLOUD" %} ({{ t("Optional") }}){% endif %}</label><input id="idt" name="install_date" type="date" value="{{ doc.data.install_date }}"></div>
+        <div class="field"><label for="itm">{{ t("Time") }} ({{ t("Optional") }})</label><input id="itm" name="install_time" type="time" value="{{ doc.data.install_time }}"></div>
+      </div>
+      {% if otc_total > 0 and doc.service_line == "NETWORK" %}
+      <div class="field"><label>{{ t("Installation Fee Payment") }}</label>
+        <div class="stack" style="gap:8px">
+          <label class="pay-opt"><input type="radio" name="otc_terms" value="FULL"{% if doc.data.otc_terms != "STAGED" %} checked{% endif %}><span><b>{{ t("Paid in full") }}</b><span class="cap">{{ t("One invoice before installation.") }}</span></span></label>
+          <label class="pay-opt"><input type="radio" name="otc_terms" value="STAGED"{% if doc.data.otc_terms == "STAGED" %} checked{% endif %}><span><b>{{ t("Instalments 50% · 30% · 20%") }}</b><span class="cap">{{ t("50% before installation, 30% after the activation report (SAC), 20% after the handover report (SHC).") }}</span></span></label>
+        </div></div>
+      {% endif %}
       <div class="form-row">
         <button class="wz-btn wz-btn--outline wz-btn--sm shrink" type="submit">{{ t("Save") }}</button>
         <button class="wz-btn wz-btn--primary wz-btn--sm shrink" type="submit" name="submit" value="1">{{ wi("send") }}{{ t("Submit for Approval") if staff else t("Send") }}</button>
@@ -213,6 +225,8 @@
       {% if doc.data.site_coords %}<span>{{ t("Coordinates") }}</span><span><span class="code">{{ doc.data.site_coords }}</span><br><a class="wz-btn wz-btn--link wz-btn--sm" href="https://www.google.com/maps?q={{ doc.data.site_coords|replace(' ', '') }}" target="_blank" rel="noopener">{{ t("Open in Maps") }}</a></span>{% endif %}
       <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}</span>
       <span>{{ t("Phone") }}</span><span>{{ doc.data.site_phone or "—" }}</span>
+      {% if doc.data.install_date %}<span>{{ t("Schedule") }}</span><span>{{ doc.data.install_date }}{% if doc.data.install_time %} · {{ doc.data.install_time }} WIB{% endif %}</span>{% endif %}
+      {% if otc_total > 0 and doc.service_line == "NETWORK" %}<span>{{ t("Installation Fee Payment") }}</span><span>{{ t("Instalments 50% · 30% · 20%") if doc.data.otc_terms == "STAGED" else t("Paid in full") }}</span>{% endif %}
     </div>
     {% if doc.data.site_coords %}<div class="wz-map" data-map="{{ doc.data.site_coords }}" style="margin-top:12px;height:220px" aria-label="{{ t('Map of the installation point') }}"></div>{% endif %}
     {% endif %}
