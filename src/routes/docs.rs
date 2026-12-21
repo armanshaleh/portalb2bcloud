@@ -2771,7 +2771,10 @@ async fn sof_content(
         b.push(SofBlock::Bar(format!("{n}. PEMBAYARAN"), None));
         b.push(SofBlock::Kv(payment.clone()));
     }
-    b.push(SofBlock::PageBreak);
+    // Kanvas Cloud dengan colocation: Penagihan dan Rincian Layanan satu halaman.
+    if !colo {
+        b.push(SofBlock::PageBreak);
+    }
     // ── Rincian layanan
     let start = NaiveDate::parse_from_str(&doc.field("install_date"), "%Y-%m-%d").ok();
     let est = start.map(|d| format!("{} – {}", long(d), long(d + Duration::days(18)))).unwrap_or_else(|| "Sesuai jadwal yang disepakati".into());
