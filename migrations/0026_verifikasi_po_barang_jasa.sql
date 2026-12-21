@@ -1,6 +1,6 @@
 -- Keputusan 21 Des 2026 (lihat CLAUDE.md, bagian "Keputusan 21 Des 2026").
 -- 1) Verifikasi pelanggan 2 level: Dasar (KTP + NPWP) dan Lanjutan (akta pendirian, akta perubahan terakhir, SK Kemenkumham, NIB).
--- 2) Pesanan Pembelian (PO) untuk barang dan jasa: jenis item, satuan, lokasi pengiriman/instalasi, masa berlangganan.
+-- 2) Pesanan Pembelian (PO) untuk barang dan jasa berlangganan: jenis item, satuan, lokasi pengiriman/instalasi, masa berlangganan.
 -- Hanya menambah kolom/tipe/fungsi; tidak mengubah data atau perilaku yang sudah ada.
 
 -- ───────────── 1. Verifikasi pelanggan ─────────────
@@ -53,12 +53,12 @@ ALTER TABLE purchase_orders
   ADD COLUMN IF NOT EXISTS subscription_months  smallint CHECK (subscription_months IS NULL OR subscription_months > 0);
 
 ALTER TABLE po_items
-  -- GOODS = barang · SERVICE_ONCE = jasa sekali bayar · SERVICE_MONTHLY = jasa berlangganan (bulanan).
+  -- GOODS = barang · SERVICE = jasa berlangganan. PO ke vendor tidak punya jasa sekali bayar;
+  -- biaya awal jasa (mis. biaya registrasi) = SERVICE dengan monthly = false, langganannya = SERVICE dengan monthly = true.
   ADD COLUMN IF NOT EXISTS item_kind text NOT NULL DEFAULT 'GOODS'
-    CHECK (item_kind IN ('GOODS', 'SERVICE_ONCE', 'SERVICE_MONTHLY')),
+    CHECK (item_kind IN ('GOODS', 'SERVICE')),
   -- Satuan jumlah: pcs (barang), Mbps/Gbps (local loop, IP transit), U (colocation), atau satuan lain.
   ADD COLUMN IF NOT EXISTS unit text NOT NULL DEFAULT 'pcs';
 
--- Data lama: item OPEX bulanan dianggap jasa berlangganan, OPEX lain jasa sekali bayar; CAPEX/HPP tetap barang.
-UPDATE po_items SET item_kind = 'SERVICE_MONTHLY' WHERE monthly AND item_kind = 'GOODS';
-UPDATE po_items SET item_kind = 'SERVICE_ONCE' WHERE cost_class = 'OPEX' AND NOT monthly AND item_kind = 'GOODS';
+-- Data lama: item OPEX (bulanan maupun biaya awal) dianggap jasa berlangganan; CAPEX/HPP tetap barang.
+UPDATE po_items SET item_kind = 'SERVICE' WHERE cost_class = 'OPEX' AND item_kind = 'GOODS';
