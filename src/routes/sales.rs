@@ -329,7 +329,7 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms
     let items = super::shared::doc_items(&state.db, doc.id).await?;
     let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
     let key = super::billing_pdf::sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?;
-    let points = super::billing_pdf::sk_points_for(&state.db, None, key, doc.customer_id.is_none()).await?;
+    let points = super::billing_pdf::sk_points_for(&state.db, None, &key, doc.customer_id.is_none()).await?;
     sqlx::query("UPDATE billing_documents SET terms_snapshot = $2 WHERE id = $1 AND terms_snapshot IS NULL").bind(doc.id).bind(&points).execute(&state.db).await?;
     let number = doc.doc_number.clone().unwrap_or_default();
     audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "quotation.accepted", "billing_document", Some(doc.id), Some(serde_json::json!({ "via": via, "name": name })))

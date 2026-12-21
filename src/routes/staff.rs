@@ -892,7 +892,8 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/products.html",
-        context! { title => "Products & Pricing", subtitle => "Catalogue, categories & private prices", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date, date_parsed => q.date.as_deref().and_then(parse_date) },
+        context! { title => "Products & Pricing", subtitle => "Catalogue, categories & private prices", products, categories, prices, customers, prorata,
+                   can_edit_terms => super::quote_terms::can_edit(&user), sk_choices => super::quote_terms::choices(&state.db).await?, monthly => q.monthly, date => q.date, date_parsed => q.date.as_deref().and_then(parse_date) },
     )
     .await
 }
@@ -921,13 +922,15 @@ struct CategoryRow {
     name: String,
     products: i64,
     sk_template: String,
+    sk_template_id: Option<Uuid>,
+    sk_name: Option<String>,
 }
 
 async fn categories(db: &sqlx::PgPool) -> AppResult<Vec<CategoryRow>> {
     Ok(sqlx::query_as(
-        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products, pc.sk_template
-         FROM product_categories pc LEFT JOIN products p ON p.category_id = pc.id
-         GROUP BY pc.id ORDER BY pc.service_line, pc.name",
+        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products, pc.sk_template, pc.sk_template_id, t.name AS sk_name
+         FROM product_categories pc LEFT JOIN products p ON p.category_id = pc.id LEFT JOIN quote_term_templates t ON t.id = pc.sk_template_id
+         GROUP BY pc.id, t.name ORDER BY pc.service_line, pc.name",
     )
     .fetch_all(db)
     .await?)
@@ -944,6 +947,9 @@ pub struct CategoryForm {
 /// Adds a product category under a service line (e.g. Wise Network → IP Transit).
 pub async fn create_category(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<CategoryForm>) -> AppResult<Response> {
     let back = "/backend/products";
+    if !super::quote_terms::can_edit(&user) {
+        return Err(AppError::flash(back, "Only C Level and the Director can change categories."));
+    }
     let name = f.name.split_whitespace().collect::<Vec<_>>().join(" ");
     if !len_between(&name, 2, 60) || !matches!(f.service_line.as_str(), "CLOUD" | "NETWORK" | "MANAGED") {
         return Err(AppError::flash(back, "Choose a service line and enter a category name."));
@@ -981,17 +987,31 @@ pub struct CategoryEditForm {
 /// Renames a category and/or changes its S&K template (Transit/KSO only for Wise Network).
 pub async fn update_category(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<CategoryEditForm>) -> AppResult<Response> {
     let back = "/backend/products";
+    if !super::quote_terms::can_edit(&user) {
+        return Err(AppError::flash(back, "Only C Level and the Director can change categories."));
+    }
     let name = f.name.split_whitespace().collect::<Vec<_>>().join(" ");
     if !len_between(&name, 2, 60) {
         return Err(AppError::flash(back, "Enter a category name of 2 to 60 characters."));
     }
     let line: String = sqlx::query_scalar("SELECT service_line::text FROM product_categories WHERE id = $1").bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    // An extra template (its id) of the same line, or a built-in one (Transit/KSO only for Wise Network).
+    let extra: Option<Uuid> = match Uuid::parse_str(&f.sk_template) {
+        Ok(tid) => {
+            let ok: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM quote_term_templates WHERE id = $1 AND service_line::text = $2)").bind(tid).bind(&line).fetch_one(&state.db).await?;
+            if !ok {
+                return Err(AppError::flash(back, "Choose an S&K template of this service line."));
+            }
+            Some(tid)
+        }
+        Err(_) => None,
+    };
     let sk = match (line.as_str(), f.sk_template.as_str()) {
         ("NETWORK", t @ ("TRANSIT" | "KSO")) => t,
         _ => "GENERAL",
     };
     let mut tx = state.db.begin().await?;
-    let res = sqlx::query("UPDATE product_categories SET name = $2, sk_template = $3 WHERE id = $1").bind(id).bind(&name).bind(sk).execute(&mut *tx).await;
+    let res = sqlx::query("UPDATE product_categories SET name = $2, sk_template = $3, sk_template_id = $4 WHERE id = $1").bind(id).bind(&name).bind(sk).bind(extra).execute(&mut *tx).await;
     if let Err(e) = res {
         let e: AppError = e.into();
         return Err(if e.is_unique_violation() { AppError::flash(back, "That category already exists in this service line.") } else { e });
@@ -1004,6 +1024,9 @@ pub async fn update_category(State(state): State<AppState>, Staff(user): Staff, 
 /// Removes an unused category; categories with products stay.
 pub async fn delete_category(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let back = "/backend/products";
+    if !super::quote_terms::can_edit(&user) {
+        return Err(AppError::flash(back, "Only C Level and the Director can change categories."));
+    }
     let used: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE category_id = $1)").bind(id).fetch_one(&state.db).await?;
     if used {
         return Err(AppError::flash(back, "This category still has products."));

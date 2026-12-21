@@ -1028,6 +1028,8 @@ ROOT.querySelectorAll("[data-sk]").forEach((root) => {
     const sel = root.querySelector("[data-sk-select]"); if (sel) sel.value = key;
   };
   root.querySelectorAll("[data-sk-pick]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); pick(a.dataset.skPick); }));
+  const want = new URLSearchParams(location.search).get("sk");
+  if (want && eds.some((f) => f.dataset.skEd === want)) pick(want);
   const sel = root.querySelector("[data-sk-select]"); if (sel) sel.addEventListener("change", () => pick(sel.value));
   eds.forEach((form) => {
     const list = form.querySelector("[data-sk-pts]");
@@ -1038,7 +1040,10 @@ ROOT.querySelectorAll("[data-sk]").forEach((root) => {
       const li = tpl.cloneNode(true); const ta = li.querySelector("textarea"); ta.value = ""; ta.textContent = "";
       list.appendChild(li); changed(); ta.focus();
     });
-    list.addEventListener("click", (e) => { const b = e.target.closest("[data-sk-del]"); if (b && list.children.length > 1) { b.closest("li").remove(); changed(); } });
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-sk-del]"); if (b && list.children.length > 1) { b.closest("li").remove(); changed(); return; }
+      const u = e.target.closest("[data-sk-up]"); if (u) { const li = u.closest("li"); if (li.previousElementSibling) { list.insertBefore(li, li.previousElementSibling); changed(); u.focus(); } }
+    });
     let drag = null;
     list.addEventListener("dragstart", (e) => { const h = e.target.closest(".skp-drag"); if (!h) return; drag = h.closest("li"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(drag, 20, 20); drag.style.opacity = ".5"; });
     list.addEventListener("dragover", (e) => {

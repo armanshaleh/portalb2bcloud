@@ -24,6 +24,7 @@
   ("/backend/announcements", "Announcements", "speakerphone", "Operations", "noc"),
   ("/app/users?tab=staff", "Staff Accounts", "user", "System", "manage_staff"),
   ("/backend/audit-logs", "Audit Logs", "history", "System", "audit"),
+  ("/backend/quote-terms", "Quotation Terms", "file-text", "System", "quote_terms"),
   ("/backend/settings", "Settings", "settings", "System", "settings"),
 ] %}
 {% set client_nav = [
@@ -41,6 +42,7 @@
 {%- elif cap == "users" -%}{{ 1 if me.caps.customers or me.caps.manage_staff }}
 {%- elif cap == "billing" -%}{{ 1 if me.caps.finance or me.caps.sales }}
 {%- elif cap == "reports" -%}{{ 1 if me.caps.finance or me.caps.investor or me.caps.procurement }}
+{%- elif cap == "quote_terms" -%}{{ 1 if me.caps.approve and not me.caps.settings }}
 {%- elif cap == "docs" -%}{{ 1 if me.caps.sales or me.caps.legal or me.caps.approve or me.caps.noc }}
 {%- else -%}{{ 1 if me.caps[cap] }}{%- endif -%}
 {%- endmacro %}

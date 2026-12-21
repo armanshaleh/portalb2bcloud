@@ -113,7 +113,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
     let sk = if doc.doc_type == "QUO" && lang == "id" {
         let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
         let snapshot: Option<Vec<String>> = sqlx::query_scalar("SELECT terms_snapshot FROM billing_documents WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
-        Some(sk_points_for(&state.db, snapshot, sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?, doc.customer_id.is_none()).await?)
+        Some(sk_points_for(&state.db, snapshot, &sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?, doc.customer_id.is_none()).await?)
     } else {
         None
     };
@@ -122,6 +122,56 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
         .map_err(|e| anyhow::anyhow!(e))?
         .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
     Ok((bytes, name))
+}
+
+/// A sample quotation (dummy customer and items) printed with the given terms, for the S&K editor's preview.
+pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>) -> AppResult<Vec<u8>> {
+    let head = Letterhead::load(&state.db, &state.cfg).await?;
+    let today = chrono::Utc::now().date_naive();
+    let (desc, price) = match line {
+        "NETWORK" => ("Internet Dedicated 100 Mbps", 3_500_000),
+        "MANAGED" => ("Managed Service", 1_000_000),
+        _ => ("Colocation 1U", 900_000),
+    };
+    let dpp = price * 11 / 12;
+    let vat = dpp * 12 / 100;
+    let doc = BillingDoc {
+        id: Uuid::nil(),
+        doc_type: "QUO".into(),
+        doc_number: Some("QUO-ENT/ATT/PRATINJAU".into()),
+        status: "PENDING_APPROVAL".into(),
+        issue_date: today,
+        due_date: Some(today + chrono::Duration::days(14)),
+        subtotal: price,
+        dpp,
+        vat,
+        stamp_duty: 0,
+        total: price + vat,
+        notes: None,
+        revision_note: None,
+        is_recurring: false,
+        created_at: chrono::Utc::now(),
+        customer_id: None,
+        customer_code: None,
+        customer_type: "ENT".into(),
+        customer_name: "PT Contoh Pelanggan".into(),
+        service_line: Some(line.to_string()),
+        paid_at: None,
+        prospect_id: None,
+        sent_at: None,
+        accepted_at: None,
+        accepted_via: None,
+        accepted_name: None,
+        dp70_allowed: false,
+    };
+    let items = vec![BillingItem { description: desc.into(), quantity: rust_decimal::Decimal::ONE, unit_price: price, amount: price, line_kind: "MRC".into() }];
+    let bill = BillTo { npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
+    let sk = if points.is_empty() { None } else { Some(points) };
+    let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill, "id", &head, sk))
+        .await
+        .map_err(|e| anyhow::anyhow!(e))?
+        .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
+    Ok(bytes)
 }
 
 fn doc_number_file(doc: &BillingDoc) -> String {
@@ -1055,9 +1105,23 @@ const SK_MD: &str = include_str!("../../docs/SK_PENAWARAN.md");
 /// Network dipilih dari item: IP Transit → TRANSIT, KSO/Kerja Sama Operasi → KSO, selain itu NETWORK (General).
 /// S&K template for a quotation: the template set on the category of a catalogue product in the quotation
 /// (Transit/KSO, Wise Network only) wins; otherwise the item names decide (see `sk_key`).
-pub async fn sk_key_for(db: &sqlx::PgPool, service_line: Option<&str>, item_names: &[&str]) -> AppResult<&'static str> {
-    if service_line == Some("NETWORK") {
-        let names: Vec<String> = item_names.iter().map(|n| n.trim().to_lowercase()).collect();
+pub async fn sk_key_for(db: &sqlx::PgPool, service_line: Option<&str>, item_names: &[&str]) -> AppResult<String> {
+    let line = service_line.unwrap_or("CLOUD");
+    let names: Vec<String> = item_names.iter().map(|n| n.trim().to_lowercase()).collect();
+    // 1. Extra template bound to the category of a catalogue product in the quotation (same line).
+    let extra: Option<Uuid> = sqlx::query_scalar(
+        "SELECT t.id FROM products p JOIN product_categories pc ON pc.id = p.category_id JOIN quote_term_templates t ON t.id = pc.sk_template_id
+         WHERE t.service_line::text = $1 AND lower(p.name) = ANY($2) ORDER BY t.name LIMIT 1",
+    )
+    .bind(line)
+    .bind(&names)
+    .fetch_optional(db)
+    .await?;
+    if let Some(id) = extra {
+        return Ok(id.to_string());
+    }
+    // 2. Built-in Transit/KSO template of the category (Wise Network only).
+    if line == "NETWORK" {
         let cat: Option<String> = sqlx::query_scalar(
             "SELECT pc.sk_template FROM products p JOIN product_categories pc ON pc.id = p.category_id
              WHERE pc.service_line = 'NETWORK' AND pc.sk_template IN ('TRANSIT', 'KSO') AND lower(p.name) = ANY($1)
@@ -1066,13 +1130,12 @@ pub async fn sk_key_for(db: &sqlx::PgPool, service_line: Option<&str>, item_name
         .bind(&names)
         .fetch_optional(db)
         .await?;
-        match cat.as_deref() {
-            Some("KSO") => return Ok("KSO"),
-            Some("TRANSIT") => return Ok("TRANSIT"),
-            _ => {}
+        if let Some(c) = cat {
+            return Ok(c);
         }
     }
-    Ok(sk_key(service_line, item_names))
+    // 3. Item names.
+    Ok(sk_key(service_line, item_names).to_string())
 }
 
 pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
@@ -1118,8 +1181,18 @@ pub async fn sk_points_for(db: &sqlx::PgPool, snapshot: Option<Vec<String>>, key
     if let Some(s) = snapshot.filter(|s| !s.is_empty()) {
         return Ok(s);
     }
-    let saved: Option<Vec<String>> = sqlx::query_scalar("SELECT points FROM quote_terms WHERE key = $1").bind(key).fetch_optional(db).await?;
-    let mut points = saved.filter(|p| !p.is_empty()).unwrap_or_else(|| sk_default(key));
+    let mut points = if let Ok(id) = Uuid::parse_str(key) {
+        // Extra template; if it was removed meanwhile, the line's general terms.
+        let row: Option<(Vec<String>, String)> = sqlx::query_as("SELECT points, service_line::text FROM quote_term_templates WHERE id = $1").bind(id).fetch_optional(db).await?;
+        match row {
+            Some((p, _)) if !p.is_empty() => p,
+            Some((_, line)) => Box::pin(sk_points_for(db, None, &line, false)).await?,
+            None => sk_default("CLOUD"),
+        }
+    } else {
+        let saved: Option<Vec<String>> = sqlx::query_scalar("SELECT points FROM quote_terms WHERE key = $1").bind(key).fetch_optional(db).await?;
+        saved.filter(|p| !p.is_empty()).unwrap_or_else(|| sk_default(key))
+    };
     if prospect && !points.is_empty() {
         if let Some(kyc) = sk_kyc() {
             let at = points.len() - 1;

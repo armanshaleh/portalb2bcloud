@@ -156,6 +156,8 @@ pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
     }
     if under("/backend/settings") {
         c.settings
+    } else if under("/backend/quote-terms") {
+        c.approve || c.settings
     } else if under("/backend/audit-logs") {
         c.audit
     } else if under("/backend/sales") || under("/backend/orders") || under("/backend/products") || under("/backend/prices") || under("/backend/categories") {

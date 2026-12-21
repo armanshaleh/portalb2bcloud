@@ -8,6 +8,7 @@ pub mod ops;
 pub mod paging;
 pub mod procurement;
 pub mod public;
+pub mod quote_terms;
 pub mod docs;
 pub mod sales;
 pub mod services;
@@ -246,7 +247,11 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/audit-logs/export.csv", get(staff::audit_csv))
         .route("/backend/settings", get(settings_page::show).post(settings_page::save))
         .route("/backend/settings/email-interval", post(settings_page::save_interval))
-        .route("/backend/settings/quote-terms/{key}", post(settings_page::save_quote_terms))
+        .route("/backend/quote-terms", get(quote_terms::editor))
+        .route("/backend/quote-terms/new", post(quote_terms::create))
+        .route("/backend/quote-terms/preview", post(quote_terms::preview))
+        .route("/backend/quote-terms/{key}", post(quote_terms::save))
+        .route("/backend/quote-terms/{id}/delete", post(quote_terms::delete))
         .route("/backend/settings/noreply/test", post(settings_page::test_noreply))
         .route("/backend/settings/smtp/{mailbox}", post(settings_page::save_smtp))
         .route("/backend/settings/smtp/{mailbox}/test", post(settings_page::test_smtp))
