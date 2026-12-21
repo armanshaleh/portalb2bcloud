@@ -1,10 +1,18 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="card glass">
-  {{ ui.card_head("My Tickets", rows|length, "/user/tickets/new", "New Ticket") }}
+{% set names = {"OPEN": "Open", "IN_PROGRESS": "In Progress", "APPROVED": "Approved", "REJECTED": "Rejected", "CLOSED": "Closed"} %}
+<div class="wz-page stack">
+<section class="wz-card">
+  {% call wz.card_head("My Tickets", rows|length ~ " " ~ t("tickets")) %}<div class="row"><a class="wz-btn wz-btn--primary" href="/user/tickets/new">{{ wi("plus") }}{{ t("New Ticket") }}</a></div>{% endcall %}
+  {% if rows %}
+  <ul class="wz-list">
   {% for it in rows %}
-    <a class="row-item" href="/user/tickets/{{ it.id }}"><div><div class="strong">{{ it.subject }}</div><div class="meta"><span class="mono">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.created_at|date }}</div></div>{{ ui.ticket_status(it.status) }}</a>
-  {% else %}{{ ui.empty("lifebuoy", "No tickets yet", "Open a ticket for support or a data center visit.", "/user/tickets/new", "New Ticket") }}{% endfor %}
+    <li><a class="wz-lrow" href="/user/tickets/{{ it.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ it.subject }}</p><p class="wz-lrow__meta"><span class="code">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.created_at|date }}</p></div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if it.status in ["APPROVED", "CLOSED"] else ("danger" if it.status == "REJECTED" else "warning"), t(names[it.status] or it.status)) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("lifebuoy", "No tickets yet", "Open a ticket for support or a data center visit.", "/user/tickets/new", "New Ticket") }}{% endif %}
+</section>
 </div>
 {% endblock %}

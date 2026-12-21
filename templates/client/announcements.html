@@ -1,12 +1,19 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
+{% set cats = {"GENERAL": ("General Info", "neutral"), "MAINTENANCE": ("Scheduled Maintenance", "warning"), "NETWORK_UPGRADE": ("Network Upgrade", "info"), "INCIDENT": ("Emergency Incident", "danger")} %}
+<div class="wz-page stack">
+{% if rows %}
+<div class="ann-g">
 {% for a in rows %}
-<article class="card glass">
-  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">{{ ui.announcement_badge(a.category) }}<span class="small muted">{{ a.created_at|datetime }}</span></div>
-  <h3 style="margin-top:8px">{{ a.title }}</h3>
-  <p style="white-space:pre-wrap">{{ a.body }}</p>
-  {{ ui.attachments(a.files) }}
-</article>
-{% else %}<div class="card glass empty">{{ t("No announcements yet.") }}</div>{% endfor %}
+<section class="wz-card">
+  <div class="row">{% set c = cats[a.category] or (a.category, "neutral") %}{{ wz.badge(c[1], t(c[0])) }}<span class="cap">{{ a.created_at|datetime }}</span></div>
+  <h2 style="font-size:16px;line-height:24px">{{ a.title }}</h2>
+  <p class="muted" style="white-space:pre-wrap">{{ a.body }}</p>
+  {% for f in a.files %}<a class="wz-lrow" href="/files/announcement/{{ f.id }}" target="_blank" rel="noopener" style="grid-template-columns:auto minmax(0,1fr) auto">{{ wi("file-text" if f.mime_type == "application/pdf" else "paperclip") }}<span class="wz-lrow__title">{{ f.original_name }}</span><span class="cap">{{ f.file_size|filesize }}</span></a>{% endfor %}
+</section>
+{% endfor %}
+</div>
+{% else %}<section class="wz-card">{{ wz.empty("speakerphone", "No announcements yet.") }}</section>{% endif %}
+</div>
 {% endblock %}

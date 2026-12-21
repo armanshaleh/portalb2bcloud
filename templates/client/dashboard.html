@@ -1,113 +1,114 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
+{% macro f(label, name, value="", type="text", attrs="") -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input class="wz-input" name="{{ name }}" type="{{ type }}" value="{{ value }}" {{ attrs }}></label>{%- endmacro %}
+{% macro file(label, name) -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span><input type="file" name="{{ name }}" accept=".pdf,.jpg,.jpeg,.png"></label>{%- endmacro %}
+<div class="wz-page stack">
 {% if not customer %}
-<div class="card glass empty">
-  <p class="strong">{{ t("No customer profile is linked to this account.") }}</p>
-  <p class="small">{{ t("If you just registered, wait a moment and refresh. Otherwise contact Wise Zone support.") }}</p>
-</div>
+<section class="wz-card">{{ wz.empty("user", "No customer profile is linked to this account.", "If you just registered, wait a moment and refresh. Otherwise contact Wise Zone support.") }}</section>
 {% else %}
   {% if customer.status == "VERIFIED" %}
-    {{ ui.overview_charts(ov, false) }}
+    {{ wz.overview(ov, false) }}
   {% elif customer.status == "PENDING_VERIFICATION" %}
-    <div class="banner warning"><div class="title">{{ t("Your account is under verification") }}</div>
-    <div class="small">{{ t("Customer ID") }} {{ customer.customer_code }} {{ t("— our team verifies your documents manually. This usually takes 1 business day. Full portal access opens once verification completes.") }}</div></div>
+    <div class="wz-banner wz-banner--warning">{{ wi("clock") }}<div><b>{{ t("Your account is under verification") }}</b><span class="wz-banner__text">{{ t("Customer ID") }} {{ customer.customer_code }} {{ t("— our team verifies your documents manually. This usually takes 1 business day. Full portal access opens once verification completes.") }}</span></div></div>
   {% elif customer.status == "REJECTED" %}
-    <div class="banner danger"><div class="title">{{ t("Registration rejected") }}</div><div class="small">{{ t("Reason:") }} {{ customer.rejection_reason or "—" }} {{ t("· Customer ID") }} {{ customer.customer_code }}{{ t(". Open a General ticket if you need help.") }}</div></div>
+    <div class="wz-banner wz-banner--danger">{{ wi("alert-triangle") }}<div><b>{{ t("Registration rejected") }}</b><span class="wz-banner__text">{{ t("Reason:") }} {{ customer.rejection_reason or "—" }} {{ t("· Customer ID") }} {{ customer.customer_code }}{{ t(". Open a General ticket if you need help.") }}</span></div></div>
   {% elif customer.status == "SUSPENDED" %}
-    <div class="banner danger"><div class="title">{{ t("Account suspended") }}</div><div class="small">{{ t("Services are paused and overdue invoices block re-activation. Raise a") }} <a href="/user/tickets/new">{{ t("re-activation ticket") }}</a> {{ t("or contact") }} {{ brand_name }} {{ t("support.") }}</div></div>
+    <div class="wz-banner wz-banner--danger">{{ wi("alert-triangle") }}<div><b>{{ t("Account suspended") }}</b><span class="wz-banner__text">{{ t("Services are paused and overdue invoices block re-activation. Raise a") }} <a href="/user/tickets/new">{{ t("re-activation ticket") }}</a> {{ t("or contact") }} {{ brand_name }} {{ t("support.") }}</span></div></div>
   {% endif %}
-
-  <div class="grid g2">
-    <div class="card glass">
-      <div class="card-head"><h2>{{ ("Company Profile" if customer.customer_type == "ENT" else "Personal Profile")|t }}</h2>{{ ui.customer_status(customer.status) }}</div>
-      <p class="small muted">{{ t("Customer ID") }} {{ customer.customer_code }}</p>
-      <div class="kv">
-      {% if customer.customer_type == "ENT" %}
-        <span>{{ t("Company") }}</span><span>{{ customer.company_name }}</span>
-        <span>{{ t("NPWP") }}</span><span>{{ customer.npwp_number or "—" }}</span>
-        <span>{{ t("NIB") }}</span><span>{{ customer.nib_number or "—" }}</span>
-        <span>{{ t("Kemenkumham SK") }}</span><span>{{ customer.kemenkumham_sk or "—" }}</span>
-        <span>{{ t("Director") }}</span><span>{{ customer.director_name or "—" }}</span>
-      {% else %}
-        <span>{{ t("Full Name") }}</span><span>{{ customer.full_name }}</span>
-        <span>{{ t("KTP") }}</span><span>{{ customer.ktp_number or "—" }}</span>
-      {% endif %}
-        <span>{{ t("Registered") }}</span><span>{{ customer.created_at|date }}</span>
-      </div>
-    </div>
-    <div class="card glass">
-      <div class="card-head"><h2>{{ t("Contacts") }}</h2>{% if customer.customer_type == "ENT" %}<button type="button" class="btn outline sm" data-toggle="#contacts-edit">{{ icon("pencil") }}{{ t("Edit") }}</button>{% endif %}</div>
-      {% for c in contacts %}{{ ui.contact(c) }}{% else %}<p class="small muted">{{ t("No contacts recorded.") }}</p>{% endfor %}
-      {% if customer.customer_type == "ENT" %}
-        <form id="contacts-edit" method="post" action="/user/contacts" style="margin-top:12px" hidden>
-          <p class="small muted">{{ t("Keep your billing and technical contacts current so invoices and alerts reach the right people.") }}</p>
-          {% for it, c in [("billing", billing), ("technical", technical)] %}
-          <fieldset><legend>{{ ("Billing PIC" if it == "billing" else "Technical PIC")|t }}</legend>
-            <div class="grid g2">
-              <div class="field"><label>{{ t("Name") }}</label><input name="{{ it }}_name" value="{{ c.name if c else '' }}" maxlength="120" required></div>
-              <div class="field"><label>{{ t("Position") }}</label><input name="{{ it }}_position" value="{{ c.position or '' if c else '' }}" maxlength="100"></div>
-              <div class="field"><label>{{ t("Email") }}</label><input name="{{ it }}_email" type="email" value="{{ c.email if c else '' }}" maxlength="200" required></div>
-              <div class="field"><label>{{ t("Phone") }}</label><input name="{{ it }}_phone" type="tel" inputmode="tel" value="{{ c.phone or '' if c else '' }}" maxlength="30"></div>
-            </div>
-          </fieldset>
-          {% endfor %}
-          <div class="actions-end"><button class="btn" type="submit">{{ t("Save Contacts") }}</button></div>
-        </form>
-      {% endif %}
-    </div>
-  </div>
 
   {% if ent and level != "ADVANCED" and customer.status != "SUSPENDED" %}
-  {# Kanvas "Lengkapi Verifikasi Lanjutan": wajib untuk memesan Wise Cloud & Wise Network. #}
-  <div class="card glass">
-    <div class="card-head"><h2>{{ t("Complete Advanced Verification") }}</h2><span class="badge {{ 'info' if level == 'BASIC' else 'warning' }}">{{ t("Basic") if level == "BASIC" else t("Incomplete") }}</span></div>
-    <p class="small muted">{{ t("Basic Verification is enough for Wise Managed. To order Wise Cloud or Wise Network, upload the documents below. Our team reviews them, usually within 1 business day.") }}</p>
-    <details class="disclosure">
-      <summary>{{ icon("upload") }}{{ t("Upload Advanced Verification Documents") }}</summary>
-      <form method="post" action="/user/verification" enctype="multipart/form-data">
-        <h3>{{ t("Deed of Establishment") }}</h3>
-        <div class="grid g3"><div class="field"><label>{{ t("Deed No.") }}</label><input name="akta_pendirian_no" maxlength="40"></div><div class="field"><label>{{ t("Deed Date") }}</label><input name="akta_pendirian_date" type="date"></div><div class="field"><label>{{ t("Notary Name") }}</label><input name="akta_pendirian_notary" maxlength="120"></div></div>
-        <div class="field"><label>{{ t("Deed of Establishment File") }}</label><input type="file" name="AKTA" accept=".pdf,.jpg,.jpeg,.png"></div>
-        <h3>{{ t("Latest Deed of Amendment") }}</h3>
-        <label class="check"><input type="checkbox" name="no_akta_perubahan" value="1"> {{ t("No deed of amendment") }}</label>
-        <div class="grid g3"><div class="field"><label>{{ t("Deed No.") }}</label><input name="akta_perubahan_no" maxlength="40"></div><div class="field"><label>{{ t("Deed Date") }}</label><input name="akta_perubahan_date" type="date"></div><div class="field"><label>{{ t("Notary Name") }}</label><input name="akta_perubahan_notary" maxlength="120"></div></div>
-        <div class="field"><label>{{ t("Latest Deed of Amendment File") }}</label><input type="file" name="AKTA_PERUBAHAN" accept=".pdf,.jpg,.jpeg,.png"></div>
-        <h3>{{ t("Kemenkumham SK") }}</h3>
-        <div class="grid g2"><div class="field"><label>{{ t("SK No.") }}</label><input name="kemenkumham_sk" maxlength="64"></div><div class="field"><label>{{ t("SK Date") }}</label><input name="kemenkumham_sk_date" type="date"></div></div>
-        <div class="field"><label>{{ t("Kemenkumham SK File") }}</label><input type="file" name="SK_KEMENKUMHAM" accept=".pdf,.jpg,.jpeg,.png"></div>
-        <h3>{{ t("NIB") }}</h3>
-        <div class="grid g2"><div class="field"><label>{{ t("NIB Number") }}</label><input name="nib_number" maxlength="32" inputmode="numeric"></div><div class="field"><label>{{ t("NIB File") }}</label><input type="file" name="NIB" accept=".pdf,.jpg,.jpeg,.png"></div></div>
-        <div class="actions-end"><button class="btn" type="submit">{{ icon("send") }}{{ t("Send for Verification") }}</button></div>
+  <section class="wz-card">
+    {% call wz.card_head("Complete Advanced Verification", t("Basic Verification is enough for Wise Managed. To order Wise Cloud or Wise Network, upload the documents below. Our team reviews them, usually within 1 business day.")) %}<div class="row">{{ wz.badge("info" if level == "BASIC" else "warning", t("Basic") if level == "BASIC" else t("Incomplete")) }}</div>{% endcall %}
+    <details>
+      <summary class="wz-btn wz-btn--outline wz-btn--sm" style="width:max-content">{{ wi("upload") }}{{ t("Upload Advanced Verification Documents") }}</summary>
+      <form method="post" action="/user/verification" enctype="multipart/form-data" class="stack" style="margin-top:16px">
+        <p class="wz-sec">{{ t("Deed of Establishment") }}</p>
+        <div class="g g3">{{ f("Deed No.", "akta_pendirian_no", attrs='maxlength="40"') }}{{ f("Deed Date", "akta_pendirian_date", type="date") }}{{ f("Notary Name", "akta_pendirian_notary", attrs='maxlength="120"') }}</div>
+        {{ file("Deed of Establishment File", "AKTA") }}
+        <p class="wz-sec">{{ t("Latest Deed of Amendment") }}</p>
+        <label class="row" style="gap:8px"><input type="checkbox" name="no_akta_perubahan" value="1"> {{ t("No deed of amendment") }}</label>
+        <div class="g g3">{{ f("Deed No.", "akta_perubahan_no", attrs='maxlength="40"') }}{{ f("Deed Date", "akta_perubahan_date", type="date") }}{{ f("Notary Name", "akta_perubahan_notary", attrs='maxlength="120"') }}</div>
+        {{ file("Latest Deed of Amendment File", "AKTA_PERUBAHAN") }}
+        <p class="wz-sec">{{ t("Kemenkumham SK") }}</p>
+        <div class="f2">{{ f("SK No.", "kemenkumham_sk", attrs='maxlength="64"') }}{{ f("SK Date", "kemenkumham_sk_date", type="date") }}</div>
+        {{ file("Kemenkumham SK File", "SK_KEMENKUMHAM") }}
+        <p class="wz-sec">NIB</p>
+        <div class="f2">{{ f("NIB Number", "nib_number", attrs='maxlength="32" inputmode="numeric"') }}{{ file("NIB File", "NIB") }}</div>
+        <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("Send for Verification") }}</button></div>
       </form>
     </details>
-  </div>
+  </section>
   {% endif %}
-  <div class="grid g2">
-    <div class="card glass">
-      <h2>{{ t("Verification Documents") }}</h2>
-      <p class="small muted">{{ t("Files you submitted during registration.") }}</p>
+
+  <div class="g g2">
+    <section class="wz-card">
+      {% call wz.card_head("Company Profile" if customer.customer_type == "ENT" else "Personal Profile", t("Customer ID") ~ " " ~ customer.customer_code) %}<div class="row">{{ wz.badge("success" if customer.status == "VERIFIED" else ("danger" if customer.status in ["SUSPENDED", "REJECTED"] else "warning"), customer.status|label|title_words) }}</div>{% endcall %}
+      <dl class="kv">
+      {% if customer.customer_type == "ENT" %}
+        <dt>{{ t("Company") }}</dt><dd>{{ customer.company_name }}</dd>
+        <dt>NPWP</dt><dd>{{ customer.npwp_number or "—" }}</dd>
+        <dt>NIB</dt><dd>{{ customer.nib_number or "—" }}</dd>
+        <dt>{{ t("Kemenkumham SK") }}</dt><dd>{{ customer.kemenkumham_sk or "—" }}</dd>
+        <dt>{{ t("Director") }}</dt><dd>{{ customer.director_name or "—" }}</dd>
+      {% else %}
+        <dt>{{ t("Full Name") }}</dt><dd>{{ customer.full_name }}</dd>
+        <dt>KTP</dt><dd>{{ customer.ktp_number or "—" }}</dd>
+      {% endif %}
+        <dt>{{ t("Registered") }}</dt><dd>{{ customer.created_at|date }}</dd>
+      </dl>
+    </section>
+    <section class="wz-card">
+      {% call wz.card_head("Contacts") %}{% if customer.customer_type == "ENT" %}<div class="row"><button type="button" class="wz-iconbtn" data-toggle="#contacts-edit" aria-label="{{ t("Edit") }}">{{ wi("pencil") }}</button></div>{% endif %}{% endcall %}
+      {% if contacts %}
+      <ul class="wz-list">
+      {% for c in contacts %}<li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ c.name }}</p><p class="wz-lrow__meta">{{ t("Billing") if c.contact_type == "BILLING" else t("Technical") }}{% if c.position %} · {{ c.position }}{% endif %} · {{ c.email }}{% if c.phone %} · {{ c.phone }}{% endif %}</p></div></div></li>{% endfor %}
+      </ul>
+      {% else %}<p class="muted">{{ t("No contacts recorded.") }}</p>{% endif %}
+      {% if customer.customer_type == "ENT" %}
+        <form id="contacts-edit" method="post" action="/user/contacts" class="stack" hidden>
+          <p class="cap">{{ t("Keep your billing and technical contacts current so invoices and alerts reach the right people.") }}</p>
+          {% for it, c in [("billing", billing), ("technical", technical)] %}
+          <p class="wz-sec">{{ t("Billing PIC" if it == "billing" else "Technical PIC") }}</p>
+          <div class="f2">
+            {{ f("Name", it ~ "_name", c.name if c else "", attrs='maxlength="120" required') }}
+            {{ f("Position", it ~ "_position", (c.position or "") if c else "", attrs='maxlength="100"') }}
+            {{ f("Email", it ~ "_email", c.email if c else "", type="email", attrs='maxlength="200" required') }}
+            {{ f("Phone", it ~ "_phone", (c.phone or "") if c else "", type="tel", attrs='maxlength="30" inputmode="tel"') }}
+          </div>
+          {% endfor %}
+          <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("device-floppy") }}{{ t("Save Contacts") }}</button></div>
+        </form>
+      {% endif %}
+    </section>
+  </div>
+  <div class="g g2">
+    <section class="wz-card">
+      {{ wz.card_head("Verification Documents", t("Files you submitted during registration.")) }}
+      {% if documents %}
+      <ul class="wz-list">
       {% for d in documents %}
-        <div class="row-item" style="flex-wrap:wrap">
-          <a href="/files/legal/{{ d.id }}" target="_blank" rel="noopener" style="color:inherit">{{ icon("file-text") }} {{ d.doc_type|label }} <span class="meta">({{ d.original_name }} · {{ d.file_size|filesize }})</span></a>
-          <span class="badge {{ 'success' if d.status == 'VERIFIED' else ('danger' if d.status == 'REJECTED' else 'warning') }}">{{ d.status|label }}</span>
-          {% if d.review_note %}<div class="small danger-text" style="flex-basis:100%">{{ d.review_note }}</div>{% endif %}
+        <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title"><a href="/files/legal/{{ d.id }}" target="_blank" rel="noopener">{{ d.doc_type|label }}</a></p><p class="wz-lrow__meta">{{ d.original_name }} · {{ d.file_size|filesize }}{% if d.review_note %} · <span style="color:var(--danger)">{{ d.review_note }}</span>{% endif %}</p>
           {% if d.status == "REJECTED" or customer.status in ["PENDING_VERIFICATION", "REJECTED"] %}
-          <form method="post" action="/user/documents/{{ d.id }}" enctype="multipart/form-data" class="form-row" style="flex-basis:100%;margin-top:6px">
-            <div><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required></div>
-            <div class="shrink"><button class="btn sm {{ '' if d.status == 'REJECTED' else 'outline' }}" type="submit">{{ ("Upload New File" if d.status == "REJECTED" else "Replace")|t }}</button></div>
-          </form>
-          {% endif %}
-        </div>
-      {% else %}<p class="small muted">{{ t("No documents on file.") }}</p>{% endfor %}
-    </div>
-    <div class="card glass">
-      <h2>{{ t("My Services") }}</h2>
+          <form method="post" action="/user/documents/{{ d.id }}" enctype="multipart/form-data" class="row" style="margin-top:8px"><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required><button class="wz-btn {{ 'wz-btn--primary' if d.status == 'REJECTED' else 'wz-btn--outline' }} wz-btn--sm" type="submit">{{ t("Upload New File" if d.status == "REJECTED" else "Replace") }}</button></form>
+          {% endif %}</div>
+          <div class="wz-lrow__end">{{ wz.badge("success" if d.status == "VERIFIED" else ("danger" if d.status == "REJECTED" else "warning"), d.status|label|title_words) }}</div></div></li>
+      {% endfor %}
+      </ul>
+      {% else %}<p class="muted">{{ t("No documents on file.") }}</p>{% endif %}
+    </section>
+    <section class="wz-card">
+      {{ wz.card_head("My Services", services|length ~ " " ~ t("services")) }}
+      {% if services %}
+      <ul class="wz-list">
       {% for s in services %}
-        <div class="row-item"><div><span class="mono small">{{ s.service_code }}</span> <span class="strong">{{ s.service_name }}</span><div class="meta">{{ s.billing_cycle|lower }} · {{ s.unit_price|idr }}{% if s.activated_at %} {{ t("· since") }} {{ s.activated_at|date }}{% endif %}</div>
-        {% if s.rack or s.ip_addresses or s.vlan %}<div class="meta">{% if s.rack %}{{ t("Rack") }} {{ s.rack }}{% if s.u_position %} · U {{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %}{% if s.rack %} · {% endif %}{{ t("IP") }} {{ s.ip_addresses }}{% endif %}{% if s.vlan %} {{ t("· VLAN") }} {{ s.vlan }}{% endif %}</div>{% endif %}</div><span class="badge outline">{{ s.status|label }}</span></div>
-      {% else %}<p class="small muted">{{ t("No services yet. Once your account is verified, our sales team provisions your colocation, dedicated internet or cloud services here.") }}</p>{% endfor %}
-    </div>
+        <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ s.service_name }}</p><p class="wz-lrow__meta"><span class="code">{{ s.service_code }}</span> · {{ t({"MONTHLY": "monthly", "QUARTERLY": "quarterly", "ANNUALLY": "annually"}[s.billing_cycle] or s.billing_cycle) }}{% if s.activated_at %} · {{ t("since") }} {{ s.activated_at|date }}{% endif %}{% if s.rack %} · {{ t("rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} · VLAN {{ s.vlan }}{% endif %}</p></div>
+          <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ s.unit_price|idr }}</span></span>{{ wz.badge("success" if s.status == "ACTIVE" else ("danger" if s.status == "SUSPENDED" else ("neutral" if s.status == "TERMINATED" else "warning")), s.status|label|title_words) }}</div></div></li>
+      {% endfor %}
+      </ul>
+      {% else %}{{ wz.empty("server-2", "No services yet", "Once your account is verified, our sales team provisions your colocation, dedicated internet or cloud services here.", "/user/orders", "Order Service") }}{% endif %}
+    </section>
   </div>
 {% endif %}
+</div>
 {% endblock %}

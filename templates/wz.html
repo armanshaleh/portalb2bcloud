@@ -66,3 +66,34 @@
   {{ caller() if caller is defined else "" }}
 </section>
 {%- endmacro %}
+
+{# Ringkasan (kanvas): 4 stat, grafik Ditagihkan vs Dibayar, Tiket per Kategori. #}
+{% macro overview(ov, staff) -%}
+<div class="wz-stats">
+  {% if staff %}
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Active Customers") }}</p><p class="wz-stat__v">{{ ov.verified }}</p><p class="wz-stat__h">{{ ov.pending }} {{ t("waiting for verification") }}</p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Paid Revenue") }}</p><p class="wz-stat__v"><span class="rp">{{ ov.paid_total|idr }}</span></p><p class="wz-stat__h">{{ t("Unpaid") }} <span class="rp">{{ ov.outstanding|idr }}</span></p></div>
+  {% else %}
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Unpaid") }}</p><p class="wz-stat__v"><span class="rp">{{ ov.outstanding|idr }}</span></p><p class="wz-stat__h">{{ t("Unpaid invoices") }}</p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Total Paid") }}</p><p class="wz-stat__v"><span class="rp">{{ ov.paid_total|idr }}</span></p><p class="wz-stat__h">{{ ov.invoice_count }} {{ t("invoices") }}</p></div>
+  {% endif %}
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Open Tickets") }}</p><p class="wz-stat__v">{{ ov.open_tickets }}</p><p class="wz-stat__h">{{ ov.ticket_total }} {{ t("tickets total") }}</p></div>
+  <div class="wz-stat"><p class="wz-stat__k">{{ t("Network") }}</p><p class="wz-stat__v">{% if ov.monitors_total %}{{ ov.monitors_up }}/{{ ov.monitors_total }} {{ t("up") }}{% else %}—{% endif %}</p><p class="wz-stat__h">{% if ov.monitors_total %}{{ ((ov.monitors_up / ov.monitors_total) * 100)|round|int }}{{ t("% healthy") }}{% else %}{{ t("No monitors assigned") }}{% endif %}</p></div>
+</div>
+<div class="g gmain eqrow">
+<section class="wz-card">
+  <div class="wz-card__head"><div style="min-width:0"><h2 class="wz-card__title">{{ t("Invoiced vs Paid") if staff else t("Your spending") }}</h2><p class="wz-card__sub">{{ t("Last 6 months · IDR") }}</p></div>
+    <div class="row"><div class="wz-legend"><span><i style="background:color-mix(in srgb, var(--primary) 35%, transparent)"></i>{{ t("Invoiced") }}</span><span><i style="background:var(--primary)"></i>{{ t("Paid") }}</span></div></div></div>
+  <div class="wz-bars">{% for b in ov.months %}<div class="wz-bars__col"><div class="wz-bars__pair"><i style="height: {{ b.invoiced_pct }}%" title="{{ t('Invoiced') }} {{ b.invoiced|idr }}"></i><i style="height: {{ b.paid_pct }}%" title="{{ t('Paid') }} {{ b.paid|idr }}"></i></div><span class="wz-bars__label">{{ t(b.label) }}</span></div>{% endfor %}</div>
+</section>
+<section class="wz-card">
+  <div class="wz-card__head"><div><h2 class="wz-card__title">{{ t("Tickets by Category") }}</h2></div></div>
+  {% if ov.ticket_categories %}
+  {% set maxc = ov.ticket_categories|map(attribute=1)|max %}
+  <ul style="display:flex;flex-direction:column;gap:12px;margin:0;padding:0;list-style:none">
+  {% for c in ov.ticket_categories %}<li style="display:grid;grid-template-columns:minmax(0,8rem) minmax(0,1fr) auto;align-items:center;gap:12px;font-size:12.5px"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2)">{{ c[0] }}</span><span style="height:8px;border-radius:999px;background:var(--hover);overflow:hidden"><span style="display:block;height:100%;width:{{ (c[1] / maxc * 100)|round }}%;border-radius:999px;background:var(--primary)"></span></span><b>{{ c[1] }}</b></li>{% endfor %}
+  </ul>
+  {% else %}{{ empty("lifebuoy", "No tickets yet.") }}{% endif %}
+</section>
+</div>
+{%- endmacro %}

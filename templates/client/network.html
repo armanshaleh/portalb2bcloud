@@ -1,10 +1,12 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
+<div class="wz-page stack">
 {% if not monitors %}
-<div class="card glass empty"><p class="strong">{{ t("No network monitors are assigned to your account yet.") }}</p><p class="small">{{ t("Our NOC team enables the facilities and endpoints relevant to your services.") }}</p></div>
+<section class="wz-card">{{ wz.empty("activity", "No network monitors are assigned to your account yet.", "Our NOC team enables the facilities and endpoints relevant to your services.") }}</section>
 {% else %}
-<div class="banner {{ 'danger' if down else 'success' }}"><span class="title">{% if down %}{{ down }} {{ t("monitor") }}{{ "s" if down > 1 }} {{ t("reporting an outage") }}{% else %}{{ t("All assigned systems operational") }}{% endif %}</span></div>
-<div class="grid g2">{% for m in monitors %}{{ ui.monitor_card(m) }}{% endfor %}</div>
+<div class="wz-banner {{ 'wz-banner--danger' if down else 'wz-banner--success' }}">{{ wi("alert-triangle" if down else "circle-check") }}<div><b>{% if down %}{{ down }} {{ t("monitors reporting an outage") }}{% else %}{{ t("All systems monitored for you are operating normally") }}{% endif %}</b></div></div>
+<div class="g g3">{% for m in monitors %}{{ wz.monitor_card(m) }}{% endfor %}</div>
 {% endif %}
+</div>
 {% endblock %}

@@ -1,36 +1,38 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-{{ ui.overview_charts(ov, true) }}
+<div class="wz-page stack">
+{{ wz.overview(ov, true) }}
 {% if not me.caps.investor %}
-<div class="grid g4" style="margin-bottom:16px">
-  <div class="stat glass"><div class="k">{{ t("Pending Verification") }}</div><div class="v">{{ n_pending }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Verified Clients") }}</div><div class="v">{{ n_verified }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Suspended") }}</div><div class="v">{{ n_suspended }}</div></div>
-  <div class="stat glass"><div class="k">{{ t("Total Customers") }}</div><div class="v">{{ n_total }}</div></div>
+<div class="g gmain eqrow">
+<section class="wz-card">
+  {{ wz.card_head("Customers", n_verified ~ " " ~ t("verified") ~ " · " ~ n_suspended ~ " " ~ t("suspended")) }}
+  {{ wz.tabsx([("?tab=queue", "Verification Queue", n_pending if n_pending else none, tab == "queue"), ("?tab=users", "All Customers", none, tab == "users")], 290) }}
+  {% if tab == "users" %}<form method="get" class="row"><input type="hidden" name="tab" value="users"><input class="wz-input" type="search" name="q" value="{{ search }}" placeholder="{{ t("Search code, name or email…") }}" aria-label="{{ t("Search") }}"></form>{% endif %}
+  {% set list = pending if tab == "queue" else filtered %}
+  {% if list %}
+  <ul class="wz-list">
+  {% for c in list[:25] %}
+    <li><a class="wz-lrow" href="/backend/customers/{{ c.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ c.name }}</p><p class="wz-lrow__meta"><span class="code">{{ c.customer_code }}</span> · {{ t("enterprise") if c.customer_type == "ENT" else t("personal") }} · {{ c.verified_email }} · {{ c.created_at|date }}</p></div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if c.status == "VERIFIED" else ("danger" if c.status in ["SUSPENDED", "REJECTED"] else "warning"), c.status|label|title_words) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% elif tab == "queue" %}{{ wz.empty("users", "No queue", "No registrations waiting for verification.") }}
+  {% else %}{{ wz.empty("users", "No customers found.") }}{% endif %}
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Needs Action", t("Today")) }}
+  {% set todo = notifications|rejectattr("read_at")|list %}
+  {% if todo %}
+  <ul class="wz-list">
+  {% for n in todo[:5] %}
+    <li><a class="wz-lrow" href="/notifications/{{ n.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ n.title|t }}</p><p class="wz-lrow__meta">{% if n.body %}{{ n.body|status_words }} · {% endif %}{{ n.created_at|datetime }}</p></div>
+      <div class="wz-lrow__end">{% set l = n.link or "" %}{{ wz.badge("info", t("Billing") if "/billing" in l else (t("Document") if "/docs" in l else (t("Ticket") if "/tickets" in l else (t("Work Order") if "/spk" in l else (t("Orders") if "/orders" in l else t("Info")))))) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("circle-check", "All caught up", "Nothing needs your action right now.") }}{% endif %}
+</section>
 </div>
-<div class="toolbar glass">
-  <div class="tabs"><a href="?tab=queue" class="{{ 'on' if tab == 'queue' }}">{{ t("Verification Queue") }}{% if n_pending %} <span class="badge warning">{{ n_pending }}</span>{% endif %}</a><a href="?tab=users" class="{{ 'on' if tab == 'users' }}">{{ t("All Customers") }}</a></div>
-  {% if tab == "users" %}<form method="get" class="form-row" style="max-width:360px"><input type="hidden" name="tab" value="users"><div><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Search code, name or email…") }}"></div></form>{% endif %}
+{% endif %}
 </div>
-{% if tab == "queue" %}
-  {% for c in pending %}
-    <a class="row-item glass" href="/backend/customers/{{ c.id }}"><div><div class="strong">{{ c.name }} <span class="mono small muted">{{ c.customer_code }}</span></div><div class="meta">{{ c.customer_type }} · {{ c.verified_email }} · {{ c.created_at|datetime }}</div></div><span class="end">{{ ui.customer_status(c.status) }}<span class="btn sm">{{ t("Review") }}</span></span></a>
-  {% else %}<div class="card glass empty">{{ t("No registrations waiting for verification.") }}</div>{% endfor %}
-{% else %}
-<div class="card glass"><div class="table-wrap"><table class="stack-sm">
-  <thead><tr><th>{{ t("Customer ID") }}</th><th>{{ t("Name") }}</th><th>{{ t("Email") }}</th><th>{{ t("Type") }}</th><th>{{ t("Status") }}</th><th>{{ t("Registered") }}</th><th></th></tr></thead>
-  <tbody>
-  {% for c in filtered %}
-    <tr><td class="mono">{{ c.customer_code }}</td><td>{{ c.name }}</td><td class="small">{{ c.verified_email }}</td><td><span class="badge outline">{{ c.customer_type }}</span></td><td>{{ ui.customer_status(c.status) }}</td><td class="small muted nowrap">{{ c.created_at|datetime }}</td>
-      <td class="nowrap"><a class="btn outline sm" href="/backend/customers/{{ c.id }}">{{ t("Review") }}</a>
-      {% if c.status in ["VERIFIED", "SUSPENDED"] %}
-        <form method="post" action="/backend/customers/{{ c.id }}/status" class="inline-form" data-confirm="{{ 'Suspend' if c.status == 'VERIFIED' else 'Re-activate' }} {{ c.customer_code }}?">
-          <input type="hidden" name="action" value="{{ 'suspend' if c.status == 'VERIFIED' else 'reactivate' }}"><input type="hidden" name="back" value="/backend/dashboard?tab=users">
-          <button class="btn ghost sm" type="submit">{{ ("Suspend" if c.status == "VERIFIED" else "Unsuspend")|t }}</button></form>
-      {% endif %}</td></tr>
-  {% else %}<tr><td colspan="7" class="empty">{{ t("No customers found.") }}</td></tr>{% endfor %}
-  </tbody></table></div></div>
-{% endif %}
-{% endif %}
 {% endblock %}
