@@ -6,21 +6,23 @@
 </head>
 <body{% if refresh %} data-refresh="{{ refresh }}"{% endif %}>
 {# (href, label, icon, section, capability) — staff items show only for roles with that capability. #}
+{# Urutan & grup menu mengikuti kanvas Wise Zone (CLAUDE.md "Menu staf"); sama dengan nav_for di src/routes/api_v1.rs. #}
 {% set staff_nav = [
   ("/backend/dashboard", "Overview", "layout-dashboard", "", "dashboard"),
-  ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "", "spk"),
-  ("/backend/users", "Users & Clients", "users", "Clients", "users"),
-  ("/backend/sales", "Sales", "target", "Services & Sales", "sales"),
-  ("/backend/orders", "Pre-orders", "shopping-cart", "Services & Sales", "sales"),
-  ("/backend/services", "Services", "server-2", "Services & Sales", "noc"),
-  ("/backend/products", "Products & Pricing", "package", "Services & Sales", "sales"),
-  ("/backend/docs", "Service Documents", "file-text", "Services & Sales", "docs"),
+  ("/backend/sales", "Prospects & Quotations", "target", "Sales", "sales"),
+  ("/backend/orders", "Orders", "shopping-cart", "Sales", "sales"),
+  ("/backend/products", "Products & Pricing", "package", "Sales", "sales"),
+  ("/backend/users?tab=customers", "Customers", "users", "Customers", "customers"),
+  ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", "spk"),
+  ("/backend/services", "Active Services", "server-2", "Services", "noc"),
+  ("/backend/docs", "Service Documents", "file-text", "Services", "docs"),
   ("/backend/billing", "Billing", "receipt-2", "Finance", "billing"),
-  ("/backend/procurement", "Procurement", "truck-delivery", "Finance", "procurement"),
+  ("/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", "procurement"),
   ("/backend/reports", "Reports", "chart-bar", "Finance", "reports"),
-  ("/backend/tickets", "Tickets", "lifebuoy", "Operations & NOC", "noc"),
-  ("/backend/monitors", "Network Monitor", "activity", "Operations & NOC", "noc"),
-  ("/backend/announcements", "Announcements", "speakerphone", "Operations & NOC", "noc"),
+  ("/backend/tickets", "Support Tickets", "lifebuoy", "Operations", "noc"),
+  ("/backend/monitors", "Network Monitor", "activity", "Operations", "noc"),
+  ("/backend/announcements", "Announcements", "speakerphone", "Operations", "noc"),
+  ("/backend/users?tab=staff", "Staff Accounts", "user", "System", "manage_staff"),
   ("/backend/audit-logs", "Audit Logs", "history", "System", "audit"),
   ("/backend/settings", "Settings", "settings", "System", "settings"),
 ] %}
@@ -103,23 +105,16 @@
   </main>
 </div>
 {# Mobile: bottom bar (home + 2–3 shortcuts for the level/division + notifications + menu) and bottom sheets. #}
-{% if me.is_staff %}
-  {% set top_pref = ["/backend/billing", "/backend/services"] %}
-  {% set pref = {"ADMINISTRATOR": top_pref, "CLEVEL": top_pref, "INVESTOR": ["/backend/reports"],
-                 "MANAGER": ["/backend/sales", "/backend/services", "/backend/spk", "/backend/billing", "/backend/users", "/backend/procurement", "/backend/docs"],
-                 "STAFF": ["/backend/users", "/backend/billing", "/backend/spk", "/backend/tickets", "/backend/services", "/backend/sales", "/backend/procurement", "/backend/docs"]}[me.level] or top_pref %}
-  {% set n_short = 2 %}
-{% else %}
-  {% set pref = ["/user/billing", "/user/tickets"] %}
-  {% set n_short = 2 %}
-{% endif %}
+{# Bottom bar HP/tablet (kanvas): Ringkasan · Tagihan · Tiket · Notifikasi · Menu. #}
+{% set pref = ["/backend/billing", "/backend/tickets", "/backend/spk", "/backend/services"] if me.is_staff else ["/user/billing", "/user/tickets"] %}
+{% set n_short = 2 %}
 {% set bn = namespace(items=[]) %}
 {% for p in pref %}{% for href, label, ico, section, cap in nav %}{% if href == p and href != home and bn.items|length < n_short and can_see(cap) == "1" %}{% set bn.items = bn.items + [(href, label, ico)] %}{% endif %}{% endfor %}{% endfor %}
 {% set home_item = [(home, "Overview", "layout-dashboard")] if "dashboard" in home else [(home, "SPK", "clipboard-check")] %}
-{% set short = {"/backend/users": "Customers", "/backend/spk": "SPK", "/user/billing": "Billing", "/user/tickets": "Tickets", "/user/orders": "Order", "/user/contracts": "Contracts"} %}
+{% set short = {"/backend/billing": "Billing", "/backend/tickets": "Tickets", "/backend/spk": "SPK", "/backend/services": "Services", "/user/billing": "Billing", "/user/tickets": "Tickets"} %}
 <nav class="bottom-nav lglass" aria-label="{{ t("Quick navigation") }}">
   {% for href, label, ico in home_item + bn.items %}<a href="{{ href }}" data-bn>{{ icon(ico) }}<span>{{ t(short[href] or label) }}</span></a>{% endfor %}
-  {% if not me.caps.investor %}<button type="button" data-sheet="sheet-notif" aria-expanded="false" aria-controls="sheet-notif">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}<span>{{ t("Alerts") }}</span></button>{% endif %}
+  {% if not me.caps.investor %}<button type="button" data-sheet="sheet-notif" aria-expanded="false" aria-controls="sheet-notif">{{ icon("bell") }}{% if unread %}<span class="count">{{ unread if unread < 100 else "99+" }}</span>{% endif %}<span>{{ t("Notifications") }}</span></button>{% endif %}
   <button type="button" data-sheet="sheet-menu" aria-expanded="false" aria-controls="sheet-menu">{{ icon("menu-2") }}<span>{{ t("Menu") }}</span></button>
 </nav>
 <div class="sheet-backdrop" hidden></div>

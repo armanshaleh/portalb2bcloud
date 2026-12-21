@@ -1075,3 +1075,13 @@ th a.sort.on { color: var(--ink); } th a.sort.on .sort-ico { opacity: 1; color: 
   table.audit-table.stack-sm td:nth-child(3) .badge { margin-left: auto; }
 }
 @media (max-width: 900px) { .topbar .title-wrap > .sub:has(a) { display: block; font-size: 12px; } }
+
+/* ───── Kanvas Wise Zone (21 Des 2026): header HP/tablet polos + subjudul + tombol tema ───── */
+@media (max-width: 900px) {
+  .topbar { padding: 0; background: var(--canvas); }
+  .topbar .bar { border-radius: 0; border: 0; border-bottom: 1px solid var(--line); box-shadow: none; background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; text-shadow: none; padding: 10px 12px 10px 16px; min-height: 60px; justify-content: space-between; }
+  .topbar .sub { display: block; font-size: 13px; }
+  .topbar .right-side { display: flex; }
+  .topbar .right-side > .dd { display: none; }
+  .topbar .right-side .hide-mobile[data-theme-toggle] { display: inline-grid !important; }
+}
