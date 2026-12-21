@@ -767,7 +767,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         return Err(AppError::NotFound);
     }
     let po = load(&state, id).await?;
-    let (bytes, name) = build_pdf(&state, &po, &user.language).await?;
+    let (bytes, name) = build_pdf(&state, &po, "id").await?;
     Ok(pdf_response(bytes, &name))
 }
 

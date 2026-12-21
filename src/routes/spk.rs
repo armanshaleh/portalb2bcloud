@@ -506,7 +506,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         return Err(AppError::NotFound);
     }
     let (wo, _) = load_for(&state, &user, id).await?;
-    let lang = user.language.clone();
+    let lang = "id".to_string();
     let t = |s: &str| i18n::tr_in(&lang, s);
     let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
     let when = wo.scheduled_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_else(|| "-".into());

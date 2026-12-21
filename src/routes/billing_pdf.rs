@@ -61,7 +61,7 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
             return Err(AppError::NotFound);
         }
     }
-    let (bytes, name) = build_pdf(&state, doc, &user.language).await?;
+    let (bytes, name) = build_pdf(&state, doc, "id").await?;
     Ok(pdf_response(bytes, &name))
 }
 
