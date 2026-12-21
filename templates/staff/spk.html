@@ -1,30 +1,19 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass">
-  <div class="tabs">
-    <a href="?status=OPEN" class="{{ 'on' if status == 'OPEN' }}">{{ t("Active") }} <span class="count">{{ counts.open }}</span></a>
-    <a href="?status=DONE" class="{{ 'on' if status == 'DONE' }}">{{ t("Done") }} <span class="count">{{ counts.done }}</span></a>
-    <a href="?status=CANCELLED" class="{{ 'on' if status == 'CANCELLED' }}">{{ t("Cancelled") }}</a>
-    <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
-  </div>
-</div>
-{% if orders %}
-<div class="card glass">
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Jobs", orders|length ~ " " ~ t("jobs")) }}
+  {{ wz.tabsx([("?status=OPEN", "Active", counts.open, status == "OPEN"), ("?status=DONE", "Done", counts.done, status == "DONE"), ("?status=CANCELLED", "Cancelled", none, status == "CANCELLED"), ("?status=ALL", "All", none, status == "ALL")], 360) }}
+  {% if orders %}
+  <ul class="wz-list">
   {% for w in orders %}
-    <a class="row-item" href="/backend/spk/{{ w.id }}">
-      <div><div class="strong mono">{{ w.wo_number }}</div>
-        <div class="meta">{{ w.customer_name }} · {{ w.site_address|replace("\n", ", ") }}{% if w.scheduled_at %} · {{ w.scheduled_at|datetime }}{% endif %}</div>
-        <div class="meta">{% if w.executor == "VENDOR" %}{{ t("Vendor") }}: {{ w.vendor_name }}{% else %}{{ t("Teknisi") }}: {{ w.assignees or "—" }}{% endif %} · {{ t("Photos") }} {{ w.photo_count }}</div></div>
-      <span class="end">{{ ui.spk_status(w.status) }}</span>
-    </a>
+    <li><a class="wz-lrow" href="/backend/spk/{{ w.id }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ w.wo_number }}</p>
+      <p class="wz-lrow__meta">{% if w.instructions %}{{ w.instructions|truncate(60) }} · {% endif %}{{ w.customer_name }}{% if w.status == "DONE" and w.completed_at %} · {{ t("done") }} {{ w.completed_at|date }}{% elif w.scheduled_at %} · {{ t("schedule") }} {{ w.scheduled_at|datetime }}{% endif %} · {% if w.executor == "VENDOR" %}{{ w.vendor_name }} ({{ t("vendor") }}){% else %}{{ w.assignees or "—" }}{% endif %}</p></div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if w.status == "DONE" else ("neutral" if w.status == "CANCELLED" else ("info" if w.status in ["ON_THE_WAY", "ON_SITE"] else "warning")), t({"ASSIGNED": "Scheduled", "ON_THE_WAY": "On the Way", "ON_SITE": "On Site", "DONE": "Done", "CANCELLED": "Cancelled"}[w.status])) }}</div></a></li>
   {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("clipboard-check", "No work orders here", "Work orders are issued from a signed Berita Acara in Service documents." if all else "Work orders (SPK) assigned to you will appear here.") }}{% endif %}
+</section>
 </div>
-{% else %}
-<div class="card glass empty">
-  {{ icon("clipboard-check") }}
-  <p class="strong" style="margin:8px 0 4px">{{ t("No work orders here") }}</p>
-  <p class="small muted">{{ t("Work orders are issued from a signed Berita Acara in Service documents.") if all else t("Work orders (SPK) assigned to you will appear here.") }}</p>
-</div>
-{% endif %}
 {% endblock %}

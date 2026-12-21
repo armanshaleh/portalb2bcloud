@@ -109,7 +109,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
         Some(&user),
         "staff/services.html",
         context! {
-            title => "Services", subtitle => "Customer services · status · rack / U / IP / VLAN inventory",
+            title => "Active Services", subtitle => "All customer services",
             shown, filters, filter, search, customers, products, preselect => q.customer, tasks => super::collections::open_tasks(&state).await?,
         },
     )

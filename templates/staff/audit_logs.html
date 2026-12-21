@@ -1,27 +1,39 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<form method="get" class="toolbar glass" data-soft>
-  <div class="form-row" style="flex:1">
-    <div><label>{{ t("From") }}</label><input type="date" name="from" value="{{ from }}"></div>
-    <div><label>{{ t("To") }}</label><input type="date" name="to" value="{{ to }}"></div>
-    <div><label>{{ t("Type") }}</label><select name="type"><option value="ALL">{{ t("All Types") }}</option>{% for it in types %}<option value="{{ it }}" {% if kind == it %}selected{% endif %}>{{ it|label|title_words }}</option>{% endfor %}</select></div>
-    <div style="flex:2"><label>{{ t("Search") }}</label><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Action, email, id…") }}"></div>
-    <input type="hidden" name="sort" value="{{ pager.sort }}"><input type="hidden" name="dir" value="{{ pager.dir }}"><input type="hidden" name="per" value="{{ pager.per }}">
-    <div class="shrink"><button class="btn" type="submit">{{ t("Filter") }}</button></div>
+{% set qs = "&from=" ~ from ~ "&to=" ~ to ~ ("&q=" ~ search if search else "") %}
+{% macro sort_th(label, key) -%}
+{%- set active = pager.sort == key -%}
+<th><a class="wz-sort" href="?{{ pager.base }}&sort={{ key }}&dir={{ 'asc' if active and pager.dir == 'desc' else 'desc' }}&per={{ pager.per }}"{% if active %} aria-sort="{{ 'descending' if pager.dir == 'desc' else 'ascending' }}"{% endif %}>{{ t(label) }} {{ wi("chevron-down") }}</a></th>
+{%- endmacro %}
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Activity Log", pager.total ~ " " ~ t("records")) }}
+  <div>
+  <div class="lt-top">
+    {{ wz.tabs([("?type=ALL" ~ qs, "All", pager.total if not kind else none, not kind), ("?type=BILLING" ~ qs, "Billing", none, kind == "BILLING"), ("?type=TICKET" ~ qs, "Tickets", none, kind == "TICKET"), ("?type=USER" ~ qs, "Users", none, kind == "USER")]) }}
+    <a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/audit-logs/export.csv?{{ pager.base }}">{{ wi("download") }}{{ t("Export CSV") }}</a>
   </div>
-</form>
-<div class="card glass"><div class="table-wrap"><table class="audit-table stack-sm">
-  <colgroup><col class="c-time"><col class="c-actor"><col class="c-action"><col class="c-target"><col class="c-det"></colgroup>
-  <thead><tr>{{ ui.sort_th("Time", "time", pager) }}{{ ui.sort_th("Actor", "actor", pager) }}{{ ui.sort_th("Action", "action", pager) }}{{ ui.sort_th("Target", "target", pager) }}<th class="num">{{ t("Details") }}</th></tr></thead>
-  <tbody>
-  {% for l in rows %}
-    <tr><td class="nowrap small">{{ l.created_at|datetime }}</td><td class="small ellip">{{ (l.actor_email or (l.actor_id|string|short if l.actor_id else "System"))|t }}</td><td><span class="badge secondary" title="{{ l.action }}" data-code="{{ l.action }}">{{ l.action|action_label }}</span></td>
-      <td class="small">{% if l.entity_type == "email" and l.details %}{{ icon("mail") }} <b>{{ l.details.to }}</b> · {{ l.details.subject }} <span class="muted">· {{ t("via") }} {{ l.details.via }}{% if l.details.attachment %} · {{ icon("paperclip") }}{{ l.details.attachment }}{% endif %}</span>{% if l.details.error %}<div class="danger-text">{{ l.details.error }}</div>{% endif %}
-        {% else %}{{ l.entity_type|label|title_words }}{% if l.entity_id %} · <span class="mono">{{ l.entity_id|string|short }}</span>{% endif %}{% endif %}</td>
-      <td class="det-cell">{% if l.details %}<details class="det-pop"><summary>{{ icon("chevron-right") }}{{ t("Details") }}</summary><div class="det-box"><pre>{{ l.details|pretty_json }}</pre></div></details>{% else %}<span class="muted">—</span>{% endif %}</td></tr>
-  {% else %}<tr><td colspan="5" class="empty">{{ t("No activity in this period.") }}</td></tr>{% endfor %}
-  </tbody></table></div>
-  {{ ui.pager(pager) }}
+  <form method="get" class="au-row">
+    <input type="hidden" name="type" value="{{ kind or 'ALL' }}"><input type="hidden" name="per" value="{{ pager.per }}">
+    <div class="au-date"><input class="wz-input" type="date" name="from" value="{{ from }}" aria-label="{{ t("From") }}"><span class="cap">–</span><input class="wz-input" type="date" name="to" value="{{ to }}" aria-label="{{ t("To") }}"></div>
+    <input class="wz-input au-q" type="search" name="q" value="{{ search }}" placeholder="{{ t("Search actor or target") }}" aria-label="{{ t("Search") }}">
+    <button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ t("Apply") }}</button>
+  </form>
+  <div class="lt-bar"><span></span>{{ wz.per_page(pager) }}</div>
+  </div>
+  <div class="wz-table-wrap"><table class="wz-table wz-table--stack">
+    <thead><tr>{{ sort_th("Time", "time") }}{{ sort_th("Actor", "actor") }}{{ sort_th("Action", "action") }}{{ sort_th("Target", "target") }}<th><span>{{ t("Details") }}</span></th></tr></thead>
+    <tbody>
+    {% for l in rows %}
+      <tr><td data-label="{{ t("Time") }}">{{ l.created_at|datetime }}</td>
+        <td data-label="{{ t("Actor") }}">{{ l.actor_email or t("System") }}</td>
+        <td data-label="{{ t("Action") }}"><span class="au-chip">{{ l.action|action_label }}</span></td>
+        <td data-label="{{ t("Target") }}"><span>{{ l.entity_type|label|title_words }}{% if l.entity_type == "email" and l.details and l.details.to %} · <b class="code">{{ l.details.to }}</b>{% elif l.entity_id %} · <b class="code">{{ l.entity_id|string|short }}</b>{% endif %}</span></td>
+        <td data-label="{{ t("Details") }}">{% if l.details %}<details class="det-pop"><summary class="au-det">{{ wi("chevron-right") }}{{ t("Details") }}</summary><div class="det-box"><pre class="au-raw">{{ l.details|pretty_json }}</pre></div></details>{% else %}<span class="cap">—</span>{% endif %}</td></tr>
+    {% else %}<tr><td colspan="5">{{ wz.empty("history", "No activity in this period.") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+  {{ wz.pager(pager) }}
+</section>
 </div>
 {% endblock %}

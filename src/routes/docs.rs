@@ -1327,7 +1327,7 @@ pub async fn staff_list(State(state): State<AppState>, headers: HeaderMap, Staff
         .filter(|r| status == "ALL" || r.status == status)
         .filter(|r| search.is_empty() || format!("{} {} {}", r.doc_number.clone().unwrap_or_default(), r.customer_code, r.customer_name).to_lowercase().contains(&search))
         .collect();
-    page(&state, &headers, Some(&user), "staff/docs.html", context! { title => "Service Documents", subtitle => "FAB · BA · SPK · BAA · BAST · PKS", docs, counts, status, search }).await
+    page(&state, &headers, Some(&user), "staff/docs.html", context! { title => "Service Documents", subtitle => "SOF, SAC, SHC, MSA", docs, counts, status, search }).await
 }
 
 pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {

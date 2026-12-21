@@ -1,10 +1,22 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><div class="tabs">{% for f, n in filters %}<a href="?status={{ f }}" class="{{ 'on' if filter == f }}">{{ f|label|title }} ({{ n }})</a>{% endfor %}</div></div>
-<div class="card glass">
+{% set names = {"OPEN": "Open", "IN_PROGRESS": "In Progress", "APPROVED": "Approved", "REJECTED": "Rejected", "CLOSED": "Closed", "ALL": "All"} %}
+{% set open_n = filters|selectattr(0, "equalto", "OPEN")|map(attribute=1)|first %}
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Ticket Queue", (open_n or 0) ~ " " ~ t("open tickets")) }}
+  {% set ns = namespace(items=[]) %}{% for f, n in filters %}{% set ns.items = ns.items + [("?status=" ~ f, names[f] or f, n, filter == f)] %}{% endfor %}
+  {{ wz.tabsx(ns.items, 620) }}
+  {% if shown %}
+  <ul class="wz-list">
   {% for it in shown %}
-    <a class="row-item" href="/backend/tickets/{{ it.id }}"><div><div class="strong">{{ it.subject }}</div><div class="meta"><span class="mono">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.customer_name }} ({{ it.customer_code }}) · {{ it.created_at|date }}</div></div>{{ ui.ticket_status(it.status) }}</a>
-  {% else %}{{ ui.empty("lifebuoy", "No tickets here", "Tickets from customers appear here.") }}{% endfor %}
+    <li><a class="wz-lrow" href="/backend/tickets/{{ it.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ it.subject }}</p>
+      <p class="wz-lrow__meta"><span class="code">{{ it.ticket_no }}</span> · {{ t(labels[loop.index0]) }} · {{ it.customer_name }} ({{ it.customer_code }}) · {{ it.created_at|date }}</p></div>
+      <div class="wz-lrow__end">{{ wz.badge("success" if it.status in ["APPROVED", "CLOSED"] else ("danger" if it.status == "REJECTED" else ("info" if it.status == "IN_PROGRESS" else "warning")), t(names[it.status] or it.status)) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("lifebuoy", "No tickets here", "Tickets from customers appear here.") }}{% endif %}
+</section>
 </div>
 {% endblock %}

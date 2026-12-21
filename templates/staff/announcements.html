@@ -1,29 +1,36 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="grid g3">
-  <div class="card glass" data-collapse-mobile="#ann-list">
-    <h2>{{ t("New Announcement") }}</h2>
-    <form method="post" action="/backend/announcements" enctype="multipart/form-data">
-      <div class="field"><label>{{ t("Category") }}</label><select name="category"><option value="GENERAL">{{ t("General Info") }}</option><option value="MAINTENANCE">{{ t("Scheduled Maintenance") }}</option><option value="NETWORK_UPGRADE">{{ t("Network Upgrade") }}</option><option value="INCIDENT">{{ t("Emergency Incident") }}</option></select></div>
-      <div class="field"><label>{{ t("Title") }}</label><input name="title" minlength="3" maxlength="150" required></div>
-      <div class="field"><label>{{ t("Message") }}</label><textarea name="body" rows="6" minlength="3" maxlength="4000" required></textarea></div>
-      <div class="field"><label for="an-files">{{ t("Attachments (Optional)") }}</label><input id="an-files" type="file" name="files" accept=".pdf,.png" multiple data-max-files="5" data-only="pdf,png"><p class="hint">{{ t("Up to 5 files · PDF or PNG · PDF max 10 MB, PNG max 3 MB.") }}</p></div>
-      <p class="hint">{{ t("Publishing notifies every verified customer.") }}</p>
-      <div class="actions-end"><button class="btn outline" type="submit" name="publish" value="0">{{ t("Save Draft") }}</button><button class="btn" type="submit" name="publish" value="1">{{ t("Publish") }}</button></div>
-    </form>
-  </div>
-  <div style="grid-column: span 2">
-    <div class="list-head list-head-bare" id="ann-list"><h2>{{ t("Announcements") }} <span class="head-count">{{ rows|length }}</span></h2></div>
-    {% for a in rows %}
-    <article class="card glass">
-      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">{{ ui.announcement_badge(a.category) }}{% if not a.is_published %}<span class="badge outline">{{ t("Draft") }}</span>{% endif %}<span class="small muted">{{ a.created_at|datetime }}</span></div>
-      <h3 style="margin-top:8px">{{ a.title }}</h3><p style="white-space:pre-wrap">{{ a.body }}</p>
-      {{ ui.attachments(a.files) }}
-      <div class="actions-end"><form method="post" action="/backend/announcements/{{ a.id }}/toggle" class="shrink"><button class="btn outline sm" type="submit">{{ ("Unpublish" if a.is_published else "Publish")|t }}</button></form>
-        <form method="post" action="/backend/announcements/{{ a.id }}/delete" class="shrink" data-confirm="Delete “{{ a.title }}”?"><button class="btn sm danger-ghost" type="submit">{{ icon("trash") }}{{ t("Delete") }}</button></form></div>
-    </article>
-    {% else %}<div class="card glass">{{ ui.empty("speakerphone", "No announcements yet", "Publish maintenance windows and news for your customers.") }}</div>{% endfor %}
-  </div>
+{% set cats = {"GENERAL": "General Info", "MAINTENANCE": "Scheduled Maintenance", "NETWORK_UPGRADE": "Network Upgrade", "INCIDENT": "Emergency Incident"} %}
+<div class="wz-page stack">
+<div class="g gside">
+<section class="wz-card">
+  {{ wz.card_head("New Announcement") }}
+  <form method="post" action="/backend/announcements" enctype="multipart/form-data" class="stack">
+    <label class="wz-field"><span class="wz-label">{{ t("Category") }}</span><select class="wz-input" name="category">{% for k, v in cats|items %}<option value="{{ k }}">{{ t(v) }}</option>{% endfor %}</select></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Title") }}</span><input class="wz-input" name="title" minlength="3" maxlength="150" required></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Message") }}</span><textarea class="wz-input" name="body" rows="4" minlength="3" maxlength="4000" required></textarea></label>
+    <label class="wz-field"><span class="wz-label">{{ t("Attachments (Optional)") }}</span><input type="file" name="files" accept=".pdf,.png" multiple data-max-files="5" data-only="pdf,png"><p class="wz-hint">{{ t("Max 5 files · PDF max 10 MB, PNG max 3 MB.") }}</p></label>
+    <p class="cap">{{ t("Published announcements are sent as a notification to every verified customer.") }}</p>
+    <div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" name="publish" value="0">{{ t("Save Draft") }}</button><button class="wz-btn wz-btn--primary" type="submit" name="publish" value="1">{{ wi("send") }}{{ t("Publish") }}</button></div>
+  </form>
+</section>
+<section class="wz-card">
+  {{ wz.card_head("Announcements", rows|length ~ " " ~ t("announcements")) }}
+  {% if rows %}
+  <ul class="wz-list">
+  {% for a in rows %}
+    <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title" style="white-space:normal">{{ a.title }}</p>
+      <p class="wz-lrow__meta">{{ t(cats[a.category] or a.category) }} · {% if a.is_published %}{{ t("published") }} {{ a.created_at|datetime }}{% else %}{{ t("draft") }}{% endif %}{% if a.files %} · {{ a.files|length }} {{ t("attachment") }}{% endif %}</p></div>
+      <div class="wz-lrow__end">
+        {% if not a.is_published %}<span class="wz-badge wz-badge--neutral">{{ t("Draft") }}</span>{% endif %}
+        <form method="post" action="/backend/announcements/{{ a.id }}/delete" data-confirm="{{ t("Delete this announcement?") }}"><button class="wz-iconbtn" type="submit" aria-label="{{ t("Delete") }}" style="color:var(--danger)">{{ wi("trash") }}</button></form>
+        <form method="post" action="/backend/announcements/{{ a.id }}/toggle"{% if a.is_published %} data-confirm="{{ t("Withdraw this announcement? Customers no longer see it.") }}"{% endif %}><button class="wz-btn {{ 'wz-btn--outline' if a.is_published else 'wz-btn--primary' }} wz-btn--sm" type="submit">{{ t("Withdraw") if a.is_published else t("Publish") }}</button></form>
+      </div></div></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("speakerphone", "No announcements yet", "Publish maintenance windows and news for your customers.") }}{% endif %}
+</section>
+</div>
 </div>
 {% endblock %}

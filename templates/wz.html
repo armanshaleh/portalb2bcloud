@@ -53,3 +53,16 @@
 {% macro prospect_status(s) -%}
 {{ badge("success" if s == "CONVERTED" else ("info" if s == "INVITED" else ("neutral" if s == "LOST" else "warning")), t({"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s])) }}
 {%- endmacro %}
+
+{% macro monitor_card(m) -%}
+{%- set labels = {"UP": "Operational", "DEGRADED": "Degraded", "DOWN": "Down", "MAINTENANCE": "Maintenance", "PENDING": "Awaiting data"} -%}
+{%- set cats = {"FACILITY": "Facility", "DEDICATED": "Dedicated", "TRANSIT": "Transit"} -%}
+<section class="wz-card">
+  <div class="wz-card__head"><div style="min-width:0"><h2 class="wz-card__title">{{ m.name }}</h2><p class="wz-card__sub">{{ m.location or "—" }} · {{ t(cats[m.category] or m.category) }}</p></div>
+    <div class="row">{{ badge("success" if m.status == "UP" else ("danger" if m.status == "DOWN" else ("warning" if m.status in ["DEGRADED", "MAINTENANCE"] else "neutral")), t(labels[m.status] or m.status)) }}</div></div>
+  <div class="wz-beats">{% for b in m.beats %}{% if b %}<span class="{{ 'down' if b.status == 'DOWN' else ('pend' if b.status in ['PENDING', 'DEGRADED', 'MAINTENANCE'] else '') }}" title="{{ b.status|label }}{% if b.latency_ms is not none %} · {{ b.latency_ms|ms }}{% endif %} · {{ b.checked_at|datetime }}"></span>{% else %}<span class="none"></span>{% endif %}{% endfor %}</div>
+  <div class="wz-kv3"><div><p>{{ t("Current") }}</p><b>{{ m.last_latency_ms|ms }}</b></div><div><p>{{ t("Avg 24h") }}</p><b>{{ m.avg_latency24h|ms }}</b></div><div><p>{{ t("Uptime 24h") }}</p><b>{{ m.uptime24h|pct }}</b></div></div>
+  <p class="cap">{{ t("Last check") }} {{ m.last_checked_at|datetime }}</p>
+  {{ caller() if caller is defined else "" }}
+</section>
+{%- endmacro %}

@@ -830,6 +830,8 @@ struct ProductRow {
     unit_price: i64,
     setup_fee: i64,
     is_active: bool,
+    is_public: bool,
+    description: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -867,7 +869,8 @@ pub struct ProrataQuery {
 pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ProrataQuery>) -> AppResult<Response> {
     let products: Vec<ProductRow> =
         sqlx::query_as(
-            "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.charge_type::text AS charge_type, p.unit_price, p.setup_fee, p.is_active
+            "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.charge_type::text AS charge_type, p.unit_price, p.setup_fee, p.is_active,
+                    p.is_public, p.description
              FROM products p JOIN product_categories pc ON pc.id = p.category_id ORDER BY p.service_line, pc.name, p.code",
         )
         .fetch_all(&state.db)
@@ -889,7 +892,7 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/products.html",
-        context! { title => "Products & Pricing", subtitle => "Catalogue · categories · private prices · pro-rata", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date },
+        context! { title => "Products & Pricing", subtitle => "Catalogue, categories & private prices", products, categories, prices, customers, prorata, monthly => q.monthly, date => q.date, date_parsed => q.date.as_deref().and_then(parse_date) },
     )
     .await
 }
@@ -903,6 +906,12 @@ pub struct ProductForm {
     charge_type: String,
     unit_price: String,
     setup_fee: String,
+    #[serde(default)]
+    description: String,
+    #[serde(default)]
+    visibility: String,
+    #[serde(default)]
+    is_active: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -911,11 +920,12 @@ struct CategoryRow {
     service_line: String,
     name: String,
     products: i64,
+    sk_template: String,
 }
 
 async fn categories(db: &sqlx::PgPool) -> AppResult<Vec<CategoryRow>> {
     Ok(sqlx::query_as(
-        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products
+        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products, pc.sk_template
          FROM product_categories pc LEFT JOIN products p ON p.category_id = pc.id
          GROUP BY pc.id ORDER BY pc.service_line, pc.name",
     )
@@ -927,6 +937,8 @@ async fn categories(db: &sqlx::PgPool) -> AppResult<Vec<CategoryRow>> {
 pub struct CategoryForm {
     service_line: String,
     name: String,
+    #[serde(default)]
+    sk_template: String,
 }
 
 /// Adds a product category under a service line (e.g. Wise Network → IP Transit).
@@ -936,9 +948,15 @@ pub async fn create_category(State(state): State<AppState>, Staff(user): Staff, 
     if !len_between(&name, 2, 60) || !matches!(f.service_line.as_str(), "CLOUD" | "NETWORK" | "MANAGED") {
         return Err(AppError::flash(back, "Choose a service line and enter a category name."));
     }
-    let res = sqlx::query_scalar::<_, Uuid>("INSERT INTO product_categories (service_line, name) VALUES ($1::service_line, $2) RETURNING id")
+    // Template S&K: Transit/KSO hanya untuk Wise Network.
+    let sk = match (f.service_line.as_str(), f.sk_template.as_str()) {
+        ("NETWORK", t @ ("TRANSIT" | "KSO")) => t,
+        _ => "GENERAL",
+    };
+    let res = sqlx::query_scalar::<_, Uuid>("INSERT INTO product_categories (service_line, name, sk_template) VALUES ($1::service_line, $2, $3) RETURNING id")
         .bind(&f.service_line)
         .bind(&name)
+        .bind(sk)
         .fetch_one(&state.db)
         .await;
     match res {
@@ -965,49 +983,124 @@ pub async fn delete_category(State(state): State<AppState>, Staff(user): Staff, 
     Ok(redirect_ok(back, "Category removed."))
 }
 
-pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<ProductForm>) -> AppResult<Response> {
-    let back = "/backend/products";
-    let code = f.code.trim().to_uppercase();
-    if !len_between(&code, 1, 10) || !len_between(&f.name, 1, 150) {
-        return Err(AppError::flash(back, "Code (max 10), name and category are required."));
+/// Form Tambah/Ubah Produk (kanvas).
+pub async fn product_form(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, id: Option<Path<Uuid>>) -> AppResult<Response> {
+    let product: Option<ProductRow> = match &id {
+        Some(Path(id)) => Some(
+            sqlx::query_as(
+                "SELECT p.id, p.code, p.name, pc.name AS category, p.category_id, p.service_line::text AS service_line, p.charge_type::text AS charge_type,
+                        p.unit_price, p.setup_fee, p.is_active, p.is_public, p.description
+                 FROM products p JOIN product_categories pc ON pc.id = p.category_id WHERE p.id = $1",
+            )
+            .bind(id)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or(AppError::NotFound)?,
+        ),
+        None => None,
+    };
+    let categories = categories(&state.db).await?;
+    let (title, subtitle) = match &product {
+        Some(p) => (p.name.clone(), format!("{} · {} · {}", p.code, line_label(&p.service_line), p.category)),
+        None => ("New Product".to_string(), "Catalogue".to_string()),
+    };
+    page(&state, &headers, Some(&user), "staff/product_edit.html", context! { title, subtitle, product, categories }).await
+}
+
+fn line_label(l: &str) -> &'static str {
+    match l {
+        "NETWORK" => "Wise Network",
+        "MANAGED" => "Wise Managed",
+        _ => "Wise Cloud",
     }
-    // The category decides the service line.
+}
+
+pub async fn create_product(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<ProductForm>) -> AppResult<Response> {
+    save_product(&state, &user, None, f).await
+}
+
+pub async fn update_product(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ProductForm>) -> AppResult<Response> {
+    save_product(&state, &user, Some(id), f).await
+}
+
+async fn save_product(state: &AppState, user: &auth::CurrentUser, id: Option<Uuid>, f: ProductForm) -> AppResult<Response> {
+    let back = match id {
+        Some(id) => format!("/backend/products/{id}"),
+        None => "/backend/products/new".to_string(),
+    };
+    let code = f.code.trim().to_uppercase();
+    // SKU baru/diubah: maks 5 karakter huruf besar + angka (kode lama yang tidak diubah tetap boleh).
+    let old_code: Option<String> = match id {
+        Some(id) => sqlx::query_scalar("SELECT code FROM products WHERE id = $1").bind(id).fetch_optional(&state.db).await?,
+        None => None,
+    };
+    let code_ok = old_code.as_deref() == Some(code.as_str()) || (len_between(&code, 1, 5) && code.chars().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit()));
+    if !code_ok || !len_between(f.name.trim(), 1, 150) {
+        return Err(AppError::flash(&back, "SKU (max 5 capital letters and digits), name and category are required."));
+    }
     let line: Option<String> = match f.category_id {
         Some(cid) => sqlx::query_scalar("SELECT service_line::text FROM product_categories WHERE id = $1").bind(cid).fetch_optional(&state.db).await?,
         None => None,
     };
     let Some(line) = line else {
-        return Err(AppError::flash(back, "Code (max 10), name and category are required."));
+        return Err(AppError::flash(&back, "SKU (max 5 capital letters and digits), name and category are required."));
     };
     let charge = match f.charge_type.as_str() {
         "" | "MONTHLY" => "MONTHLY",
         "PER_ACTION" => "PER_ACTION",
         "ONE_TIME" => "ONE_TIME",
-        _ => return Err(AppError::flash(back, "Choose how the product is charged.")),
+        _ => return Err(AppError::flash(&back, "Choose how the product is charged.")),
     };
     let price = parse_money(&f.unit_price).unwrap_or(0);
-    let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(back, "Invalid setup fee."))? };
-    let res = sqlx::query_scalar::<_, Uuid>(
-        "INSERT INTO products (code, name, category_id, unit_price, setup_fee, service_line, charge_type)
-         VALUES ($1, $2, $3, $4, $5, $6::service_line, $7::charge_type) RETURNING id",
-    )
-    .bind(&code)
-    .bind(f.name.trim())
-    .bind(f.category_id)
-    .bind(price)
-    .bind(setup)
-    .bind(&line)
-    .bind(charge)
-    .fetch_one(&state.db)
-    .await;
+    let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(&back, "Invalid setup fee."))? };
+    let description: String = f.description.trim().chars().take(500).collect();
+    let public = f.visibility != "PRIVATE";
+    let res = match id {
+        None => {
+            sqlx::query_scalar::<_, Uuid>(
+                "INSERT INTO products (code, name, category_id, unit_price, setup_fee, service_line, charge_type, description, is_public)
+                 VALUES ($1, $2, $3, $4, $5, $6::service_line, $7::charge_type, NULLIF($8, ''), $9) RETURNING id",
+            )
+            .bind(&code)
+            .bind(f.name.trim())
+            .bind(f.category_id)
+            .bind(price)
+            .bind(setup)
+            .bind(&line)
+            .bind(charge)
+            .bind(&description)
+            .bind(public)
+            .fetch_one(&state.db)
+            .await
+        }
+        Some(id) => {
+            sqlx::query_scalar::<_, Uuid>(
+                "UPDATE products SET code = $2, name = $3, category_id = $4, unit_price = $5, setup_fee = $6, service_line = $7::service_line,
+                        charge_type = $8::charge_type, description = NULLIF($9, ''), is_public = $10, is_active = $11 WHERE id = $1 RETURNING id",
+            )
+            .bind(id)
+            .bind(&code)
+            .bind(f.name.trim())
+            .bind(f.category_id)
+            .bind(price)
+            .bind(setup)
+            .bind(&line)
+            .bind(charge)
+            .bind(&description)
+            .bind(public)
+            .bind(f.is_active.is_some())
+            .fetch_one(&state.db)
+            .await
+        }
+    };
     match res {
-        Ok(id) => {
-            audit(&state.db, Some(user.id), Some(&user.email), "product.created", "product", Some(id), Some(serde_json::json!({ "code": code }))).await?;
-            Ok(redirect_ok(back, "Product added."))
+        Ok(pid) => {
+            audit(&state.db, Some(user.id), Some(&user.email), if id.is_some() { "product.updated" } else { "product.created" }, "product", Some(pid), Some(serde_json::json!({ "code": code }))).await?;
+            Ok(redirect_ok("/backend/products", if id.is_some() { "Product saved." } else { "Product added." }))
         }
         Err(e) => {
             let e: AppError = e.into();
-            Err(if e.is_unique_violation() { AppError::flash(back, "That product code already exists.") } else { e })
+            Err(if e.is_unique_violation() { AppError::flash(&back, "That product code already exists.") } else { e })
         }
     }
 }
@@ -1483,6 +1576,55 @@ pub struct LogQuery {
     q: Option<String>,
 }
 
+/// Ekspor CSV Log Audit dengan saringan yang sama (maks 10.000 baris).
+pub async fn audit_csv(State(state): State<AppState>, Staff(user): Staff, Query(q): Query<LogQuery>) -> AppResult<Response> {
+    let _ = &user;
+    let today = local_today(&state);
+    let from = q.from.as_deref().and_then(parse_date).unwrap_or(today - Duration::days(30));
+    let to = q.to.as_deref().and_then(parse_date).unwrap_or(today);
+    let (start, end) = day_range(&state, from, to);
+    let kind = q.r#type.clone().filter(|t| matches!(t.as_str(), "BILLING" | "TICKET" | "USER"));
+    let search = q.q.clone().unwrap_or_default().trim().to_lowercase();
+    let rows: Vec<(DateTime<Utc>, Option<String>, String, String, Option<Uuid>, Option<serde_json::Value>)> = sqlx::query_as(
+        "SELECT created_at, actor_email, action, entity_type, entity_id, details FROM audit_logs
+         WHERE created_at >= $1 AND created_at < $2 AND ($3::text IS NULL
+             OR ($3 = 'BILLING' AND entity_type IN ('billing_document', 'purchase_order', 'pre_order', 'service_inquiry', 'customer_price', 'email'))
+             OR ($3 = 'TICKET' AND entity_type IN ('ticket', 'work_order', 'noc_task', 'network_monitor'))
+             OR ($3 = 'USER' AND entity_type IN ('user', 'customer', 'invitation', 'prospect')))
+           AND ($4 = '' OR lower(action || ' ' || coalesce(actor_email,'') || ' ' || coalesce(entity_id::text,'')) LIKE '%' || $4 || '%')
+         ORDER BY created_at DESC LIMIT 10000",
+    )
+    .bind(start)
+    .bind(end)
+    .bind(&kind)
+    .bind(&search)
+    .fetch_all(&state.db)
+    .await?;
+    let esc = |v: &str| {
+        // Cegah formula spreadsheet dan escape tanda kutip.
+        let v = if v.starts_with(['=', '+', '-', '@']) { format!("'{v}") } else { v.to_string() };
+        format!("\"{}\"", v.replace('"', "\"\""))
+    };
+    let mut out = String::from("time,actor,action,target_type,target_id,details\n");
+    let off = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
+    for (at, actor, action, et, eid, det) in rows {
+        out.push_str(&[
+            esc(&at.with_timezone(&off).format("%Y-%m-%d %H:%M:%S").to_string()),
+            esc(&actor.unwrap_or_else(|| "system".into())),
+            esc(&action),
+            esc(&et),
+            esc(&eid.map(|e| e.to_string()).unwrap_or_default()),
+            esc(&det.map(|d| d.to_string()).unwrap_or_default()),
+        ].join(","));
+        out.push('\n');
+    }
+    Ok((
+        [(axum::http::header::CONTENT_TYPE, "text/csv; charset=utf-8".to_string()), (axum::http::header::CONTENT_DISPOSITION, format!("attachment; filename=\"audit-{from}-{to}.csv\""))],
+        out,
+    )
+        .into_response())
+}
+
 pub fn local_today(state: &AppState) -> NaiveDate {
     (Utc::now() + Duration::hours(state.cfg.tz_offset_hours as i64)).date_naive()
 }
@@ -1507,9 +1649,13 @@ pub async fn audit_logs(
     let from = q.from.as_deref().and_then(parse_date).unwrap_or(today - Duration::days(30));
     let to = q.to.as_deref().and_then(parse_date).unwrap_or(today);
     let (start, end) = day_range(&state, from, to);
-    let kind = q.r#type.clone().filter(|t| !t.is_empty() && t != "ALL");
+    let kind = q.r#type.clone().filter(|t| matches!(t.as_str(), "BILLING" | "TICKET" | "USER"));
     let search = q.q.clone().unwrap_or_default().trim().to_lowercase();
-    const WHERE: &str = "WHERE created_at >= $1 AND created_at < $2 AND ($3::text IS NULL OR entity_type = $3)
+    // Tab kanvas: Semua / Tagihan / Tiket / Pengguna.
+    const WHERE: &str = "WHERE created_at >= $1 AND created_at < $2 AND ($3::text IS NULL
+             OR ($3 = 'BILLING' AND entity_type IN ('billing_document', 'purchase_order', 'pre_order', 'service_inquiry', 'customer_price', 'email'))
+             OR ($3 = 'TICKET' AND entity_type IN ('ticket', 'work_order', 'noc_task', 'network_monitor'))
+             OR ($3 = 'USER' AND entity_type IN ('user', 'customer', 'invitation', 'prospect')))
            AND ($4 = '' OR lower(action || ' ' || coalesce(actor_email,'') || ' ' || coalesce(entity_id::text,'')) LIKE '%' || $4 || '%')";
     let total: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM audit_logs {WHERE}"))
         .bind(start)
@@ -1546,7 +1692,7 @@ pub async fn audit_logs(
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit Logs", subtitle => "Staff & system activity", rows, types, from => from_s, to => to_s, kind, search, pager },
+        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), rows, types, from => from_s, to => to_s, kind, search, pager },
     )
     .await
 }

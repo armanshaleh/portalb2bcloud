@@ -11,3 +11,7 @@
 .wz-page .wz-lrow__title a{color:inherit;text-decoration:none}
 .wz-page form{margin:0}
 .wz-page .wz-pager span.wz-btn{cursor:default}
+.wz-page .money>input.wz-input{padding-left:38px}
+.wz-page .money>.rp{font-weight:500;color:var(--ink-2)}
+.wz-page .money{flex:1;min-width:0}
+.wz-page .pw-wrap .wz-input,.wz-page .pw .wz-input{padding-right:44px}

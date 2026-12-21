@@ -1,30 +1,26 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass">
-  <div class="tabs">
-    <a href="?status=OPEN" class="{{ 'on' if status == 'OPEN' }}">{{ t("Active") }} <span class="count">{{ counts.open }}</span></a>
-    <a href="?status=PENDING_APPROVAL" class="{{ 'on' if status == 'PENDING_APPROVAL' }}">{{ t("Pending Approval") }} <span class="count">{{ counts.pending }}</span></a>
-    <a href="?status=BILLED" class="{{ 'on' if status == 'BILLED' }}">{{ t("To Pay") }} <span class="count">{{ counts.unpaid }}</span></a>
-    <a href="?status=PAID" class="{{ 'on' if status == 'PAID' }}">{{ t("Paid") }}</a>
-    <a href="?status=ALL" class="{{ 'on' if status == 'ALL' }}">{{ t("All") }}</a>
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Purchase Orders", pos|length ~ " PO") }}
+  <div class="lt-top lt-wide">
+    {{ wz.tabs([("?status=OPEN", "Active", counts.open, status == "OPEN"), ("?status=PENDING_APPROVAL", "Pending Approval", counts.pending, status == "PENDING_APPROVAL"), ("?status=BILLED", "To Pay", counts.unpaid, status == "BILLED"), ("?status=PAID", "Paid", none, status == "PAID"), ("?status=ALL", "All", none, status == "ALL")]) }}
+    <a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/procurement/new">{{ wi("plus") }}{{ t("New PO") }}</a>
   </div>
-  <div class="group">
-    <a class="btn outline sm" href="/backend/procurement/vendors">{{ icon("building") }}{{ t("Vendors") }}</a>
-    <a class="btn outline sm" href="/backend/reports/costs">{{ icon("chart-bar") }}{{ t("Cost Report") }}</a>
-    <a class="btn sm" href="/backend/procurement/new">{{ icon("plus") }}{{ t("New Purchase Order") }}</a>
-  </div>
-</div>
-{% if pos %}
-<div class="card glass">
+  <div class="lt-bar lt-bar--text"><div class="row">
+    <a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/procurement/vendors" aria-label="{{ t("Vendors") }}">{{ wi("building") }}<span class="lbl">{{ t("Vendors") }}</span></a>
+    <a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/reports/costs" aria-label="{{ t("Cost Report") }}">{{ wi("chart-bar") }}<span class="lbl">{{ t("Cost Report") }}</span></a>
+  </div></div>
+  {% if pos %}
+  <ul class="wz-list">
   {% for p in pos %}
-  <a class="row-item" href="/backend/procurement/{{ p.id }}">
-    <div><div class="strong mono">{{ p.po_number }}</div><div class="meta">{{ p.vendor_name }} · {{ p.order_date|date }}{% if p.quotation_number %} · {{ p.quotation_number }}{% endif %}{% if p.service_name %} · {{ p.service_name }}{% endif %}</div></div>
-    <span class="end"><span class="mono">{{ p.total|idr }}</span> {{ ui.po_status(p.status) }}</span>
-  </a>
+    <li><a class="wz-lrow" href="/backend/procurement/{{ p.id }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ p.po_number or t("Draft") }}</p>
+      <p class="wz-lrow__meta">{{ p.vendor_name }}{% if p.service_name %} · {{ p.service_name }}{% endif %} · {{ p.order_date|date }}{% if p.quotation_number %} · {{ p.quotation_number }}{% endif %}</p></div>
+      <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ p.total|idr }}</span></span>{{ wz.badge("success" if p.status in ["APPROVED", "PAID", "SENT", "BILLED"] else ("warning" if p.status == "PENDING_APPROVAL" else ("danger" if p.status in ["REJECTED", "CANCELLED"] else "neutral")), p.status|label|title_words) }}</div></a></li>
   {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("truck-delivery", "No purchase orders here", "", "/backend/procurement/new", "New PO") }}{% endif %}
+</section>
 </div>
-{% else %}
-<div class="card glass empty">{{ icon("truck-delivery") }}<p class="strong" style="margin:8px 0 4px">{{ t("No purchase orders here") }}</p><p class="small muted"><a href="/backend/procurement/new">{{ t("Create a purchase order") }}</a></p></div>
-{% endif %}
 {% endblock %}
