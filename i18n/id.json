@@ -2644,5 +2644,11 @@
  "Your network and server services keep running normally.": "Layanan jaringan dan server Anda tetap berjalan normal.",
  "Something went wrong": "Terjadi kesalahan",
  "The request could not be completed. Please try again.": "Permintaan tidak dapat diselesaikan. Silakan coba lagi.",
- "Invalid request": "Permintaan tidak valid"
+ "Invalid request": "Permintaan tidak valid",
+ "Site Coordinates": "Titik Koordinat",
+ "Map: click to place the pin": "Peta: klik untuk memasang pin",
+ "My Location": "Lokasi Saya",
+ "Click the map or drag the pin to the installation point. The technician uses it to find the site.": "Klik peta atau geser pin ke titik instalasi. Teknisi memakainya untuk menemukan lokasi.",
+ "Map of the installation point": "Peta titik instalasi",
+ "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).": "Titik koordinat harus seperti -6.208815, 106.829437 (lintang, bujur)."
 }

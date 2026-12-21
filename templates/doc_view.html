@@ -184,6 +184,7 @@
     {% if doc.status == "DRAFT" and staff %}<h3 style="margin-top:16px">{{ t("Installation Site") }}</h3>{% else %}{{ wz.card_head("Installation Site") }}{% endif %}
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address or "—" }}</span>
+      {% if doc.data.site_coords %}<span>{{ t("Coordinates") }}</span><span><a href="https://www.google.com/maps?q={{ doc.data.site_coords|replace(' ', '') }}" target="_blank" rel="noopener">{{ doc.data.site_coords }} · {{ t("Open in Maps") }}</a></span>{% endif %}
       <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}{% if doc.data.site_phone %} · {{ doc.data.site_phone }}{% endif %}</span>
     </div>
   </div>
@@ -193,6 +194,12 @@
     {% if doc.status == "DRAFT" %}
     <form method="post" action="{{ base }}">
       <div class="field"><label for="ia">{{ t("Installation Address") }}</label><textarea id="ia" name="install_address" rows="4" maxlength="400">{{ doc.data.install_address }}</textarea></div>
+      <div class="field"><label for="site_coords">{{ t("Site Coordinates") }}</label>
+        <div class="stack" style="gap:8px">
+          <div class="wz-map" data-map data-map-input="#site_coords" role="application" aria-label="{{ t('Map: click to place the pin') }}"></div>
+          <div class="row" style="gap:8px;flex-wrap:wrap"><input class="wz-input" id="site_coords" name="site_coords" value="{{ doc.data.site_coords }}" maxlength="60" placeholder="-6.208815, 106.829437" style="flex:1 1 200px"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" data-map-locate>{{ wi("map-pin") }}{{ t("My Location") }}</button></div>
+          <p class="hint" data-map-hint>{{ t("Click the map or drag the pin to the installation point. The technician uses it to find the site.") }}</p>
+        </div></div>
       <div class="field"><label for="sp">{{ t("Site Contact (Name)") }}</label><input id="sp" name="site_pic" value="{{ doc.data.site_pic }}" maxlength="120"></div>
       <div class="field"><label for="sh">{{ t("Site Contact Phone") }}</label><input id="sh" name="site_phone" type="tel" value="{{ doc.data.site_phone }}" maxlength="32"></div>
       <div class="form-row">
@@ -203,9 +210,11 @@
     {% else %}
     <div class="kv">
       <span>{{ t("Address") }}</span><span style="white-space:pre-line">{{ doc.data.install_address or "—" }}</span>
+      {% if doc.data.site_coords %}<span>{{ t("Coordinates") }}</span><span><span class="code">{{ doc.data.site_coords }}</span><br><a class="wz-btn wz-btn--link wz-btn--sm" href="https://www.google.com/maps?q={{ doc.data.site_coords|replace(' ', '') }}" target="_blank" rel="noopener">{{ t("Open in Maps") }}</a></span>{% endif %}
       <span>{{ t("Site Contact") }}</span><span>{{ doc.data.site_pic or "—" }}</span>
       <span>{{ t("Phone") }}</span><span>{{ doc.data.site_phone or "—" }}</span>
     </div>
+    {% if doc.data.site_coords %}<div class="wz-map" data-map="{{ doc.data.site_coords }}" style="margin-top:12px;height:220px" aria-label="{{ t('Map of the installation point') }}"></div>{% endif %}
     {% endif %}
   </div>
   {% endif %}
@@ -267,7 +276,7 @@
           <div class="field"><label for="st">{{ t("Time (WIB)") }}</label><input id="st" name="scheduled_time" type="time" value="{{ doc.data.install_time }}"></div>
         </div>
         <div class="field"><label for="ins">{{ t("Instructions") }}</label><textarea id="ins" name="instructions" rows="2" maxlength="2000"></textarea></div>
-        <div class="field"><label for="sco">{{ t("Site Coordinates (Optional)") }}</label><input id="sco" name="site_coords" maxlength="60" placeholder="-6.208815, 106.829437"></div>
+        <div class="field"><label for="sco">{{ t("Site Coordinates (Optional)") }}</label><input id="sco" name="site_coords" maxlength="60" placeholder="-6.208815, 106.829437" value="{{ doc.data.site_coords }}"></div>
         <div class="field"><label for="mat">{{ t("Devices / Materials") }}</label><textarea id="mat" name="materials" rows="3" maxlength="6000" placeholder="ONT ZTE F670L | 1 | ZTE123456"></textarea><p class="hint">{{ t("One per line: Name | Qty | SN. Leave the SN empty if there is none.") }}</p></div>
         <div class="field"><label for="chk">{{ t("Work Checklist") }}</label><textarea id="chk" name="checklist" rows="3" maxlength="4000"></textarea><p class="hint">{{ t("One task per line. Printed as tick boxes on the work order.") }}</p></div>
         <button class="wz-btn wz-btn--primary" type="submit">{{ wi("clipboard-check") }}{{ t("Issue Work Order") }}</button>
@@ -335,4 +344,7 @@
 {% endif %}
 </div></div>
 </div>
+<link rel="stylesheet" href="/static/vendor/leaflet/leaflet.css?v={{ asset_v }}">
+<script src="/static/vendor/leaflet/leaflet.js?v={{ asset_v }}" defer></script>
+<script src="/static/wz-map.js?v={{ asset_v }}" defer></script>
 {% endblock %}

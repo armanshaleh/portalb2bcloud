@@ -299,6 +299,8 @@ pub async fn ensure_fabs_for_customer(state: &AppState, customer_id: Uuid, actor
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub struct DocForm {
+    #[serde(default)]
+    site_coords: String,
     install_address: String,
     site_pic: String,
     site_phone: String,
@@ -448,7 +450,7 @@ pub async fn ensure_ba(state: &AppState, fab: &ServiceDoc, actor: Option<(Uuid, 
         return Ok(None);
     }
     let data = serde_json::json!({
-        "install_address": fab.field("install_address"), "site_pic": fab.field("site_pic"), "site_phone": fab.field("site_phone"),
+        "install_address": fab.field("install_address"), "site_pic": fab.field("site_pic"), "site_phone": fab.field("site_phone"), "site_coords": fab.field("site_coords"),
         "install_date": "", "install_time": "", "otc_due_date": "", "otc_terms": "FULL", "otc_custom": "", "otc_interval": "30", "notes": ""
     });
     let inserted: Option<(Uuid, String)> = sqlx::query_as(
@@ -601,7 +603,7 @@ pub async fn first_instalment_paid(state: &AppState, ba_id: Uuid) -> AppResult<b
 async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, customer_id: Uuid, quotation_id: Option<Uuid>, line: &str, extra: serde_json::Value, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
     let mut data = serde_json::json!({ "install_address": "", "site_pic": "", "site_phone": "", "notes": "" });
     if let (Some(r), Some(o)) = (root, data.as_object_mut()) {
-        for k in ["install_address", "site_pic", "site_phone"] {
+        for k in ["install_address", "site_pic", "site_phone", "site_coords"] {
             o.insert(k.into(), serde_json::Value::String(r.field(k)));
         }
     }
@@ -1241,7 +1243,12 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     if address.chars().count() > 400 || pic.chars().count() > 120 || phone.chars().count() > 32 {
         return Err(AppError::flash(back, "Some fields are too long."));
     }
-    let data = serde_json::json!({ "install_address": address, "site_pic": pic, "site_phone": phone });
+    let coords = match parse_coords(&f.site_coords) {
+        Some((lat, lng)) => format!("{lat:.6}, {lng:.6}"),
+        None if f.site_coords.trim().is_empty() => String::new(),
+        None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
+    };
+    let data = serde_json::json!({ "install_address": address, "site_pic": pic, "site_phone": phone, "site_coords": coords });
     sqlx::query("UPDATE service_docs SET data = $2, status = $3, revision_note = CASE WHEN $4 THEN NULL ELSE revision_note END WHERE id = $1 AND status = 'DRAFT'")
         .bind(doc.id)
         .bind(sqlx::types::Json(data))
@@ -1634,11 +1641,14 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             (label, [Some(name.clone()), Some(email.clone()), phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
         })
         .collect();
-    let site_rows = vec![
+    let mut site_rows = vec![
         (t("Installation address"), doc.field("install_address").replace('\n', ", ")),
         (t("Site contact"), doc.field("site_pic")),
         (t("Site contact phone"), doc.field("site_phone")),
     ];
+    if !doc.field("site_coords").is_empty() {
+        site_rows.insert(1, (t("Coordinates"), doc.field("site_coords")));
+    }
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
     // SAC/SHC/MSA (kanvas): data pelanggan cukup di blok Kepada.
     let cert = matches!(kind, "BAA" | "BAST" | "PKS");
@@ -2200,3 +2210,15 @@ pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Cl
     notify_roles(&state, &["direktur", "cto", "admin"], "Handover approved by the customer", &format!("{} · {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name), &format!("/backend/docs/{id}")).await?;
     Ok(redirect_ok(back, "Thank you — the handover is approved and regular billing starts today."))
 }
+
+/// "lat, lng" in decimal degrees (pin on the map or typed), within valid ranges.
+pub fn parse_coords(s: &str) -> Option<(f64, f64)> {
+    let mut it = s.split(|c| c == ',' || c == ';').map(str::trim).filter(|p| !p.is_empty());
+    let lat: f64 = it.next()?.parse().ok()?;
+    let lng: f64 = it.next()?.parse().ok()?;
+    if it.next().is_some() || !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lng) {
+        return None;
+    }
+    Some((lat, lng))
+}
+
