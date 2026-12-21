@@ -863,6 +863,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
             Signer { caption: t("Ordered by"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
             Signer { caption: t("Approved and confirmed by"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
         ],
+        ..Default::default()
     };
     let lang = lang.to_string();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;

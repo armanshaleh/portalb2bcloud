@@ -45,6 +45,19 @@
         <div class="field"><label for="dsn">{{ t("Device Serial Number") }}</label><input id="dsn" name="device_sn" value="{{ doc.data.device_sn }}" maxlength="200"></div>
         <div class="field"><label for="dip">{{ t("Device IP") }}</label><input id="dip" name="device_ip" value="{{ doc.data.device_ip }}" maxlength="200"></div>
       </div>
+      <div class="grid g3">
+        <div class="field"><label for="bw">{{ t("Bandwidth") }}</label><input id="bw" name="bandwidth" value="{{ doc.data.bandwidth }}" maxlength="80" placeholder="100 Mbps (1:1)"></div>
+        <div class="field"><label for="pip">{{ t("Public IP") }}</label><input id="pip" name="public_ip" value="{{ doc.data.public_ip }}" maxlength="80"></div>
+        <div class="field"><label for="vl">{{ t("VLAN") }}</label><input id="vl" name="vlan" value="{{ doc.data.vlan }}" maxlength="80"></div>
+      </div>
+      <div class="field"><label>{{ t("Activation Test Results (Optional)") }}</label>
+        <div class="grid g3">
+          <input name="test_optic" value="{{ doc.data.test_optic }}" maxlength="80" placeholder="{{ t('Optical attenuation') }} · -18,6 dBm" aria-label="{{ t('Optical attenuation') }}">
+          <input name="test_down" value="{{ doc.data.test_down }}" maxlength="80" placeholder="{{ t('Download speed') }} · 100,4 Mbps" aria-label="{{ t('Download speed') }}">
+          <input name="test_up" value="{{ doc.data.test_up }}" maxlength="80" placeholder="{{ t('Upload speed') }} · 99,8 Mbps" aria-label="{{ t('Upload speed') }}">
+          <input name="test_latency" value="{{ doc.data.test_latency }}" maxlength="80" placeholder="{{ t('Latency to IIX') }} · 3 ms" aria-label="{{ t('Latency to IIX') }}">
+          <input name="test_loss" value="{{ doc.data.test_loss }}" maxlength="80" placeholder="{{ t('Packet loss') }} · 0%" aria-label="{{ t('Packet loss') }}">
+        </div><p class="hint">{{ t("Printed on the activation report. Leave empty if not tested.") }}</p></div>
       {% else %}
       <div class="kv">
         <span>{{ t("Activation Date") }}</span><span>{{ doc.data.activation_date|date if doc.data.activation_date else "—" }}</span>
@@ -57,8 +70,8 @@
     {% elif doc.doc_kind == "BAST" %}
       {% if editable %}
       <div class="field"><label for="hd">{{ t("Handover Date") }}</label><input id="hd" type="date" name="handover_date" value="{{ doc.data.handover_date }}"><p class="hint">{{ t("Monthly billing starts from this date.") }}</p></div>
-      <div class="field"><label for="tn">{{ t("Trial Notes") }}</label><textarea id="tn" name="trial_notes" rows="2" maxlength="2000" placeholder="{{ t("Adjustments made during the trial") }}">{{ doc.data.trial_notes }}</textarea></div>
-      <div class="field"><label for="sns">{{ t("Serial Numbers & Warranty") }}</label><textarea id="sns" name="serial_numbers" rows="2" maxlength="2000" placeholder="{{ t("One per line: device — SN — warranty") }}">{{ doc.data.serial_numbers }}</textarea></div>
+      <div class="field"><label for="tn">{{ t("Trial Notes") }}</label><textarea id="tn" name="trial_notes" rows="2" maxlength="2000" placeholder="{{ t("Adjustments made during the trial") }}">{{ doc.data.trial_notes }}</textarea>{% if doc.service_line == "MANAGED" %}<p class="hint">{{ t("For work: one per line, Work | Result.") }}</p>{% endif %}</div>
+      <div class="field"><label for="sns">{{ t("Serial Numbers & Warranty") }}</label><textarea id="sns" name="serial_numbers" rows="2" maxlength="2000" placeholder="{{ t("One per line: device — SN — warranty") }}">{{ doc.data.serial_numbers }}</textarea>{% if doc.service_line == "MANAGED" %}<p class="hint">{{ t("For goods: one per line, Name | Qty | SN | Warranty.") }}</p>{% endif %}</div>
       {% else %}
       <div class="kv">
         <span>{{ t("Handover Date") }}</span><span>{{ doc.data.handover_date|date if doc.data.handover_date else "—" }}</span>
@@ -245,6 +258,9 @@
           <div class="field"><label for="st">{{ t("Time (WIB)") }}</label><input id="st" name="scheduled_time" type="time" value="{{ doc.data.install_time }}"></div>
         </div>
         <div class="field"><label for="ins">{{ t("Instructions") }}</label><textarea id="ins" name="instructions" rows="2" maxlength="2000"></textarea></div>
+        <div class="field"><label for="sco">{{ t("Site Coordinates (Optional)") }}</label><input id="sco" name="site_coords" maxlength="60" placeholder="-6.208815, 106.829437"></div>
+        <div class="field"><label for="mat">{{ t("Devices / Materials") }}</label><textarea id="mat" name="materials" rows="3" maxlength="6000" placeholder="ONT ZTE F670L | 1 | ZTE123456"></textarea><p class="hint">{{ t("One per line: Name | Qty | SN. Leave the SN empty if there is none.") }}</p></div>
+        <div class="field"><label for="chk">{{ t("Work Checklist") }}</label><textarea id="chk" name="checklist" rows="3" maxlength="4000"></textarea><p class="hint">{{ t("One task per line. Printed as tick boxes on the work order.") }}</p></div>
         <button class="btn" type="submit">{{ icon("clipboard-check") }}{{ t("Issue Work Order") }}</button>
       </form>
     </details>

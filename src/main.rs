@@ -122,6 +122,11 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
                 if let Err(e) = routes::collections::run_all(&bg).await {
                     tracing::error!(error = %e, "suspend tasks / follow-ups failed");
                 }
+                match routes::docs::run_auto_bast(&bg).await {
+                    Ok(n) if n > 0 => tracing::info!(signed = n, "automatic handover reports"),
+                    Ok(_) => {}
+                    Err(e) => tracing::error!(error = %e, "automatic handover failed"),
+                }
                 match routes::jobs::run_recurring(&bg).await {
                     Ok(n) if n > 0 => tracing::info!(created = n, "recurring invoices"),
                     Ok(_) => {}

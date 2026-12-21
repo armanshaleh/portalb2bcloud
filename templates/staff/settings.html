@@ -17,6 +17,7 @@
         <div class="field"><label for="email_sales">{{ t("Sales Email") }}</label><input id="email_sales" name="email_sales" type="email" value="{{ s.email_sales }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On quotations; customers reply here.") }}</p></div>
         <div class="field"><label for="email_finance">{{ t("Finance Email") }}</label><input id="email_finance" name="email_finance" type="email" value="{{ s.email_finance }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("For payment proofs, in the payment block.") }}</p></div>
         <div class="field"><label for="email_procurement">{{ t("Procurement Email") }}</label><input id="email_procurement" name="email_procurement" type="email" value="{{ s.email_procurement }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On purchase orders to vendors.") }}</p></div>
+        <div class="field"><label for="email_legal">{{ t("Legal Email") }}</label><input id="email_legal" name="email_legal" type="email" value="{{ s.email_legal }}" maxlength="120" placeholder="{{ s.email_billing }}"><p class="hint">{{ t("On subscription forms, work orders, activation and handover reports, and agreements.") }}</p></div>
       </div>
       <div class="field"><label for="npwp">{{ t("Company NPWP") }}</label><input id="npwp" name="npwp" value="{{ s.npwp }}" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"><p class="hint">{{ t("Shown under the payment accounts on enterprise invoices.") }}</p></div>
     </section>

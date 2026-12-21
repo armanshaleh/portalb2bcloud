@@ -10,7 +10,7 @@
 //! the instalments → CTO/Direktur approves → the customer signs the same way as the FAB → the OTC invoices are drafted
 //! (one per instalment, awaiting approval in Billing) and NOC can issue the work order (SPK).
 
-use super::billing_pdf::{pdf_response, render_form, FormDoc, Letterhead, Signer};
+use super::billing_pdf::{pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
 use super::shared::*;
 use crate::auth::{Client, CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
@@ -314,6 +314,14 @@ pub struct DocForm {
     service_detail: String,
     device_sn: String,
     device_ip: String,
+    bandwidth: String,
+    public_ip: String,
+    vlan: String,
+    test_optic: String,
+    test_down: String,
+    test_up: String,
+    test_latency: String,
+    test_loss: String,
     handover_date: String,
     trial_notes: String,
     serial_numbers: String,
@@ -685,6 +693,10 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
                 return Err(AppError::flash(back, "Fill in the activation date."));
             }
             fields.extend([("activation_date", d), ("service_detail", clip(&f.service_detail, 1000)), ("device_sn", clip(&f.device_sn, 200)), ("device_ip", clip(&f.device_ip, 200))]);
+            // Spesifikasi & hasil tes aktivasi (kanvas SAC); kosong = tidak dicetak.
+            for (k, v) in [("bandwidth", &f.bandwidth), ("public_ip", &f.public_ip), ("vlan", &f.vlan), ("test_optic", &f.test_optic), ("test_down", &f.test_down), ("test_up", &f.test_up), ("test_latency", &f.test_latency), ("test_loss", &f.test_loss)] {
+                fields.push((k, clip(v, 80)));
+            }
         }
         "BAST" => {
             let d = f.handover_date.trim().to_string();
@@ -1106,35 +1118,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
                 ensure_bast(state, &root, a).await?;
             }
         }
-        "BAST" => {
-            if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
-                let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
-                if !exists {
-                    create_services(state, doc.customer_id, q, &line, true).await?;
-                }
-                // Monthly billing starts at the BAST (pro-rata to the next 1st).
-                let start = NaiveDate::parse_from_str(&doc.field("handover_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
-                sqlx::query("UPDATE user_services SET next_invoice_date = $2, activated_at = COALESCE(activated_at, now()) WHERE quotation_id = $1 AND status = 'ACTIVE' AND next_invoice_date IS NULL")
-                    .bind(q)
-                    .bind(start)
-                    .execute(&state.db)
-                    .await?;
-                let root = load(state, root_id).await?;
-                create_otc_invoices(state, &root, "BAST", actor).await?;
-                if line == "MANAGED" {
-                    let due = super::staff::local_today(state) + chrono::Months::new(3);
-                    sqlx::query("INSERT INTO sales_followups (customer_id, source_doc_id, due_date, note) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING")
-                        .bind(doc.customer_id)
-                        .bind(doc.id)
-                        .bind(due)
-                        .bind(format!("{} — {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name))
-                        .execute(&state.db)
-                        .await?;
-                } else {
-                    ensure_pks(state, doc.customer_id, doc.quotation_id, Some(&root), &line, Some(a)).await?;
-                }
-            }
-        }
+        "BAST" => bast_signed(state, doc, Some(a)).await?,
         "PKS" => {
             let months: i32 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
@@ -1146,6 +1130,94 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
         _ => {}
     }
     Ok(())
+}
+
+/// Setelah BAST sah: layanan aktif, tagihan bulanan mulai dari tanggal serah terima, termin "BAST" ditagih,
+/// lalu PKS/MSA (Cloud/Network) atau tindak lanjut sales (Managed).
+async fn bast_signed(state: &AppState, doc: &ServiceDoc, a: Option<(Uuid, &str)>) -> AppResult<()> {
+    let line = doc.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+    let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) else { return Ok(()) };
+    let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
+    if !exists {
+        create_services(state, doc.customer_id, q, &line, true).await?;
+    }
+    // Monthly billing starts at the BAST (pro-rata to the next 1st).
+    let start = NaiveDate::parse_from_str(&doc.field("handover_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
+    sqlx::query("UPDATE user_services SET next_invoice_date = $2, activated_at = COALESCE(activated_at, now()) WHERE quotation_id = $1 AND status = 'ACTIVE' AND next_invoice_date IS NULL")
+        .bind(q)
+        .bind(start)
+        .execute(&state.db)
+        .await?;
+    let root = load(state, root_id).await?;
+    create_otc_invoices_by(state, &root, "BAST", a).await?;
+    if line == "MANAGED" {
+        let due = super::staff::local_today(state) + chrono::Months::new(3);
+        sqlx::query("INSERT INTO sales_followups (customer_id, source_doc_id, due_date, note) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING")
+            .bind(doc.customer_id)
+            .bind(doc.id)
+            .bind(due)
+            .bind(format!("{} — {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name))
+            .execute(&state.db)
+            .await?;
+    } else {
+        ensure_pks(state, doc.customer_id, doc.quotation_id, Some(&root), &line, a).await?;
+    }
+    Ok(())
+}
+
+/// BAST otomatis Wise Network (kanvas): uji coba habis tanpa tiket keluhan terbuka → BAST sah otomatis, tagihan bulanan mulai.
+/// Tiket yang masih terbuka menahan BAST; setelah tiket ditutup uji coba diperpanjang 3 hari.
+pub async fn run_auto_bast(state: &AppState) -> AppResult<u32> {
+    let today = super::staff::local_today(state);
+    let due: Vec<(Uuid, NaiveDate, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT b.id, (a.data->>'trial_until')::date, COALESCE(a.approved_at, a.created_at)
+         FROM service_docs b JOIN service_docs a ON a.parent_id = b.parent_id AND a.doc_kind = 'BAA' AND a.status = 'SIGNED'
+         WHERE b.doc_kind = 'BAST' AND b.status IN ('DRAFT', 'PENDING_APPROVAL') AND b.service_line = 'NETWORK'
+           AND COALESCE(a.data->>'trial_until', '') <> '' AND (a.data->>'trial_until')::date <= $1",
+    )
+    .bind(today)
+    .fetch_all(&state.db)
+    .await?;
+    let mut n = 0;
+    for (id, until, since) in due {
+        let doc = load(state, id).await?;
+        let (open, last_closed): (bool, Option<DateTime<Utc>>) = sqlx::query_as(
+            "SELECT bool_or(status IN ('OPEN', 'IN_PROGRESS')) IS TRUE, max(updated_at) FILTER (WHERE status NOT IN ('OPEN', 'IN_PROGRESS'))
+             FROM tickets WHERE customer_id = $1 AND created_at >= $2",
+        )
+        .bind(doc.customer_id)
+        .bind(since)
+        .fetch_one(&state.db)
+        .await?;
+        if open {
+            continue;
+        }
+        let mut handover = until;
+        if let Some(c) = last_closed {
+            let extended = c.with_timezone(&chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"))).date_naive() + Duration::days(3);
+            if extended > today {
+                continue;
+            }
+            handover = handover.max(extended);
+        }
+        let res = sqlx::query(
+            "UPDATE service_docs SET status = 'SIGNED', signed_via = 'AUTO', signed_at = now(), approved_at = now(),
+                    data = data || jsonb_build_object('handover_date', $2::text, 'auto_signed', '1')
+             WHERE id = $1 AND status IN ('DRAFT', 'PENDING_APPROVAL')",
+        )
+        .bind(id)
+        .bind(handover.format("%Y-%m-%d").to_string())
+        .execute(&state.db)
+        .await?;
+        if res.rows_affected() != 1 {
+            continue;
+        }
+        let doc = load(state, id).await?;
+        bast_signed(state, &doc, None).await?;
+        audit(&state.db, None, None, "doc.bast_auto", "service_doc", Some(id), Some(serde_json::json!({ "number": doc.doc_number, "handover_date": handover }))).await?;
+        n += 1;
+    }
+    Ok(n)
 }
 
 /// Saves the installation site; with `submit` the FAB goes to the CTO/Direktur for approval.
@@ -1562,11 +1634,23 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         (t("Site contact phone"), doc.field("site_phone")),
     ];
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
-    let mut sections = vec![(t("Customer data"), customer_rows)];
-    if !contact_rows.is_empty() && !ba {
-        sections.push((t("Contacts"), contact_rows));
+    // SAC/SHC/MSA (kanvas): data pelanggan cukup di blok Kepada.
+    let cert = matches!(kind, "BAA" | "BAST" | "PKS");
+    let mut sections = Vec::new();
+    if !cert {
+        sections.push((t("Customer data"), customer_rows));
+        if !contact_rows.is_empty() && !ba {
+            sections.push((t("Contacts"), contact_rows));
+        }
+        sections.push((t("Installation site"), site_rows));
     }
-    sections.push((t("Installation site"), site_rows));
+    let mut to_lines: Vec<String> = opt(&c.address).lines().map(str::to_string).collect();
+    if ent {
+        if let Some(n) = c.npwp_number.clone().filter(|n| !n.is_empty()) {
+            to_lines.push(format!("NPWP {n}"));
+        }
+    }
+    let legal_email = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.legal_email();
     let fab_no = doc.parent_number.clone().unwrap_or_default();
     let dmy = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|_| "-".into());
     let line_name = match doc.service_line.as_deref() {
@@ -1576,6 +1660,39 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     };
     let mut kind_terms: Vec<String>;
     let mut show_items = false;
+    let mut facts: Vec<(String, String)> = Vec::new();
+    let mut intro: Option<String> = None;
+    let mut tables: Vec<FormTable> = Vec::new();
+    let mut articles: Vec<(String, String)> = Vec::new();
+    let mut closing: Option<String> = None;
+    let dmy_long = |d: &str| {
+        NaiveDate::parse_from_str(d, "%Y-%m-%d")
+            .map(|d| format!("{:02} {} {}", d.day(), t(["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.month0() as usize]), d.year()))
+            .unwrap_or_else(|_| "-".into())
+    };
+    // Layanan, SPK dan lampiran hasil tes dari BA induk (untuk SAC/SHC).
+    let root = doc.parent_id.unwrap_or(doc.id);
+    let svc: Option<(String, String)> = sqlx::query_as("SELECT service_name, service_code FROM user_services WHERE quotation_id = $1 ORDER BY created_at LIMIT 1")
+        .bind(doc.quotation_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let service_label = svc
+        .map(|(n, c)| format!("{n} · {c}"))
+        .unwrap_or_else(|| items.iter().find(|i| i.line_kind == "MRC").map(|i| i.description.clone()).unwrap_or_else(|| line_name.to_string()));
+    let wo_numbers: String = sqlx::query_scalar("SELECT COALESCE(string_agg(wo_number, ' · ' ORDER BY created_at), '') FROM work_orders WHERE ba_id = $1 AND status <> 'CANCELLED'")
+        .bind(root)
+        .fetch_one(&state.db)
+        .await?;
+    let attachments: Vec<String> = sqlx::query_scalar(
+        "SELECT f.original_name FROM work_order_files f JOIN work_orders w ON w.id = f.work_order_id WHERE w.ba_id = $1 AND f.kind <> 'PHOTO' ORDER BY f.created_at LIMIT 8",
+    )
+    .bind(root)
+    .fetch_all(&state.db)
+    .await?;
+    let sac_number: String = sqlx::query_scalar("SELECT COALESCE(max(doc_number), '') FROM service_docs WHERE parent_id = $1 AND doc_kind = 'BAA'")
+        .bind(root)
+        .fetch_one(&state.db)
+        .await?;
     let change = kind == "BA" && doc.field("change") == "1";
     match kind {
         "BA" if change => {
@@ -1673,50 +1790,134 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             };
         }
         "BAA" => {
-            let mut rows = vec![(t("Activation date"), dmy(&doc.field("activation_date"))), (t("Service line"), line_name.to_string())];
+            // Kanvas BERITA ACARA AKTIVASI: Lini + Uji Coba di kanan, kalimat pembuka, spesifikasi, tabel hasil tes, lampiran.
             let trial: i64 = doc.field("trial_days").parse().unwrap_or(0);
+            let act = doc.field("activation_date");
+            let until = doc.field("trial_until");
+            facts.push((t("Service line"), line_name.to_string()));
             if trial > 0 {
-                let until = doc.field("trial_until");
-                rows.push((t("Trial"), if until.is_empty() { format!("{trial} {}", t("days")) } else { format!("{trial} {} · {} {}", t("days"), t("until"), dmy(&until)) }));
+                facts.push((t("Trial"), format!("{} – {}", dmy_long(&act), dmy_long(&until))));
+            } else {
+                facts.push((t("Activated"), dmy_long(&act)));
             }
-            rows.extend([(t("Service details"), doc.field("service_detail")), (t("Device serial number"), doc.field("device_sn")), (t("Device IP"), doc.field("device_ip"))]);
+            intro = Some(if trial > 0 {
+                format!("{} {trial} {}", t("The service below has been installed and is active. A trial of"), t("days runs from the activation date."))
+            } else {
+                t("The service below has been installed and is active. Monthly billing starts from the activation date.")
+            });
+            let mut rows = vec![(t("Service"), service_label.clone()), (t("Activated"), dmy_long(&act))];
+            if !wo_numbers.is_empty() {
+                rows.push((t("Reference"), wo_numbers.clone()));
+            }
+            for (k, label) in [("bandwidth", "Bandwidth"), ("public_ip", "Public IP"), ("vlan", "VLAN")] {
+                if !doc.field(k).is_empty() {
+                    rows.push((t(label), doc.field(k)));
+                }
+            }
+            if !doc.field("device_sn").is_empty() {
+                rows.push((t("Device"), format!("SN {}", doc.field("device_sn"))));
+            }
+            if !doc.field("device_ip").is_empty() {
+                rows.push((t("Device IP"), doc.field("device_ip")));
+            }
+            if !doc.field("service_detail").is_empty() {
+                rows.push((t("Service details"), doc.field("service_detail").replace('\n', "; ")));
+            }
             sections.push((t("Activation"), rows));
-            sections.push((t("Reference"), vec![(t("Berita Acara"), doc.parent_number.clone().unwrap_or_default()), (t("Quotation"), quote_no.clone())]));
-            kind_terms = vec![t("The work has been completed and the service is declared active on the date above.")];
-            if trial > 0 {
-                kind_terms.push(t("A 7-day trial follows; adjustments during the trial are recorded and the handover report (BAST) is signed afterwards."));
+            let tests: Vec<Vec<String>> = [
+                ("test_optic", "Optical attenuation", ">= -25 dBm"),
+                ("test_down", "Download speed", ">= 95%"),
+                ("test_up", "Upload speed", ">= 95%"),
+                ("test_latency", "Latency to IIX", "<= 10 ms"),
+                ("test_loss", "Packet loss", "<= 0,5%"),
+            ]
+            .iter()
+            .filter(|(k, _, _)| !doc.field(k).is_empty())
+            .map(|(k, label, std)| vec![t(label), doc.field(k), std.to_string(), t("Pass")])
+            .collect();
+            if !tests.is_empty() {
+                tables.push(FormTable { title: None, cols: vec![(t("Test parameter"), 0.0, false), (t("Result"), 34.0, false), (t("Standard"), 34.0, false), ("Status".into(), 20.0, false)], rows: tests });
             }
-            kind_terms.push(t("Monthly fees start from the date of the handover report (BAST)."));
+            if !attachments.is_empty() {
+                sections.push((t("Test result attachments"), vec![(t("Files"), attachments.join(" · "))]));
+            }
+            kind_terms = Vec::new();
+            if !doc.field("notes").is_empty() {
+                kind_terms.push(doc.field("notes"));
+            }
         }
         "BAST" => {
-            sections.push((
-                t("Handover"),
-                vec![(t("Handover date"), dmy(&doc.field("handover_date"))), (t("Service line"), line_name.to_string()), (t("Trial notes"), doc.field("trial_notes").replace('\n', "; ")), (t("Serial numbers & warranty"), doc.field("serial_numbers").replace('\n', "; "))],
-            ));
-            sections.push((t("Reference"), vec![(t("Berita Acara"), doc.parent_number.clone().unwrap_or_default()), (t("Quotation"), quote_no.clone())]));
-            kind_terms = vec![
-                t("The customer has received the service and/or goods above in good condition."),
-                t("Monthly fees (MRC) are invoiced from the handover date, every 1st of the month."),
-                t("Warranty claims follow the serial numbers and warranty terms above."),
-            ];
+            let hd = doc.field("handover_date");
+            facts.push((t("Service line"), line_name.to_string()));
+            let goods = doc.service_line.as_deref() == Some("MANAGED");
+            if goods {
+                // Kanvas SHC barang & pekerjaan: tanggal serah terima, tabel barang (SN · garansi) dan pekerjaan.
+                facts.push((t("Handover date"), dmy_long(&hd)));
+                intro = Some(t("The goods and work below have been handed over in good, working condition."));
+                let refs = [quote_no.clone(), wo_numbers.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+                let mut rows = vec![(t("Reference"), refs)];
+                if !doc.field("install_address").is_empty() {
+                    rows.push((t("Location"), doc.field("install_address").replace('\n', ", ")));
+                }
+                sections.push((t("Handover"), rows));
+                let goods_rows: Vec<Vec<String>> = doc
+                    .field("serial_numbers")
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(|l| {
+                        let p: Vec<&str> = l.split('|').map(str::trim).collect();
+                        let get = |i: usize, d: &str| p.get(i).copied().filter(|v| !v.is_empty()).unwrap_or(d).to_string();
+                        vec![get(0, "-"), get(1, "1"), get(2, "-"), get(3, "-")]
+                    })
+                    .collect();
+                if !goods_rows.is_empty() {
+                    tables.push(FormTable { title: None, cols: vec![(t("Goods"), 0.0, false), (t("Qty"), 14.0, true), ("SN".into(), 38.0, false), (t("Warranty"), 44.0, false)], rows: goods_rows });
+                }
+                let work_rows: Vec<Vec<String>> = doc
+                    .field("trial_notes")
+                    .lines()
+                    .map(str::trim)
+                    .filter(|l| !l.is_empty())
+                    .map(|l| {
+                        let (a, b) = l.split_once('|').unwrap_or((l, ""));
+                        vec![a.trim().to_string(), b.trim().to_string()]
+                    })
+                    .collect();
+                if !work_rows.is_empty() {
+                    tables.push(FormTable { title: None, cols: vec![(t("Work"), 0.0, false), (t("Result"), 74.0, false)], rows: work_rows });
+                }
+                closing = Some(t("Ownership of the goods passes to the customer once all invoices for the goods and work are paid. Warranty follows the principal's terms."));
+                kind_terms = Vec::new();
+            } else {
+                // Kanvas SHC layanan: tagihan bulanan mulai dari tanggal serah terima.
+                facts.push((t("Monthly billing starts"), dmy_long(&hd)));
+                intro = Some(format!("{} {}.", t("With this handover report the service is accepted and monthly billing applies from"), dmy_long(&hd)));
+                let mut rows = vec![(t("Service"), service_label.clone())];
+                if !sac_number.is_empty() {
+                    rows.push((t("Reference"), sac_number.clone()));
+                }
+                if !doc.field("trial_notes").is_empty() {
+                    rows.push((t("Trial notes"), doc.field("trial_notes").replace('\n', "; ")));
+                }
+                if !doc.field("serial_numbers").is_empty() {
+                    rows.push((t("Serial numbers & warranty"), doc.field("serial_numbers").replace('\n', "; ")));
+                }
+                sections.push((t("Handover"), rows));
+                kind_terms = Vec::new();
+            }
         }
         "PKS" => {
+            // Kanvas PERJANJIAN KERJA SAMA: 12 pasal, kotak paraf di setiap halaman.
             let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
-            let end = start.map(|d| (d + chrono::Months::new(months.max(1) as u32)).format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
-            sections.push((
-                t("Agreement"),
-                vec![(t("Service line"), line_name.to_string()), (t("Contract length"), format!("{months} {}", t("months"))), (t("Start date"), dmy(&doc.field("start_date"))), (t("End date"), end)],
-            ));
-            sections.push((t("Reference"), vec![(t("Quotation"), quote_no.clone())]));
-            show_items = true;
-            kind_terms = vec![
-                t("Services are billed in advance on the 1st of every month; the first invoice includes the pro-rata days."),
-                t("Invoices are due within the days stated on each invoice; enterprise invoices include PPN."),
-                t("Services may be suspended when three months of invoices remain unpaid without a payment commitment."),
-                t("Terminating before the end of the contract incurs a penalty of 50% of the monthly fee for each remaining month."),
-                t("The agreement is extended automatically unless either party gives written notice 30 days before it ends."),
-            ];
+            let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
+            let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
+            facts.push((t("Service line"), line_name.to_string()));
+            facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
+            articles = msa_articles(&long(end));
+            closing = Some("Demikian perjanjian ini dibuat dan disetujui oleh para pihak.".into());
+            kind_terms = Vec::new();
         }
         _ => {
             sections.push((t("Service"), vec![(t("Quotation"), quote_no.clone()), (t("Service line"), line_name.to_string())]));
@@ -1761,7 +1962,35 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         _ => (t("Sincerely,"), "CTO"),
     };
     let internal_role = if approval_kind(doc) == "BA_DIREKTUR" { "Direktur" } else { internal_role };
-    let (approver_name, image) = if approved { approver_signature(state, doc.id).await? } else { (None, None) };
+    let (approver_name, mut image) = if approved { approver_signature(state, doc.id).await? } else { (None, None) };
+    // SAC/SHC/MSA (kanvas): Pihak Pertama (kita, kiri) | Pihak Kedua (pelanggan, kanan); SHC otomatis → catatan disahkan otomatis.
+    let cert_signers = if cert {
+        let auto_note = (kind == "BAST" && doc.field("auto_signed") == "1")
+            .then(|| format!("{} {} · {}", t("Approved automatically"), dmy_long(&doc.field("handover_date")), t("the trial ended without complaints.")));
+        let goods = kind == "BAST" && doc.service_line.as_deref() == Some("MANAGED");
+        vec![
+            Signer {
+                caption: if goods { t("Handed over by") } else { t("First Party") },
+                org: BRAND_LEGAL.to_string(),
+                name: approver_name.clone().unwrap_or_default(),
+                role: if kind == "PKS" { "Direktur".into() } else { "Chief Technology Officer".into() },
+                stamp: false,
+                note: None,
+                image: image.take(),
+            },
+            Signer {
+                caption: if goods { t("Received by") } else { t("Second Party") },
+                org: doc.customer_name.clone(),
+                name: doc.signed_name.clone().unwrap_or_else(|| if ent { opt(&c.director_name) } else { opt(&c.full_name) }),
+                role: if ent { t("Director") } else { String::new() },
+                stamp: ent && kind == "PKS",
+                note: auto_note,
+                image: None,
+            },
+        ]
+    } else {
+        Vec::new()
+    };
     let personal_note = if ent {
         None
     } else if let (Some(name), Some(at)) = (doc.signed_name.clone(), doc.signed_at) {
@@ -1781,13 +2010,20 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         title: if approved { title_base } else { format!("{title_base} (DRAFT)") },
         number: doc.doc_number.clone().unwrap_or_default(),
         line: doc.service_line.clone().or_else(|| Some("NETWORK".into())),
-        email: None,
+        email: Some(legal_email.clone()),
         issue_date: doc.approved_at.unwrap_or(doc.created_at).date_naive(),
         sections,
         items: pdf_items,
         totals: if show_items && kind == "FAB" { totals } else { Vec::new() },
         terms: kind_terms,
-        signers: vec![
+        to: cert.then(|| (doc.customer_name.clone(), to_lines.clone())),
+        facts,
+        intro,
+        tables,
+        articles,
+        closing,
+        paraf: kind == "PKS",
+        signers: if cert { cert_signers } else { vec![
             Signer {
                 caption: t("Customer,"),
                 org: doc.customer_name.clone(),
@@ -1798,7 +2034,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 image: None,
             },
             Signer { caption: internal_caption, org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: internal_role.into(), stamp: false, note: None, image },
-        ],
+        ] },
+        ..Default::default()
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang = lang.to_string();
@@ -1810,6 +2047,27 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     .map_err(|e| anyhow::anyhow!(e))?
     .map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
     Ok(bytes)
+}
+
+/// Naskah Perjanjian Kerja Sama (MSA) dari kanvas, 12 pasal. Naskah contoh — wajib direview legal.
+fn msa_articles(end: &str) -> Vec<(String, String)> {
+    [
+        ("Pasal 1. Definisi", "\"Layanan\" adalah layanan Wise Cloud, Wise Network, dan Wise Managed yang disediakan Pihak Pertama. \"Formulir Berlangganan\" (SOF) adalah formulir pesanan yang mengikat untuk setiap layanan. \"MRC\" adalah biaya bulanan berulang; \"OTC\" adalah biaya sekali bayar. \"SHC\" adalah berita acara serah terima layanan.".to_string()),
+        ("Pasal 2. Ruang Lingkup", "Perjanjian ini menjadi dasar seluruh pemesanan layanan oleh Pihak Kedua. Rincian layanan, harga, dan jadwal untuk setiap pesanan diatur dalam Surat Penawaran Harga dan SOF yang disetujui, yang merupakan bagian tidak terpisahkan dari perjanjian ini.".to_string()),
+        ("Pasal 3. Masa Berlaku", format!("Perjanjian berlaku sejak tanggal penandatanganan sampai {end} dan diperpanjang otomatis untuk periode 12 bulan berikutnya, kecuali salah satu pihak memberitahukan secara tertulis paling lambat 30 hari sebelum masa berlaku berakhir. Masa kontrak setiap layanan dihitung sejak tanggal SHC.")),
+        ("Pasal 4. Tagihan & Pembayaran", "Faktur MRC diterbitkan tanggal 1 setiap periode. Jatuh tempo: Wise Cloud 7 hari, Wise Network 14 hari, Wise Managed 21 hari sejak faktur terbit. OTC ditagihkan sesuai termin pada SOF. Pembayaran ditransfer ke rekening perusahaan Pihak Pertama dengan mencantumkan nomor faktur. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.".to_string()),
+        ("Pasal 5. Tingkat Layanan (SLA)", "Pihak Pertama menjamin ketersediaan layanan 99,5% per bulan, di luar pemeliharaan terjadwal yang diumumkan paling lambat 3 hari sebelumnya. Untuk setiap 0,5% di bawah target, Pihak Kedua berhak atas kredit 5% dari MRC layanan terkait, maksimal 30% per bulan. Klaim kredit diajukan melalui tiket paling lambat 14 hari setelah bulan berjalan.".to_string()),
+        ("Pasal 6. Kewajiban Pihak Pertama", "Menyediakan layanan sesuai SOF, menjalankan pemantauan jaringan 24/7 melalui NOC, menanggapi tiket gangguan sesuai SLA, serta memberi tahu rencana pemeliharaan yang dapat memengaruhi layanan.".to_string()),
+        ("Pasal 7. Kewajiban Pihak Kedua", "Membayar tagihan tepat waktu, menyediakan akses lokasi dan daya listrik untuk perangkat, menjaga perangkat milik Pihak Pertama yang dipasang di lokasinya, serta tidak menggunakan layanan untuk kegiatan yang melanggar hukum.".to_string()),
+        ("Pasal 8. Kerahasiaan", "Para pihak wajib menjaga kerahasiaan informasi yang diperoleh selama kerja sama, termasuk data teknis, harga, dan data pelanggan, selama perjanjian berlaku dan 2 tahun setelah berakhir, kecuali diwajibkan oleh hukum.".to_string()),
+        ("Pasal 9. Keadaan Kahar", "Para pihak dibebaskan dari kewajiban yang tidak dapat dipenuhi akibat keadaan di luar kendali wajar, seperti bencana alam, kebakaran, huru-hara, kebijakan pemerintah, atau gangguan jaringan pihak ketiga berskala luas. Pihak yang terdampak wajib memberi tahu pihak lainnya paling lambat 3 hari sejak kejadian.".to_string()),
+        ("Pasal 10. Penghentian", "Penghentian layanan oleh Pihak Kedua sebelum masa kontrak berakhir dikenai denda 50% x MRC x sisa bulan kontrak, kecuali penghentian yang disebabkan masalah teknis dari Pihak Pertama. Pihak Pertama dapat menghentikan layanan bila Pihak Kedua tidak membayar tagihan setelah penangguhan, atau menggunakan layanan untuk kegiatan yang melanggar hukum. Perangkat milik Pihak Pertama wajib dikembalikan paling lambat 14 hari setelah penghentian.".to_string()),
+        ("Pasal 11. Hukum & Penyelesaian Sengketa", "Perjanjian ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan secara musyawarah dalam 30 hari; bila tidak tercapai kesepakatan, para pihak memilih Pengadilan Negeri Jakarta Utara.".to_string()),
+        ("Pasal 12. Lain-lain", "Perubahan atas perjanjian ini hanya sah bila dibuat tertulis dan ditandatangani kedua pihak. Bila salah satu ketentuan dinyatakan tidak berlaku, ketentuan lainnya tetap berlaku. Perjanjian ini dibuat dalam bentuk elektronik dan memiliki kekuatan hukum yang sama dengan dokumen tertulis.".to_string()),
+    ]
+    .into_iter()
+    .map(|(a, b)| (a.to_string(), b))
+    .collect()
 }
 
 #[cfg(test)]

@@ -3,7 +3,7 @@
 //! move them ASSIGNED → ON_THE_WAY → ON_SITE → DONE and upload at least three photos before finishing. For vendor
 //! work NOC records the vendor, the photos and the report. Every step is audited and NOC/sales are notified on completion.
 
-use super::billing_pdf::{pdf_response, render_form, FormDoc, Letterhead, Signer};
+use super::billing_pdf::{pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
 use super::shared::serve_file;
 use crate::auth::{CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
@@ -215,6 +215,37 @@ pub struct CreateForm {
     scheduled_time: String,
     #[serde(default)]
     instructions: String,
+    /// Satu baris per perangkat/material: "Nama | Jumlah | SN".
+    #[serde(default)]
+    materials: String,
+    /// Satu baris per pekerjaan.
+    #[serde(default)]
+    checklist: String,
+    #[serde(default)]
+    site_coords: String,
+}
+
+/// "Nama | Jml | SN" per baris → [{name, qty, sn}].
+pub fn parse_materials(text: &str) -> Result<serde_json::Value, &'static str> {
+    let mut rows = Vec::new();
+    for line in text.lines().map(str::trim).filter(|l| !l.is_empty()) {
+        let parts: Vec<&str> = line.split('|').map(str::trim).collect();
+        let name: String = parts[0].chars().take(160).collect();
+        if name.is_empty() {
+            return Err("Write each device or material as: Name | Qty | SN.");
+        }
+        let qty: String = parts.get(1).copied().unwrap_or("1").chars().take(20).collect();
+        let sn: String = parts.get(2).copied().unwrap_or("").chars().take(80).collect();
+        rows.push(serde_json::json!({ "name": name, "qty": if qty.is_empty() { "1".to_string() } else { qty }, "sn": sn }));
+    }
+    if rows.len() > 30 {
+        return Err("A work order holds at most 30 devices or materials.");
+    }
+    Ok(serde_json::Value::Array(rows))
+}
+
+pub fn parse_checklist(text: &str) -> Vec<String> {
+    text.lines().map(str::trim).filter(|l| !l.is_empty()).take(20).map(|l| l.chars().take(200).collect()).collect()
 }
 
 pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<CreateForm>) -> AppResult<Response> {
@@ -240,6 +271,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         Some(local_datetime(&state, &f.scheduled_date, &f.scheduled_time).ok_or_else(|| AppError::flash(&back, "Check the schedule date and time."))?)
     };
     let instructions: String = f.instructions.trim().chars().take(2000).collect();
+    let materials = parse_materials(&f.materials).map_err(|m| AppError::flash(&back, m))?;
+    let checklist = parse_checklist(&f.checklist);
+    let coords: String = f.site_coords.trim().chars().take(60).collect();
     let (vendor_name, vendor_pic, vendor_phone) = (squash(&f.vendor_name), squash(&f.vendor_pic), f.vendor_phone.trim().to_string());
     let mut techs = f.technicians.clone();
     techs.sort();
@@ -268,8 +302,8 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     let vendor = f.executor == "VENDOR";
     let mut tx = state.db.begin().await?;
     let (id, number): (Uuid, String) = sqlx::query_as(
-        "INSERT INTO work_orders (ba_id, customer_id, executor, vendor_name, vendor_pic, vendor_phone, scheduled_at, site_address, site_pic, site_phone, instructions, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, wo_number",
+        "INSERT INTO work_orders (ba_id, customer_id, executor, vendor_name, vendor_pic, vendor_phone, scheduled_at, site_address, site_pic, site_phone, instructions, created_by, materials, checklist, site_coords)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id, wo_number",
     )
     .bind(f.ba_id)
     .bind(customer_id)
@@ -283,6 +317,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     .bind(field("site_phone"))
     .bind(Some(&instructions).filter(|s| !s.is_empty()))
     .bind(user.id)
+    .bind(&materials)
+    .bind(&checklist)
+    .bind(Some(&coords).filter(|s| !s.is_empty()))
     .fetch_one(&mut *tx)
     .await?;
     for t in &techs {
@@ -475,11 +512,41 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     } else {
         wo.assignees.clone().unwrap_or_default()
     };
-    let mut sections = vec![
-        (t("Work order"), vec![(t("Berita Acara"), wo.ba_number.clone().unwrap_or_default()), (t("Schedule"), when), (t("Executor"), if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }), (t("Name"), executor.clone())]),
-        (t("Customer"), vec![(t("Customer ID"), wo.customer_code.clone()), (t("Customer"), wo.customer_name.clone())]),
-        (t("Installation site"), vec![(t("Address"), wo.site_address.replace('\n', ", ")), (t("Site contact"), wo.site_pic.clone()), (t("Phone"), wo.site_phone.clone())]),
+    // Kanvas "SURAT PERINTAH KERJA": Kepada + Lini/Jadwal, data kerja, perangkat + SN, checklist, jam, TTD Teknisi + PIC Lokasi.
+    let extra: (serde_json::Value, Vec<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT w.materials, w.checklist, w.site_coords, c.address, c.npwp_number, s.service_line::text,
+                (SELECT string_agg(DISTINCT sd.doc_number, ' · ') FROM service_docs sd WHERE sd.doc_kind = 'FAB' AND sd.id = s.parent_id),
+                q.doc_number
+         FROM work_orders w JOIN customers c ON c.id = w.customer_id LEFT JOIN service_docs s ON s.id = w.ba_id
+         LEFT JOIN billing_documents q ON q.id = s.quotation_id WHERE w.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await?;
+    let (materials, checklist, coords, address, npwp, line, sof_no, quo_no) = extra;
+    let line_name = match line.as_deref() {
+        Some("CLOUD") => "Wise Cloud",
+        Some("MANAGED") => "Wise Managed",
+        _ => "Wise Network",
+    };
+    let mut to_lines: Vec<String> = address.unwrap_or_default().lines().map(str::to_string).collect();
+    if let Some(n) = npwp.filter(|n| !n.is_empty()) {
+        to_lines.push(format!("NPWP {n}"));
+    }
+    let reference = [sof_no, quo_no, wo.ba_number.clone().filter(|_| false)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
+    let mut rows = vec![
+        (t("Reference"), reference),
+        (if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, executor.clone()),
+        (t("Location"), wo.site_address.replace('\n', ", ")),
     ];
+    if let Some(c) = coords.filter(|c| !c.is_empty()) {
+        rows.push((t("Coordinates"), c));
+    }
+    rows.push((t("Site contact"), [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")));
+    if let Some(i) = wo.instructions.clone().filter(|s| !s.is_empty()) {
+        rows.push((t("Instructions"), i.replace('\n', " ")));
+    }
+    let mut sections = vec![(t("Work order"), rows)];
     if wo.status == "DONE" {
         sections.push((
             t("Completion report"),
@@ -491,43 +558,54 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
             ],
         ));
     }
+    let mat_rows: Vec<Vec<String>> = materials
+        .as_array()
+        .map(|a| a.iter().map(|m| ["name", "qty", "sn"].iter().map(|k| m.get(*k).and_then(|v| v.as_str()).unwrap_or_default().to_string()).map(|v| if v.is_empty() { "—".into() } else { v }).collect()).collect())
+        .unwrap_or_default();
+    let tables = if mat_rows.is_empty() {
+        Vec::new()
+    } else {
+        vec![FormTable { title: None, cols: vec![(t("Devices / materials"), 0.0, false), (t("Qty"), 22.0, true), ("SN".into(), 48.0, false)], rows: mat_rows }]
+    };
     let mut terms = Vec::new();
-    if let Some(i) = wo.instructions.clone().filter(|s| !s.is_empty()) {
-        terms.push(i);
-    }
-    terms.push(t("Take at least 3 photos of the finished work (device, cabling, label) and upload them to the work order."));
-    terms.push(t("Ask the site contact to check the service before you leave."));
     if let Some(n) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
         terms.push(format!("{} {n}", t("Report:")));
     }
-    let issuer: Option<(String, Option<String>)> =
-        sqlx::query_as("SELECT u.full_name, u.signature_path FROM work_orders w JOIN users u ON u.id = w.created_by WHERE w.id = $1").bind(id).fetch_optional(&state.db).await?;
-    let (issuer_name, issuer_path) = issuer.unwrap_or_default();
-    let issuer_image = match issuer_path {
-        Some(p) => match state.storage.read(&p).await {
-            Ok(bytes) => tokio::task::spawn_blocking(move || crate::signature::decode_png(&bytes).ok()).await.ok().flatten(),
-            Err(_) => None,
-        },
-        None => None,
-    };
+    let executor_org = if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() };
+    let executor_name = if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
     let fdoc = FormDoc {
         title: t("WORK ORDER"),
         number: wo.wo_number.clone().unwrap_or_default(),
-        line: Some("NETWORK".into()),
-        email: None,
+        line: line.clone().or_else(|| Some("NETWORK".into())),
+        email: Some(head_email_legal(&state).await?),
         issue_date: wo.created_at.with_timezone(&offset).date_naive(),
+        to: Some((wo.customer_name.clone(), to_lines)),
+        facts: vec![(t("Service line"), line_name.to_string()), (t("Schedule"), when.replace(" WIB", "").replacen(' ', " · ", 1))],
         sections,
-        items: Vec::new(),
-        totals: Vec::new(),
+        tables,
+        checklist: if checklist.is_empty() {
+            vec![t("Install and terminate the device"), t("Test the service with the site contact"), t("Tidy and label the cabling"), t("Take photos and upload the report")]
+        } else {
+            checklist
+        },
+        times: true,
+        terms_title: Some(t("Notes")),
         terms,
         signers: vec![
-            Signer { caption: t("Issued by,"), org: BRAND_LEGAL.to_string(), name: issuer_name, role: "Manager".into(), stamp: false, note: None, image: issuer_image },
-            Signer { caption: t("Executed by,"), org: if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() }, name: if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.clone() }, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, stamp: false, note: None, image: None },
+            Signer { caption: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, org: executor_org, name: executor_name, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Field technician") }, stamp: false, note: None, image: None },
+            Signer { caption: t("Site contact"), org: wo.customer_name.clone(), name: wo.site_pic.clone(), role: t("Site contact"), stamp: false, note: None, image: None },
         ],
+        ..Default::default()
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang2 = lang.clone();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang2)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
     let name: String = wo.wo_number.clone().unwrap_or_else(|| "spk".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '_' }).collect();
     Ok(pdf_response(bytes, &name))
+}
+
+/// Email kop dokumen layanan (SOF/WO/SAC/SHC/MSA) = Legal; kosong → no-reply.
+pub async fn head_email_legal(state: &AppState) -> AppResult<String> {
+    let s = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    Ok(s.legal_email())
 }

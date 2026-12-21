@@ -125,6 +125,8 @@ pub struct SettingsForm {
     email_finance: String,
     #[serde(default)]
     email_procurement: String,
+    #[serde(default)]
+    email_legal: String,
     website: String,
     #[serde(default)]
     npwp: String,
@@ -156,7 +158,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         return Err(bad("Phone, billing email and website are required."));
     }
     let optional_email = |v: &str| v.trim().is_empty() || valid_email(v.trim());
-    if !optional_email(&f.email_sales) || !optional_email(&f.email_finance) || !optional_email(&f.email_procurement) {
+    if !optional_email(&f.email_sales) || !optional_email(&f.email_finance) || !optional_email(&f.email_procurement) || !optional_email(&f.email_legal) {
         return Err(bad("Enter valid sales, finance and procurement emails, or leave them empty."));
     }
     let npwp = f.npwp.trim().to_string();
@@ -197,6 +199,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         email_sales: f.email_sales.trim().to_lowercase(),
         email_finance: f.email_finance.trim().to_lowercase(),
         email_procurement: f.email_procurement.trim().to_lowercase(),
+        email_legal: f.email_legal.trim().to_lowercase(),
         website: f.website.trim().to_string(),
         npwp,
         offices,
@@ -211,7 +214,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     new.save(&state.db, user.id).await?;
     // Record which sections changed, never the account numbers themselves.
     let changed: Vec<&str> = [
-        ("contacts", old.phone != new.phone || old.email_billing != new.email_billing || old.email_sales != new.email_sales || old.email_finance != new.email_finance || old.email_procurement != new.email_procurement || old.website != new.website),
+        ("contacts", old.phone != new.phone || old.email_billing != new.email_billing || old.email_sales != new.email_sales || old.email_finance != new.email_finance || old.email_procurement != new.email_procurement || old.email_legal != new.email_legal || old.website != new.website),
         ("npwp", old.npwp != new.npwp),
         ("offices", old.offices != new.offices),
         ("payment_company", old.payment_info != new.payment_info),

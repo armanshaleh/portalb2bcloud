@@ -620,7 +620,23 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
 
 /// Letterhead footer as on the company KOP: offices in columns with navy separators, swoosh bottom right.
 fn draw_footer(pen: &Pen, head: &Letterhead, number: &str, lang: &str) {
-    pen.jpeg(SWOOSH, 878, 624, 149.4, 0.0, 43.1);
+    draw_footer_opts(pen, head, number, lang, false);
+}
+
+/// Footer 3 kantor; `paraf` = kotak paraf Pihak I | Pihak II di kanan tanpa ornamen (MSA).
+fn draw_footer_opts(pen: &Pen, head: &Letterhead, number: &str, lang: &str, paraf: bool) {
+    if paraf {
+        let (w, h, x, y) = (18.0_f32, 14.0_f32, 194.0_f32 - 36.0, 9.0_f32);
+        pen.frame(x, y, w * 2.0, h, 0.62);
+        pen.line(x + w, y, x + w, y + h, 0.62, 0.3);
+        pen.color(MUTED);
+        for (i, l) in ["Paraf Pihak I", "Paraf Pihak II"].iter().enumerate() {
+            let tx = x + w * i as f32 + (w - width_mm(l, 5.6, false)) / 2.0;
+            pen.text(l, 5.6, tx, y + h - 3.2, false);
+        }
+    } else {
+        pen.jpeg(SWOOSH, 878, 624, 149.4, 0.0, 43.1);
+    }
     let (x0, col) = (18.0_f32, 46.0_f32);
     for (i, o) in head.offices.iter().take(3).enumerate() {
         let x = x0 + col * i as f32;
@@ -655,6 +671,7 @@ fn draw_letterhead(pen: &Pen, head: &Letterhead, line: Option<&str>, email: &str
 // ───────────── Form documents (FAB, BA, SPK, BAA, BAST, PKS) ─────────────
 
 /// A form-style document: key/value sections, an optional item table, terms and signature blocks.
+#[derive(Default)]
 pub struct FormDoc {
     pub title: String,
     pub number: String,
@@ -669,6 +686,33 @@ pub struct FormDoc {
     pub totals: Vec<(String, i64, bool)>,
     pub terms: Vec<String>,
     pub signers: Vec<Signer>,
+    /// Blok "Kepada" (kanvas): nama PT tebal + baris alamat/NPWP.
+    pub to: Option<(String, Vec<String>)>,
+    /// Fakta di kanan blok Kepada (Lini Layanan, Jadwal, …).
+    pub facts: Vec<(String, String)>,
+    /// Paragraf pembuka di bawah blok Kepada.
+    pub intro: Option<String>,
+    /// Tabel bebas (perangkat + SN, hasil tes, pekerjaan).
+    pub tables: Vec<FormTable>,
+    /// Checklist pekerjaan (kotak centang).
+    pub checklist: Vec<String>,
+    /// Kotak "Jam Mulai / Jam Selesai" (SPK).
+    pub times: bool,
+    /// Judul daftar poin (bawaan "Syarat & Ketentuan").
+    pub terms_title: Option<String>,
+    /// Pasal-pasal (MSA): (judul, isi).
+    pub articles: Vec<(String, String)>,
+    /// Kalimat penutup sebelum tanda tangan.
+    pub closing: Option<String>,
+    /// Kotak paraf Pihak I | Pihak II di kanan footer, tanpa ornamen (MSA).
+    pub paraf: bool,
+}
+
+pub struct FormTable {
+    pub title: Option<String>,
+    /// (judul kolom, lebar mm, rata kanan)
+    pub cols: Vec<(String, f32, bool)>,
+    pub rows: Vec<Vec<String>>,
 }
 
 pub struct Signer {
@@ -694,6 +738,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     let regular = pdf.add_builtin_font(BuiltinFont::Helvetica)?;
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
+    let mut pages = vec![(p1, l1)];
     let (left, right) = (16.0_f32, 194.0_f32);
     // Text may run down to the office footer (left) — the swoosh only starts below 43 mm at the right edge.
     let bottom = 36.0_f32;
@@ -707,14 +752,49 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     macro_rules! room {
         ($need:expr) => {
             if y - $need < bottom {
-                draw_footer(&pen, head, &doc.number, lang);
+                draw_footer_opts(&pen, head, &doc.number, lang, doc.paraf);
                 let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
+                pages.push((p, l));
                 pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+                draw_letterhead(&pen, head, doc.line.as_deref(), doc.email.as_deref().unwrap_or(&head.email_billing), right);
                 pen.color(INK);
-                pen.text(&format!("{} {}", doc.title, doc.number), 9.0, left, 284.0, true);
-                y = 272.0;
+                pen.right(&doc.title, 17.0, right, 260.0, true);
+                pen.color(MUTED);
+                pen.right(&format!("{} · {}", doc.number, fmt(doc.issue_date)), 9.0, right, 254.6, true);
+                y = 245.0;
             }
         };
+    }
+    // ── Kepada (kiri) + fakta dokumen (kanan)
+    if let Some((name, lines)) = &doc.to {
+        pen.color(MUTED);
+        pen.text(&t("To"), 7.5, left, y, true);
+        pen.color(INK);
+        pen.text(name, 11.5, left, y - 5.5, true);
+        let mut by = y - 10.5;
+        for l in lines.iter().flat_map(|l| wrap_mm(l, 8.5, 100.0)).take(6) {
+            pen.text(&l, 8.5, left, by, false);
+            by -= 4.2;
+        }
+        let fx = 128.0;
+        let mut fy = y;
+        for (k, v) in &doc.facts {
+            pen.color(MUTED);
+            pen.text(k, 7.5, fx, fy, false);
+            pen.color(INK);
+            pen.right(v, 8.5, right, fy - 4.4, true);
+            fy -= 10.0;
+        }
+        y = by.min(fy + 2.0) - 5.0;
+    }
+    if let Some(intro) = &doc.intro {
+        for l in wrap_mm(intro, 8.6, right - left) {
+            room!(5.0);
+            pen.color(INK);
+            pen.text(&l, 8.6, left, y, false);
+            y -= 4.3;
+        }
+        y -= 3.0;
     }
     for (title, rows) in &doc.sections {
         room!(12.0);
@@ -744,6 +824,84 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             y -= h;
         }
         y -= 2.2;
+    }
+    for tb in &doc.tables {
+        room!(20.0);
+        if let Some(title) = &tb.title {
+            pen.color(MUTED);
+            pen.text(title, 7.5, left, y, true);
+            y -= 5.2;
+        }
+        // Kolom pertama mengisi sisa lebar; kolom lain memakai lebar tetap dari kanan.
+        let fixed: f32 = tb.cols.iter().skip(1).map(|c| c.1).sum();
+        let mut xs = vec![(left, right - fixed - 3.0)];
+        let mut x = right - fixed;
+        for c in tb.cols.iter().skip(1) {
+            xs.push((x, x + c.1));
+            x += c.1;
+        }
+        let head_row = |pen: &Pen, y: f32| {
+            pen.fill(left - 2.5, y - 2.6, right - left + 5.0, 7.6, TINT);
+            pen.color(MUTED);
+            for (i, c) in tb.cols.iter().enumerate() {
+                let pad = if i > 0 { 4.0 } else { 0.0 };
+                if c.2 { pen.right(&c.0, 7.5, xs[i].1, y, true) } else { pen.text(&c.0, 7.5, xs[i].0 + pad, y, true) }
+            }
+        };
+        head_row(&pen, y);
+        y -= 9.0;
+        for row in &tb.rows {
+            let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "-" } else { v }, 8.4, xs.get(i).map(|x| x.1 - x.0 - 5.0).unwrap_or(30.0))).collect();
+            let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
+            room!(n * 4.0 + 4.0);
+            pen.color(INK);
+            for (i, lines) in cells.iter().enumerate() {
+                let Some(&(x0, x1)) = xs.get(i) else { continue };
+                let right_align = tb.cols.get(i).map(|c| c.2).unwrap_or(false);
+                for (j, l) in lines.iter().enumerate() {
+                    let pad = if i > 0 { 4.0 } else { 0.0 };
+                    if right_align { pen.right(l, 8.4, x1, y - j as f32 * 4.0, false) } else { pen.text(l, 8.4, x0 + pad, y - j as f32 * 4.0, false) }
+                }
+            }
+            let sep = y - (n - 1.0) * 4.0 - 2.2;
+            pen.line(left - 2.5, sep, right + 2.5, sep, RULE, 0.3);
+            y = sep - 4.8;
+        }
+        y -= 2.0;
+    }
+    if !doc.checklist.is_empty() {
+        room!(12.0);
+        pen.color(MUTED);
+        pen.text(&t("Work checklist"), 7.5, left, y, true);
+        y -= 5.6;
+        let half = (right - left) / 2.0;
+        for pair in doc.checklist.chunks(2) {
+            let wrapped: Vec<Vec<String>> = pair.iter().map(|c| wrap_mm(c, 8.4, half - 9.0)).collect();
+            let h = wrapped.iter().map(|w| w.len()).max().unwrap_or(1) as f32 * 4.0 + 1.6;
+            room!(h);
+            for (col, lines) in wrapped.iter().enumerate() {
+                let x = left + col as f32 * half;
+                pen.frame(x, y - 0.9, 3.4, 3.4, 0.5);
+                pen.color(INK);
+                for (j, l) in lines.iter().enumerate() {
+                    pen.text(l, 8.4, x + 5.6, y - j as f32 * 4.0, false);
+                }
+            }
+            y -= h;
+        }
+        y -= 3.0;
+    }
+    if doc.times {
+        room!(12.0);
+        let half = (right - left) / 2.0;
+        for (i, label) in [t("Start time"), t("Finish time")].iter().enumerate() {
+            let x = left + i as f32 * half;
+            pen.color(MUTED);
+            pen.text(label, 7.5, x, y, true);
+            pen.color(INK);
+            pen.text("........ : ........ WIB", 9.0, x, y - 5.6, false);
+        }
+        y -= 13.0;
     }
     if !doc.items.is_empty() {
         room!(20.0);
@@ -785,7 +943,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     if !doc.terms.is_empty() {
         room!(12.0);
         pen.color(MUTED);
-        pen.text(&t("Terms & conditions"), 7.5, left, y, true);
+        pen.text(doc.terms_title.as_deref().unwrap_or(&t("Terms & conditions")), 7.5, left, y, true);
         y -= 4.8;
         for (n, term) in doc.terms.iter().enumerate() {
             let lines = wrap_mm(term, 8.2, right - left - 6.0);
@@ -800,6 +958,29 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             y -= 0.8;
         }
         y -= 3.0;
+    }
+    for (title, body) in &doc.articles {
+        let lines = wrap_mm(body, 8.4, right - left);
+        room!(9.0 + 4.1 * lines.len().min(3) as f32);
+        pen.color(INK);
+        pen.text(title, 8.8, left, y, true);
+        y -= 4.8;
+        for l in &lines {
+            room!(4.2);
+            pen.color(INK);
+            pen.text(l, 8.4, left, y, false);
+            y -= 4.1;
+        }
+        y -= 2.8;
+    }
+    if let Some(c) = &doc.closing {
+        for l in wrap_mm(c, 8.6, right - left) {
+            room!(5.0);
+            pen.color(INK);
+            pen.text(&l, 8.6, left, y, false);
+            y -= 4.3;
+        }
+        y -= 2.0;
     }
     if !doc.signers.is_empty() {
         // The signature block must stay above the swoosh on the right (≥ 46 mm).
@@ -843,15 +1024,27 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     put(note, 7.0, sy - 36.0, false);
                 }
                 None => {
+                    // Kanvas: garis lalu "Nama · Jabatan" satu baris.
+                    let (lx0, lx1) = match align { 0 => (anchor, anchor + 58.0), 2 => (anchor - 58.0, anchor), _ => (anchor - 29.0, anchor + 29.0) };
+                    pen.line(lx0, sy - 33.6, lx1, sy - 33.6, 0.62, 0.3);
                     pen.color(INK);
-                    put(if s.name.is_empty() { "( ............................ )" } else { &s.name }, 8.4, sy - 36.0, true);
-                    pen.color(MUTED);
-                    put(&s.role, 7.2, sy - 40.0, false);
+                    let name = if s.name.is_empty() { "............................".to_string() } else { s.name.clone() };
+                    let line = if s.role.is_empty() { name } else { format!("{name} · {}", s.role) };
+                    put(&line, 8.2, sy - 37.6, false);
                 }
             }
         }
     }
-    draw_footer(&pen, head, &doc.number, lang);
+    draw_footer_opts(&pen, head, &doc.number, lang, doc.paraf);
+    // "Halaman X dari Y" di bawah nomor & tanggal bila lebih dari satu halaman.
+    if pages.len() > 1 {
+        let n = pages.len();
+        for (i, (p, l)) in pages.iter().enumerate() {
+            let pg = Pen { layer: pdf.get_page(*p).get_layer(*l), regular: &regular, bold: &bold };
+            pg.color(MUTED);
+            pg.right(&format!("{} {} {} {}", t("Page"), i + 1, t("of"), n), 8.0, right, 250.4, false);
+        }
+    }
     pdf.save_to_bytes()
 }
 

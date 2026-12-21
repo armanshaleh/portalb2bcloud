@@ -31,6 +31,9 @@ pub struct CompanySettings {
     /// Procurement: on purchase orders to vendors. Empty = billing.
     #[serde(default)]
     pub email_procurement: String,
+    /// Legal: kop SOF, SPK, Berita Acara Aktivasi/Serah Terima, MSA. Empty = billing.
+    #[serde(default)]
+    pub email_legal: String,
     pub website: String,
     pub npwp: String,
     pub offices: Vec<Office>,
@@ -52,6 +55,7 @@ impl CompanySettings {
             email_sales: String::new(),
             email_finance: String::new(),
             email_procurement: String::new(),
+            email_legal: String::new(),
             website: cfg.company_website.clone(),
             npwp: cfg.company_npwp.clone(),
             offices: cfg.company_offices.iter().map(|(l, a)| Office { label: l.clone(), address: a.clone() }).collect(),
@@ -100,6 +104,10 @@ impl CompanySettings {
 
     pub fn finance_email(&self) -> &str {
         if self.email_finance.is_empty() { &self.email_billing } else { &self.email_finance }
+    }
+
+    pub fn legal_email(&self) -> String {
+        if self.email_legal.is_empty() { self.email_billing.clone() } else { self.email_legal.clone() }
     }
 
     pub fn procurement_email(&self) -> &str {
@@ -335,6 +343,7 @@ mod tests {
             email_sales: String::new(),
             email_finance: String::new(),
             email_procurement: "po@b.c".into(),
+            email_legal: String::new(),
             website: "w".into(),
             npwp: String::new(),
             offices: vec![],
