@@ -289,8 +289,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
     let (left, right) = (16.0_f32, 194.0_f32);
-    // Document titles stay in English on paper (INVOICE, QUOTATION, PURCHASE ORDER).
-    let label = doc_label(&doc.doc_type).to_uppercase();
+    // Judul dokumen (kanvas): PENAWARAN HARGA, FAKTUR TAGIHAN, KUITANSI; versi Inggris QUOTATION / INVOICE / RECEIPT.
+    let label = match doc.doc_type.as_str() {
+        "QUO" => t("QUOTATION"),
+        "INV" if doc.status == "PAID" => t("PAID INVOICE"),
+        "INV" => t("INVOICE"),
+        "PO" => t("PURCHASE ORDER"),
+        _ => doc_label(&doc.doc_type).to_uppercase(),
+    };
 
     let footer = |pen: &Pen| draw_footer(pen, head, &number, lang);
 

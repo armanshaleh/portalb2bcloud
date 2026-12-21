@@ -2222,5 +2222,9 @@
  "Documents sent. Our team will review them.": "Dokumen terkirim. Tim kami akan memeriksanya.",
  "Choose at least one document.": "Pilih minimal satu dokumen.",
  "Advanced verification submitted": "Verifikasi lanjutan dikirim",
- "Fill in the deed number, date and notary for each deed you upload.": "Isi nomor, tanggal, dan notaris untuk setiap akta yang diunggah."
+ "Fill in the deed number, date and notary for each deed you upload.": "Isi nomor, tanggal, dan notaris untuk setiap akta yang diunggah.",
+ "QUOTATION": "PENAWARAN HARGA",
+ "INVOICE": "FAKTUR TAGIHAN",
+ "PAID INVOICE": "KUITANSI",
+ "PURCHASE ORDER": "PESANAN PEMBELIAN"
 }
