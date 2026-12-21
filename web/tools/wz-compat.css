@@ -40,3 +40,8 @@
 .wz-page .save-bar{position:sticky;bottom:12px;z-index:5;flex-direction:row;align-items:center;justify-content:flex-end;flex-wrap:wrap;box-shadow:var(--shadow-overlay)}
 .wz-page .save-bar>:first-child{margin-right:auto}
 .wz-page details.disclosure>summary{cursor:pointer;font-weight:600;font-size:13.5px;display:inline-flex;gap:8px;align-items:center}
+
+/* Kartu dalam .stack tidak boleh menyusut (grafik sempat kolaps saat konten tinggi). */
+.wz-page.stack>*,.wz-page .stack>*{flex-shrink:0}
+.wz-page.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
+.wz-page .eqrow>.wz-card:first-child{min-height:290px}

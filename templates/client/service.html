@@ -1,0 +1,38 @@
+{% extends "layout.html" %}
+{% import "wz.html" as wz %}
+{% block content %}
+{% set cycles = {"MONTHLY": "Monthly", "QUARTERLY": "Quarterly", "ANNUALLY": "Annually"} %}
+{% set kinds = {"QUO": "Quotation", "FAB": "Subscription Form (SOF)", "BA": "Berita Acara", "BAA": "Activation Report (SAC)", "BAST": "Handover Report (SHC)", "PKS": "Cooperation Agreement (MSA)"} %}
+<div class="wz-page stack">
+<div class="between"><a class="wz-btn wz-btn--ghost wz-btn--sm" href="/user/services" style="padding-left:12px;padding-right:10px">{{ wi("arrow-left") }}{{ t("Back") }}</a>{% if s.trial_until and s.status == "ACTIVE" %}{{ wz.badge("info", t("Trial")) }}{% else %}{{ wz.doc_status(s.status) }}{% endif %}</div>
+{% if s.trial_until and s.status == "ACTIVE" %}<div class="wz-banner wz-banner--info">{{ wi("info-circle") }}<div><span class="wz-banner__text">{{ t("Trial period until") }} {{ s.trial_until|date }}. {{ t("If no issue is reported, the handover report (SHC) is signed automatically and regular billing starts.") }}</span></div></div>{% endif %}
+<div class="g gmain"><div class="stack">
+<section class="wz-card"><dl class="kv kv-r">
+  {% if s.rack %}<dt>{{ t("Rack") }}</dt><dd>{{ s.rack }}</dd>{% endif %}
+  {% if s.u_position %}<dt>{{ t("U Position") }}</dt><dd>{{ s.u_position }}</dd>{% endif %}
+  {% if s.ip_addresses %}<dt>{{ t("IP Address") }}</dt><dd class="code">{{ s.ip_addresses }}</dd>{% endif %}
+  {% if s.vlan %}<dt>VLAN</dt><dd>{{ s.vlan }}</dd>{% endif %}
+  <dt>{{ t("Monthly Price") if s.billing_cycle == "MONTHLY" else t("Price") }}</dt><dd><span class="rp">{{ s.unit_price|idr }}</span></dd>
+  <dt>{{ t("Activated") }}</dt><dd>{{ s.activated_at|date if s.activated_at else "—" }}</dd>
+  <dt>{{ t("Billing Cycle") }}</dt><dd>{{ t(cycles[s.billing_cycle] or s.billing_cycle) }}</dd>
+  <dt>{{ t("Next Invoice") }}</dt><dd>{{ s.next_invoice_date|date if s.next_invoice_date else "—" }}</dd>
+  {% if s.contract_end %}<dt>{{ t("Contract Ends") }}</dt><dd>{{ s.contract_end|date }}</dd>{% endif %}
+</dl></section>
+<section class="wz-card">{{ wz.card_head("Documents") }}
+  {% if docs %}<ul class="wz-list">{% for d in docs %}
+    <li><a class="wz-lrow" href="{{ d.href }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ d.number }}</p><p class="wz-lrow__meta">{{ t(kinds[d.kind] or d.kind) }}{% if d.when %} · {{ d.when|date }}{% endif %}</p></div><div class="wz-lrow__end">{{ wi("chevron-right") }}</div></a></li>
+  {% endfor %}</ul>{% else %}<p class="muted">{{ t("No documents on file.") }}</p>{% endif %}
+</section>
+</div><div class="stack">
+<section class="wz-card">{{ wz.card_head("Latest Invoices") }}
+  {% if invoices %}<ul class="wz-list">{% for i in invoices %}
+    <li><a class="wz-lrow" href="/user/billing/{{ i.id }}"><div style="min-width:0"><p class="wz-lrow__title code">{{ i.doc_number }}</p><p class="wz-lrow__meta">{{ t("Invoice") }}{% if i.due_date %} · {{ t("due") }} {{ i.due_date|date }}{% endif %}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ i.total|idr }}</span></span>{% if i.status == "PAID" %}{{ wz.badge("success", t("Paid")) }}{% else %}{{ wz.badge("warning", t("Unpaid")) }}{% endif %}</div></a></li>
+  {% endfor %}</ul>{% else %}<p class="muted">{{ t("No invoices for this service yet.") }}</p>{% endif %}
+</section>
+<section class="wz-card">{{ wz.card_head("Help") }}
+  <div class="stack"><p class="muted">{{ t("Need more rack space or IPs, or want to change your plan? We will send you a revised quotation.") }}</p>
+  <div class="row-end"><a class="wz-btn wz-btn--outline wz-btn--sm" href="/user/orders">{{ wi("refresh") }}{{ t("Request a Change") }}</a><a class="wz-btn wz-btn--primary" href="/user/tickets/new?service={{ s.id }}">{{ wi("lifebuoy") }}{{ t("Open Ticket") }}</a></div></div>
+</section>
+</div></div>
+</div>
+{% endblock %}

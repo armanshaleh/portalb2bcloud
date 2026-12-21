@@ -45,6 +45,7 @@ struct DocRow {
 
 #[derive(Serialize, sqlx::FromRow)]
 struct ServiceRow {
+    id: Uuid,
     service_code: String,
     service_name: String,
     status: String,
@@ -75,7 +76,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             .fetch_all(&state.db)
             .await?;
             let services: Vec<ServiceRow> = sqlx::query_as(
-                "SELECT service_code, service_name, status::text AS status, billing_cycle::text AS billing_cycle, unit_price, activated_at,
+                "SELECT id, service_code, service_name, status::text AS status, billing_cycle::text AS billing_cycle, unit_price, activated_at,
                         rack, u_position, ip_addresses, vlan
                  FROM user_services WHERE customer_id = $1 ORDER BY (status = 'TERMINATED'), created_at DESC",
             )
@@ -497,7 +498,12 @@ pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Client(u
     .await
 }
 
-pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct TicketNewQuery {
+    service: Option<Uuid>,
+}
+
+pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Query(q): Query<TicketNewQuery>) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
     let fields: Vec<(&str, Vec<(&str, &str)>)> = TICKET_FIELDS.iter().map(|(cat, keys)| (*cat, keys.iter().map(|k| (*k, field_label(k))).collect())).collect();
     let services = linkable_services(&state, c.id).await?;
@@ -506,7 +512,7 @@ pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Clien
         &headers,
         Some(&user),
         "client/ticket_new.html",
-        context! { title => "New Ticket", subtitle => "Support & datacenter operations", fields, services, verified => c.status == "VERIFIED" },
+        context! { title => "New Ticket", subtitle => "Support & datacenter operations", fields, services, preselect => q.service, verified => c.status == "VERIFIED" },
     )
     .await
 }
@@ -687,8 +693,70 @@ pub async fn announcements(State(state): State<AppState>, headers: HeaderMap, Cl
 
 /// Verifikasi Lanjutan dari portal pelanggan (kanvas "c-verify"): akta pendirian, akta perubahan terakhir
 /// (atau "tidak ada"), SK Kemenkumham, NIB. Dokumen masuk sebagai PENDING untuk direview staf.
+#[derive(Serialize, sqlx::FromRow)]
+struct VerifyData {
+    company_name: Option<String>,
+    customer_code: String,
+    akta_pendirian_no: Option<String>,
+    akta_pendirian_date: Option<chrono::NaiveDate>,
+    akta_pendirian_notary: Option<String>,
+    no_akta_perubahan: bool,
+    akta_perubahan_no: Option<String>,
+    akta_perubahan_date: Option<chrono::NaiveDate>,
+    akta_perubahan_notary: Option<String>,
+    kemenkumham_sk: Option<String>,
+    kemenkumham_sk_date: Option<chrono::NaiveDate>,
+    nib_number: Option<String>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct VerifyDoc {
+    doc_type: String,
+    original_name: String,
+    file_size: i64,
+    status: String,
+    review_note: Option<String>,
+    created_at: DateTime<Utc>,
+}
+
+/// Advanced verification (ENT): deed, amendment, Kemenkumham SK and NIB.
+pub async fn verification_page(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    if c.customer_type != "ENT" {
+        return Err(AppError::flash("/user/dashboard", "Advanced verification is only for business accounts."));
+    }
+    let data: VerifyData = sqlx::query_as(
+        "SELECT company_name, customer_code, akta_pendirian_no, akta_pendirian_date, akta_pendirian_notary, COALESCE(no_akta_perubahan, false) AS no_akta_perubahan,
+                akta_perubahan_no, akta_perubahan_date, akta_perubahan_notary, kemenkumham_sk, kemenkumham_sk_date, nib_number
+         FROM customers WHERE id = $1",
+    )
+    .bind(c.id)
+    .fetch_one(&state.db)
+    .await?;
+    // Latest upload per document type.
+    let docs: Vec<VerifyDoc> = sqlx::query_as(
+        "SELECT DISTINCT ON (doc_type) doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note, created_at
+         FROM legal_documents WHERE customer_id = $1 AND doc_type::text IN ('AKTA','AKTA_PERUBAHAN','SK_KEMENKUMHAM','NIB')
+         ORDER BY doc_type, created_at DESC",
+    )
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
+    let pending = docs.iter().any(|d| d.status == "PENDING");
+    let sent_at = docs.iter().filter(|d| d.status == "PENDING").map(|d| d.created_at).max();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/verification.html",
+        context! { title => "Advanced Verification", subtitle => format!("{} · Wise Zone", c.customer_code), data, docs, level, pending, sent_at },
+    )
+    .await
+}
+
 pub async fn advanced_verification(State(state): State<AppState>, Client(user): Client, mp: Multipart) -> AppResult<Response> {
-    let back = "/user/dashboard";
+    let back = "/user/verification";
     let c = require_customer(&state, user.id).await?;
     let f = read_multipart(mp, back).await?;
     let no_amend = f.opt("no_akta_perubahan").is_some();
@@ -760,4 +828,115 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
     audit(&mut *tx, Some(user.id), Some(&user.email), "customer.advanced_verification", "customer", Some(c.id), Some(serde_json::json!({ "documents": saved.len() }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(back, "Documents sent. Our team will review them."))
+}
+
+// ───────────── My Services ─────────────
+
+#[derive(Serialize, sqlx::FromRow)]
+struct MyService {
+    id: Uuid,
+    service_code: String,
+    service_name: String,
+    status: String,
+    service_line: String,
+    billing_cycle: String,
+    unit_price: i64,
+    activated_at: Option<DateTime<Utc>>,
+    rack: Option<String>,
+    u_position: Option<String>,
+    ip_addresses: Option<String>,
+    vlan: Option<String>,
+    next_invoice_date: Option<chrono::NaiveDate>,
+    contract_end: Option<chrono::NaiveDate>,
+    quotation_id: Option<Uuid>,
+    trial_until: Option<chrono::NaiveDate>,
+}
+
+const MY_SERVICE_SELECT: &str = "SELECT s.id, s.service_code, s.service_name, s.status::text AS status, s.service_line::text AS service_line,
+    s.billing_cycle::text AS billing_cycle, s.unit_price, s.activated_at, s.rack, s.u_position, s.ip_addresses, s.vlan,
+    s.next_invoice_date, s.contract_end, s.quotation_id,
+    (SELECT (d.data->>'trial_until')::date FROM service_docs d WHERE d.quotation_id = s.quotation_id AND d.quotation_id IS NOT NULL
+       AND d.doc_kind = 'BAA' AND d.status = 'SIGNED' AND d.data->>'trial_until' <> ''
+       AND NOT EXISTS (SELECT 1 FROM service_docs b WHERE b.parent_id = d.parent_id AND b.doc_kind = 'BAST' AND b.status = 'SIGNED') LIMIT 1) AS trial_until
+    FROM user_services s";
+
+#[derive(Deserialize)]
+pub struct LineTab {
+    line: Option<String>,
+}
+
+pub async fn services(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Query(q): Query<LineTab>) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let all: Vec<MyService> = sqlx::query_as(&format!("{MY_SERVICE_SELECT} WHERE s.customer_id = $1 ORDER BY (s.status = 'TERMINATED'), s.created_at DESC"))
+        .bind(c.id)
+        .fetch_all(&state.db)
+        .await?;
+    let total = all.len();
+    let line = match q.line.as_deref() {
+        Some(l @ ("CLOUD" | "NETWORK" | "MANAGED")) => l.to_string(),
+        _ => String::new(),
+    };
+    let rows: Vec<MyService> = all.into_iter().filter(|s| line.is_empty() || s.service_line == line).collect();
+    let today = Utc::now().date_naive();
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "client/services.html",
+        context! { title => "My Services", subtitle => format!("{} · Wise Zone", c.customer_code), rows, total, line, today },
+    )
+    .await
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct SvcDocLink {
+    href: String,
+    number: String,
+    kind: String,
+    when: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct SvcInvoice {
+    id: Uuid,
+    doc_number: Option<String>,
+    status: String,
+    total: i64,
+    due_date: Option<chrono::NaiveDate>,
+}
+
+pub async fn service_view(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let c = require_customer(&state, user.id).await?;
+    let s: MyService = sqlx::query_as(&format!("{MY_SERVICE_SELECT} WHERE s.id = $1 AND s.customer_id = $2"))
+        .bind(id)
+        .bind(c.id)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::flash("/user/services", "Service not found."))?;
+    let docs: Vec<SvcDocLink> = sqlx::query_as(
+        "SELECT '/user/billing/' || d.id AS href, d.doc_number AS number, 'QUO' AS kind, d.created_at AS when
+           FROM billing_documents d WHERE d.id = $1 AND d.doc_number IS NOT NULL
+         UNION ALL
+         SELECT '/user/docs/' || x.id, x.doc_number, x.doc_kind::text, x.created_at
+           FROM service_docs x WHERE x.customer_id = $2 AND x.status NOT IN ('CANCELLED','DRAFT','PENDING_APPROVAL')
+            AND x.doc_number IS NOT NULL AND (x.quotation_id = $1 OR x.doc_kind = 'PKS')
+         ORDER BY 4",
+    )
+    .bind(s.quotation_id)
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let invoices: Vec<SvcInvoice> = sqlx::query_as(
+        "SELECT DISTINCT d.id, d.doc_number, d.status::text AS status, d.total, d.due_date, d.created_at
+           FROM billing_documents d JOIN billing_items i ON i.document_id = d.id
+          WHERE i.service_id = $1 AND d.customer_id = $2 AND d.doc_type = 'INV' AND d.status IN ('APPROVED','SENT','PAID')
+          ORDER BY d.created_at DESC LIMIT 5",
+    )
+    .bind(s.id)
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let subtitle = format!("{} · {}", s.service_code, match s.service_line.as_str() { "NETWORK" => "Wise Network", "MANAGED" => "Wise Managed", _ => "Wise Cloud" });
+    let title = s.service_name.clone();
+    page(&state, &headers, Some(&user), "client/service.html", context! { title, subtitle, s, docs, invoices }).await
 }

@@ -19,25 +19,10 @@
 
   {% if ent and level != "ADVANCED" and customer.status != "SUSPENDED" %}
   <section class="wz-card">
-    {% call wz.card_head("Complete Advanced Verification", t("Basic Verification is enough for Wise Managed. To order Wise Cloud or Wise Network, upload the documents below. Our team reviews them, usually within 1 business day.")) %}<div class="row">{{ wz.badge("info" if level == "BASIC" else "warning", t("Basic") if level == "BASIC" else t("Incomplete")) }}</div>{% endcall %}
-    <details>
-      <summary class="wz-btn wz-btn--outline wz-btn--sm" style="width:max-content">{{ wi("upload") }}{{ t("Upload Advanced Verification Documents") }}</summary>
-      <form method="post" action="/user/verification" enctype="multipart/form-data" class="stack" style="margin-top:16px">
-        <p class="wz-sec">{{ t("Deed of Establishment") }}</p>
-        <div class="g g3">{{ f("Deed No.", "akta_pendirian_no", attrs='maxlength="40"') }}{{ f("Deed Date", "akta_pendirian_date", type="date") }}{{ f("Notary Name", "akta_pendirian_notary", attrs='maxlength="120"') }}</div>
-        {{ file("Deed of Establishment File", "AKTA") }}
-        <p class="wz-sec">{{ t("Latest Deed of Amendment") }}</p>
-        <label class="row" style="gap:8px"><input type="checkbox" name="no_akta_perubahan" value="1"> {{ t("No deed of amendment") }}</label>
-        <div class="g g3">{{ f("Deed No.", "akta_perubahan_no", attrs='maxlength="40"') }}{{ f("Deed Date", "akta_perubahan_date", type="date") }}{{ f("Notary Name", "akta_perubahan_notary", attrs='maxlength="120"') }}</div>
-        {{ file("Latest Deed of Amendment File", "AKTA_PERUBAHAN") }}
-        <p class="wz-sec">{{ t("Kemenkumham SK") }}</p>
-        <div class="f2">{{ f("SK No.", "kemenkumham_sk", attrs='maxlength="64"') }}{{ f("SK Date", "kemenkumham_sk_date", type="date") }}</div>
-        {{ file("Kemenkumham SK File", "SK_KEMENKUMHAM") }}
-        <p class="wz-sec">NIB</p>
-        <div class="f2">{{ f("NIB Number", "nib_number", attrs='maxlength="32" inputmode="numeric"') }}{{ file("NIB File", "NIB") }}</div>
-        <div class="row-end"><button class="wz-btn wz-btn--primary" type="submit">{{ wi("send") }}{{ t("Send for Verification") }}</button></div>
-      </form>
-    </details>
+    {% call wz.card_head("Verification Level", t("Determines which service lines you can order")) %}<div class="row">{{ wz.badge("info" if level == "BASIC" else "warning", t("Basic") if level == "BASIC" else t("Incomplete")) }}</div>{% endcall %}
+    <div class="lv-head"><span class="lv-ic">{{ wi("shield-check") }}</span><div><b>{{ t("Basic Verified") if level == "BASIC" else t("Verification incomplete") }}</b><span>{{ t("Can order Wise Managed.") }}</span></div></div>
+    <div class="lv-lines"><div class="{{ 'on' if level == 'BASIC' else 'off' }}">{{ wi("circle-check") }}Wise Managed</div><div class="off">{{ wi("lock") }}Wise Cloud</div><div class="off">{{ wi("lock") }}Wise Network</div></div>
+    <div class="row-end" style="margin-top:12px"><a class="wz-btn wz-btn--primary" href="/user/verification">{{ wi("shield-check") }}{{ t("Complete Advanced Verification") }}</a></div>
   </section>
   {% endif %}
 
@@ -102,8 +87,8 @@
       {% if services %}
       <ul class="wz-list">
       {% for s in services %}
-        <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ s.service_name }}</p><p class="wz-lrow__meta"><span class="code">{{ s.service_code }}</span> · {{ t({"MONTHLY": "monthly", "QUARTERLY": "quarterly", "ANNUALLY": "annually"}[s.billing_cycle] or s.billing_cycle) }}{% if s.activated_at %} · {{ t("since") }} {{ s.activated_at|date }}{% endif %}{% if s.rack %} · {{ t("rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} · VLAN {{ s.vlan }}{% endif %}</p></div>
-          <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ s.unit_price|idr }}</span></span>{{ wz.badge("success" if s.status == "ACTIVE" else ("danger" if s.status == "SUSPENDED" else ("neutral" if s.status == "TERMINATED" else "warning")), s.status|label|title_words) }}</div></div></li>
+        <li><a class="wz-lrow" href="/user/services/{{ s.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ s.service_name }}</p><p class="wz-lrow__meta"><span class="code">{{ s.service_code }}</span> · {{ t({"MONTHLY": "monthly", "QUARTERLY": "quarterly", "ANNUALLY": "annually"}[s.billing_cycle] or s.billing_cycle) }}{% if s.activated_at %} · {{ t("since") }} {{ s.activated_at|date }}{% endif %}{% if s.rack %} · {{ t("rack") }} {{ s.rack }}{% if s.u_position %} U{{ s.u_position }}{% endif %}{% endif %}{% if s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}{% if s.vlan %} · VLAN {{ s.vlan }}{% endif %}</p></div>
+          <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ s.unit_price|idr }}</span></span>{{ wz.badge("success" if s.status == "ACTIVE" else ("danger" if s.status == "SUSPENDED" else ("neutral" if s.status == "TERMINATED" else "warning")), s.status|label|title_words) }}</div></a></li>
       {% endfor %}
       </ul>
       {% else %}{{ wz.empty("server-2", "No services yet", "Once your account is verified, our sales team provisions your colocation, dedicated internet or cloud services here.", "/user/orders", "Order Service") }}{% endif %}

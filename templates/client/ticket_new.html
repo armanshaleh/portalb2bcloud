@@ -13,7 +13,7 @@
         <option value="GOODS_IN">{{ t("Goods In") }}</option><option value="GOODS_OUT">{{ t("Goods Out") }}</option><option value="REACTIVATION">{{ t("Re-activation") }}</option><option value="BILLING">{{ t("Billing") }}</option>
       </select></label>
     {% if services %}<label class="wz-field"><span class="wz-label">{{ t("Related Service (Optional)") }}</span>
-      <select class="wz-input" id="ticket-service" name="service_id"><option value="">{{ t("Not about a specific service") }}</option>{% for id, code, name in services %}<option value="{{ id }}">{{ code }} · {{ name }}</option>{% endfor %}</select></label>{% endif %}
+      <select class="wz-input" id="ticket-service" name="service_id"><option value="">{{ t("Not about a specific service") }}</option>{% for id, code, name in services %}<option value="{{ id }}"{% if preselect and preselect|string == id|string %} selected{% endif %}>{{ code }} · {{ name }}</option>{% endfor %}</select></label>{% endif %}
     <label class="wz-field"><span class="wz-label">{{ t("Subject") }}</span><input class="wz-input" id="subject" name="subject" minlength="3" maxlength="200" required></label>
     {% for cat, keys in fields %}
     <div data-cat="{{ cat }}" hidden>

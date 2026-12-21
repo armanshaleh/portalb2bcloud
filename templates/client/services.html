@@ -1,0 +1,20 @@
+{% extends "layout.html" %}
+{% import "wz.html" as wz %}
+{% block content %}
+{% set cycles = {"MONTHLY": "monthly", "QUARTERLY": "quarterly", "ANNUALLY": "annually"} %}
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Services", total ~ " " ~ t("services")) }}
+  {{ wz.tabsx([("/user/services", "All", total, line == ""), ("/user/services?line=CLOUD", "Wise Cloud", none, line == "CLOUD"), ("/user/services?line=NETWORK", "Wise Network", none, line == "NETWORK"), ("/user/services?line=MANAGED", "Wise Managed", none, line == "MANAGED")], 450) }}
+  {% if rows %}
+  <ul class="wz-list">
+  {% for s in rows %}
+    <li><a class="wz-lrow" href="/user/services/{{ s.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ s.service_name }}</p>
+      <p class="wz-lrow__meta"><span class="code">{{ s.service_code }}</span> · {{ wz.line_name(s.service_line) }} · {{ t(cycles[s.billing_cycle] or s.billing_cycle) }}{% if s.trial_until %} · {{ t("trial until") }} {{ s.trial_until|date }}, {{ t("SHC is signed automatically afterwards") }}{% elif s.rack %} · {{ t("rack") }} {{ s.rack }}{% if s.u_position %} U {{ s.u_position }}{% endif %}{% elif s.ip_addresses %} · {{ s.ip_addresses }}{% endif %}</p></div>
+      <div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ s.unit_price|idr }}</span></span>{% if s.trial_until and s.status == "ACTIVE" %}{{ wz.badge("info", t("Trial")) }}{% else %}{{ wz.doc_status(s.status) }}{% endif %}</div></a></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("server-2", "No services yet", "Once your account is verified, our sales team provisions your colocation, dedicated internet or cloud services here.", "/user/orders", "Order Service") }}{% endif %}
+</section>
+</div>
+{% endblock %}
