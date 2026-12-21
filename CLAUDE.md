@@ -102,7 +102,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Urutan kantor default** di Pengaturan: Head Office, Registered Office, NOC.
 - **Telepon di Pengaturan bisa banyak nomor**: satu kolom per nomor (× untuk hapus) + tombol "Tambah nomor"; di kop dicetak dipisah " / ".
 - **Titik koordinat** diisi pelanggan saat mengisi SOF lewat peta dengan pin (+ tombol "Lokasi saya"); tampil di SOF, Detail Dokumen, dan Detail SPK dengan tautan "Buka di Maps".
-- Backend Rust: `QUO` dan `INV` sudah sesuai; kode `FAB`, `SPK`, `BAA`, `BAST`, `PKS`, `BA` perlu dimigrasi (SOF, WO, SAC, SHC, MSA; BA dihapus) saat pindah ke Svelte.
+- Penomoran sesuai kanvas (migrasi 0036, 21 Des 2026, hanya dokumen baru; nomor lama tetap): bulan angka 2 digit — `QUO-ENT/ATT/26/12/0001`, `INV-…`, `SOF-…` (doc_kind FAB), `SAC-…` (BAA), `SHC-…` (BAST), `MSA-…` (PKS), `WO/ATT/26/12/0001`, `PO/ATT/26/12/0001`. Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS; BA internal (Managed) tetap `BA-…`.
 - Terjemahan Inggris UI (i18n): SPH → Quotation, SPK → Work Order, FAB → Service Order Form, BAA → Service Activation Certificate,
   BAST → Service Handover Certificate, PKS → Master Service Agreement.
 - Menu staf: Ringkasan; Penjualan (Prospek & SPH, Pesanan, Produk & Harga); Pelanggan; Layanan (SPK, Layanan Aktif, Dokumen Layanan);
