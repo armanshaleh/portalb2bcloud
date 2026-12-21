@@ -88,13 +88,15 @@ pub struct Po {
     pub paid_amount: Option<i64>,
     pub paid_ref: Option<String>,
     pub created_at: DateTime<Utc>,
+    pub delivery_location: Option<String>,
+    pub subscription_months: Option<i16>,
 }
 
 const PO_SQL: &str = "SELECT p.id, p.po_number, p.vendor_id, v.name AS vendor_name, v.email AS vendor_email, p.status, p.service_line::text AS service_line,
         p.order_date, p.delivery_date, p.payment_terms, p.attn, p.notes, p.quotation_id, q.doc_number AS quotation_number, p.service_id,
         s.service_name, p.with_vat, p.subtotal, p.dpp, p.vat, p.total, p.revision_note, p.approved_name, p.approved_at, p.sent_at,
         p.confirmed_at, p.received_at, p.received_note, p.vendor_invoice_no, p.vendor_invoice_date, p.vendor_invoice_amount,
-        p.invoice_match_note, p.paid_at, p.paid_amount, p.paid_ref, p.created_at
+        p.invoice_match_note, p.paid_at, p.paid_amount, p.paid_ref, p.created_at, p.delivery_location, p.subscription_months
      FROM purchase_orders p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN billing_documents q ON q.id = p.quotation_id
      LEFT JOIN user_services s ON s.id = p.service_id";
 
@@ -106,6 +108,8 @@ pub struct PoItem {
     pub amount: i64,
     pub cost_class: String,
     pub monthly: bool,
+    pub item_kind: String,
+    pub unit: String,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -131,7 +135,7 @@ async fn load(state: &AppState, id: Uuid) -> AppResult<Po> {
 }
 
 async fn items(state: &AppState, id: Uuid) -> AppResult<Vec<PoItem>> {
-    Ok(sqlx::query_as("SELECT description, quantity, unit_price, amount, cost_class, monthly FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(id).fetch_all(&state.db).await?)
+    Ok(sqlx::query_as("SELECT description, quantity, unit_price, amount, cost_class, monthly, item_kind, unit FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(id).fetch_all(&state.db).await?)
 }
 
 async fn notify_roles(state: &AppState, roles: &[&str], title: &str, body: &str, link: &str) -> AppResult<()> {
@@ -362,6 +366,10 @@ pub struct PoForm {
     price: Vec<String>,
     class: Vec<String>,
     monthly: Vec<String>,
+    kind: Vec<String>,
+    unit: Vec<String>,
+    delivery_location: String,
+    subscription_months: String,
     submit: Option<String>,
 }
 
@@ -375,8 +383,10 @@ struct ParsedPo {
     quotation: Option<Uuid>,
     service: Option<Uuid>,
     with_vat: bool,
-    lines: Vec<(Line, String, bool)>,
+    lines: Vec<(Line, String, bool, String, String)>,
     totals: calc::Totals,
+    location: Option<String>,
+    months: Option<i16>,
 }
 
 fn parse_po(f: &PoForm, back: &str) -> AppResult<ParsedPo> {
@@ -403,14 +413,21 @@ fn parse_po(f: &PoForm, back: &str) -> AppResult<ParsedPo> {
             Some(c @ ("CAPEX" | "OPEX" | "HPP")) => c.to_string(),
             _ => return Err(AppError::flash(back, "Choose CAPEX, OPEX or HPP for each line.")),
         };
-        let monthly = class == "OPEX" && f.monthly.get(i).map(String::as_str) == Some("1");
-        lines.push((Line { description: desc, quantity, unit_price }, class, monthly));
+        // Pesanan Pembelian: jenis item hanya Barang atau Jasa berlangganan (biaya awal = jasa, tidak bulanan).
+        let kind = match f.kind.get(i).map(String::as_str) {
+            Some("SERVICE") => "SERVICE".to_string(),
+            Some("GOODS") => "GOODS".to_string(),
+            _ => if class == "OPEX" { "SERVICE".to_string() } else { "GOODS".to_string() },
+        };
+        let monthly = kind == "SERVICE" && f.monthly.get(i).map(String::as_str) == Some("1");
+        let unit = f.unit.get(i).map(|u| u.trim().chars().take(20).collect::<String>()).filter(|u| !u.is_empty()).unwrap_or_else(|| "pcs".into());
+        lines.push((Line { description: desc, quantity, unit_price }, class, monthly, kind, unit));
     }
     if lines.is_empty() || lines.len() > 50 {
         return Err(AppError::flash(back, "Add at least one line."));
     }
     let with_vat = f.with_vat.is_some();
-    let plain: Vec<Line> = lines.iter().map(|(l, _, _)| l.clone()).collect();
+    let plain: Vec<Line> = lines.iter().map(|(l, ..)| l.clone()).collect();
     let totals = calc::compute_totals(&plain, with_vat);
     Ok(ParsedPo {
         vendor,
@@ -424,13 +441,16 @@ fn parse_po(f: &PoForm, back: &str) -> AppResult<ParsedPo> {
         with_vat,
         lines,
         totals,
+        location: opt_clean(&f.delivery_location, 300),
+        months: f.subscription_months.trim().parse::<i16>().ok().filter(|m| (1..=120).contains(m)),
     })
 }
 
-async fn save_items(tx: &mut sqlx::PgConnection, id: Uuid, lines: &[(Line, String, bool)]) -> AppResult<()> {
+async fn save_items(tx: &mut sqlx::PgConnection, id: Uuid, lines: &[(Line, String, bool, String, String)], location: &Option<String>, months: Option<i16>) -> AppResult<()> {
+    sqlx::query("UPDATE purchase_orders SET delivery_location = $2, subscription_months = $3 WHERE id = $1").bind(id).bind(location).bind(months).execute(&mut *tx).await?;
     sqlx::query("DELETE FROM po_items WHERE po_id = $1").bind(id).execute(&mut *tx).await?;
-    for (i, (l, class, monthly)) in lines.iter().enumerate() {
-        sqlx::query("INSERT INTO po_items (po_id, description, quantity, unit_price, amount, cost_class, monthly, sort_order) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)")
+    for (i, (l, class, monthly, kind, unit)) in lines.iter().enumerate() {
+        sqlx::query("INSERT INTO po_items (po_id, description, quantity, unit_price, amount, cost_class, monthly, sort_order, item_kind, unit) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)")
             .bind(id)
             .bind(&l.description)
             .bind(l.quantity)
@@ -439,6 +459,8 @@ async fn save_items(tx: &mut sqlx::PgConnection, id: Uuid, lines: &[(Line, Strin
             .bind(class)
             .bind(monthly)
             .bind(i as i32)
+            .bind(kind)
+            .bind(unit)
             .execute(&mut *tx)
             .await?;
     }
@@ -479,7 +501,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     .bind(user.id)
     .fetch_one(&mut *tx)
     .await?;
-    save_items(&mut tx, id, &p.lines).await?;
+    save_items(&mut tx, id, &p.lines, &p.location, p.months).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "po.created", "purchase_order", Some(id), Some(serde_json::json!({ "number": number, "total": p.totals.total }))).await?;
     tx.commit().await?;
     after_save(&state, id, f.submit.is_some(), &user, p.totals.total, &number).await?;
@@ -531,7 +553,7 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
     .bind(p.totals.total)
     .execute(&mut *tx)
     .await?;
-    save_items(&mut tx, id, &p.lines).await?;
+    save_items(&mut tx, id, &p.lines, &p.location, p.months).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "po.updated", "purchase_order", Some(id), Some(serde_json::json!({ "total": p.totals.total }))).await?;
     tx.commit().await?;
     after_save(&state, id, f.submit.is_some(), &user, p.totals.total, &po.po_number.unwrap_or_default()).await?;
@@ -591,10 +613,10 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let (pdf, file) = build_pdf(&state, &po, "id").await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
-        let subject = format!("Purchase Order {number} — PT Arta Teletama Teknologi");
+        let subject = format!("Pesanan Pembelian {number} · PT Arta Teletama Teknologi");
         let body = format!(
-            "Yth. {},\n\nBersama ini kami kirimkan Purchase Order {number} senilai {}.\nMohon konfirmasi penerimaan PO ini dengan membalas email ini.\n\n\
-             Dear {},\n\nPlease find attached Purchase Order {number} ({}). Kindly confirm by replying to this email.\n\n\
+            "Dengan hormat, Bapak/Ibu {},\n\nBersama ini kami kirimkan pesanan pembelian {number} senilai {}.\nMohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda, dan kirim kembali PO yang telah ditandatangani dalam 3 hari kerja. Kirim faktur tagihan beserta Faktur Pajak ke finance@artawise.com.\n\n\
+             Dear {},\n\nPlease find attached purchase order {number} ({}). Kindly quote the PO number on your quotation and invoice, and return it signed within 3 working days.\n\n\
              Procurement — PT Arta Teletama Teknologi\n",
             po.attn.clone().unwrap_or_else(|| po.vendor_name.clone()),
             format_idr(po.total),
@@ -770,7 +792,8 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
             t("Order"),
             vec![
                 (t("Order date"), dmy(Some(po.order_date))),
-                (t("Time of delivery"), dmy(po.delivery_date)),
+                (t("Date Required"), dmy(po.delivery_date)),
+                (t("Location"), po.delivery_location.clone().unwrap_or_else(|| "—".into())),
                 (t("Payment"), po.payment_terms.clone().unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))),
                 (t("Currency"), "IDR".into()),
             ],
@@ -782,11 +805,23 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
         totals.push((t("PPN 12%"), po.vat, false));
     }
     totals.push((t("Total"), po.total, true));
-    let mut terms = vec![
-        t("Please quote the PO number on the delivery note and on your invoice."),
-        t("Goods or services are accepted with a signed receipt (BAST); invoices are paid after the receipt."),
-        t("Send the invoice and tax invoice (faktur pajak) to our procurement email."),
-    ];
+    // Ketentuan Pesanan Pembelian (keputusan 21 Des 2026, CLAUDE.md).
+    let head_for_terms = Letterhead::load(&state.db, &state.cfg).await?;
+    let has_service = items.iter().any(|i| i.item_kind == "SERVICE");
+    let has_goods = items.iter().any(|i| i.item_kind == "GOODS");
+    let mut terms = vec![t("Please quote this PO number on your quotation and on your invoice.")];
+    if let (true, Some(m)) = (has_service, po.subscription_months) {
+        terms.push(format!("{} {m} {}", t("Subscription services: minimum"), t("months from activation, as quoted.")));
+    }
+    if has_service {
+        terms.push(t("Subscription services: please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
+    }
+    if has_goods {
+        terms.push(t("Goods: please issue the invoice after the goods are received."));
+    }
+    terms.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head_for_terms.finance_email()));
+    terms.push(t("Please return this order signed within 3 working days."));
+    terms.push(t("We may cancel this order if delivery or activation passes the agreed date."));
     if let Some(n) = po.notes.clone().filter(|s| !s.is_empty()) {
         terms.push(format!("{} {n}", t("Note:")));
     }
@@ -808,19 +843,25 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let fdoc = FormDoc {
-        title: if approved { "PURCHASE ORDER".to_string() } else { "PURCHASE ORDER (DRAFT)".to_string() },
+        title: if approved { "PESANAN PEMBELIAN".to_string() } else { "PESANAN PEMBELIAN (DRAFT)".to_string() },
         number: po.po_number.clone().unwrap_or_default(),
         // Vendor POs carry the Wise + tagline logo.
         line: None,
         email: Some(head.procurement_email().to_string()),
         issue_date: po.order_date,
         sections,
-        items: items.iter().map(|i| (i.cost_class.clone(), i.description.clone(), i.quantity.normalize().to_string(), i.unit_price, i.amount)).collect(),
+        items: items
+            .iter()
+            .map(|i| {
+                let kind = if i.item_kind == "SERVICE" { if i.monthly { t("Subscription service (monthly)") } else { t("Subscription service · paid once up front") } } else { t("Goods") };
+                (i.cost_class.clone(), format!("{} ({kind})", i.description), format!("{} {}", i.quantity.normalize(), i.unit), i.unit_price, i.amount)
+            })
+            .collect(),
         totals,
         terms,
         signers: vec![
-            Signer { caption: t("Ordered by,"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
-            Signer { caption: t("Accepted by,"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
+            Signer { caption: t("Ordered by"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
+            Signer { caption: t("Approved and confirmed by"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
         ],
     };
     let lang = lang.to_string();

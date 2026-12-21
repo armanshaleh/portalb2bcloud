@@ -316,7 +316,7 @@ function wzBoot(ROOT, again) {
     var tpl = $(".line", lines).cloneNode(true);
     $("#add-line").addEventListener("click", function () {
       var n = tpl.cloneNode(true);
-      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : ""; });
+      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : (i.name === "unit" ? "pcs" : ""); });
       lines.appendChild(n);
       if (window.wzSelect) $$("select", n).forEach(window.wzSelect);
       recalc();
@@ -361,7 +361,7 @@ function wzBoot(ROOT, again) {
     var poTpl = $(".line", poLines).cloneNode(true);
     $("#po-add-line").addEventListener("click", function () {
       var n = poTpl.cloneNode(true);
-      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : ""; });
+      $$("input", n).forEach(function (i) { i.value = i.name === "qty" ? "1" : (i.name === "unit" ? "pcs" : ""); });
       poLines.appendChild(n);
       if (window.wzSelect) $$("select", n).forEach(window.wzSelect);
     });

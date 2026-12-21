@@ -6,7 +6,9 @@
     <p class="hint"><a href="/backend/procurement/vendors">{{ t("Add a vendor") }}</a></p></div>
   <div class="field"><label for="attn">Attn</label><input id="attn" name="attn" maxlength="120" value="{{ po.attn if po and po.attn else '' }}"></div>
   <div class="field"><label for="sl">{{ t("Service Line") }}</label><select id="sl" name="service_line"><option value="">—</option>{% for l, n in [("CLOUD", "Wise Cloud"), ("NETWORK", "Wise Network"), ("MANAGED", "Wise Managed")] %}<option value="{{ l }}" {{ 'selected' if po and po.service_line == l }}>{{ n }}</option>{% endfor %}</select></div>
-  <div class="field"><label for="dd">{{ t("Time of Delivery") }}</label><input id="dd" type="date" name="delivery_date" value="{{ po.delivery_date if po and po.delivery_date else '' }}"></div>
+  <div class="field"><label for="dd">{{ t("Date Required") }}</label><input id="dd" type="date" name="delivery_date" value="{{ po.delivery_date if po and po.delivery_date else '' }}"></div>
+  <div class="field"><label for="dl">{{ t("Delivery / Installation Location") }}</label><input id="dl" name="delivery_location" maxlength="300" value="{{ po.delivery_location if po and po.delivery_location else '' }}"></div>
+  <div class="field"><label for="sm">{{ t("Subscription Term (Months)") }}</label><input id="sm" name="subscription_months" inputmode="numeric" maxlength="3" placeholder="{{ t('Subscription services only') }}" value="{{ po.subscription_months if po and po.subscription_months else '' }}"></div>
   <div class="field"><label for="pt">{{ t("Payment") }}</label><input id="pt" name="payment_terms" maxlength="200" placeholder="{{ t("e.g. 30 days after receipt") }}" value="{{ po.payment_terms if po and po.payment_terms else '' }}"></div>
   <div class="field"><label class="check" style="margin-top:28px"><input type="checkbox" name="with_vat" value="1" {{ 'checked' if not po or po.with_vat }}> {{ t("Vendor charges PPN (PKP)") }}</label></div>
   <div class="field"><label for="lq">{{ t("For Customer Quotation (HPP Margin)") }}</label><select id="lq" name="quotation_id"><option value="">—</option>{% for q in quotes %}<option value="{{ q.id }}" {{ 'selected' if po and po.quotation_id|string == q.id|string }}>{{ q.label }}</option>{% endfor %}</select></div>
@@ -17,15 +19,18 @@
   {% for it in (items if items else [none]) %}
   <div class="line form-row" style="margin-bottom:8px">
     <div style="flex:1.2;min-width:120px"><select name="class" aria-label="{{ t("Cost type") }}">{% for c in ["OPEX", "CAPEX", "HPP"] %}<option value="{{ c }}" {{ 'selected' if it and it.cost_class == c }}>{{ c }}</option>{% endfor %}</select></div>
+    <div style="flex:1.3;min-width:120px"><select name="kind" aria-label="{{ t("Item Type") }}"><option value="GOODS" {{ 'selected' if it and it.item_kind == 'GOODS' }}>{{ t("Goods") }}</option><option value="SERVICE" {{ 'selected' if it and it.item_kind == 'SERVICE' }}>{{ t("Subscription Service") }}</option></select></div>
     <div style="flex:4"><input name="desc" placeholder="{{ t("Description") }}" maxlength="300" aria-label="{{ t("Description") }}" value="{{ it.description if it else '' }}"></div>
     <div style="flex:.7;min-width:70px"><input name="qty" value="{{ it.quantity|num if it else 1 }}" inputmode="decimal" aria-label="{{ t("Qty") }}"></div>
+    <div style="flex:.8;min-width:70px"><input name="unit" value="{{ it.unit if it else 'pcs' }}" maxlength="20" placeholder="pcs / Mbps / Gbps / U" aria-label="{{ t("Unit") }}"></div>
     <div style="flex:2"><input name="price" inputmode="numeric" placeholder="{{ t("Unit Price") }}" aria-label="{{ t("Unit Price") }}" value="{{ it.unit_price if it else '' }}"></div>
-    <div style="flex:1.3;min-width:120px"><select name="monthly" aria-label="{{ t("Repeats") }}"><option value="0">{{ t("One-off") }}</option><option value="1" {{ 'selected' if it and it.monthly }}>{{ t("Monthly (OPEX)") }}</option></select></div>
+    <div style="flex:1.3;min-width:120px"><select name="monthly" aria-label="{{ t("Repeats") }}"><option value="0">{{ t("One-off") }}</option><option value="1" {{ 'selected' if it and it.monthly }}>{{ t("Monthly") }}</option></select></div>
     <div class="shrink"><button class="btn ghost sm icon-only" type="button" data-remove title="{{ t("Remove line") }}" aria-label="{{ t("Remove line") }}">{{ icon("trash") }}</button></div>
   </div>
   {% endfor %}
 </div>
 <button class="btn outline sm" type="button" id="po-add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
 <p class="hint">{{ t("CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.") }}</p>
+<p class="hint">{{ t("Item type: Goods or Subscription Service only (an initial fee such as registration = subscription service, one-off). Unit: pcs for goods, Mbps/Gbps for local loop & IP transit, U for colocation.") }}</p>
 <h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
 <div class="field" style="margin-top:12px"><label for="pn">{{ t("Notes (Optional)") }}</label><textarea id="pn" name="notes" maxlength="2000">{{ po.notes if po and po.notes else '' }}</textarea></div>
