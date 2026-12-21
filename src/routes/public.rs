@@ -35,7 +35,16 @@ pub async fn healthz(State(state): State<AppState>) -> Response {
 }
 
 pub async fn static_file(Path(path): Path<String>) -> Response {
-    let Some((_, bytes)) = STATIC.iter().find(|(n, _)| *n == path) else {
+    // Pengembangan: DEV_ASSETS_DIR=<repo> menyajikan static/ dari disk.
+    let disk: Option<Vec<u8>> = std::env::var("DEV_ASSETS_DIR")
+        .ok()
+        .filter(|_| !path.contains(".."))
+        .and_then(|d| std::fs::read(std::path::Path::new(&d).join("static").join(&path)).ok());
+    let found: Option<&[u8]> = match &disk {
+        Some(b) => Some(b.as_slice()),
+        None => STATIC.iter().find(|(n, _)| *n == path).map(|(_, b)| *b),
+    };
+    let Some(bytes) = found else {
         return StatusCode::NOT_FOUND.into_response();
     };
     let mime = match path.rsplit('.').next() {
@@ -50,7 +59,8 @@ pub async fn static_file(Path(path): Path<String>) -> Response {
         Some("txt") => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
     };
-    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, "public, max-age=86400")], *bytes).into_response()
+    let cache = if disk.is_some() { "no-store" } else { "public, max-age=86400" };
+    ([(header::CONTENT_TYPE, mime), (header::CACHE_CONTROL, cache)], bytes.to_vec()).into_response()
 }
 
 pub async fn captcha(State(state): State<AppState>) -> Response {

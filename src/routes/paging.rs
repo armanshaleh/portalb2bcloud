@@ -88,6 +88,16 @@ impl PageQuery {
     }
 }
 
+impl PageQuery {
+    /// Halaman dari daftar yang sudah urut di memori (daftar kanvas dengan "Per Halaman" + pager).
+    pub fn slice<T>(&self, items: Vec<T>, filters: &[(&str, &str)]) -> (Vec<T>, Pager) {
+        const DEFAULT: [Col; 1] = [Col { key: "created", sql: "created_at" }];
+        let order = self.order(&DEFAULT);
+        let (per, offset, pager) = self.pager(items.len() as i64, &order, filters, "");
+        (items.into_iter().skip(offset as usize).take(per as usize).collect(), pager)
+    }
+}
+
 /// Percent-encodes a query-string value.
 pub fn encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());

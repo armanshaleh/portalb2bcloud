@@ -1,21 +1,38 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass"><div class="tabs"><a href="?tab=PENDING_APPROVAL" class="{{ 'on' if tab == 'PENDING_APPROVAL' }}">{{ t("Pending") }}</a><a href="?tab=APPROVED" class="{{ 'on' if tab == 'APPROVED' }}">{{ t("Approved") }}</a><a href="?tab=REJECTED" class="{{ 'on' if tab == 'REJECTED' }}">{{ t("Rejected") }}</a></div>
-  {% if not me.caps.approve and tab == "PENDING_APPROVAL" %}<span class="small muted">{{ t("Pre-orders are approved by C Level or the Administrator.") }}</span>{% endif %}</div>
-{% for o in rows %}
-<div class="card glass">
-  <div class="card-head"><div><div class="strong">{{ o.product_name }} × {{ o.quantity }} · {{ o.billing_cycle|lower }}</div>
-    <div class="small muted">{{ o.customer_code }} · {{ o.customer_name }} · {{ o.created_at|date }}{% if o.notes %} · {{ o.notes }}{% endif %}</div>
-    {% if o.doc_number %}<div class="small">{{ t("Quotation") }} <a class="mono" href="/backend/billing/{{ o.quotation_id }}">{{ o.doc_number }}</a></div>{% endif %}
-    {% if o.review_note %}<div class="small muted">{{ t("Note:") }} {{ o.review_note }}</div>{% endif %}</div>
-    {{ ui.order_status(o.status) }}</div>
-  {% if me.caps.approve and o.status == "PENDING_APPROVAL" %}
-  <div class="form-row">
-    <form method="post" action="/backend/orders/{{ o.id }}/review" class="shrink"><input type="hidden" name="action" value="approve"><button class="btn sm" type="submit">{{ icon("check") }}{{ t("Approve → Quotation") }}</button></form>
-    <form method="post" action="/backend/orders/{{ o.id }}/review" class="form-row" style="flex:3"><input type="hidden" name="action" value="reject"><div><input name="note" placeholder="{{ t("Reason for rejection (shown to customer)") }}" maxlength="1000" required></div><div class="shrink"><button class="btn outline sm" type="submit">{{ icon("x") }}{{ t("Reject") }}</button></div></form>
-  </div>
-  {% endif %}
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Incoming Requests", (counts.inquiry ~ " " ~ t("inquiries waiting")) if tab == "INQUIRY" else (counts.pending ~ " " ~ t("orders waiting"))) }}
+  {{ wz.tabsx([("?tab=PENDING_APPROVAL", "Orders", counts.pending, tab == "PENDING_APPROVAL"), ("?tab=INQUIRY", "Inquiries", counts.inquiry, tab == "INQUIRY"), ("?tab=APPROVED", "Approved", counts.approved, tab == "APPROVED"), ("?tab=REJECTED", "Rejected", counts.rejected, tab == "REJECTED")], 450) }}
+  {% if not me.caps.approve and tab == "PENDING_APPROVAL" %}<p class="cap">{{ t("Pre-orders are approved by C Level or the Administrator.") }}</p>{% endif %}
+  {% if rows or inquiries %}
+  <ul class="wz-list">
+  {% for o in rows %}
+    <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ o.product_name }} × {{ o.quantity }}</p>
+      <p class="wz-lrow__meta">{{ o.customer_name }} ({{ o.customer_code }}) · {{ t({"MONTHLY": "Monthly", "QUARTERLY": "Quarterly", "ANNUALLY": "Annually"}[o.billing_cycle] or o.billing_cycle)|lower }} · {{ o.created_at|date }}{% if o.notes %} · {{ o.notes }}{% endif %}{% if o.doc_number %} · {{ t("Quote") }} <a class="code" href="/backend/billing/{{ o.quotation_id }}">{{ o.doc_number }}</a>{% endif %}{% if o.review_note %} · {{ o.review_note }}{% endif %}</p></div>
+      <div class="wz-lrow__end">
+      {% if me.caps.approve and o.status == "PENDING_APPROVAL" %}
+        <details class="wz-menu"><summary class="wz-btn wz-btn--danger-ghost wz-btn--sm">{{ t("Reject") }}</summary>
+          <form method="post" action="/backend/orders/{{ o.id }}/review" class="wz-menu__pop stack-s" style="padding:12px;min-width:280px"><input type="hidden" name="action" value="reject">
+            <label class="wz-field"><span class="wz-label">{{ t("Reason (Shown to Customer)") }}</span><input class="wz-input" name="note" maxlength="1000" required></label>
+            <div class="row-end"><button class="wz-btn wz-btn--danger wz-btn--sm" type="submit">{{ t("Reject") }}</button></div></form></details>
+        <form method="post" action="/backend/orders/{{ o.id }}/review"><input type="hidden" name="action" value="approve"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("file-plus") }}{{ t("Create Quote") }}</button></form>
+      {% else %}{{ wz.badge("success" if o.status == "APPROVED" else ("danger" if o.status == "REJECTED" else "warning"), o.status|label|title_words) }}{% endif %}
+      </div></div></li>
+  {% endfor %}
+  {% for i in inquiries %}
+    <li><div class="wz-lrow"><div style="min-width:0"><p class="wz-lrow__title">{{ wz.line_name(i.service_line) }} · {{ i.need|truncate(90) }}</p>
+      <p class="wz-lrow__meta">{{ i.customer_name }} ({{ i.customer_code }}) · {{ i.created_at|date }}{% if i.location %} · {{ i.location }}{% endif %}{% if i.target %} · {{ t("target") }} {{ i.target }}{% endif %}{% if i.attachment_name %} · <a href="/backend/inquiries/{{ i.id }}/file" target="_blank" rel="noopener">1 {{ t("attachment") }}</a>{% endif %}{% if i.doc_number %} · {{ t("Quote") }} <a class="code" href="/backend/billing/{{ i.quotation_id }}">{{ i.doc_number }}</a>{% endif %}{% if i.review_note %} · {{ i.review_note }}{% endif %}</p></div>
+      <div class="wz-lrow__end">
+      {% if i.status == "OPEN" and (me.caps.sales or me.caps.approve) %}
+        <form method="post" action="/backend/inquiries/{{ i.id }}/reject" data-confirm="{{ t("Decline this inquiry? The customer is notified.") }}" data-danger><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="submit">{{ t("Reject") }}</button></form>
+        <a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new?customer={{ i.customer_id }}&type=QUO&inquiry={{ i.id }}">{{ wi("file-plus") }}{{ t("Create Quote") }}</a>
+      {% else %}{{ wz.badge("success" if i.status == "QUOTED" else ("danger" if i.status == "REJECTED" else "warning"), t("Quote Prepared") if i.status == "QUOTED" else (t("Declined") if i.status == "REJECTED" else t("Waiting"))) }}{% endif %}
+      </div></div></li>
+  {% endfor %}
+  </ul>
+  {% else %}{{ wz.empty("shopping-cart", "Nothing here", "Orders and service inquiries from the customer portal appear here.") }}{% endif %}
+</section>
 </div>
-{% else %}<div class="card glass">{{ ui.empty("shopping-cart", "No pre-orders here", "Orders placed by customers in the portal appear here.") }}</div>{% endfor %}
 {% endblock %}

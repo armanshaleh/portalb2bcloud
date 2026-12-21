@@ -1097,6 +1097,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     let tab = match q.tab.as_deref() {
         Some("APPROVED") => "APPROVED",
         Some("REJECTED") => "REJECTED",
+        Some("INQUIRY") => "INQUIRY",
         _ => "PENDING_APPROVAL",
     };
     let rows: Vec<OrderRow> = sqlx::query_as(
@@ -1109,7 +1110,100 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     .bind(tab)
     .fetch_all(&state.db)
     .await?;
-    page(&state, &headers, Some(&user), "staff/orders.html", context! { title => "Pre-orders", subtitle => "Approved by C Level or the Administrator", rows, tab }).await
+    // Service Inquiry: tab "Permintaan" (OPEN); yang sudah dibuatkan SPH ikut "Disetujui", yang ditolak ikut "Ditolak".
+    let inquiry_status = match tab {
+        "INQUIRY" => "OPEN",
+        "APPROVED" => "QUOTED",
+        "REJECTED" => "REJECTED",
+        _ => "",
+    };
+    let inquiries: Vec<InquiryRow> = sqlx::query_as(
+        "SELECT i.id, i.customer_id, i.service_line::text AS service_line, i.need, i.location, i.target, i.status, i.review_note, i.attachment_name,
+                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, i.quotation_id, i.created_at
+         FROM service_inquiries i JOIN customers c ON c.id = i.customer_id LEFT JOIN billing_documents d ON d.id = i.quotation_id
+         WHERE i.status = $1 ORDER BY i.created_at DESC LIMIT 200",
+    )
+    .bind(inquiry_status)
+    .fetch_all(&state.db)
+    .await?;
+    let counts: (i64, i64, i64, i64) = sqlx::query_as(
+        "SELECT (SELECT count(*) FROM pre_orders WHERE status = 'PENDING_APPROVAL'),
+                (SELECT count(*) FROM service_inquiries WHERE status = 'OPEN'),
+                (SELECT count(*) FROM pre_orders WHERE status = 'APPROVED') + (SELECT count(*) FROM service_inquiries WHERE status = 'QUOTED'),
+                (SELECT count(*) FROM pre_orders WHERE status = 'REJECTED') + (SELECT count(*) FROM service_inquiries WHERE status = 'REJECTED')",
+    )
+    .fetch_one(&state.db)
+    .await?;
+    let rows = if tab == "INQUIRY" { Vec::new() } else { rows };
+    page(
+        &state,
+        &headers,
+        Some(&user),
+        "staff/orders.html",
+        context! { title => "Orders", subtitle => "Orders & service inquiries from the customer portal", rows, inquiries, tab, counts => context! { pending => counts.0, inquiry => counts.1, approved => counts.2, rejected => counts.3 } },
+    )
+    .await
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct InquiryRow {
+    id: Uuid,
+    customer_id: Uuid,
+    service_line: String,
+    need: String,
+    location: String,
+    target: String,
+    status: String,
+    review_note: Option<String>,
+    attachment_name: Option<String>,
+    customer_code: String,
+    customer_name: String,
+    doc_number: Option<String>,
+    quotation_id: Option<Uuid>,
+    created_at: DateTime<Utc>,
+}
+
+#[derive(Deserialize)]
+pub struct InquiryRejectForm {
+    #[serde(default)]
+    note: String,
+}
+
+/// Tolak Service Inquiry (alasan opsional, ditampilkan ke pelanggan).
+pub async fn reject_inquiry(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<InquiryRejectForm>) -> AppResult<Response> {
+    let back = "/backend/orders?tab=INQUIRY";
+    if !user.caps.sales && !user.caps.approve {
+        return Err(AppError::flash(back, "Service inquiries are handled by sales."));
+    }
+    let note: String = f.note.trim().chars().take(1000).collect();
+    let owner: Option<Uuid> = sqlx::query_scalar(
+        "UPDATE service_inquiries i SET status = 'REJECTED', review_note = NULLIF($2, ''), reviewed_by = $3, reviewed_at = now()
+         FROM customers c WHERE i.id = $1 AND i.status = 'OPEN' AND c.id = i.customer_id RETURNING c.user_id",
+    )
+    .bind(id)
+    .bind(&note)
+    .bind(user.id)
+    .fetch_optional(&state.db)
+    .await?
+    .flatten();
+    let Some(owner) = owner else { return Err(AppError::flash(back, "This inquiry is no longer open.")) };
+    sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'Service inquiry declined', $2, '/user/orders?tab=inquiry')")
+        .bind(owner)
+        .bind(if note.is_empty() { None } else { Some(&note) })
+        .execute(&state.db)
+        .await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "inquiry.rejected", "service_inquiry", Some(id), Some(serde_json::json!({ "note": note }))).await?;
+    Ok(redirect_ok(back, "Inquiry declined."))
+}
+
+pub async fn inquiry_file(State(state): State<AppState>, user: auth::CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    let row: Option<(Option<String>, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT attachment_path, attachment_mime, attachment_name FROM service_inquiries WHERE id = $1").bind(id).fetch_optional(&state.db).await?;
+    let Some((Some(path), Some(mime), name)) = row else { return Err(AppError::NotFound) };
+    super::shared::serve_file(&state, &path, &mime, &name.unwrap_or_else(|| "lampiran".into()), true).await
 }
 
 #[derive(Deserialize)]

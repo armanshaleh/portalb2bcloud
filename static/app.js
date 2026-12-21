@@ -137,6 +137,10 @@ function wzBoot(ROOT, again) {
     d.showModal();
     $("[data-no]", d).focus();
   };
+  // Dropdown saring / per halaman (kanvas): pilihan = tautan.
+  $$("select[data-nav]").forEach(function (sel) {
+    sel.addEventListener("change", function () { if (sel.value) location.href = sel.value; });
+  });
   $$("form[data-confirm]").forEach(function (f) {
     f.addEventListener("submit", function (e) {
       if (f.dataset.confirmed) { delete f.dataset.confirmed; return; }
@@ -416,7 +420,7 @@ function wzBoot(ROOT, again) {
 
     var uid = 0;
     var enhance = function (sel) {
-      if (sel.multiple || sel.hasAttribute("data-native") || sel.dataset.enhanced) return;
+      if (sel.multiple || sel.hasAttribute("data-native") || sel.classList.contains("wz-input") || sel.dataset.enhanced) return;
       sel.dataset.enhanced = "1";
       var wrap = document.createElement("div");
       wrap.className = "sel";

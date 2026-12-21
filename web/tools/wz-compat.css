@@ -1,0 +1,13 @@
+/* Penyesuaian agar markup kanvas di .wz-page tidak terpengaruh static/app.css (gaya global lama). */
+.wz-page label{margin:0;font-weight:inherit;font-size:inherit}
+.wz-page label.wz-field{display:flex}
+.wz-page .wz-label{font-size:13px;font-weight:600;color:var(--ink)}
+.wz-page input.wz-input,.wz-page select.wz-input{height:auto;box-shadow:none}
+.wz-page textarea.wz-input{height:auto}
+.wz-page .wz-input:focus{box-shadow:none}
+.wz-page h2,.wz-page h3,.wz-page p{margin:0}
+.wz-page a.wz-btn,.wz-page a.wz-tab{text-decoration:none}
+.wz-page a.wz-btn--primary,.wz-page a.wz-btn--primary:hover{color:var(--primary-ink)}
+.wz-page .wz-lrow__title a{color:inherit;text-decoration:none}
+.wz-page form{margin:0}
+.wz-page .wz-pager span.wz-btn{cursor:default}

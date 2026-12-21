@@ -194,6 +194,10 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
     }
     let tz = FixedOffset::east_opt(tz_offset_hours * 3600).unwrap_or(FixedOffset::east_opt(7 * 3600).unwrap());
 
+    env.add_filter("truncate", |s: String, n: Option<usize>| -> String {
+        let n = n.unwrap_or(80);
+        if s.chars().count() <= n { s } else { format!("{}…", s.chars().take(n).collect::<String>().trim_end()) }
+    });
     env.add_filter("idr", |v: Value| -> String {
         let n = v.as_i64().or_else(|| v.as_str().and_then(|s| s.parse::<f64>().ok()).map(|f| f.round() as i64)).unwrap_or(0);
         format_idr(n)
@@ -262,6 +266,8 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
         serde_json::to_string_pretty(&v).unwrap_or_default()
     });
     env.add_function("icon", |name: String| -> Value { Value::from_safe_string(icon_markup(&name)) });
+    // Ikon gaya kanvas (kelas wz-icon) untuk markup .wz-page.
+    env.add_function("wi", |name: String| -> Value { Value::from_safe_string(icon_markup(&name).replacen(r#"class="i""#, r#"class="wz-icon""#, 1)) });
     env.add_global("asset_v", asset_version());
     env.add_global("brand_name", BRAND_NAME);
     env.add_global("brand_legal", BRAND_LEGAL);
@@ -344,8 +350,30 @@ pub async fn page(state: &AppState, headers: &HeaderMap, user: Option<&CurrentUs
         lang => lang,
         ..ctx
     };
-    let html = state
-        .tpl
+    // Pengembangan: DEV_ASSETS_DIR=<repo> memuat template dari disk setiap render (tanpa build ulang).
+    let dev_env = std::env::var("DEV_ASSETS_DIR").ok().map(|dir| {
+        let mut env = build_env(state.cfg.tz_offset_hours);
+        let mut files = Vec::new();
+        fn walk(d: &std::path::Path, base: &std::path::Path, out: &mut Vec<(String, String)>) {
+            for e in std::fs::read_dir(d).into_iter().flatten().flatten() {
+                let p = e.path();
+                if p.is_dir() {
+                    walk(&p, base, out);
+                } else if let Ok(src) = std::fs::read_to_string(&p) {
+                    out.push((p.strip_prefix(base).unwrap_or(&p).to_string_lossy().replace('\\', "/"), src));
+                }
+            }
+        }
+        let base = std::path::Path::new(&dir).join("templates");
+        walk(&base, &base, &mut files);
+        for (name, src) in files {
+            let _ = env.add_template_owned(name, src);
+        }
+        env
+    });
+    let html = dev_env
+        .as_ref()
+        .unwrap_or(&state.tpl)
         .get_template(template)
         .and_then(|t| t.render(full))
         .map_err(|e| anyhow::anyhow!("template {template}: {e:#}"))?;

@@ -1,18 +1,35 @@
 {% extends "layout.html" %}
-{% import "macros.html" as ui %}
+{% import "wz.html" as wz %}
 {% block content %}
-<div class="toolbar glass">
-  <div class="group">
-    <div class="tabs"><a href="?tab=all" class="{{ 'on' if tab == 'all' }}">{{ t("All") }}</a><a href="?tab=pending" class="{{ 'on' if tab == 'pending' }}">{{ t("Pending Approval (") }}{{ pending_count }})</a><a href="?tab=rejected" class="{{ 'on' if tab == 'rejected' }}">{{ t("Needs Revision (") }}{{ rejected_count }})</a><a href="?tab=proofs" class="{{ 'on' if tab == 'proofs' }}">{{ t("Proofs to Verify (") }}{{ proofs_count }})</a></div>
-    <form method="get" class="inline-form"><input type="hidden" name="tab" value="{{ tab }}"><input type="search" name="q" value="{{ search }}" placeholder="{{ t("Number, customer…") }}" style="width:220px"></form>
+<div class="wz-page stack">
+<section class="wz-card">
+  {{ wz.card_head("Billing Documents", total_shown ~ " " ~ t("documents")) }}
+  <div class="lt-top lt-wide">
+    {{ wz.tabs([("?tab=all", "All", none, tab == "all"), ("?tab=pending", "Pending Approval", pending_count, tab == "pending"), ("?tab=rejected", "Needs Revision", rejected_count, tab == "rejected"), ("?tab=proofs", "Proofs to Verify", proofs_count, tab == "proofs")]) }}
+    <a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new">{{ wi("plus") }}{{ t("New Document") }}</a>
   </div>
-  <div class="group">{% if me.caps.finance %}<form method="post" action="/backend/billing/recurring" class="inline-form" data-confirm="{{ t("Create recurring invoices for services that are due now?") }}"><button class="btn outline sm" type="submit">{{ t("Run Recurring Billing") }}</button></form><a class="btn outline sm" href="/backend/billing/export/coretax.csv">{{ icon("download") }}{{ t("Export Coretax CSV") }}</a>{% endif %}<a class="btn sm" href="/backend/billing/new">{{ icon("plus") }}{{ t("New Document") }}</a></div>
-</div>
-<div class="card glass">
+  <div class="lt-bar">
+    <div class="row">
+      {% if me.caps.finance %}
+      <form method="post" action="/backend/billing/recurring" data-confirm="{{ t("Create recurring invoices for services that are due now?") }}" style="display:contents"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" aria-label="{{ t("Run Recurring Billing") }}">{{ wi("refresh") }}<span class="lbl">{{ t("Run Recurring Billing") }}</span></button></form>
+      <a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/billing/export/coretax.csv" aria-label="{{ t("Export Coretax CSV") }}">{{ wi("download") }}<span class="lbl">{{ t("Export Coretax CSV") }}</span></a>
+      {% endif %}
+      <form method="get" style="display:contents"><input type="hidden" name="tab" value="{{ tab }}"><input class="wz-input" type="search" name="q" value="{{ search }}" placeholder="{{ t("Number, customer…") }}" aria-label="{{ t("Search") }}" style="width:220px;min-height:32px;height:32px;font-size:13px"></form>
+    </div>
+    {{ wz.per_page(pager) }}
+  </div>
+  {% if shown %}
+  <ul class="wz-list">
   {% for d in shown %}
-    <a class="row-item" href="/backend/billing/{{ d.id }}"><div><div class="strong mono">{{ d.doc_number }} {{ ui.line_badge(d.service_line) }}{% if d.is_recurring %} <span class="badge info">{{ t("recurring") }}</span>{% endif %}</div><div class="meta">{{ t(labels[loop.index0]) }} · {{ d.customer_name }} ({{ d.customer_code or t("prospect") }}) · {{ d.issue_date|date }}</div>
-      {% if d.status == "REJECTED" and d.revision_note %}<div class="small danger-text">{{ t("Revision:") }} {{ d.revision_note }}</div>{% endif %}</div>
-      <span class="end">{% if proofs[loop.index0] %}<span class="badge info">{{ proofs[loop.index0] }} {{ t("proof") }}{{ "s" if proofs[loop.index0] > 1 }} {{ t("to verify") }}</span>{% endif %}<span class="strong">{{ d.total|idr }}</span>{{ ui.doc_status(d.status) }}</span></a>
-  {% else %}{{ ui.empty("receipt-2", "No documents here", "Try another tab, or create a quotation or invoice.") }}{% endfor %}
+    <li><a class="wz-lrow" href="/backend/billing/{{ d.id }}"><div style="min-width:0">
+      <p class="wz-lrow__title code">{{ d.doc_number or t("Draft") }}</p>
+      <p class="wz-lrow__meta">{{ t("Quote") if d.doc_type == "QUO" else (t("Bill") if d.doc_type == "INV" else t(labels[loop.index0])) }}{% if d.service_line %} · {{ wz.line_name(d.service_line) }}{% endif %}{% if d.is_recurring %} · {{ t("recurring") }}{% endif %} · {{ d.customer_name }} ({{ d.customer_code or t("prospect") }}) · {{ d.issue_date|date }}{% if proofs[loop.index0] %} · {{ proofs[loop.index0] }} {{ t("proofs to verify") }}{% endif %}</p>
+      {% if d.status == "REJECTED" and d.revision_note %}<p class="wz-lrow__meta" style="color:var(--danger)">{{ t("Revision:") }} {{ d.revision_note }}</p>{% endif %}
+    </div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{{ d.total|idr }}</span></span>{{ wz.doc_status(d.status) }}</div></a></li>
+  {% endfor %}
+  </ul>
+  {{ wz.pager(pager) }}
+  {% else %}{{ wz.empty("receipt-2", "No documents here", "Try another tab, or create a quotation or invoice.", "/backend/billing/new", "New Document") }}{% endif %}
+</section>
 </div>
 {% endblock %}

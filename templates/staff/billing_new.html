@@ -3,6 +3,7 @@
 {% block content %}
 <div class="toolbar glass"><a class="btn ghost sm" href="/backend/billing">{{ icon("arrow-left") }}{{ t("Billing") }}</a><span class="small muted">{{ t("Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.") }}</span></div>
 <form method="post" action="/backend/billing" class="card glass sectioned">
+  {% if inquiry %}<input type="hidden" name="inquiry_id" value="{{ inquiry }}">{% if inquiry_info %}<div class="banner info small"><span class="title">{{ t("Service inquiry") }}</span> {{ inquiry_info[1] }}</div>{% endif %}{% endif %}
   <h3 class="form-sec"><span class="sec-num">1</span>{{ t("Customer") }}</h3>
   <div class="grid g4">
     <div class="field"><label>{{ t("Type") }}</label><select name="doc_type">{% if can_invoice %}<option value="INV" {{ 'selected' if doc_type == 'INV' }}>{{ t("Invoice") }}</option>{% endif %}<option value="QUO" {{ 'selected' if doc_type == 'QUO' }}>{{ t("Quotation") }}</option></select></div>

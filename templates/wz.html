@@ -1,0 +1,55 @@
+{# Komponen kanvas (markup .wz-page). Pakai: {% import "wz.html" as wz %} #}
+
+{# Tab saring (tautan) + dropdown HP. items: [(href, label, count or none, on)] #}
+{% macro tabs(items, wide=true) -%}
+<div class="wz-tabs"><div class="wz-tabs__track" role="tablist">
+{%- for href, label, count, on in items %}<a class="wz-tab" role="tab" href="{{ href }}" aria-selected="{{ 'true' if on else 'false' }}">{{ t(label) }}{% if count is not none %} <span class="wz-tab__count">{{ count }}</span>{% endif %}</a>{% endfor -%}
+</div></div>
+<select class="wz-input lt-sel" aria-label="{{ t('Filter') }}" data-nav>{% for href, label, count, on in items %}<option value="{{ href }}"{% if on %} selected{% endif %}>{{ t(label) }}{% if count is not none %} ({{ count }}){% endif %}</option>{% endfor %}</select>
+{%- endmacro %}
+
+{% macro card_head(title, sub="") -%}
+<div class="wz-card__head"><div style="min-width:0"><h2 class="wz-card__title">{{ t(title) }}</h2>{% if sub != "" %}<p class="wz-card__sub">{{ sub }}</p>{% endif %}</div>{{ caller() if caller is defined }}</div>
+{%- endmacro %}
+
+{% macro badge(kind, text) -%}<span class="wz-badge wz-badge--{{ kind }}">{{ text }}</span>{%- endmacro %}
+
+{% macro doc_status(s) -%}
+{{ badge("success" if s in ['PAID','APPROVED','SENT','SIGNED','DONE','ACTIVE','VERIFIED','CLOSED'] else ("warning" if s in ['PENDING_APPROVAL','PENDING','OPEN','IN_PROGRESS','ASSIGNED','ON_THE_WAY','ON_SITE','QUEUED'] else ("danger" if s in ['REJECTED','CANCELLED','SUSPENDED','FAILED','OVERDUE','TERMINATED'] else "neutral")), s|label|title_words) }}
+{%- endmacro %}
+
+{# Pager kanvas: "1–25 dari 41" kiri, navigasi kanan. #}
+{% macro pager(p) -%}
+{%- set q = "?" ~ p.base ~ ("&" if p.base else "") ~ "sort=" ~ p.sort ~ "&dir=" ~ p.dir -%}
+<div class="wz-pager"><span>{{ p.first }}–{{ p.last }} {{ t("of") }} {{ p.total }}</span>
+<div class="wz-pager__nav">
+{% if p.page > 1 %}<a class="wz-btn wz-btn--outline wz-btn--sm" href="{{ q }}&per={{ p.per }}&page={{ p.page - 1 }}{{ p.anchor }}" aria-label="{{ t('Previous page') }}">{{ wi("chevron-left") }}</a>{% else %}<span class="wz-btn wz-btn--outline wz-btn--sm" aria-hidden="true" style="opacity:.45">{{ wi("chevron-left") }}</span>{% endif %}
+<span>{{ t("Pg") }} {{ p.page }} {{ t("of") }} {{ p.pages }}</span>
+{% if p.page < p.pages %}<a class="wz-btn wz-btn--outline wz-btn--sm" href="{{ q }}&per={{ p.per }}&page={{ p.page + 1 }}{{ p.anchor }}" aria-label="{{ t('Next page') }}">{{ wi("chevron-right") }}</a>{% else %}<span class="wz-btn wz-btn--outline wz-btn--sm" aria-hidden="true" style="opacity:.45">{{ wi("chevron-right") }}</span>{% endif %}
+</div></div>
+{%- endmacro %}
+
+{# "Per Halaman" dropdown kanvas. #}
+{% macro per_page(p) -%}
+{%- set q = "?" ~ p.base ~ ("&" if p.base else "") ~ "sort=" ~ p.sort ~ "&dir=" ~ p.dir -%}
+<label class="lt-per">{{ t("Per Page") }}<select class="wz-input" aria-label="{{ t('Rows per page') }}" data-nav>{% for n in p.per_choices %}<option value="{{ q }}&per={{ n }}{{ p.anchor }}"{% if n == p.per %} selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+{%- endmacro %}
+
+{% macro empty(ic, title, text="", href="", action="") -%}
+<div class="wz-empty"><div class="wz-empty__icon">{{ wi(ic) }}</div><p class="wz-empty__title">{{ t(title) }}</p>{% if text %}<p class="wz-empty__text">{{ t(text) }}</p>{% endif %}{% if href %}<a class="wz-btn wz-btn--primary wz-btn--sm" href="{{ href }}" style="margin-top:8px">{{ wi("plus") }}{{ t(action) }}</a>{% endif %}</div>
+{%- endmacro %}
+
+{% macro line_name(l) -%}{{ "Wise Cloud" if l == "CLOUD" else ("Wise Network" if l == "NETWORK" else ("Wise Managed" if l == "MANAGED" else "")) }}{%- endmacro %}
+
+{# Tab yang otomatis jadi dropdown bila kartu sempit (container query kanvas, tw-<lebar>). #}
+{% macro tabsx(items, tw=470) -%}
+<div class="wz-tabsx tw-{{ tw }}"><div class="wz-tabs"><div class="wz-tabs__track" role="tablist">
+{%- for href, label, count, on in items %}<a class="wz-tab" role="tab" href="{{ href }}" aria-selected="{{ 'true' if on else 'false' }}">{{ t(label) }}{% if count is not none %} <span class="wz-tab__count">{{ count }}</span>{% endif %}</a>{% endfor -%}
+</div></div><select class="wz-input tsel" aria-label="{{ t('Filter') }}" data-nav>{% for href, label, count, on in items %}<option value="{{ href }}"{% if on %} selected{% endif %}>{{ t(label) }}{% if count is not none %} ({{ count }}){% endif %}</option>{% endfor %}</select></div>
+{%- endmacro %}
+
+{% macro field(label, inner) -%}<label class="wz-field"><span class="wz-label">{{ t(label) }}</span>{{ inner }}</label>{%- endmacro %}
+
+{% macro prospect_status(s) -%}
+{{ badge("success" if s == "CONVERTED" else ("info" if s == "INVITED" else ("neutral" if s == "LOST" else "warning")), t({"OPEN": "Active", "INVITED": "Invited", "CONVERTED": "Converted", "LOST": "Lost"}[s])) }}
+{%- endmacro %}

@@ -96,9 +96,9 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
     let c = &user.caps;
     let staff: [(&str, &str, &str, &str, bool); 17] = [
         ("/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
-        ("/backend/sales", "Prospects & Quotations", "target", "Sales", c.sales),
-        ("/backend/orders", "Orders", "shopping-cart", "Sales", c.sales),
-        ("/backend/products", "Products & Pricing", "package", "Sales", c.sales),
+        ("/backend/sales", "Prospects & Quotations", "target", "Selling", c.sales),
+        ("/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
+        ("/backend/products", "Products & Pricing", "package", "Selling", c.sales),
         ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
         ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
         ("/backend/services", "Active Services", "server-2", "Services", c.noc),

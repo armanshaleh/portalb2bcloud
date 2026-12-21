@@ -30,7 +30,7 @@ pub struct BillingQuery {
     q: Option<String>,
 }
 
-pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<BillingQuery>) -> AppResult<Response> {
+pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<BillingQuery>, Query(pq): Query<super::paging::PageQuery>) -> AppResult<Response> {
     // Sales see quotations only; finance sees every document.
     let docs: Vec<BillingDoc> = sqlx::query_as(&format!("{DOC_SELECT} ORDER BY d.created_at DESC LIMIT 1000"))
         .fetch_all(&state.db)
@@ -60,6 +60,8 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
             search.is_empty() || format!("{} {} {}", d.doc_number.clone().unwrap_or_default(), d.customer_code.clone().unwrap_or_default(), d.customer_name).to_lowercase().contains(&search)
         })
         .collect();
+    let total_shown = shown.len();
+    let (shown, pager) = pq.slice(shown, &[("tab", tab.as_str()), ("q", search.as_str())]);
     let labels: Vec<&str> = shown.iter().map(|d| doc_label(&d.doc_type)).collect();
     let proofs: Vec<i64> = shown.iter().map(|d| pending_proofs.get(&d.id).copied().unwrap_or(0)).collect();
     let rejected_count = docs.iter().filter(|d| d.status == "REJECTED").count();
@@ -68,7 +70,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
         &headers,
         Some(&user),
         "staff/billing.html",
-        context! { title => "Billing", subtitle => "Quotation & invoice · IDR", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search },
+        context! { title => "Billing", subtitle => "Invoices, quotations & payment proofs", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search, pager, total_shown },
     )
     .await
 }
@@ -76,6 +78,8 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
 #[derive(Deserialize)]
 pub struct NewDocQuery {
     customer: Option<Uuid>,
+    /// Service Inquiry yang dibuatkan SPH.
+    inquiry: Option<Uuid>,
     prospect: Option<Uuid>,
     #[serde(rename = "type")]
     doc_type: Option<String>,
@@ -126,14 +130,18 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         (None, Some(p)) => format!("p:{p}"),
         _ => String::new(),
     };
-    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() || !user.caps.finance { "QUO" } else { "INV" };
+    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() || q.inquiry.is_some() || !user.caps.finance { "QUO" } else { "INV" };
+    let inquiry_info: Option<(String, String)> = match q.inquiry {
+        Some(i) => sqlx::query_as("SELECT service_line::text, need FROM service_inquiries WHERE id = $1 AND status = 'OPEN'").bind(i).fetch_optional(&state.db).await?,
+        None => None,
+    };
     let can_invoice = user.caps.finance;
     page(
         &state,
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New Billing Document", subtitle => "Starts as pending approval", recipients, catalog, selected, doc_type, can_invoice, change_services },
+        context! { title => "New Document", subtitle => "Invoice or price quotation", recipients, catalog, selected, doc_type, can_invoice, change_services, inquiry => q.inquiry, inquiry_info },
     )
     .await
 }
@@ -161,6 +169,8 @@ pub struct NewDocForm {
     change_service_id: String,
     /// Barang dikirim kurir kami ke Jabodetabek / Jawa Barat: pelanggan boleh memilih DP 70% + 30% saat dikirim.
     own_courier: Option<String>,
+    /// Service Inquiry yang dijawab dengan SPH ini.
+    inquiry_id: Option<Uuid>,
 }
 
 /// Validates line items, due date and notes shared by "new" and "revise".
@@ -321,6 +331,25 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     }
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.create", "billing_document", Some(id), Some(serde_json::json!({ "doc_number": number, "total": t.total }))).await?;
     tx.commit().await?;
+    // Service Inquiry: tautkan SPH dan beri tahu pelanggan.
+    if let (Some(inq), "QUO") = (f.inquiry_id, f.doc_type.as_str()) {
+        let owner: Option<Option<Uuid>> = sqlx::query_scalar(
+            "UPDATE service_inquiries i SET status = 'QUOTED', quotation_id = $2, reviewed_by = $3, reviewed_at = now()
+             FROM customers c WHERE i.id = $1 AND i.status = 'OPEN' AND c.id = i.customer_id RETURNING c.user_id",
+        )
+        .bind(inq)
+        .bind(id)
+        .bind(user.id)
+        .fetch_optional(&state.db)
+        .await?;
+        if let Some(Some(owner)) = owner {
+            sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'Quotation prepared for your inquiry', $2, '/user/orders?tab=inquiry')")
+                .bind(owner)
+                .bind(&number)
+                .execute(&state.db)
+                .await?;
+        }
+    }
     Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created · awaiting approval")))
 }
 

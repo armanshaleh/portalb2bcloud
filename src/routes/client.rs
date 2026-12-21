@@ -232,7 +232,12 @@ struct MyOrder {
     created_at: DateTime<Utc>,
 }
 
-pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct OrdersQuery {
+    tab: Option<String>,
+}
+
+pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Query(q): Query<OrdersQuery>) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
     // Show the customer's private price when one exists.
     let products: Vec<ProductOption> = sqlx::query_as(
@@ -252,7 +257,81 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     .fetch_all(&state.db)
     .await?;
     let verified = c.status == "VERIFIED";
-    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Request new services", products, orders, verified }).await
+    let inquiries: Vec<MyInquiry> = sqlx::query_as(
+        "SELECT i.service_line::text AS service_line, i.need, i.location, i.target, i.status, i.review_note, d.doc_number, i.attachment_name, i.created_at
+         FROM service_inquiries i LEFT JOIN billing_documents d ON d.id = i.quotation_id WHERE i.customer_id = $1 ORDER BY i.created_at DESC LIMIT 50",
+    )
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, inquiries, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+pub struct MyInquiry {
+    service_line: String,
+    need: String,
+    location: String,
+    target: String,
+    status: String,
+    review_note: Option<String>,
+    doc_number: Option<String>,
+    attachment_name: Option<String>,
+    created_at: DateTime<Utc>,
+}
+
+/// Service Inquiry (kanvas): kebutuhan di luar katalog dari pelanggan terdaftar; sales mendapat notifikasi + email.
+pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client, mp: Multipart) -> AppResult<Response> {
+    let back = "/user/orders?tab=inquiry";
+    let c = require_customer(&state, user.id).await?;
+    if c.status != "VERIFIED" {
+        return Err(AppError::flash(back, "Ordering opens once your account is verified."));
+    }
+    let f = read_multipart(mp, back).await?;
+    let line = f.text("service_line");
+    if !matches!(line.as_str(), "CLOUD" | "NETWORK" | "MANAGED") {
+        return Err(AppError::flash(back, "Choose a service line."));
+    }
+    let clip = |k: &str, n: usize| f.text(k).trim().chars().take(n).collect::<String>();
+    let need = clip("need", 2000);
+    if need.chars().count() < 10 {
+        return Err(AppError::flash(back, "Describe what you need (at least 10 characters)."));
+    }
+    let (location, target) = (clip("location", 300), clip("target", 100));
+    let mut stored = None;
+    if let Some(file) = f.file("attachment").filter(|u| !u.bytes.is_empty()) {
+        let st = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
+        stored = Some((st.path, st.kind.mime().to_string(), file.file_name.chars().take(160).collect::<String>()));
+    }
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, attachment_path, attachment_mime, attachment_name)
+         VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, $9) RETURNING id",
+    )
+    .bind(c.id)
+    .bind(user.id)
+    .bind(&line)
+    .bind(&need)
+    .bind(&location)
+    .bind(&target)
+    .bind(stored.as_ref().map(|s| &s.0))
+    .bind(stored.as_ref().map(|s| &s.1))
+    .bind(stored.as_ref().map(|s| &s.2))
+    .fetch_one(&state.db)
+    .await?;
+    let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
+    let summary = format!("{name} · {}", need.chars().take(80).collect::<String>());
+    // Sales: notifikasi di portal + email.
+    let sales: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, email FROM users WHERE staff_level IS NOT NULL AND ('SALES' = ANY(divisions) OR staff_level IN ('ADMINISTRATOR', 'CLEVEL')) AND account_enabled(id)")
+        .fetch_all(&state.db)
+        .await
+        .unwrap_or_default();
+    for (uid, email) in &sales {
+        sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'New service inquiry', $2, '/backend/orders?tab=INQUIRY')").bind(uid).bind(&summary).execute(&state.db).await?;
+        let body = format!("Permintaan layanan baru dari {name}.\n\nLini: {line}\nKebutuhan: {need}\nLokasi: {location}\nTarget aktif: {target}\n\nBuka di portal: {}/backend/orders?tab=INQUIRY", state.cfg.app_url);
+        let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: "Permintaan layanan baru", body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;
+    Ok(redirect_ok(back, "Inquiry sent. Our sales team will contact you."))
 }
 
 #[derive(Deserialize)]

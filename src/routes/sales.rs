@@ -92,7 +92,7 @@ pub async fn sales(State(state): State<AppState>, headers: HeaderMap, Staff(user
         &headers,
         Some(&user),
         "staff/sales.html",
-        context! { title => "Sales", subtitle => "Prospects · quotations · invitations", prospects, counts, tab, search, open_quotes, followups => super::collections::open_followups(&state).await? },
+        context! { title => "Prospects & Quotations", subtitle => "Prospects, invitations & price quotations", prospects, counts, tab, search, open_quotes, followups => super::collections::open_followups(&state).await? },
     )
     .await
 }
