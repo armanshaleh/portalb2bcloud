@@ -159,6 +159,8 @@ pub struct NewDocForm {
     /// Quotation for a change (upgrade / downgrade) of an existing service: becomes BA ke-2 when accepted.
     #[serde(default)]
     change_service_id: String,
+    /// Barang dikirim kurir kami ke Jabodetabek / Jawa Barat: pelanggan boleh memilih DP 70% + 30% saat dikirim.
+    own_courier: Option<String>,
 }
 
 /// Validates line items, due date and notes shared by "new" and "revise".
@@ -306,6 +308,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     .fetch_one(&mut *tx)
     .await?;
     insert_items(&mut tx, id, &lines).await?;
+    if f.doc_type == "QUO" {
+        sqlx::query("UPDATE billing_documents SET dp70_allowed = $2 WHERE id = $1").bind(id).bind(f.own_courier.is_some()).execute(&mut *tx).await?;
+    }
     if let (Ok(svc), "QUO", Some(c)) = (Uuid::parse_str(f.change_service_id.trim()), f.doc_type.as_str(), customer_id) {
         sqlx::query("UPDATE billing_documents SET change_service_id = $2 WHERE id = $1 AND EXISTS (SELECT 1 FROM user_services WHERE id = $2 AND customer_id = $3 AND status = 'ACTIVE')")
             .bind(id)
@@ -432,6 +437,7 @@ pub struct EditDocForm {
     qty: Vec<String>,
     #[serde(default)]
     price: Vec<String>,
+    own_courier: Option<String>,
 }
 
 /// Replaces items, recomputes totals server-side and sends the document back for approval.
@@ -484,6 +490,7 @@ pub async fn billing_update(
     .bind(service_line.as_deref())
     .execute(&mut *tx)
     .await?;
+    sqlx::query("UPDATE billing_documents SET dp70_allowed = $2 WHERE id = $1 AND doc_type = 'QUO'").bind(id).bind(f.own_courier.is_some()).execute(&mut *tx).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.revise", "billing_document", Some(id), Some(serde_json::json!({ "from": status, "old_total": old_total, "new_total": t.total }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(&format!("/backend/billing/{id}"), "Document revised and sent back for approval."))

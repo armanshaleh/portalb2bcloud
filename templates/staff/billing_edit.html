@@ -31,6 +31,7 @@
     {% endfor %}
   </div>
   <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
+  {% if doc.doc_type == "QUO" %}<label class="check" style="margin-top:12px"><input type="checkbox" name="own_courier" value="1"{{ " checked" if doc.dp70_allowed }}> {{ t("Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)") }}</label>{% endif %}
   <div class="field" style="margin-top:12px"><label>{{ t("Notes (Optional)") }}</label><textarea name="notes" maxlength="2000">{{ doc.notes or "" }}</textarea></div>
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>

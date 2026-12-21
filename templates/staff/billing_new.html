@@ -32,6 +32,7 @@
   <button class="btn outline sm" type="button" id="add-line">{{ icon("plus") }}{{ t("Add Line") }}</button>
   <h3 class="form-sec"><span class="sec-num">3</span>{{ t("Notes") }}</h3>
   <div class="field" style="margin-top:12px"><label for="chg">{{ t("Change of an Existing Service (Quotation Only, Optional)") }}</label><select id="chg" name="change_service_id"><option value="">—</option>{% for s in change_services %}<option value="{{ s.id }}">{{ s.label }}</option>{% endfor %}</select><div class="hint">{{ t("When accepted it becomes BA ke-2 (upgrade / downgrade): the first monthly line is the new service, other lines are one-time fees.") }}</div></div>
+  <label class="check" style="margin-top:12px"><input type="checkbox" name="own_courier" value="1"> {{ t("Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)") }}</label>
   <div class="field" style="margin-top:12px"><label>{{ t("Notes (Optional)") }}</label><textarea name="notes" maxlength="2000"></textarea></div>
   <div class="doc" style="max-width:360px;margin-left:auto;padding:14px 18px"><dl style="margin:0">
     <div><dt>{{ t("Subtotal") }}</dt><dd id="t-sub">{{ t("Rp 0") }}</dd></div>
