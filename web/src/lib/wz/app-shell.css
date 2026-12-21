@@ -1,0 +1,30 @@
+/* Penyesuaian kerangka kanvas untuk aplikasi sungguhan (kanvas = artboard berukuran tetap). */
+.wz-app { min-height: 100dvh; overflow: visible; }
+.wz-app .wz-app-nav { display: flex; flex-direction: column; gap: 2px; }
+.wz-app .wz-icon { width: 18px; height: 18px; }
+.wz-app .wz-tabbtn .wz-icon { width: 22px; height: 22px; }
+.wz-app .wz-iconbtn .wz-icon { width: 20px; height: 20px; }
+.wz-app .wz-side__logo img { height: 30px; width: auto; }
+.wz-app .wz-app-mark { position: relative; }
+.wz-app .wz-logo-text img { height: 34px; width: auto; }
+.wz-app .wz-logo-light { display: block; }
+.wz-app .wz-logo-dark { display: none; }
+.wz-app[data-theme="dark"] .wz-logo-light { display: none; }
+.wz-app[data-theme="dark"] .wz-logo-dark { display: block; }
+@media (min-width: 1024px) {
+  .wz-app.sb .wz-side { position: sticky !important; top: 20px !important; height: calc(100dvh - 40px) !important; overflow: hidden; }
+  .wz-app.sb .wz-side .wz-app-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+  .wz-app.sb .wz-col > .wz-head { position: sticky; top: 8px; z-index: 20; }
+  .wz-app .wz-bottombar { display: none !important; }
+  .wz-app .wz-logo-full > .wz-app-mark { display: none; }
+  .wz-app.sb > .sb-toggle:checked ~ .wz-side .wz-logo-full > .wz-app-mark { display: block; }
+  .wz-app.sb > .sb-toggle:checked ~ .wz-side .wz-logo-text { display: none; }
+  .wz-app .wz-logo-text { position: static !important; }
+}
+@media (max-width: 1023px) {
+  .wz-app .wz-side, .wz-app > .sb-toggle, .wz-app .wz-app-desk { display: none !important; }
+  .wz-app .wz-bottombar { position: fixed; z-index: 20; }
+  .wz-app .wz-head { position: sticky; top: 0; z-index: 20; }
+  .wz-app .wz-main { padding-bottom: 112px; }
+}
+dialog .wz-app-nav .wz-nav { min-height: 44px; }
