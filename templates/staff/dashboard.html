@@ -26,7 +26,7 @@
   {% if todo %}
   <ul class="wz-list">
   {% for n in todo[:5] %}
-    <li><a class="wz-lrow" href="/notifications/{{ n.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ n.title|t }}</p><p class="wz-lrow__meta">{% if n.body %}{{ n.body|status_words }} · {% endif %}{{ n.created_at|datetime }}</p></div>
+    <li><a class="wz-lrow" href="/notifications/{{ n.id }}"><div style="min-width:0"><p class="wz-lrow__title">{{ n.title|t }}</p><p class="wz-lrow__meta">{% if n.body %}{{ n.body|t|status_words }} · {% endif %}{{ n.created_at|datetime }}</p></div>
       <div class="wz-lrow__end">{% set l = n.link or "" %}{{ wz.badge("info", t("Billing") if "/billing" in l else (t("Document") if "/docs" in l else (t("Ticket") if "/tickets" in l else (t("Work Order") if "/spk" in l else (t("Orders") if "/orders" in l else t("Info")))))) }}</div></a></li>
   {% endfor %}
   </ul>

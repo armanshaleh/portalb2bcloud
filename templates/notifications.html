@@ -10,7 +10,7 @@
   {% if all %}
   <div>
   {% for n in all %}
-    <a class="wz-notif{% if not n.read_at %} wz-notif--unread{% endif %}" href="/notifications/{{ n.id }}"><span class="wz-notif__dot"></span><div style="min-width:0"><p class="wz-notif__t">{{ n.title|t|title_words }}</p>{% if n.body %}<p class="wz-notif__b">{{ n.body|status_words }}</p>{% endif %}</div><span class="wz-notif__time">{{ n.created_at|datetime }}</span></a>
+    <a class="wz-notif{% if not n.read_at %} wz-notif--unread{% endif %}" href="/notifications/{{ n.id }}"><span class="wz-notif__dot"></span><div style="min-width:0"><p class="wz-notif__t">{{ n.title|t|title_words }}</p>{% if n.body %}<p class="wz-notif__b">{{ n.body|t|status_words }}</p>{% endif %}</div><span class="wz-notif__time">{{ n.created_at|datetime }}</span></a>
   {% endfor %}
   </div>
   {% else %}{{ wz.empty("bell", "You're all caught up" if unread_only else "No notifications yet", "New updates about your documents and tickets appear here.") }}{% endif %}
