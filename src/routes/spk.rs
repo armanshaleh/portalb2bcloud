@@ -592,6 +592,10 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
             checklist
         },
         times: true,
+        time_values: (
+            wo.arrived_at.or(wo.started_at).map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()),
+            wo.completed_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()),
+        ),
         terms_title: Some(t("Notes")),
         terms,
         signers: vec![

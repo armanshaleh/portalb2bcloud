@@ -127,7 +127,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
 /// A sample quotation (dummy customer and items) printed with the given terms, for the S&K editor's preview.
 pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>) -> AppResult<Vec<u8>> {
     let head = Letterhead::load(&state.db, &state.cfg).await?;
-    let today = chrono::Utc::now().date_naive();
+    let today = (chrono::Utc::now() + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).date_naive();
     let (desc, price) = match line {
         "NETWORK" => ("Internet Dedicated 100 Mbps", 3_500_000),
         "MANAGED" => ("Managed Service", 1_000_000),
@@ -508,7 +508,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color((0.07, 0.50, 0.36));
         pen.text(&t("PAID"), 26.0, left, totals_bottom + 12.0, true);
         if let Some(paid) = doc.paid_at {
-            pen.text(&format!("{} {}", t("Paid on"), fmt(paid.date_naive())), 8.0, left, totals_bottom + 6.0, false);
+            pen.text(&format!("{} {}", t("Paid on"), fmt((paid + chrono::Duration::hours(7)).date_naive())), 8.0, left, totals_bottom + 6.0, false);
         }
     }
 
@@ -752,6 +752,8 @@ pub struct FormDoc {
     pub checklist: Vec<String>,
     /// Kotak "Jam Mulai / Jam Selesai" (SPK).
     pub times: bool,
+    /// Jam mulai / selesai yang sudah tercatat (kosong = garis isian).
+    pub time_values: (Option<String>, Option<String>),
     /// Judul daftar poin (bawaan "Syarat & Ketentuan").
     pub terms_title: Option<String>,
     /// Pasal-pasal (MSA): (judul, isi).
@@ -953,7 +955,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             pen.color(MUTED);
             pen.text(label, 7.5, x, y, true);
             pen.color(INK);
-            pen.text("........ : ........ WIB", 9.0, x, y - 5.6, false);
+            let v = if i == 0 { doc.time_values.0.clone() } else { doc.time_values.1.clone() };
+            pen.text(&v.unwrap_or_else(|| "........ : ........ WIB".into()), 9.0, x, y - 5.6, false);
         }
         y -= 13.0;
     }

@@ -139,10 +139,8 @@ pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uui
                 ensure_project_ba(state, quotation_id, actor).await
             }
         }
-        Some("CLOUD") => {
-            ensure_cloud_order(state, quotation_id, actor).await?;
-            Ok(None)
-        }
+        // Wise Cloud (keputusan 21 Des 2026): SPH → Formulir Berlangganan → Berita Acara Aktivasi (tagihan mulai) → MSA.
+        Some("CLOUD") => ensure_line_fab(state, quotation_id, "CLOUD", actor).await,
         _ => Ok(None),
     }
 }
@@ -195,6 +193,7 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
 
 /// Wise Cloud: an accepted quotation becomes an order — one service per monthly line, awaiting approval (activation)
 /// by the Direktur, CTO or Manager. One-time lines ride on the first invoice as the setup fee.
+#[allow(dead_code)]
 async fn ensure_cloud_order(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<usize> {
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(quotation_id).fetch_one(&state.db).await?;
     if exists {
@@ -1090,6 +1089,12 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
     let a = (actor.id, actor.email.as_str());
     let line = doc.service_line.clone().unwrap_or_else(|| "NETWORK".into());
     match doc.doc_kind.as_str() {
+        "FAB" if line == "CLOUD" => {
+            // Cloud: one-time fees invoiced once the form is signed; the activation report follows (no work order, no trial).
+            create_otc_invoices(state, doc, "BA", actor).await?;
+            let extra = serde_json::json!({ "activation_date": "", "service_detail": "", "device_sn": "", "device_ip": "", "trial_days": "0" });
+            create_child(state, "BAA", Some(doc), doc.customer_id, doc.quotation_id, "CLOUD", extra, Some(a)).await?;
+        }
         "FAB" => {
             ensure_ba(state, doc, Some(a)).await?;
         }
@@ -1102,6 +1107,26 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             // Device sale without installation: straight to the handover (BAST barang).
             if line == "MANAGED" && doc.field("with_install") == "0" {
                 ensure_bast(state, doc, a).await?;
+            }
+        }
+        "BAA" if line == "CLOUD" => {
+            // Cloud: services go live and billing starts on the activation date; then the MSA.
+            if let Some(q) = doc.quotation_id {
+                let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
+                if !exists {
+                    create_services(state, doc.customer_id, q, "CLOUD", true).await?;
+                }
+                let start = NaiveDate::parse_from_str(&doc.field("activation_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
+                sqlx::query("UPDATE user_services SET next_invoice_date = $2 WHERE quotation_id = $1 AND status = 'ACTIVE' AND next_invoice_date IS NULL")
+                    .bind(q)
+                    .bind(start)
+                    .execute(&state.db)
+                    .await?;
+                let root = match doc.parent_id {
+                    Some(r) => Some(load(state, r).await?),
+                    None => None,
+                };
+                ensure_pks(state, doc.customer_id, Some(q), root.as_ref(), "CLOUD", Some(a)).await?;
             }
         }
         "BAA" => {
@@ -1620,7 +1645,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             (t("Position · Mobile · Email"), x.1),
             (t("Website"), x.2),
             (t("Deed of Establishment"), x.3),
-            (t("Latest Deed of Amendment"), x.4),
+            (t("Amendment Deed"), x.4),
             (t("SK Date"), x.5),
         ] {
             if let Some(v) = v {
@@ -2027,7 +2052,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         number: doc.doc_number.clone().unwrap_or_default(),
         line: doc.service_line.clone().or_else(|| Some("NETWORK".into())),
         email: Some(legal_email.clone()),
-        issue_date: doc.approved_at.unwrap_or(doc.created_at).date_naive(),
+        issue_date: doc.approved_at.unwrap_or(doc.created_at).with_timezone(&chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"))).date_naive(),
         sections,
         items: pdf_items,
         totals: if show_items && kind == "FAB" { totals } else { Vec::new() },
