@@ -129,8 +129,16 @@ pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uui
         return change_ba_from_quote(state, quotation_id, service_id, actor).await;
     }
     match line.as_deref() {
-        Some("NETWORK") => ensure_network_fab(state, quotation_id, actor).await,
-        Some("MANAGED") => ensure_project_ba(state, quotation_id, actor).await,
+        Some("NETWORK") => ensure_line_fab(state, quotation_id, "NETWORK", actor).await,
+        Some("MANAGED") => {
+            // Wise Managed: jasa berlangganan (baris bulanan) memakai Formulir Berlangganan; barang & jasa sekali bayar tidak.
+            let monthly: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind = 'MRC')").bind(quotation_id).fetch_one(&state.db).await?;
+            if monthly {
+                ensure_line_fab(state, quotation_id, "MANAGED", actor).await
+            } else {
+                ensure_project_ba(state, quotation_id, actor).await
+            }
+        }
         Some("CLOUD") => {
             ensure_cloud_order(state, quotation_id, actor).await?;
             Ok(None)
@@ -225,26 +233,28 @@ pub async fn on_service_activated(state: &AppState, service_id: Uuid, actor: (Uu
 }
 
 /// Creates the FAB draft for an accepted Wise Network quotation of a verified customer (once per quotation).
-async fn ensure_network_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+async fn ensure_line_fab(state: &AppState, quotation_id: Uuid, line: &str, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
     let row: Option<(Uuid, Option<String>, Uuid, String)> = sqlx::query_as(
         "SELECT c.id, c.address, c.user_id, COALESCE(q.doc_number, '') FROM billing_documents q JOIN customers c ON c.id = q.customer_id
-         WHERE q.id = $1 AND q.doc_type = 'QUO' AND q.service_line = 'NETWORK' AND q.accepted_at IS NOT NULL AND q.status <> 'CANCELLED'
+         WHERE q.id = $1 AND q.doc_type = 'QUO' AND q.service_line::text = $2 AND q.accepted_at IS NOT NULL AND q.status <> 'CANCELLED'
            AND c.status = 'VERIFIED' AND c.archived_at IS NULL
            AND NOT EXISTS (SELECT 1 FROM service_docs s WHERE s.quotation_id = q.id AND s.doc_kind = 'FAB' AND s.status <> 'CANCELLED')",
     )
     .bind(quotation_id)
+    .bind(line)
     .fetch_optional(&state.db)
     .await?;
     let Some((customer_id, address, user_id, quote_no)) = row else { return Ok(None) };
     let data = serde_json::json!({ "install_address": address.unwrap_or_default(), "site_pic": "", "site_phone": "" });
     let inserted: Option<(Uuid, String)> = sqlx::query_as(
         "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by)
-         VALUES ('FAB', $1, $2, 'NETWORK', $3, $4) ON CONFLICT DO NOTHING RETURNING id, doc_number",
+         VALUES ('FAB', $1, $2, $5::service_line, $3, $4) ON CONFLICT DO NOTHING RETURNING id, doc_number",
     )
     .bind(customer_id)
     .bind(quotation_id)
     .bind(sqlx::types::Json(data))
     .bind(actor.map(|a| a.0))
+    .bind(line)
     .fetch_optional(&state.db)
     .await?;
     let Some((id, number)) = inserted else { return Ok(None) };
