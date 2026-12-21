@@ -418,21 +418,46 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
         checks.extend([
             ("company_name", 200, "Company name is required."),
             ("npwp_number", 32, "NPWP is required."),
-            ("nib_number", 32, "NIB is required."),
-            ("kemenkumham_sk", 64, "Kemenkumham SK is required."),
+            ("address", 300, "Company address is required."),
+            ("city", 80, "City is required."),
+            ("province", 80, "Province is required."),
+            ("postal_code", 10, "Postal code is required."),
+            ("business_type", 120, "Business type is required."),
+            ("website", 200, "Website is required."),
+            ("org_level", 40, "Organisation level is required."),
             ("director_name", 160, "Director name is required."),
             ("director_ktp_number", 32, "Director KTP number is required."),
+            ("director_birth_place", 80, "Place of birth is required."),
+            ("director_ktp_address", 300, "KTP address is required."),
+            ("director_position", 80, "Position is required."),
             ("billing_name", 120, "Billing contact name is required."),
-            ("technical_name", 120, "Technical contact name is required."),
+            ("billing_address", 300, "Billing address is required."),
         ]);
-        for k in ["billing_email", "technical_email"] {
+        for k in ["billing_email", "director_email"] {
             if !valid_email(&f.text(k)) {
-                return Err("Billing and technical contacts need a valid email.".into());
+                return Err("Enter valid email addresses for the person in charge and the contact.".into());
             }
         }
-        for d in ["AKTA", "KTP_DIRECTOR"] {
+        if !crate::util::valid_phone(&f.text("director_phone")) || !crate::util::valid_phone(&f.text("billing_phone")) {
+            return Err("Enter a valid phone number.".into());
+        }
+        if f.date("director_birth_date").is_none() {
+            return Err("Date of birth is required.".into());
+        }
+        // Verifikasi Dasar wajib (KTP + NPWP); Verifikasi Lanjutan boleh menyusul.
+        for d in ["KTP_DIRECTOR", "NPWP"] {
             if f.file(d).is_none() {
-                return Err("Upload the Akta and the Director's KTP.".into());
+                return Err("Upload the KTP of the person in charge and the company NPWP.".into());
+            }
+        }
+        let amend_none = f.opt("no_akta_perubahan").is_some();
+        for (file, prefix) in [("AKTA", "akta_pendirian"), ("AKTA_PERUBAHAN", "akta_perubahan")] {
+            if file == "AKTA_PERUBAHAN" && amend_none {
+                continue;
+            }
+            let filled = [f.opt(&format!("{prefix}_no")).is_some(), f.date(&format!("{prefix}_date")).is_some(), f.opt(&format!("{prefix}_notary")).is_some()];
+            if f.file(file).is_some() && filled.iter().any(|x| !x) {
+                return Err("Fill in the deed number, date and notary for each deed you upload.".into());
             }
         }
     } else {
@@ -447,7 +472,7 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             return Err(msg.into());
         }
     }
-    let allowed: &[&str] = if ctype == "ENT" { &["AKTA", "KTP_DIRECTOR", "NPWP", "NIB", "SK_KEMENKUMHAM"] } else { &["KTP"] };
+    let allowed: &[&str] = if ctype == "ENT" { &["AKTA", "AKTA_PERUBAHAN", "KTP_DIRECTOR", "NPWP", "NIB", "SK_KEMENKUMHAM"] } else { &["KTP"] };
     for file in &f.files {
         if !allowed.contains(&file.field.as_str()) {
             return Err("Unexpected document field.".into());
@@ -519,10 +544,17 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         let ent = ctype == "ENT";
         let pick = |k: &str| if ent { f.opt(k) } else { None };
         let pick_ind = |k: &str| if !ent { f.opt(k) } else { None };
+        let d = |k: &str| if ent { f.date(k) } else { None };
         let (customer_id, code): (Uuid, String) = sqlx::query_as(
             "INSERT INTO customers (user_id, customer_code, customer_type, company_name, npwp_number, nib_number, kemenkumham_sk,
-                                    director_name, director_ktp_number, full_name, ktp_number, verified_email, phone)
-             VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) RETURNING id, customer_code",
+                                    director_name, director_ktp_number, full_name, ktp_number, verified_email, phone,
+                                    address, city, province, postal_code, business_type, website, company_group, org_level, billing_address,
+                                    director_birth_place, director_birth_date, director_ktp_address, director_position, director_phone, director_email,
+                                    akta_pendirian_no, akta_pendirian_date, akta_pendirian_notary, no_akta_perubahan,
+                                    akta_perubahan_no, akta_perubahan_date, akta_perubahan_notary, kemenkumham_sk_date)
+             VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                     $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35)
+             RETURNING id, customer_code",
         )
         .bind(user_id)
         .bind(&ctype)
@@ -536,6 +568,29 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(pick_ind("ktp_number"))
         .bind(&inv.email)
         .bind(f.text(if ent { "company_phone" } else { "phone" }).trim())
+        .bind(pick("address"))
+        .bind(pick("city"))
+        .bind(pick("province"))
+        .bind(pick("postal_code"))
+        .bind(pick("business_type"))
+        .bind(pick("website"))
+        .bind(pick("company_group"))
+        .bind(pick("org_level"))
+        .bind(pick("billing_address"))
+        .bind(pick("director_birth_place"))
+        .bind(d("director_birth_date"))
+        .bind(pick("director_ktp_address"))
+        .bind(pick("director_position"))
+        .bind(pick("director_phone"))
+        .bind(pick("director_email").map(|e| e.to_lowercase()))
+        .bind(pick("akta_pendirian_no"))
+        .bind(d("akta_pendirian_date"))
+        .bind(pick("akta_pendirian_notary"))
+        .bind(ent && f.opt("no_akta_perubahan").is_some())
+        .bind(pick("akta_perubahan_no"))
+        .bind(d("akta_perubahan_date"))
+        .bind(pick("akta_perubahan_notary"))
+        .bind(d("kemenkumham_sk_date"))
         .fetch_one(&mut *tx)
         .await?;
         for (doc_type, s, name) in &docs {
@@ -554,7 +609,8 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         let contacts: Vec<(&str, Contact)> = if ent {
             vec![
                 ("BILLING", Contact { name: f.text("billing_name"), email: f.text("billing_email").to_lowercase(), phone: f.opt("billing_phone"), position: f.opt("billing_position") }),
-                ("TECHNICAL", Contact { name: f.text("technical_name"), email: f.text("technical_email").to_lowercase(), phone: f.opt("technical_phone"), position: f.opt("technical_position") }),
+                // Kanvas: satu Kontak Pelanggan; kontak teknis awal = penanggung jawab.
+                ("TECHNICAL", Contact { name: f.text("director_name"), email: f.text("director_email").to_lowercase(), phone: f.opt("director_phone"), position: f.opt("director_position") }),
             ]
         } else {
             vec![("BILLING", Contact { name: f.text("full_name"), email: inv.email.clone(), phone: f.opt("phone"), position: Some("Owner".into()) })]

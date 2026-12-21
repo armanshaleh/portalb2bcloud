@@ -1,16 +1,16 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("Set a new password") }}{% endblock %}
 {% block content %}
-<h1 style="font-size:24px">{{ t("Set a New Password") }}</h1>
+<div class="stack-s"><h1>{{ t("Set a New Password") }}</h1><p class="muted">{{ t("At least 8 characters with an uppercase letter, a lowercase letter and a number.") }}</p></div>
 {% if valid %}
-<form method="post" action="/reset-password" style="margin-top:20px">
-  <input type="hidden" name="token" value="{{ token }}">
-  <div class="field"><label for="password">{{ t("New Password") }}</label><input id="password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
-  <div class="field"><label for="confirm">{{ t("Confirm Password") }}</label><input id="confirm" name="confirm" type="password" minlength="8" maxlength="72" autocomplete="new-password" required></div>
-  <button class="btn block" type="submit">{{ t("Update Password") }}</button>
+<form method="post" action="/reset-password" class="auth__card" style="max-width: none">
+<input type="hidden" name="token" value="{{ token }}">
+<label class="wz-field"><span class="wz-label">{{ t("New Password") }}</span><div style="position: relative; display: flex"><input class="wz-input" id="password" name="password" type="password" autocomplete="new-password" style="padding-right: 44px" minlength="8" maxlength="72" required><button class="wz-iconbtn" type="button" data-pw-eye aria-label="{{ t("Show password") }}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%)">{{ icon("eye") }}</button></div></label>
+<label class="wz-field"><span class="wz-label">{{ t("Confirm Password") }}</span><div style="position: relative; display: flex"><input class="wz-input" id="confirm" name="confirm" type="password" autocomplete="new-password" style="padding-right: 44px" minlength="8" maxlength="72" required><button class="wz-iconbtn" type="button" data-pw-eye aria-label="{{ t("Show password") }}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%)">{{ icon("eye") }}</button></div></label>
+<button class="wz-btn wz-btn--primary grow" type="submit">{{ t("Update Password") }}</button>
 </form>
 {% else %}
-<div class="banner danger">{{ t("This reset link is invalid, used or expired.") }}</div>
-<a class="btn" href="/forgot-password">{{ t("Request a New Link") }}</a>
+<div class="wz-banner wz-banner--danger"><div><b>{{ t("This reset link is invalid, used or expired.") }}</b></div></div>
+<a class="wz-btn wz-btn--primary grow" href="/forgot-password">{{ t("Request a New Link") }}</a>
 {% endif %}
 {% endblock %}

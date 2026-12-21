@@ -1,8 +1,8 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("Registration submitted") }}{% endblock %}
 {% block content %}
-<h1 style="font-size:24px">{{ t("Registration Submitted") }}</h1>
-<p>{{ t("Your customer ID is") }} <span class="mono strong">{{ code }}</span>.</p>
-<p class="muted">{{ t("The account is now") }} <b>{{ t("PENDING VERIFICATION") }}</b> {{ t("— our team verifies your documents manually. You can sign in now; full portal access opens once verification completes.") }}</p>
-<a class="btn" href="/auth">{{ t("Go to Sign In") }}</a>
+<div class="wz-empty" style="padding: 8px 0"><div class="wz-empty__icon">{{ icon("circle-check") }}</div><p class="wz-empty__title">{{ t("Registration Submitted") }}</p>
+<p class="wz-empty__text">{{ t("Your customer ID is") }} <b>{{ code }}</b>.</p></div>
+<div class="wz-banner wz-banner--info"><div><span class="wz-banner__text">{{ t("The account is now") }} <b style="display: inline">{{ t("PENDING VERIFICATION") }}</b> {{ t("— our team verifies your documents manually. You can sign in now; full portal access opens once verification completes.") }}</span></div></div>
+<a class="wz-btn wz-btn--primary grow" href="/auth">{{ t("Go to Sign In") }}</a>
 {% endblock %}

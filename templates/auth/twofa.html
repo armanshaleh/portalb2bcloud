@@ -1,11 +1,10 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("Two-factor authentication") }}{% endblock %}
 {% block content %}
-<h1>{{ t("Two-Factor Authentication") }}</h1>
-<p class="lead">{{ t("Enter the 6-digit code from your authenticator app, or one of your recovery codes.") }}</p>
-<form method="post" action="/auth/2fa">
-  <div class="field"><label for="code">{{ t("Code") }}</label><input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus required maxlength="12" placeholder="123456"></div>
-  <button class="btn block lg" type="submit">{{ t("Verify") }}</button>
+<div class="stack-s"><h1>{{ t("Two-Factor Authentication") }}</h1><p class="muted">{{ t("Enter the 6-digit code from your authenticator app, or one of your recovery codes.") }}</p></div>
+<form method="post" action="/auth/2fa" class="auth__card" style="max-width: none">
+<label class="wz-field"><span class="wz-label">{{ t("Code") }}</span><input class="wz-input" id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" autofocus required maxlength="12" placeholder="123456" style="letter-spacing: .3em; font-weight: 650"></label>
+<button class="wz-btn wz-btn--primary grow" type="submit">{{ t("Verify") }}</button>
 </form>
-<p class="small center" style="margin-top:20px"><a href="/auth">{{ t("Back to sign in") }}</a></p>
+<p class="cap" style="text-align: center"><a href="/auth" style="color: var(--primary-text); font-weight: 600">{{ t("Back to sign in") }}</a></p>
 {% endblock %}

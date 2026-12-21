@@ -1,0 +1,26 @@
+/* Halaman auth (template server) dengan sistem desain kanvas. */
+html, body { min-height: 100%; }
+.wz-auth-root { min-height: 100dvh; overflow: visible; }
+.wz-auth-root .auth { min-height: 100dvh; }
+.wz-auth-root .wz-icon, .wz-auth-root svg { width: 18px; height: 18px; }
+.wz-auth-root .captcha__img { object-fit: cover; background: #fff; padding: 0; }
+.wz-auth-root .captcha .wz-input { flex: 1; min-width: 0; }
+.wz-auth-root form.auth__card { gap: 18px; }
+.wz-auth-root .wz-btn.grow { width: 100%; }
+.wz-linkbtn { border: 0; background: none; padding: 0; font: inherit; cursor: pointer; }
+.wz-auth-root code { font-size: 12px; overflow-wrap: anywhere; }
+.wz-auth-toast { position: fixed; right: 16px; bottom: 16px; z-index: 60; }
+.wz-auth-toast.error { border-color: color-mix(in srgb, var(--danger) 45%, transparent); color: var(--danger); }
+.wz-auth-toast.success { border-color: color-mix(in srgb, var(--success) 45%, transparent); }
+@media (max-width: 1023px) { .wz-auth-root .auth__brand { display: none; } }
+.rg-card { max-width: 560px !important; }
+.rg-phone{display:flex;align-items:stretch}.rg-phone span{display:flex;align-items:center;padding:0 12px;border:1px solid var(--line-strong);border-right:0;border-radius:12px 0 0 12px;background:var(--surface-2);font-size:14px;color:var(--ink-2)}.rg-phone .wz-input{border-radius:0 12px 12px 0;min-width:0}
+.rg-hst{display:flex;gap:6px;align-items:center}.rg-hst i{flex:1;height:4px;border-radius:2px;background:var(--line-strong)}.rg-hst i.on{background:var(--primary)}.rg-cap{font-size:12px;color:var(--ink-3)}
+.rg-actions{display:flex;justify-content:space-between;gap:12px;margin-top:6px}
+.rg-sub{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:14px;font-weight:650;flex-wrap:wrap}
+.rg-file{display:flex;align-items:center;gap:10px;border:1px dashed var(--line-strong);border-radius:12px;padding:8px 10px;background:var(--surface-2)}.rg-file .wz-input{border:0;background:transparent;min-height:0;padding:0}
+.rg-sum-list{display:flex;flex-direction:column;gap:10px}.rg-sum{border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}.rg-sum .h{display:flex;justify-content:space-between;align-items:center;font-weight:650;font-size:14px}.rg-sum .h a{font-size:12px;color:var(--primary-text);font-weight:600}.rg-sum p{font-size:13px;color:var(--ink-2);margin:0;overflow-wrap:anywhere}
+.rg-grp{margin:4px 0 -4px;font-weight:600;font-size:13px}.rg-grp span{font-weight:400;color:var(--ink-2);font-size:12px}.rg-doc{margin:6px 0 -6px;font-weight:600;font-size:12.5px}
+.wz-auth-root .check{display:flex;gap:8px;align-items:flex-start;font-size:13px}.wz-auth-root .check input{margin-top:3px}
+.wz-auth-root .wz-banner > svg{flex-shrink:0}
+.wz-auth-root [hidden] { display: none !important; }

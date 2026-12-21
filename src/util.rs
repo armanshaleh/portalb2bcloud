@@ -44,6 +44,10 @@ impl FormData {
     pub fn opt(&self, k: &str) -> Option<String> {
         Some(self.text(k)).filter(|s| !s.is_empty())
     }
+    /// A `<input type="date">` value (YYYY-MM-DD).
+    pub fn date(&self, k: &str) -> Option<chrono::NaiveDate> {
+        chrono::NaiveDate::parse_from_str(&self.text(k), "%Y-%m-%d").ok()
+    }
     pub fn file(&self, field: &str) -> Option<&Upload> {
         self.files.iter().find(|f| f.field == field)
     }
