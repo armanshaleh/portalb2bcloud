@@ -1214,6 +1214,12 @@ pub async fn run_auto_bast(state: &AppState) -> AppResult<u32> {
         }
         let doc = load(state, id).await?;
         bast_signed(state, &doc, None).await?;
+        let body = format!(
+            "{} · Masa uji coba selesai tanpa kendala; berita acara serah terima disahkan otomatis per {}. Penagihan bulanan dimulai dari tanggal tersebut.",
+            doc.doc_number.clone().unwrap_or_default(),
+            handover.format("%d/%m/%Y")
+        );
+        notify_user(state, doc.customer_user_id, "Handover report signed automatically", &body, &format!("/user/docs/{}", doc.id)).await?;
         audit(&state.db, None, None, "doc.bast_auto", "service_doc", Some(id), Some(serde_json::json!({ "number": doc.doc_number, "handover_date": handover }))).await?;
         n += 1;
     }

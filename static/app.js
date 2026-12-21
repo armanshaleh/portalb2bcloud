@@ -1003,6 +1003,54 @@ ROOT.querySelectorAll(".tabs[data-panels]").forEach((row) => {
   document.addEventListener("invalid", (e) => { const p = panels.find((x) => x.contains(e.target)); if (p && !p.classList.contains("on")) show(p.id); }, true);
 });
 
+// Phone list in Settings: "Add Number" shows the next empty slot; the bin clears and hides a slot (the first stays).
+ROOT.querySelectorAll("[data-tel]").forEach((box) => {
+  const add = box.parentElement.querySelector("[data-tel-add]");
+  const slots = () => [...box.children];
+  const sync = () => { if (add) add.hidden = !slots().some((d) => d.hidden); };
+  if (add) add.addEventListener("click", () => { const d = slots().find((x) => x.hidden); if (d) { d.hidden = false; d.querySelector("input").focus(); } sync(); });
+  box.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-tel-del]"); if (!b) return;
+    const d = b.parentElement, inp = d.querySelector("input");
+    inp.value = ""; inp.dispatchEvent(new Event("input", { bubbles: true }));
+    if (slots().filter((x) => !x.hidden).length > 1) { d.hidden = true; box.appendChild(d); slots().forEach((x, i) => { x.querySelector("input").name = "phone" + (i + 1); }); }
+    sync();
+  });
+  sync();
+});
+
+// Quotation terms editor: pick a template, add/delete points, drag the handle to reorder; numbers follow the order.
+ROOT.querySelectorAll("[data-sk]").forEach((root) => {
+  const eds = [...root.querySelectorAll("[data-sk-ed]")];
+  const pick = (key) => {
+    eds.forEach((f) => { f.hidden = f.dataset.skEd !== key; });
+    root.querySelectorAll("[data-sk-pick]").forEach((a) => { if (a.dataset.skPick === key) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    const sel = root.querySelector("[data-sk-select]"); if (sel) sel.value = key;
+  };
+  root.querySelectorAll("[data-sk-pick]").forEach((a) => a.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); pick(a.dataset.skPick); }));
+  const sel = root.querySelector("[data-sk-select]"); if (sel) sel.addEventListener("change", () => pick(sel.value));
+  eds.forEach((form) => {
+    const list = form.querySelector("[data-sk-pts]");
+    const renumber = () => [...list.children].forEach((li, i) => { li.querySelector("b").textContent = (i + 1) + "."; });
+    const changed = () => { renumber(); form.dispatchEvent(new Event("input", { bubbles: true })); };
+    form.querySelector("[data-sk-add]").addEventListener("click", () => {
+      const tpl = list.lastElementChild; if (!tpl) return;
+      const li = tpl.cloneNode(true); const ta = li.querySelector("textarea"); ta.value = ""; ta.textContent = "";
+      list.appendChild(li); changed(); ta.focus();
+    });
+    list.addEventListener("click", (e) => { const b = e.target.closest("[data-sk-del]"); if (b && list.children.length > 1) { b.closest("li").remove(); changed(); } });
+    let drag = null;
+    list.addEventListener("dragstart", (e) => { const h = e.target.closest(".skp-drag"); if (!h) return; drag = h.closest("li"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(drag, 20, 20); drag.style.opacity = ".5"; });
+    list.addEventListener("dragover", (e) => {
+      if (!drag) return; e.preventDefault();
+      const over = e.target.closest("li"); if (!over || over === drag) return;
+      const r = over.getBoundingClientRect(); list.insertBefore(drag, e.clientY > r.top + r.height / 2 ? over.nextSibling : over);
+    });
+    list.addEventListener("dragend", () => { if (drag) { drag.style.opacity = ""; drag = null; changed(); } });
+    form.addEventListener("reset", () => setTimeout(() => location.reload(), 0));
+  });
+});
+
 // Save bars: an "Unsaved changes" bubble appears while the fields of that part differ from what was loaded.
 ROOT.querySelectorAll("[data-save-bar]").forEach((bar) => {
   const scope = bar.closest("[data-panel]") || bar.closest("form");

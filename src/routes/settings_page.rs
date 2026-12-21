@@ -95,13 +95,18 @@ pub async fn show(
     // Always offer three office rows on the form.
     let mut offices = s.offices.clone();
     offices.resize(3, Office { label: String::new(), address: String::new() });
-    let saved_terms: Vec<(String, Vec<String>)> = sqlx::query_as("SELECT key, points FROM quote_terms").fetch_all(&state.db).await?;
+    let saved_terms: Vec<(String, Vec<String>, chrono::DateTime<chrono::Utc>, Option<String>)> = sqlx::query_as(
+        "SELECT q.key, q.points, q.updated_at, NULLIF(u.full_name, '') FROM quote_terms q LEFT JOIN users u ON u.id = q.updated_by",
+    )
+    .fetch_all(&state.db)
+    .await?;
     let quote_terms: Vec<_> = [("CLOUD", "Wise Cloud"), ("NETWORK", "Wise Network General"), ("TRANSIT", "Wise Network Transit"), ("KSO", "Wise Network Partnership / KSO"), ("MANAGED", "Wise Managed")]
         .iter()
         .map(|(k, label)| {
-            let custom = saved_terms.iter().find(|t| t.0 == *k).map(|t| t.1.clone());
-            let points = custom.clone().unwrap_or_else(|| super::billing_pdf::sk_default(k));
-            context! { key => k, label => label, text => points.join("\n"), custom => custom.is_some(), count => points.len() }
+            let saved = saved_terms.iter().find(|t| t.0 == *k);
+            let points = saved.map(|t| t.1.clone()).unwrap_or_else(|| super::billing_pdf::sk_default(k));
+            context! { key => k, label => label, points => &points, custom => saved.is_some(), count => points.len(),
+                       updated_at => saved.map(|t| t.2), updated_by => saved.and_then(|t| t.3.clone()) }
         })
         .collect();
     page(
@@ -109,7 +114,7 @@ pub async fn show(
         &headers,
         Some(&user),
         "staff/settings.html",
-        context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", s, offices,
+        context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", phones => s.phone.split('/').map(str::trim).filter(|p| !p.is_empty()).map(String::from).collect::<Vec<_>>(), s, offices,
                    updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search, quote_terms },
     )
     .await
@@ -117,7 +122,16 @@ pub async fn show(
 
 #[derive(Deserialize)]
 pub struct SettingsForm {
+    #[serde(default)]
     phone: String,
+    #[serde(default)]
+    phone1: String,
+    #[serde(default)]
+    phone2: String,
+    #[serde(default)]
+    phone3: String,
+    #[serde(default)]
+    phone4: String,
     email_billing: String,
     #[serde(default)]
     email_sales: String,
@@ -152,7 +166,12 @@ fn tidy(s: &str) -> String {
     s.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<SettingsForm>) -> AppResult<Response> {
+pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, Form(mut f): Form<SettingsForm>) -> AppResult<Response> {
+    // One input per number (phone1..phone4); stored as one string joined by " / ".
+    let parts: Vec<String> = [&f.phone1, &f.phone2, &f.phone3, &f.phone4].iter().map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect();
+    if !parts.is_empty() {
+        f.phone = parts.join(" / ");
+    }
     let bad = |m: &str| AppError::flash(BACK, m.to_string());
     if !len_between(&f.phone, 3, 100) || !valid_email(f.email_billing.trim()) || !len_between(&f.website, 3, 100) {
         return Err(bad("Phone, billing email and website are required."));
@@ -343,7 +362,11 @@ pub async fn save_interval(State(state): State<AppState>, Superuser(user): Super
 
 #[derive(serde::Deserialize)]
 pub struct QuoteTermsForm {
+    #[serde(default)]
     text: String,
+    /// One field per point (the point editor); `text` (one point per line) is the fallback.
+    #[serde(default)]
+    point: Vec<String>,
     #[serde(default)]
     reset: Option<String>,
 }
@@ -359,9 +382,13 @@ pub async fn save_quote_terms(State(state): State<AppState>, Superuser(user): Su
         audit(&state.db, Some(user.id), Some(&user.email), "settings.quote_terms_reset", "settings", None, Some(serde_json::json!({ "key": key }))).await?;
         return Ok(redirect_ok(back, "Quotation terms restored to default."));
     }
-    let points: Vec<String> = f.text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).map(str::to_string).collect();
+    let points: Vec<String> = if f.point.is_empty() {
+        f.text.lines().map(|l| l.trim()).filter(|l| !l.is_empty()).map(str::to_string).collect()
+    } else {
+        f.point.iter().map(|p| p.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|p| !p.is_empty()).collect()
+    };
     if points.is_empty() || points.len() > 40 || points.iter().any(|p| p.chars().count() > 1500) {
-        return Err(AppError::flash(back, "Write 1 to 40 points, one per line, each at most 1,500 characters."));
+        return Err(AppError::flash(back, "Write 1 to 40 points, each at most 1,500 characters."));
     }
     sqlx::query("INSERT INTO quote_terms (key, points, updated_by) VALUES ($1, $2, $3) ON CONFLICT (key) DO UPDATE SET points = $2, updated_by = $3, updated_at = now()")
         .bind(&key).bind(&points).bind(user.id).execute(&state.db).await?;

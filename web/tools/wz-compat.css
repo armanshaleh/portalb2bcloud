@@ -45,3 +45,7 @@
 .wz-page.stack>*,.wz-page .stack>*{flex-shrink:0}
 .wz-page.stack{display:flex;flex-direction:column;gap:16px;min-width:0}
 .wz-page .eqrow>.wz-card:first-child{min-height:290px}
+.wz-page .tel-g>div:not([hidden]){display:flex;gap:6px;align-items:center}
+.wz-page .tel-g>div>.wz-input{flex:1;min-width:0}
+#smtp form:has(input[name="enabled"]:checked) .smtp-off{display:none}
+.wz-page .nr .ig{display:flex;gap:8px;align-items:center}

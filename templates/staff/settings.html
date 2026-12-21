@@ -20,7 +20,10 @@
 <section class="wz-card">
   {{ wz.card_head("Letterhead", t("Printed at the top of every document, next to the logo.")) }}
   <div class="set-g">
-    {{ sf("Phone", "phone", s.phone, "Separate several numbers with “ / ” (max 4). All are printed on the letterhead.", attrs='minlength="3" maxlength="100" required') }}
+    <div class="set-f wz-field"><span class="wz-label">{{ t("Phone") }}</span><div class="stack" style="gap:8px"><div class="tel-g" data-tel>
+      {% for i in range(1, 5) %}{% set v = phones[i - 1] if phones|length >= i else "" %}<div{% if i > 1 and not v %} hidden{% endif %}><input class="wz-input" name="phone{{ i }}" value="{{ v }}" maxlength="30" inputmode="tel" aria-label="{{ t('Phone') }} {{ i }}"{% if i == 1 %} required{% endif %}><button class="wz-iconbtn" type="button" data-tel-del aria-label="{{ t('Remove number') }}">{{ wi("trash") }}</button></div>{% endfor %}
+    </div><div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" data-tel-add>{{ wi("plus") }}{{ t("Add Number") }}</button></div></div>
+    <p class="cap">{{ t("Max 4 numbers. All numbers are printed on the letterhead, separated by “ / ”.") }}</p></div>
     <div class="set-col">
       {{ sf("Website", "website", s.website, attrs='minlength="3" maxlength="100" required') }}
       {{ sf("Company NPWP", "npwp", s.npwp, "Shown under the payment accounts on enterprise invoices.", attrs='maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000"') }}
@@ -63,73 +66,64 @@
 </form>
 <div data-panel="email" id="email">
 <section class="wz-card" id="smtp">
-  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Email Accounts (SMTP)") }}</h2></div>
+  <div class="stack">
   {% if noreply %}
-  <div class="wz-banner wz-banner--info small"><span class="title">{{ t("No-reply") }}</span> <span class="tip" tabindex="0" title="{{ noreply.host }}:{{ noreply.port }}">{{ noreply.from }}</span> — {{ t("sends invitations, password resets, notifications, and the emails of any account below that is off or not set up.") }}</div>
-  <div class="g g2" style="margin:14px 0">
-  <form method="post" action="/backend/settings/noreply/test" class="panel">
-    <label for="nr-to">{{ t("Test No-reply: Send to") }}</label>
-    <div class="input-group"><input id="nr-to" name="to" type="email" maxlength="255" value="{{ me.email }}" required>
-      <button class="wz-btn wz-btn--outline" type="submit">{{ wi("send") }}{{ t("Send Test") }}</button></div>
-    <p class="hint">{{ t("Sends a short test email through the no-reply account.") }}</p>
-  </form>
-  {% include "staff/_email_interval.html" %}
-  </div>
+  <div class="wz-banner wz-banner--info">{{ wi("info-circle") }}<div><b>{{ t("System") }} · {{ noreply.from }}</b><span class="wz-banner__text">{{ t("Sends invitations, password resets, notifications, and the emails of any mailbox below that is not active. This address is set in the server and cannot be changed here.") }}</span></div></div>
   {% else %}
-  <div class="wz-banner wz-banner--danger"><span class="title">{{ t("No-reply is not configured") }}</span> {{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.") }}</div>
+  <div class="wz-banner wz-banner--danger">{{ wi("alert-triangle") }}<div><b>{{ t("No-reply is not configured") }}</b><span class="wz-banner__text">{{ t("Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.") }}</span></div></div>
   {% endif %}
-  {% if not noreply %}<div style="margin:14px 0">{% include "staff/_email_interval.html" %}</div>{% endif %}
-  <p class="hint">{{ t("Each company address can send from its own mailbox. Every email sent is recorded in the audit log (recipient, subject, account, result).") }}</p>
-  <div class="g g2">
-    {% for m in mailboxes %}
-    <form method="post" action="/backend/settings/smtp/{{ m.key }}" class="doc" id="smtp-{{ m.key }}" style="padding:16px 18px">
-      <div class="wz-card__head" style="margin-bottom:6px"><h3 style="margin:0">{{ {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] }} <span class="cap" style="font-weight:500">{{ m.address }}</span></h3>
-        <span class="badge {{ 'success' if m.active else 'info' }}">{{ t("Own mailbox") if m.active else t("Via no-reply") }}</span></div>
-      <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if m.enabled }}> {{ t("Send from this mailbox") }}</label>
-      <div class="smtp-fields">
-      <div class="g g3" style="margin-top:8px">
-        <div class="field" style="grid-column: span 2"><label for="h-{{ m.key }}">{{ t("Host") }}</label><input id="h-{{ m.key }}" name="host" value="{{ m.host }}" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off"></div>
-        <div class="field"><label for="p-{{ m.key }}">{{ t("Port") }}</label><input id="p-{{ m.key }}" name="port" type="number" min="1" max="65535" value="{{ m.port }}"></div>
+  <div class="nr-g">
+    {% if noreply %}<form method="post" action="/backend/settings/noreply/test" class="nr"><label class="wz-field"><span class="wz-label">{{ t("Test System: Send to") }}</span>
+      <div class="ig"><input class="wz-input" name="to" type="email" maxlength="255" value="{{ me.email }}" required><button class="wz-btn wz-btn--outline" type="submit">{{ wi("send") }}{{ t("Send Test") }}</button></div>
+      <p class="wz-hint">{{ t("Sends a short test email through the System account.") }}</p></label></form>{% endif %}
+    <form method="post" action="/backend/settings/email-interval" class="nr"><label class="wz-field"><span class="wz-label">{{ t("Seconds Between Emails (per Account)") }}</span>
+      <div class="ig"><input class="wz-input" name="interval_secs" type="number" min="1" max="60" value="{{ interval_secs }}" required><span class="cap">{{ t("seconds") }}</span><button class="wz-btn wz-btn--outline" type="submit">{{ t("Save") }}</button></div>
+      <p class="wz-hint">{{ t("Every email waits in a queue and goes out at most one per account every this many seconds (1–60). Failed emails are retried up to 5 times.") }}</p></label></form>
+  </div>
+  <div class="sec-h"><h3>{{ t("Company Mailboxes") }}</h3><span class="cap">{{ t("Failed emails are recorded in the Audit Log") }}</span></div>
+  <div class="mb-g">
+    {% for m in mailboxes %}{% set label = {"billing": "Billing", "sales": "Sales", "finance": "Finance", "procurement": "Procurement"}[m.key] %}
+    <form method="post" action="/backend/settings/smtp/{{ m.key }}" class="mb" id="smtp-{{ m.key }}">
+      <div class="mb-h"><div><h3>{{ t(label) }}</h3><p class="cap">{{ m.address }}</p></div>{{ wz.badge("success", t("Own Mailbox")) if m.active else wz.badge("info", t("Via System")) }}</div>
+      <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if m.enabled }}><span>{{ t("Send from this mailbox") }}</span></label>
+      <div class="smtp-fields stack" style="gap:12px">
+        <div class="f3"><label class="wz-field" style="grid-column:span 2"><span class="wz-label">{{ t("Host") }}</span><input class="wz-input" name="host" value="{{ m.host }}" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off"></label>
+          <label class="wz-field"><span class="wz-label">{{ t("Port") }}</span><input class="wz-input" name="port" type="number" min="1" max="65535" value="{{ m.port }}"></label></div>
+        <label class="wz-field"><span class="wz-label">{{ t("Security") }}</span><select class="wz-input" name="security">
+          <option value="starttls" {{ 'selected' if m.security == 'starttls' }}>STARTTLS (587)</option>
+          <option value="tls" {{ 'selected' if m.security == 'tls' }}>SSL/TLS (465)</option>
+          <option value="none" {{ 'selected' if m.security == 'none' }}>{{ t("None (local relay)") }}</option></select></label>
+        <div class="f2"><label class="wz-field"><span class="wz-label">{{ t("Username") }}</span><input class="wz-input" name="username" value="{{ m.username }}" maxlength="255" placeholder="{{ m.address }}" autocomplete="off"></label>
+          <label class="wz-field"><span class="wz-label">{{ t("Password") }}</span><input class="wz-input" name="password" type="password" maxlength="255" autocomplete="off" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></label></div>
+        {% if m.has_password %}<label class="check"><input type="checkbox" name="clear_password" value="1"><span>{{ t("Remove the Saved Password") }}</span></label>{% endif %}
       </div>
-      <div class="field"><label for="s-{{ m.key }}">{{ t("Security") }}</label><select id="s-{{ m.key }}" name="security">
-        <option value="starttls" {{ 'selected' if m.security == 'starttls' }}>STARTTLS (587)</option>
-        <option value="tls" {{ 'selected' if m.security == 'tls' }}>SSL/TLS (465)</option>
-        <option value="none" {{ 'selected' if m.security == 'none' }}>{{ t("None (local relay)") }}</option></select></div>
-      <div class="g g2">
-        <div class="field"><label for="u-{{ m.key }}">{{ t("Username") }}</label><input id="u-{{ m.key }}" name="username" value="{{ m.username }}" maxlength="255" placeholder="{{ m.address }}" autocomplete="off"></div>
-        <div class="field"><label for="w-{{ m.key }}">{{ t("Password") }}</label><input id="w-{{ m.key }}" name="password" type="password" maxlength="255" autocomplete="off" placeholder="{{ t('Saved — leave empty to keep') if m.has_password else '' }}"></div>
-      </div>
-      {% if m.has_password %}<label class="check small"><input type="checkbox" name="clear_password" value="1"> {{ t("Remove the Saved Password") }}</label>{% endif %}
-      </div>
-      <div class="actions-end" style="margin-top:12px">
-        <button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ wi("send") }}{{ t("Send Test Email") }}</button>
+      {% if not m.enabled %}<p class="cap smtp-off">{{ t("Emails from this address go out through the System until this mailbox is enabled.") }}</p>{% endif %}
+      <div class="mb-act">
+        <button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" formaction="/backend/settings/smtp/{{ m.key }}/test" formnovalidate>{{ wi("send") }}{{ t("Send Test") }}</button>
         <button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{{ wi("check") }}{{ t("Save") }}</button>
       </div>
     </form>
     {% endfor %}
   </div>
-  <p class="hint" style="margin-top:10px">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
-  <hr>
-  <div id="email-queue" class="wz-card__head"><h3 style="margin:0">{{ t("Email Queue") }}</h3><span class="cap">{{ queued }} {{ t("waiting") }}</span></div>
+  <p class="cap">{{ t("Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.") }}</p>
+  </div>
+</section>
+<section class="wz-card" id="email-queue">
   {%- set qb = "?" ~ ("q=" ~ qsearch_enc ~ "&" if qsearch else "") ~ "sort=" ~ qpager.sort ~ "&dir=" ~ qpager.dir ~ "&per=" ~ qpager.per -%}
-  <div class="queue-tools">
-    <nav class="tabs">
-      <a href="{{ qb }}#email-queue" class="{{ 'on' if not qstatus }}">{{ t("All") }} <span class="count">{{ qcounts.all }}</span></a>
-      <a href="{{ qb }}&status=QUEUED#email-queue" class="{{ 'on' if qstatus == 'QUEUED' }}">{{ t("Queued") }} <span class="count">{{ qcounts.queued }}</span></a>
-      <a href="{{ qb }}&status=FAILED#email-queue" class="{{ 'on' if qstatus == 'FAILED' }}">{{ t("Failed") }} <span class="count">{{ qcounts.failed }}</span></a>
-      <a href="{{ qb }}&status=SENT#email-queue" class="{{ 'on' if qstatus == 'SENT' }}">{{ t("Sent") }} <span class="count">{{ qcounts.sent }}</span></a>
-    </nav>
-    <form method="get" action="/backend/settings#email-queue" class="queue-search" data-soft role="search">
+  {{ wz.card_head("Email Queue", queued ~ " " ~ t("waiting")) }}
+  <div class="q-tools">
+    {{ wz.tabsx([(qb ~ "#email-queue", "All", qcounts.all, not qstatus), (qb ~ "&status=QUEUED#email-queue", "Queued", qcounts.queued, qstatus == "QUEUED"), (qb ~ "&status=FAILED#email-queue", "Failed", qcounts.failed, qstatus == "FAILED"), (qb ~ "&status=SENT#email-queue", "Sent", qcounts.sent, qstatus == "SENT")], 400) }}
+    <form method="get" action="/backend/settings#email-queue" data-soft role="search">
       {% if qstatus %}<input type="hidden" name="status" value="{{ qstatus }}">{% endif %}
       <input type="hidden" name="sort" value="{{ qpager.sort }}"><input type="hidden" name="dir" value="{{ qpager.dir }}"><input type="hidden" name="per" value="{{ qpager.per }}">
-      <input type="search" name="q" value="{{ qsearch }}" placeholder="{{ t('Search recipient or subject') }}" aria-label="{{ t('Search recipient or subject') }}">
+      <input class="wz-input" type="search" name="q" value="{{ qsearch }}" placeholder="{{ t('Search recipient or subject') }}" aria-label="{{ t('Search recipient or subject') }}">
     </form>
   </div>
-  <div class="table-wrap"><table class="stack-sm">
+  <div class="wz-table-wrap"><table class="wz-table wz-table--stack">
     <thead><tr>{{ ui.sort_th("Time", "time", qpager) }}{{ ui.sort_th("To", "to", qpager) }}{{ ui.sort_th("Subject", "subject", qpager) }}{{ ui.sort_th("Account", "account", qpager) }}{{ ui.sort_th("Status", "status", qpager) }}</tr></thead>
     <tbody>
-    {% for q in queue %}<tr><td class="nowrap small">{{ q.created_at|datetime }}</td><td class="small">{{ q.to_addr }}</td><td class="small">{{ q.subject }}</td><td class="small nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>
-      <td class="small"><span class="badge {{ 'success' if q.status == 'SENT' else ('danger' if q.status == 'FAILED' else 'warning') }}">{{ {"SENT": "Sent", "FAILED": "Failed", "QUEUED": "Queued"}[q.status]|t }}</span>{% if q.attempts and q.status != "SENT" %} <span class="muted">· {{ q.attempts }}×</span>{% endif %}{% if q.last_error and q.status != "SENT" %}<div class="danger-text">{{ q.last_error }}</div>{% endif %}</td></tr>
+    {% for q in queue %}<tr><td data-label="{{ t('Time') }}" class="nowrap">{{ q.created_at|datetime }}</td><td data-label="{{ t('To') }}">{{ q.to_addr }}</td><td data-label="{{ t('Subject') }}">{{ q.subject }}</td><td data-label="{{ t('Account') }}" class="nowrap">{{ q.via or q.mailbox or "no-reply" }}</td>
+      <td data-label="{{ t('Status') }}">{{ wz.badge("success" if q.status == "SENT" else ("danger" if q.status == "FAILED" else "warning"), {"SENT": "Sent", "FAILED": "Failed", "QUEUED": "Queued"}[q.status]|t) }}{% if q.attempts and q.status != "SENT" %} <span class="muted">· {{ q.attempts }}×</span>{% endif %}{% if q.last_error and q.status != "SENT" %}<p class="cap" style="color:var(--danger)">{{ q.last_error }}</p>{% endif %}</td></tr>
     {% else %}<tr><td colspan="5" class="cap">{{ t("No emails found.") if qsearch or qstatus else t("No emails yet.") }}</td></tr>{% endfor %}
     </tbody>
   </table></div>
@@ -137,22 +131,34 @@
 </section>
 </div>
 <div data-panel="terms" id="terms">
+{% set short = {"CLOUD": "General", "NETWORK": "General", "TRANSIT": "Transit", "KSO": "KSO", "MANAGED": "General"} %}
+{% set lines = {"CLOUD": "Wise Cloud", "NETWORK": "Wise Network", "TRANSIT": "Wise Network", "KSO": "Wise Network", "MANAGED": "Wise Managed"} %}
 <section class="wz-card">
-  <div class="wz-card__head"><h2 class="wz-card__title">{{ t("Quotation Terms") }}</h2></div>
-  <p class="muted small">{{ t("Terms & conditions printed on Indonesian quotations, one point per line. The validity line is added automatically. Accepted quotations keep the terms they were accepted with.") }}</p>
-  {% for q in quote_terms %}
-  <form method="post" action="/backend/settings/quote-terms/{{ q.key }}" class="stack" style="margin-top:18px">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
-      <h3 style="margin:0">{{ q.label }}</h3>
-      <span class="badge {{ 'info' if q.custom else '' }}">{{ t("Edited") if q.custom else t("Default") }} · {{ q.count }} {{ t("points") }}</span>
+  <div class="skp-g" data-sk>
+    <nav class="skp-nav" aria-label="{{ t('Quotation Terms') }}">
+      {% for g, keys in [("Wise Cloud", ["CLOUD"]), ("Wise Network", ["NETWORK", "TRANSIT", "KSO"]), ("Wise Managed", ["MANAGED"])] %}
+      <div class="skp-grp"><span class="wz-label">{{ g }}</span>
+      {% for q in quote_terms if q.key in keys %}<a href="#terms" data-sk-pick="{{ q.key }}"{% if q.key == "CLOUD" %} aria-current="page"{% endif %}><span>{{ t(short[q.key]) }}</span><span class="cap">{{ q.count }} {{ t("points") }}</span></a>{% endfor %}
+      </div>
+      {% endfor %}
+    </nav>
+    <div class="stack">
+    <div class="skp-sel"><label class="wz-field"><span class="wz-label">{{ t("Template") }}</span><select class="wz-input" data-sk-select>{% for q in quote_terms %}<option value="{{ q.key }}">{{ lines[q.key] }} · {{ t(short[q.key]) }} ({{ q.count }} {{ t("points") }})</option>{% endfor %}</select></label></div>
+    {% for q in quote_terms %}
+    <form method="post" action="/backend/settings/quote-terms/{{ q.key }}" class="stack" data-sk-ed="{{ q.key }}"{% if not loop.first %} hidden{% endif %}>
+      <div class="skp-h"><div><p class="cap">{{ lines[q.key] }}</p><h3>{{ t(short[q.key]) }}</h3>
+        <p class="cap">{% if q.custom %}{{ t("Last changed") }}{% if q.updated_by %} {{ t("by") }} {{ q.updated_by }}{% endif %} · {{ q.updated_at|datetime }}{% else %}{{ t("Default terms (not edited yet)") }}{% endif %}</p></div>
+        {% if q.custom %}<button class="wz-btn wz-btn--outline wz-btn--sm" name="reset" value="1" formnovalidate data-confirm="{{ t('Restore the default terms for this template?') }}">{{ wi("arrow-back-up") }}{{ t("Restore default") }}</button>{% endif %}</div>
+      <div class="wz-banner wz-banner--info">{{ wi("info-circle") }}<div><span class="wz-banner__text">{{ t("Printed on Indonesian quotations for this service line. Drag the handle to reorder points. Changes apply to new quotations; accepted quotations keep the terms they were accepted with, and every change is recorded in the Audit Log.") }}</span></div></div>
+      <ol class="skp-l" data-sk-pts>
+        {% for p in q.points %}<li class="skp-r"><span class="skp-drag" draggable="true" title="{{ t('Drag to reorder') }}" aria-hidden="true">{{ wi("grip-vertical") }}</span><b>{{ loop.index }}.</b><textarea class="wz-input" name="point" rows="2" maxlength="1500" aria-label="{{ t('Point') }} {{ loop.index }}">{{ p }}</textarea><div class="skp-a"><button class="wz-iconbtn" type="button" data-sk-del aria-label="{{ t('Delete point') }}">{{ wi("trash") }}</button></div></li>{% endfor %}
+      </ol>
+      <div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" data-sk-add>{{ wi("plus") }}{{ t("Add Point") }}</button></div>
+      <div class="row-end"><button class="wz-btn wz-btn--outline" type="reset">{{ t("Cancel") }}</button><button class="wz-btn wz-btn--primary" type="submit">{{ wi("check") }}{{ t("Save") }}</button></div>
+    </form>
+    {% endfor %}
     </div>
-    <textarea name="text" rows="10" required>{{ q.text }}</textarea>
-    <div style="display:flex;gap:8px">
-      <button class="wz-btn wz-btn--primary primary">{{ t("Save") }}</button>
-      {% if q.custom %}<button class="wz-btn wz-btn--primary" name="reset" value="1">{{ t("Restore default") }}</button>{% endif %}
-    </div>
-  </form>
-  {% endfor %}
+  </div>
 </section>
 </div>
 </div>
