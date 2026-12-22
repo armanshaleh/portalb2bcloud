@@ -77,7 +77,7 @@
 				<CardHead title={t('Needs Suspending')} sub={t('Three months unpaid and no payment promise. Switch the services off on the devices, then confirm here.')} />
 				<ul class="wz-list">
 					{#each d.tasks as tk (tk.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/backend/customers/{tk.customer_id}" data-sveltekit-reload>{tk.customer_name}</a></p><p class="wz-lrow__meta"><span class="code">{tk.customer_code}</span> · {tk.detail} · {tk.active_services} {t('active services')} · {date(tk.created_at)}</p></div>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{tk.customer_id}">{tk.customer_name}</a></p><p class="wz-lrow__meta"><span class="code">{tk.customer_code}</span> · {tk.detail} · {tk.active_services} {t('active services')} · {date(tk.created_at)}</p></div>
 							<div class="wz-lrow__end"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" disabled={busy} onclick={() => taskAct(tk.id, 'dismiss')}>{t('Dismiss')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={() => { task = tk; taskOpen = true; }}>{t('Suspended')}</button></div></div></li>
 					{/each}
 				</ul>

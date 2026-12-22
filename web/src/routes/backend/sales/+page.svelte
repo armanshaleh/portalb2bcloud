@@ -65,7 +65,7 @@
 				<CardHead title={t('Follow-Ups')} sub="{d.followups.length} {t('due')}" />
 				<ul class="wz-list">
 					{#each d.followups as x (x.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/backend/customers/{x.customer_id}" data-sveltekit-reload>{x.customer_name}</a></p><p class="wz-lrow__meta">{t('Ask about a new project')} · {date(x.due_date)}{#if x.note} · {x.note}{/if}</p></div><div class="wz-lrow__end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => done(x.id)}>{t('Done')}</button></div></div></li>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{x.customer_id}">{x.customer_name}</a></p><p class="wz-lrow__meta">{t('Ask about a new project')} · {date(x.due_date)}{#if x.note} · {x.note}{/if}</p></div><div class="wz-lrow__end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => done(x.id)}>{t('Done')}</button></div></div></li>
 					{/each}
 				</ul>
 			</section>

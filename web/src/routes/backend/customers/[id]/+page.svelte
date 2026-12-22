@@ -1,0 +1,187 @@
+<script lang="ts">
+	/*
+	 * KONTRAK LAYOUT — Detail Pelanggan staf (board kanvas customer / customer-verif)
+	 * Header: kembali ke Pelanggan · nama + lencana status & level verifikasi · email.
+	 * g.g2: kiri Identitas (kv, ubah alamat & telepon); kanan Dokumen (terima / minta unggah ulang) + Kontak & Akun (keputusan
+	 *   verifikasi, tangguhkan / aktifkan lagi). Kartu Layanan (gabung / pisah faktur). g.g2: Janji Bayar | Catatan Internal.
+	 */
+	import '$lib/pages/customer.css';
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { base } from '$app/paths';
+	import { t } from '$lib/i18n.svelte';
+	import { idr, date, datetime, filesize, label } from '$lib/format';
+	import { postForm } from '$lib/api';
+	import { toast } from '$lib/toast.svelte';
+	import { PageData } from '$lib/page.svelte';
+	import { setHead } from '$lib/head.svelte';
+	import { session } from '$lib/session.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import CardHead from '$lib/wz/CardHead.svelte';
+	import Badge from '$lib/wz/Badge.svelte';
+	import WzBanner from '$lib/wz/WzBanner.svelte';
+	import WzDialog from '$lib/wz/WzDialog.svelte';
+	import LoadError from '$lib/wz/WzLoadError.svelte';
+
+	type C = Record<string, any> & { id: string; status: string; customer_code: string; customer_type: string; archived_at: string | null; merge_invoices: boolean; verified_email: string };
+	type Doc = { id: string; doc_type: string; original_name: string; file_size: number; status: string; review_note: string | null };
+	type Ct = { contact_type: string; name: string; position: string | null; email: string; phone: string | null };
+	type Svc = { id: string; service_name: string; service_code: string; service_line: string | null; billing_cycle: string; rack: string | null; u_position: string | null; ip_addresses: string | null; unit_price: number; status: string };
+	type Data = { c: C; contacts: Ct[]; documents: Doc[]; notes: { note: string; author_email: string | null; created_at: string }[]; services: Svc[]; kyc: Record<string, string | null>; promises: { promise_date: string; note: string | null; created_by_name: string | null; created_at: string }[] };
+	const id = $derived(page.data.id as string);
+	const pd = new PageData<Data>(() => `/backend/customers/${id}`);
+	onMount(() => pd.load());
+	const d = $derived(pd.data);
+	const c = $derived(d?.c);
+	const CST: Record<string, [string, string]> = { VERIFIED: ['success', 'Verified'], PENDING_VERIFICATION: ['warning', 'Pending Verification'], SUSPENDED: ['danger', 'Suspended'], REJECTED: ['danger', 'Rejected'] };
+	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+	const CYC: Record<string, string> = { MONTHLY: 'monthly', QUARTERLY: 'quarterly', ANNUALLY: 'annually' };
+	const ROLE: Record<string, string> = { BILLING: 'Billing', TECHNICAL: 'Technical', ADMIN: 'Administration', LEGAL: 'Legal' };
+	const svcTone = (s: string) => (s === 'ACTIVE' ? 'success' : s === 'SUSPENDED' ? 'danger' : s === 'TERMINATED' ? 'neutral' : 'warning');
+	$effect(() => {
+		if (!c || !d) return;
+		const s = CST[c.status] ?? ['neutral', c.status];
+		const lv = d.kyc.level;
+		const badges = [{ tone: s[0], text: s[1] }, { tone: lv === 'ADVANCED' ? 'success' : lv === 'BASIC' ? 'info' : 'warning', text: lv === 'ADVANCED' ? 'Advanced' : lv === 'BASIC' ? 'Basic' : 'Incomplete' }];
+		if (c.archived_at) badges.push({ tone: 'danger', text: 'Archived' });
+		setHead(c.company_name ?? c.full_name ?? c.customer_code, c.verified_email, { back: `${base}/users?tab=customers`, mobileTitle: 'Customer', badges });
+	});
+	const caps = $derived(session.me?.caps ?? {});
+	let busy = $state(false);
+	async function post(url: string, body: Record<string, string>, after?: () => void) {
+		busy = true;
+		const res = await postForm(url, body);
+		busy = false;
+		dlg = '';
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { after?.(); pd.load(true); }
+	}
+	let addrOpen = $state(false);
+	let addr = $state({ address: '', phone: '' });
+	let reup = $state('');
+	let reupNote = $state('');
+	let rejectNote = $state('');
+	let promise = $state({ promise_date: '', note: '' });
+	let note = $state('');
+	let dlg = $state('');
+	let open = $state(false);
+	$effect(() => { open = !!dlg; });
+</script>
+
+<div class="pg-customer" style="display: contents">
+	{#if pd.failed}
+		<LoadError retry={() => pd.load()} />
+	{:else if pd.loading && !d}
+		<div class="g g2"><section class="wz-card wz-skel" style="height: 520px"></section><section class="wz-card wz-skel" style="height: 520px"></section></div>
+	{:else if d && c}
+		<div class="g g2">
+			<section class="wz-card">
+				<CardHead title={t('Identity')} sub={c.customer_code}>{#if !c.archived_at}<button type="button" class="wz-iconbtn" aria-label={t('Edit Address & Phone')} onclick={() => { addr = { address: c.address ?? '', phone: c.phone ?? '' }; addrOpen = !addrOpen; }}><Icon name="pencil" class="wz-icon" /></button>{/if}</CardHead>
+				<dl class="kv">
+					<dt>{t('Type')}</dt><dd>{t(c.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
+					{#if c.customer_type === 'ENT'}
+						<dt>{t('Company')}</dt><dd>{c.company_name}</dd><dt>NPWP</dt><dd>{c.npwp_number || '—'}</dd><dt>NIB</dt><dd>{c.nib_number || '—'}</dd>
+						<dt>{t('Kemenkumham SK')}</dt><dd>{c.kemenkumham_sk || '—'}{#if d.kyc.sk_date} · {d.kyc.sk_date}{/if}</dd>
+						<dt>{t('Director')}</dt><dd>{c.director_name || '—'}</dd><dt>{t('Director KTP')}</dt><dd>{c.director_ktp_number || '—'}</dd>
+						{#if d.kyc.director_position}<dt>{t('Person in Charge')}</dt><dd>{d.kyc.director_position}{#if d.kyc.director_phone} · {d.kyc.director_phone}{/if}</dd>{/if}
+						{#if d.kyc.website}<dt>{t('Website')}</dt><dd>{d.kyc.website}</dd>{/if}
+						{#if d.kyc.business_type}<dt>{t('Business Type')}</dt><dd>{d.kyc.business_type}</dd>{/if}
+						<dt>{t('Deed of Establishment')}</dt><dd>{d.kyc.akta_pendirian || '—'}</dd>
+						<dt>{t('Latest Deed of Amendment')}</dt><dd>{d.kyc.akta_perubahan === 'none' ? t('No deed of amendment') : d.kyc.akta_perubahan || '—'}</dd>
+					{:else}
+						<dt>{t('Full Name')}</dt><dd>{c.full_name}</dd><dt>KTP</dt><dd>{c.ktp_number || '—'}</dd>
+					{/if}
+					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{c.address || '—'}</dd>
+					{#if d.kyc.city}<dt>{t('City')}</dt><dd>{d.kyc.city}, {d.kyc.province} {d.kyc.postal_code}</dd>{/if}
+					{#if d.kyc.billing_address}<dt>{t('Billing Address')}</dt><dd style="white-space: pre-line">{d.kyc.billing_address}</dd>{/if}
+					<dt>{t('Phone')}</dt><dd>{c.phone || '—'}</dd>
+					<dt>{t('Registered')}</dt><dd>{datetime(c.created_at)}</dd>
+					{#if c.verified_at}<dt>{t('Verified')}</dt><dd>{datetime(c.verified_at)}</dd>{/if}
+					{#if c.status === 'REJECTED' && c.rejection_reason}<dt>{t('Rejection Reason')}</dt><dd style="color: var(--danger)">{c.rejection_reason}</dd>{/if}
+				</dl>
+				{#if addrOpen}
+					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/address`, addr, () => (addrOpen = false)); }}>
+						<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea class="wz-input" rows="3" maxlength="300" required bind:value={addr.address}></textarea><p class="wz-hint">{t('Printed on invoices and contracts. Up to four lines.')}</p></label>
+						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" maxlength="32" required bind:value={addr.phone} /></label>
+						<div class="row-end"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (addrOpen = false)}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
+					</form>
+				{/if}
+			</section>
+			<div class="stack">
+				<section class="wz-card">
+					<CardHead title={t('Documents')} sub="{d.documents.length} {t('documents')}" />
+					{#if d.documents.length}
+						<ul class="wz-list">
+							{#each d.documents as x (x.id)}
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/legal/{x.id}" target="_blank" rel="noopener">{t(label(x.doc_type))}</a></p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note} · <span style="color: var(--danger)">{x.review_note}</span>{/if}</p>
+									{#if reup === x.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/documents/${x.id}/review`, { action: 'reject', note: reupNote }, () => { reup = ''; reupNote = ''; }); }}><input class="wz-input" bind:value={reupNote} placeholder={t('What must the customer fix?')} aria-label={t('What must the customer fix?')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}</div>
+									<div class="wz-lrow__end"><Badge tone={x.status === 'VERIFIED' ? 'success' : x.status === 'REJECTED' ? 'danger' : 'warning'} text={t(label(x.status))} />
+										{#if !c.archived_at}
+											{#if x.status !== 'REJECTED'}<button type="button" class="wz-btn wz-btn--ghost wz-btn--sm" onclick={() => (reup = reup === x.id ? '' : x.id)}>{t('Ask Re-upload')}</button>{/if}
+											{#if x.status !== 'VERIFIED'}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/documents/${x.id}/review`, { action: 'verify' })}>{t('Accept')}</button>{/if}
+										{/if}</div></div></li>
+							{/each}
+						</ul>
+					{:else}<p class="muted">{t('No documents uploaded.')}</p>{/if}
+				</section>
+				<section class="wz-card">
+					<CardHead title={t('Contacts & Account')} />
+					{#if d.contacts.length}
+						<dl class="kv">{#each d.contacts as ct (ct.contact_type)}<dt>{t(ROLE[ct.contact_type] ?? ct.contact_type)}</dt><dd>{ct.name}{#if ct.position} · {ct.position}{/if}<br /><span class="cap">{ct.email}{#if ct.phone} · {ct.phone}{/if}</span></dd>{/each}</dl>
+					{:else}<p class="muted">{t('No contacts recorded.')}</p>{/if}
+					{#if !c.archived_at}
+						{#if c.status === 'PENDING_VERIFICATION'}
+							<p class="wz-sec">{t('Verification Decision')}</p>
+							<label class="wz-field"><span class="wz-label">{t('Revision Notes (Required for Rejection)')}</span><textarea class="wz-input" rows="2" maxlength="1000" placeholder={t('Shown to the customer')} bind:value={rejectNote}></textarea></label>
+							<div class="row-end"><button class="wz-btn wz-btn--danger-ghost" type="button" disabled={busy || !rejectNote.trim()} onclick={() => post(`/backend/customers/${c.id}/status`, { action: 'reject', note: rejectNote })}>{t('Reject')}</button><button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/status`, { action: 'verify' })}><Icon name="check" class="wz-icon" />{t('Approve')}</button></div>
+						{:else if c.status === 'REJECTED'}
+							<div class="row-end"><button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/status`, { action: 'verify' })}>{t('Verify After Revision')}</button></div>
+						{:else if c.status === 'VERIFIED'}
+							<div class="wz-danger"><span class="wz-danger__label">{t('Suspending stops all services of this customer.')}</span><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => (dlg = 'suspend')}><Icon name="ban" class="wz-icon" />{t('Suspend Customer')}</button></div>
+						{:else if c.status === 'SUSPENDED'}
+							<WzBanner tone="danger" icon="ban" title={t('Customer suspended')} />
+							<div class="row-end"><button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/status`, { action: 'reactivate' })}>{t('Re-activate Customer')}</button></div>
+						{/if}
+					{:else}<p class="cap">{t('Archived customers are restored from Users → Customers → Archived.')}</p>{/if}
+				</section>
+			</div>
+		</div>
+		<section class="wz-card">
+			<CardHead title={t('Services')} sub="{d.services.length} {t('services')}">{#if c.status === 'VERIFIED' && !c.archived_at}<a class="wz-btn wz-btn--primary wz-btn--sm" href="{base}/backend/services?customer={c.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Service')}</a>{/if}</CardHead>
+			<div class="wz-banner wz-banner--info" style="align-items: center; justify-content: space-between; flex-wrap: wrap">
+				<div><span class="wz-banner__text"><b style="display: inline">{t('Invoices:')}</b> {t(c.merge_invoices ? 'merged into one invoice (company logo, due in 7 days).' : 'one invoice per service line (Wise Cloud / Network / Managed).')}</span></div>
+				<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/merge-invoices`, c.merge_invoices ? {} : { merge: '1' })}>{t(c.merge_invoices ? 'Split per Service Line' : 'Merge Invoices')}</button>
+			</div>
+			{#if d.services.length}
+				<ul class="wz-list">
+					{#each d.services as s (s.id)}
+						<li><a class="wz-lrow" href="{base}/backend/services/{s.id}"><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p><p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line} · {LINE[s.service_line]}{/if} · {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack} · {t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses} · {s.ip_addresses}{/if}</p></div>
+							<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(s.unit_price)}</span></span><Badge tone={svcTone(s.status)} text={t(label(s.status))} /></div></a></li>
+					{/each}
+				</ul>
+			{:else}<p class="muted">{t('No services yet.')}</p>{/if}
+		</section>
+		<div class="g g2">
+			{#if caps.finance || caps.customers}
+				<section class="wz-card" id="promises">
+					<CardHead title={t('Payment Promises')} sub={t('A promise postpones the suspend task (three unpaid months) until its date.')} />
+					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/promises`, promise, () => (promise = { promise_date: '', note: '' })); }}>
+						<div class="f2"><label class="wz-field"><span class="wz-label">{t('Promised Payment Date')}</span><input class="wz-input" type="date" bind:value={promise.promise_date} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Note')}</span><input class="wz-input" bind:value={promise.note} maxlength="500" placeholder={t('e.g. confirmed by phone with finance')} /></label></div>
+						<div class="row-end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Record Promise')}</button></div>
+					</form>
+					{#if d.promises.length}<ul class="wz-list">{#each d.promises as p, i (i)}<li><div class="wz-lrow"><div><p class="wz-lrow__title">{date(p.promise_date)}</p><p class="wz-lrow__meta">{#if p.note}{p.note} · {/if}{p.created_by_name ?? ''} · {datetime(p.created_at)}</p></div></div></li>{/each}</ul>{:else}<p class="muted">{t('No payment promises.')}</p>{/if}
+				</section>
+			{/if}
+			<section class="wz-card">
+				<CardHead title={t('Internal Notes')} sub={t('Hidden from customers.')} />
+				<form class="row" style="flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/notes`, { note }, () => (note = '')); }}><input class="wz-input" bind:value={note} maxlength="2000" placeholder={t('Add an internal note…')} required aria-label={t('Internal Notes')} /><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}>{t('Save')}</button></form>
+				{#if d.notes.length}<ul class="wz-list">{#each d.notes as n, i (i)}<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__meta" style="color: var(--ink)">{n.note}</p><p class="wz-lrow__meta">{n.author_email ?? t('System')} · {datetime(n.created_at)}</p></div></div></li>{/each}</ul>{:else}<p class="muted">{t('No notes yet.')}</p>{/if}
+			</section>
+		</div>
+	{/if}
+</div>
+
+{#if dlg === 'suspend'}
+	<WzDialog bind:open onclose={() => (dlg = '')} danger title={t('Suspend this customer? Their services stop and they are notified.')} yes={t('Suspend Customer')} busy={busy} onconfirm={() => c && post(`/backend/customers/${c.id}/status`, { action: 'suspend' })} />
+{/if}

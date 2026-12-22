@@ -2975,5 +2975,9 @@
  "Copied": "Tersalin",
  "not configured — set UPTIME_KUMA_WEBHOOK_SECRET": "belum diatur — isi UPTIME_KUMA_WEBHOOK_SECRET",
  "Monitor": "Monitor",
- "Revise": "Revisi"
+ "Revise": "Revisi",
+ "Contacts & Account": "Kontak & Akun",
+ "Company name, ID or email": "Nama perusahaan, ID atau email",
+ "Staff, levels & divisions": "Staf, level & divisi",
+ "Customers, verification & invitations": "Pelanggan, verifikasi & undangan"
 }

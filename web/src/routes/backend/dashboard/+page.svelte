@@ -97,7 +97,7 @@
 						<ul class="wz-list">
 							{#each list as c (c.id)}
 								{@const s = ST[c.status] ?? ['neutral', c.status]}
-								<li><a class="wz-lrow" href="/backend/customers/{c.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta"><span class="code">{c.customer_code}</span> · {t(c.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {c.verified_email} · {date(c.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
+								<li><a class="wz-lrow" href="/app/backend/customers/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta"><span class="code">{c.customer_code}</span> · {t(c.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {c.verified_email} · {date(c.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
 							{/each}
 						</ul>
 					{:else if tab === 'queue'}
