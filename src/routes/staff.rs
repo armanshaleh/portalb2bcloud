@@ -1769,7 +1769,7 @@ pub async fn audit_logs(
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), rows, types, from => from_s, to => to_s, kind, search, pager },
+        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), actions => rows.iter().map(|r| crate::render::action_label(&r.action)).collect::<Vec<_>>(), rows, types, from => from_s, to => to_s, kind, search, pager },
     )
     .await
 }

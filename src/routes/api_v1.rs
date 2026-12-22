@@ -39,7 +39,9 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs"] => true,
+            ["backend", "procurement", "vendors"] => true,
+            ["backend", "procurement", "vendors", id] => uuid(id),
             ["backend", "monitors", id] => uuid(id),
             ["backend", "tickets", id] => uuid(id),
             ["backend", "products", "new"] => true,
@@ -131,7 +133,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/products", "Products & Pricing", "package", "Selling", c.sales),
         ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
         ("/app/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
-        ("/backend/services", "Active Services", "server-2", "Services", c.noc),
+        ("/app/backend/services", "Active Services", "server-2", "Services", c.noc),
         ("/app/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
         ("/app/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
         ("/app/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", c.procurement),
@@ -140,7 +142,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/monitors", "Network Monitor", "activity", "Operations", c.noc),
         ("/app/backend/announcements", "Announcements", "speakerphone", "Operations", c.noc),
         ("/app/users?tab=staff", "Staff Accounts", "user", "System", c.manage_staff),
-        ("/backend/audit-logs", "Audit Logs", "history", "System", c.audit),
+        ("/app/backend/audit-logs", "Audit Logs", "history", "System", c.audit),
         ("/backend/settings", "Settings", "settings", "System", c.settings),
     ];
     staff
