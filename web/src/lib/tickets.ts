@@ -10,3 +10,4 @@ export function ticketBadge(s: string): [string, string] {
 		default: return ['neutral', s];
 	}
 }
+export const PRIORITY: Record<string, string> = { LOW: 'Low', NORMAL: 'Normal', HIGH: 'High', URGENT: 'Urgent' };

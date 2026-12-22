@@ -91,10 +91,13 @@
 	<aside class="wz-side" aria-label={t('Main navigation')}>
 		<div class="wz-side__logo">
 			<a href={home} class="wz-logo-full" data-sveltekit-reload={home.startsWith('/app') ? undefined : ''} aria-label={session.me?.brand ?? 'Wise Zone'}>
-				<img class="wz-app-mark" src="/static/brand/mark.png?v={session.me?.asset_v ?? ''}" alt="" />
+				<span class="wz-logo-mark">
+					<img class="wz-logo-light" src="/static/brand/mark-light.png?v={session.me?.asset_v ?? ''}" alt="" />
+					<img class="wz-logo-dark" src="/static/brand/mark-dark.png?v={session.me?.asset_v ?? ''}" alt="" />
+				</span>
 				<span class="wz-logo-text">
-					<img class="wz-logo-light" src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} />
-					<img class="wz-logo-dark" src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} />
+					<img class="wz-logo-light" src="/static/brand/wise-text-light.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} />
+					<img class="wz-logo-dark" src="/static/brand/wise-text-dark.png?v={session.me?.asset_v ?? ''}" alt={session.me?.brand ?? 'Wise Zone'} />
 				</span>
 			</a>
 		</div>

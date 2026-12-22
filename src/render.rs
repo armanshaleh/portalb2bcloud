@@ -366,6 +366,11 @@ pub async fn page(state: &AppState, headers: &HeaderMap, user: Option<&CurrentUs
         strip_internal(&mut data, template.starts_with("staff/"));
         return Ok(axum::Json(serde_json::json!({ "page": data, "unread": unread, "lang": lang })).into_response());
     }
+    // Tampilan lama portal sudah dihapus: permintaan biasa ke halaman portal dibuka di aplikasi baru.
+    if crate::routes::api_v1::app_template(template) {
+        let home = if user.is_some_and(|u| u.is_staff) { "/app/backend/dashboard" } else { "/app/user/dashboard" };
+        return Ok(axum::response::Redirect::to(home).into_response());
+    }
     let fl = flash::read(headers).map(|f| flash::Flash { msg: crate::i18n::tr(&f.msg), ..f });
     let full = context! {
         me => user,

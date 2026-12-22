@@ -11,18 +11,19 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { datetime } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
-	import { CATEGORY } from '$lib/tickets';
+	import { PRIORITY, CATEGORY } from '$lib/tickets';
+	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type T = { id: string; ticket_no: string | null; subject: string; category: string; status: string; created_at: string; description: string | null; customer_id: string; customer_name: string; service_id: string | null; service_code: string | null; has_attachment: boolean; epass_code: string | null };
-	type Msg = { body: string; is_staff: boolean; created_at: string; author: string | null };
+	type T = { id: string; ticket_no: string | null; subject: string; category: string; status: string; created_at: string; description: string | null; customer_id: string; customer_name: string; service_id: string | null; service_code: string | null; has_attachment: boolean; priority: string; epass_code: string | null };
+	type Msg = { id: string; attachment_name: string | null; body: string; is_staff: boolean; created_at: string; author: string | null };
 	type Data = { ticket: T; messages: Msg[]; details: [string, string][] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/tickets/${id}`);
@@ -50,15 +51,28 @@
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		pd.load(true);
 	}
+	async function setPriority(priority: string) {
+		busy = true;
+		const res = await postForm(`/backend/tickets/${id}/priority`, { priority });
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		pd.load(true);
+	}
+	const caps = $derived(session.me?.caps ?? {});
 	function ask(status: string) { confirmStatus = status; confirmOpen = true; menu = false; }
 	let body = $state('');
+	let file: HTMLInputElement | undefined = $state();
+	let fileName = $state('');
 	async function reply(e: SubmitEvent) {
 		e.preventDefault();
 		busy = true;
-		const res = await postForm(`/backend/tickets/${id}/reply`, { body });
+		const fd = new FormData();
+		fd.set('body', body);
+		if (file?.files?.[0]) fd.set('file', file.files[0]);
+		const res = await postMultipart(`/backend/tickets/${id}/reply`, fd);
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { body = ''; pd.load(true); }
+		if (res.ok) { body = ''; fileName = ''; if (file) file.value = ''; pd.load(true); }
 	}
 </script>
 
@@ -90,8 +104,8 @@
 				<section class="wz-card">
 					<CardHead title={t('Conversation')} />
 					<div class="stack">
-						{#each d.messages as m, i (i)}
-							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-wrap">{m.body}</p><small>{m.is_staff ? (m.author ?? t('Wise Zone NOC')) : (m.author ?? t('Customer'))} · {datetime(m.created_at)}</small></div>
+						{#each d.messages as m (m.id)}
+							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-wrap">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? (m.author ?? t('Wise Zone NOC')) : (m.author ?? t('Customer'))} · {datetime(m.created_at)}</small></div>
 						{:else}
 							<p class="cap">{t('No replies yet.')}</p>
 						{/each}
@@ -100,8 +114,8 @@
 				{#if tk.status !== 'CLOSED'}
 					<section class="wz-card">
 						<form class="stack" onsubmit={reply}>
-							<label class="wz-field"><span class="wz-label">{t('Reply')}</span><textarea class="wz-input" rows="3" maxlength="4000" placeholder={t('Write a reply…')} bind:value={body} required></textarea></label>
-							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy || !body.trim()}><Icon name="send" class="wz-icon" />{t('Send Reply')}</button></div>
+							<label class="wz-field"><span class="wz-label">{t('Reply')}</span><textarea class="wz-input" rows="3" maxlength="4000" placeholder={t('Write a reply…')} bind:value={body}></textarea></label>
+							<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px"><div class="row" style="min-width: 0; flex-wrap: nowrap"><button class="wz-btn wz-btn--outline" type="button" onclick={() => file?.click()}><Icon name="paperclip" class="wz-icon" />{t('Attach')}</button>{#if fileName}<span class="cap" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{fileName}</span>{/if}<input bind:this={file} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onchange={() => (fileName = file?.files?.[0]?.name ?? '')} /></div><button class="wz-btn wz-btn--primary" type="submit" disabled={busy || (!body.trim() && !fileName)}><Icon name="send" class="wz-icon" />{t('Send Reply')}</button></div>
 						</form>
 					</section>
 				{:else}
@@ -118,6 +132,7 @@
 						<dt>{t('Category')}</dt><dd>{t(CATEGORY[tk.category] ?? tk.category)}</dd>
 						<dt>{t('Status')}</dt><dd>{t(NAMES[tk.status] ?? tk.status)}</dd>
 						<dt>{t('Opened')}</dt><dd>{datetime(tk.created_at)}</dd>
+						<dt>{t('Priority')}</dt><dd>{#if caps.noc && tk.status !== 'CLOSED'}<select class="wz-input" style="min-height: 34px; height: 34px; width: auto; display: inline-block" aria-label={t('Priority')} value={tk.priority} disabled={busy} onchange={(e) => setPriority((e.currentTarget as HTMLSelectElement).value)}>{#each Object.entries(PRIORITY) as [k, l] (k)}<option value={k}>{t(l)}</option>{/each}</select>{:else}{t(PRIORITY[tk.priority] ?? tk.priority)}{/if}</dd>
 					</dl>
 				</section>
 				{#if tk.epass_code && tk.status === 'APPROVED'}

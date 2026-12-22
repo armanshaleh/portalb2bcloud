@@ -1,4 +1,0 @@
-<div class="tabs">
-  {% if me.caps.finance or me.caps.investor %}<a href="/backend/reports" class="{{ 'on' if report_tab == 'revenue' }}">{{ t("Revenue") }}</a>{% endif %}
-  {% if me.caps.procurement or me.caps.investor %}<a href="/backend/reports/costs" class="{{ 'on' if report_tab == 'costs' }}">{{ t("Costs") }}</a>{% endif %}
-</div>

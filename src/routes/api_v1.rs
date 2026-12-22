@@ -23,11 +23,16 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
 
 /// Pages the app may read as JSON (their template context) instead of HTML. Each group is added after its
 /// context has been checked for anything the HTML page would not show.
+/// Halaman portal (staf & pelanggan) yang tampilannya hanya ada di aplikasi Svelte (/app); template HTML lamanya sudah dihapus.
+pub fn app_template(template: &str) -> bool {
+    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html", "contract_view.html"];
+    template.starts_with("client/") || template.starts_with("staff/") || APP.contains(&template)
+}
+
 pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
     // Halaman yang sudah dibangun ulang di aplikasi Svelte (/app) membaca data halaman ini sebagai JSON.
     // Daftar eksplisit: konteks halaman lain bisa memuat data yang tidak ditampilkan.
-    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html", "contract_view.html"];
-    wants_json(headers) && (template.starts_with("client/") || template.starts_with("staff/") || APP.contains(&template))
+    wants_json(headers) && app_template(template)
 }
 
 /// Alamat lama halaman yang sudah dibangun ulang di Svelte → halaman baru di /app (GET dari browser saja; JSON tetap dilayani).

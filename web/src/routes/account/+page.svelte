@@ -74,6 +74,16 @@
 	let codes = $state<string[]>([]);
 	let offOpen = $state(false);
 	let offPw = $state('');
+	let recPw = $state('');
+	let recOpen = $state(false);
+	async function newCodes() {
+		busy = '2fa';
+		const res = await postForm('/account/2fa/recovery', { password: recPw });
+		busy = '';
+		const got = (res as { page?: { codes?: string[] } }).page?.codes;
+		if (got?.length) { codes = got; recOpen = false; recPw = ''; pd.load(true); return; }
+		toast(res.message ?? '', 'error');
+	}
 	async function startTwofa() {
 		busy = '2fa';
 		const res = await postForm('/account/2fa/start', {});
@@ -256,8 +266,11 @@
 					{:else if d.totp_since}
 						<div class="stack">
 							<p class="muted" style="margin: 0">{t('On since')} {datetime(d.totp_since)} · {d.recovery_left} {t('recovery codes left.')}</p>
-							{#if !d.require_2fa}<div class="row-end"><button class="wz-btn wz-btn--outline" type="button" onclick={() => (offOpen = true)}>{t('Turn Off')}</button></div>
-							{:else}<p class="cap">{t('Required for staff accounts; ask an admin to reset it if you lose your phone.')}</p>{/if}
+							{#if d.require_2fa}<p class="cap" style="margin: 0">{t('Required for staff accounts; ask an admin to reset it if you lose your phone.')}</p>{/if}
+							<div class="row-end">
+								{#if !d.require_2fa}<button class="wz-btn wz-btn--danger-ghost" type="button" onclick={() => (offOpen = true)}>{t('Turn Off')}</button>{/if}
+								<button class="wz-btn wz-btn--outline" type="button" onclick={() => { recPw = ''; recOpen = true; }}><Icon name="key" class="wz-icon" />{t('Recovery Codes')}</button>
+							</div>
 						</div>
 					{:else if d.setup}
 						<form class="stack" onsubmit={confirmTwofa}>
@@ -288,6 +301,10 @@
 		{#if co}<ContactsDialog bind:open={contactsOpen} contacts={co.contacts} onsaved={() => pd.load(true)} />{/if}
 	{/if}
 </div>
+
+<WzDialog bind:open={recOpen} icon="key" title={t('Make new recovery codes?')} desc={t('The old codes stop working. Enter your password to confirm.')} yes={t('Make New Codes')} busy={busy === '2fa'} onconfirm={newCodes}>
+	<label class="wz-field"><span class="wz-label">{t('Password')}</span><PasswordInput bind:value={recPw} /></label>
+</WzDialog>
 
 <WzDialog bind:open={offOpen} danger title={t('Turn off two-factor authentication?')} desc={t('Enter your password to confirm.')} yes={t('Turn Off')} busy={busy === '2fa'} onconfirm={disableTwofa}>
 	<label class="wz-field"><span class="wz-label">{t('Password')}</span><PasswordInput bind:value={offPw} /></label>

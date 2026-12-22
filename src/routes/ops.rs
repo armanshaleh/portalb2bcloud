@@ -869,15 +869,33 @@ pub async fn ticket_status(State(state): State<AppState>, Staff(user): Staff, Pa
     Ok(redirect_ok(&back, "Ticket updated."))
 }
 
-#[derive(Deserialize)]
-pub struct ReplyForm {
-    body: String,
+pub async fn ticket_reply(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, mp: axum::extract::Multipart) -> AppResult<Response> {
+    let back = format!("/backend/tickets/{id}");
+    let f = crate::util::read_multipart(mp, &back).await?;
+    post_reply(&state, id, &user, &f.text("body"), f.file("file"), &back).await?;
+    Ok(redirect_ok(&back, "Reply sent."))
 }
 
-pub async fn ticket_reply(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReplyForm>) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct PriorityForm {
+    priority: String,
+}
+
+/// Staff change a ticket's priority (Low / Normal / High / Urgent).
+pub async fn ticket_priority(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<PriorityForm>) -> AppResult<Response> {
     let back = format!("/backend/tickets/{id}");
-    post_reply(&state.db, id, &user, &f.body, &back).await?;
-    Ok(redirect_ok(&back, "Reply sent."))
+    if !user.caps.noc {
+        return Err(AppError::Forbidden);
+    }
+    if !matches!(f.priority.as_str(), "LOW" | "NORMAL" | "HIGH" | "URGENT") {
+        return Err(AppError::flash(&back, "Choose a priority."));
+    }
+    let n = sqlx::query("UPDATE tickets SET priority = $2, updated_at = now() WHERE id = $1").bind(id).bind(&f.priority).execute(&state.db).await?.rows_affected();
+    if n == 0 {
+        return Err(AppError::NotFound);
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "ticket.priority", "ticket", Some(id), Some(serde_json::json!({ "priority": f.priority }))).await?;
+    Ok(redirect_ok(&back, "Priority updated."))
 }
 
 // ───────────── Network monitors ─────────────

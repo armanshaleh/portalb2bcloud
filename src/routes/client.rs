@@ -613,6 +613,10 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
             Some(id)
         }
     };
+    let priority = match f.text("priority").as_str() {
+        p @ ("LOW" | "NORMAL" | "HIGH" | "URGENT") => p.to_string(),
+        _ => "NORMAL".to_string(),
+    };
     let file = f.file("file");
     if category == "GOODS_OUT" && file.is_none() {
         return Err(AppError::flash(back, "Goods Out requires an authorization letter."));
@@ -622,8 +626,8 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
         None => None,
     };
     let res: Result<String, sqlx::Error> = sqlx::query_scalar(
-        "INSERT INTO tickets (customer_id, created_by, category, subject, description, details, attachment_path, attachment_mime, service_id)
-         VALUES ($1, $2, $3::ticket_category, $4, $5, $6, $7, $8, $9) RETURNING ticket_no",
+        "INSERT INTO tickets (customer_id, created_by, category, subject, description, details, attachment_path, attachment_mime, service_id, priority)
+         VALUES ($1, $2, $3::ticket_category, $4, $5, $6, $7, $8, $9, $10) RETURNING ticket_no",
     )
     .bind(c.id)
     .bind(user.id)
@@ -634,6 +638,7 @@ pub async fn ticket_create(State(state): State<AppState>, Client(user): Client, 
     .bind(stored.as_ref().map(|s| s.path.clone()))
     .bind(stored.as_ref().map(|s| s.kind.mime()))
     .bind(service_id)
+    .bind(&priority)
     .fetch_one(&state.db)
     .await;
     match res {
@@ -675,15 +680,11 @@ pub async fn ticket_view(State(state): State<AppState>, headers: HeaderMap, Clie
     .await
 }
 
-#[derive(Deserialize)]
-pub struct ReplyForm {
-    body: String,
-}
-
-pub async fn ticket_reply(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>, Form(f): Form<ReplyForm>) -> AppResult<Response> {
+pub async fn ticket_reply(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
     let back = format!("/user/tickets/{id}");
     my_ticket(&state, user.id, id).await?;
-    post_reply(&state.db, id, &user, &f.body, &back).await?;
+    let f = read_multipart(mp, &back).await?;
+    post_reply(&state, id, &user, &f.text("body"), f.file("file"), &back).await?;
     Ok(redirect_ok(&back, "Reply sent."))
 }
 

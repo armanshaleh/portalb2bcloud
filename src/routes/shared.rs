@@ -145,6 +145,7 @@ pub struct Ticket {
     pub details: serde_json::Value,
     pub has_attachment: bool,
     pub status: String,
+    pub priority: String,
     pub epass_code: Option<String>,
     pub created_at: DateTime<Utc>,
     pub customer_id: Uuid,
@@ -156,22 +157,25 @@ pub struct Ticket {
 }
 
 pub const TICKET_SELECT: &str = "SELECT t.id, t.ticket_no, t.category::text AS category, t.subject, t.description, t.details,
-        t.attachment_path IS NOT NULL AS has_attachment, t.status::text AS status, t.epass_code, t.created_at,
+        t.attachment_path IS NOT NULL AS has_attachment, t.status::text AS status, t.priority, t.epass_code, t.created_at,
         c.id AS customer_id, c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name,
         t.service_id, s.service_code, s.service_name
      FROM tickets t JOIN customers c ON c.id = t.customer_id LEFT JOIN user_services s ON s.id = t.service_id";
 
 #[derive(Serialize, sqlx::FromRow)]
 pub struct TicketMessage {
+    pub id: Uuid,
     pub body: String,
     pub is_staff: bool,
     pub created_at: DateTime<Utc>,
     #[sqlx(default)]
     pub author: Option<String>,
+    #[sqlx(default)]
+    pub attachment_name: Option<String>,
 }
 
 pub async fn ticket_messages(db: &PgPool, id: Uuid) -> AppResult<Vec<TicketMessage>> {
-    Ok(sqlx::query_as("SELECT m.body, m.is_staff, m.created_at, COALESCE(NULLIF(u.full_name, ''), u.email) AS author FROM ticket_messages m LEFT JOIN users u ON u.id = m.author_id WHERE m.ticket_id = $1 ORDER BY m.created_at").bind(id).fetch_all(db).await?)
+    Ok(sqlx::query_as("SELECT m.id, m.body, m.is_staff, m.created_at, COALESCE(NULLIF(u.full_name, ''), u.email) AS author, CASE WHEN m.attachment_path IS NOT NULL THEN COALESCE(m.attachment_name, 'attachment') END AS attachment_name FROM ticket_messages m LEFT JOIN users u ON u.id = m.author_id WHERE m.ticket_id = $1 ORDER BY m.created_at").bind(id).fetch_all(db).await?)
 }
 
 pub fn ticket_category_label(c: &str) -> &'static str {
@@ -214,20 +218,49 @@ pub fn detail_rows(details: &serde_json::Value) -> Vec<(String, String)> {
         .unwrap_or_default()
 }
 
-pub async fn post_reply(db: &PgPool, ticket_id: Uuid, user: &CurrentUser, body: &str, back: &str) -> AppResult<()> {
+/// Adds a reply to a ticket; `file` is an optional attachment (PDF/JPG/PNG) checked by the storage layer.
+pub async fn post_reply(state: &crate::state::AppState, ticket_id: Uuid, user: &CurrentUser, body: &str, file: Option<&crate::storage::Upload>, back: &str) -> AppResult<()> {
     let body = body.trim();
-    if body.is_empty() || body.chars().count() > 4000 {
+    if (body.is_empty() && file.is_none()) || body.chars().count() > 4000 {
         return Err(AppError::flash(back, "Write a reply (max 4000 characters)."));
     }
-    sqlx::query("INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body) VALUES ($1, $2, $3, $4)")
+    let stored = match file {
+        Some(f) => Some(state.storage.save(user.id, f).await.map_err(|m| AppError::flash(back, m))?),
+        None => None,
+    };
+    let name: Option<String> = file.map(|f| f.file_name.chars().filter(|c| !c.is_control()).take(120).collect());
+    let res = sqlx::query("INSERT INTO ticket_messages (ticket_id, author_id, is_staff, body, attachment_path, attachment_mime, attachment_name) VALUES ($1, $2, $3, $4, $5, $6, $7)")
         .bind(ticket_id)
         .bind(user.id)
         .bind(user.is_staff)
-        .bind(body)
-        .execute(db)
-        .await
-        .map_err(|e| crate::error::guard_to_flash(e.into(), back))?;
+        .bind(if body.is_empty() { "(lampiran)" } else { body })
+        .bind(stored.as_ref().map(|s| s.path.clone()))
+        .bind(stored.as_ref().map(|s| s.kind.mime()))
+        .bind(name)
+        .execute(&state.db)
+        .await;
+    if let Err(e) = res {
+        if let Some(s) = &stored {
+            state.storage.remove(&s.path).await;
+        }
+        return Err(crate::error::guard_to_flash(e.into(), back));
+    }
     Ok(())
+}
+
+/// A reply's attachment: staff with NOC access, or the ticket's customer.
+pub async fn file_ticket_reply(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+    let (customer_id, path, mime, name): (Uuid, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
+        "SELECT t.customer_id, m.attachment_path, m.attachment_mime, m.attachment_name FROM ticket_messages m JOIN tickets t ON t.id = m.ticket_id WHERE m.id = $1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?
+    .ok_or(AppError::NotFound)?;
+    ensure_access(&state, &user, customer_id, user.caps.noc).await?;
+    let path = path.ok_or(AppError::NotFound)?;
+    let stem = name.as_deref().and_then(|n| n.rsplit_once('.').map(|x| x.0.to_string()).or(Some(n.to_string()))).unwrap_or_else(|| "attachment".into());
+    serve_file(&state, &path, mime.as_deref().unwrap_or("application/pdf"), &stem, true).await
 }
 
 // ───────────── Network monitors ─────────────
@@ -740,6 +773,27 @@ pub async fn twofa_disable(State(state): State<AppState>, user: CurrentUser, For
     sqlx::query("DELETE FROM user_recovery_codes WHERE user_id = $1").bind(user.id).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "2FA_DISABLED", "user", Some(user.id), None).await?;
     Ok(redirect_ok("/account", "Two-factor authentication turned off."))
+}
+
+/// New recovery codes (password required): the old codes stop working and the new ones are shown once.
+pub async fn twofa_recovery(State(state): State<AppState>, headers: HeaderMap, user: CurrentUser, Form(f): Form<DisableForm>) -> AppResult<Response> {
+    let (hash, on): (Option<String>, bool) =
+        sqlx::query_as("SELECT password_hash, totp_enabled_at IS NOT NULL FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
+    if !on {
+        return Err(AppError::flash("/account", "Turn on two-factor authentication first."));
+    }
+    if !security::verify_password(f.password, hash).await {
+        return Err(AppError::flash("/account", "Your password is wrong."));
+    }
+    let codes = security::recovery_codes();
+    let mut tx = state.db.begin().await?;
+    sqlx::query("DELETE FROM user_recovery_codes WHERE user_id = $1").bind(user.id).execute(&mut *tx).await?;
+    for c in &codes {
+        sqlx::query("INSERT INTO user_recovery_codes (user_id, code_hash) VALUES ($1, $2)").bind(user.id).bind(security::sha256_hex(c)).execute(&mut *tx).await?;
+    }
+    audit(&mut *tx, Some(user.id), Some(&user.email), "2FA_RECOVERY_REGENERATED", "user", Some(user.id), None).await?;
+    tx.commit().await?;
+    page(&state, &headers, Some(&user), "recovery_codes.html", context! { title => "Recovery Codes", subtitle => "Shown only once", codes }).await
 }
 
 #[derive(Deserialize)]

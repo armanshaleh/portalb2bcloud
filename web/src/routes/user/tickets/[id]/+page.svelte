@@ -11,18 +11,18 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { datetime } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
-	import { CATEGORY, ticketBadge } from '$lib/tickets';
+	import { PRIORITY, CATEGORY, ticketBadge } from '$lib/tickets';
 	import Icon from '$lib/components/Icon.svelte';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import WzBanner from '$lib/wz/WzBanner.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Ticket = { id: string; ticket_no: string | null; subject: string; category: string; status: string; created_at: string; description: string | null; service_code: string | null; service_name: string | null; has_attachment: boolean; epass_code: string | null };
-	type Msg = { body: string; is_staff: boolean; created_at: string; author: string | null };
+	type Ticket = { id: string; ticket_no: string | null; subject: string; category: string; status: string; created_at: string; description: string | null; service_code: string | null; service_name: string | null; has_attachment: boolean; priority: string; epass_code: string | null };
+	type Msg = { id: string; attachment_name: string | null; body: string; is_staff: boolean; created_at: string; author: string | null };
 	type Data = { ticket: Ticket; messages: Msg[]; details: [string, string][] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/user/tickets/${id}`);
@@ -38,14 +38,19 @@
 	const d = $derived(pd.data);
 	const tk = $derived(d?.ticket);
 	let body = $state('');
+	let file: HTMLInputElement | undefined = $state();
+	let fileName = $state('');
 	let sending = $state(false);
 	async function reply(e: SubmitEvent) {
 		e.preventDefault();
 		sending = true;
-		const res = await postForm(`/user/tickets/${id}/reply`, { body });
+		const fd = new FormData();
+		fd.set('body', body);
+		if (file?.files?.[0]) fd.set('file', file.files[0]);
+		const res = await postMultipart(`/user/tickets/${id}/reply`, fd);
 		sending = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { body = ''; pd.load(true); }
+		if (res.ok) { body = ''; fileName = ''; if (file) file.value = ''; pd.load(true); }
 	}
 </script>
 
@@ -62,16 +67,16 @@
 					<CardHead title={t('Conversation')} />
 					<div class="stack">
 						{#if tk.description && d.messages[0]?.body !== tk.description}<div class="msg"><p style="white-space: pre-line">{tk.description}</p><small>{t('Ticket opened')} · {datetime(tk.created_at)}</small></div>{/if}
-						{#each d.messages as m, i (i)}
-							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-line">{m.body}</p><small>{m.is_staff ? 'NOC Wise' : (m.author ?? '')} · {datetime(m.created_at)}</small></div>
+						{#each d.messages as m (m.id)}
+							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-line">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? 'NOC Wise' : (m.author ?? '')} · {datetime(m.created_at)}</small></div>
 						{/each}
 					</div>
 				</section>
 				{#if tk.status !== 'CLOSED'}
 					<section class="wz-card">
 						<form class="stack" onsubmit={reply}>
-							<label class="wz-field"><span class="wz-label">{t('Reply')}</span><textarea class="wz-input" rows="3" maxlength="4000" placeholder={t('Write a reply…')} bind:value={body} required></textarea></label>
-							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={sending || !body.trim()}><Icon name="send" class="wz-icon" />{t('Send Reply')}</button></div>
+							<label class="wz-field"><span class="wz-label">{t('Reply')}</span><textarea class="wz-input" rows="3" maxlength="4000" placeholder={t('Write a reply…')} bind:value={body}></textarea></label>
+							<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px"><div class="row" style="min-width: 0; flex-wrap: nowrap"><button class="wz-btn wz-btn--outline" type="button" onclick={() => file?.click()}><Icon name="paperclip" class="wz-icon" />{t('Attach')}</button>{#if fileName}<span class="cap" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{fileName}</span>{/if}<input bind:this={file} type="file" accept=".pdf,.jpg,.jpeg,.png" hidden onchange={() => (fileName = file?.files?.[0]?.name ?? '')} /></div><button class="wz-btn wz-btn--primary" type="submit" disabled={sending || (!body.trim() && !fileName)}><Icon name="send" class="wz-icon" />{t('Send Reply')}</button></div>
 						</form>
 					</section>
 				{/if}
@@ -83,6 +88,7 @@
 						<dt>{t('Category')}</dt><dd>{t(CATEGORY[tk.category] ?? tk.category)}</dd>
 						{#if tk.service_code}<dt>{t('Service')}</dt><dd>{tk.service_code} · {tk.service_name}</dd>{/if}
 						<dt>{t('Opened')}</dt><dd>{datetime(tk.created_at)}</dd>
+						<dt>{t('Priority')}</dt><dd>{t(PRIORITY[tk.priority] ?? tk.priority)}</dd>
 						{#each d.details as [k, v] (k)}<dt>{t(k)}</dt><dd style="white-space: pre-line">{v}</dd>{/each}
 						{#if tk.has_attachment}<dt>{t('Attachment')}</dt><dd><a href="/files/ticket/{tk.id}" target="_blank" rel="noopener">{t('Open')}</a></dd>{/if}
 					</dl>

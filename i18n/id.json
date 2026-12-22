@@ -2991,5 +2991,17 @@
  "attempts": "percobaan",
  "No emails waiting. Sent emails leave the queue.": "Tidak ada email yang menunggu. Email terkirim keluar dari antrean.",
  "Delete this template?": "Hapus template ini?",
- "This cannot be undone.": "Tindakan ini tidak bisa dibatalkan."
+ "This cannot be undone.": "Tindakan ini tidak bisa dibatalkan.",
+ "Make new recovery codes?": "Buat kode cadangan baru?",
+ "The old codes stop working. Enter your password to confirm.": "Kode lama tidak berlaku lagi. Masukkan kata sandi Anda untuk konfirmasi.",
+ "Make New Codes": "Buat Kode Baru",
+ "Attach": "Lampirkan",
+ "Priority": "Prioritas",
+ "Low": "Rendah",
+ "Normal": "Normal",
+ "High": "Tinggi",
+ "Urgent": "Mendesak",
+ "Turn on two-factor authentication first.": "Aktifkan autentikasi dua faktor terlebih dahulu.",
+ "Priority updated.": "Prioritas diperbarui.",
+ "Choose a priority.": "Pilih prioritas."
 }
