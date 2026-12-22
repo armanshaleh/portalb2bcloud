@@ -117,7 +117,7 @@
 								<div class="tel-g">
 									{#each phones as _, i (i)}
 										<div style="display: flex; gap: 8px"><input style="flex: 1 1 auto; min-width: 0" class="wz-input" maxlength="30" inputmode="tel" required={i === 0} aria-label="{t('Phone')} {i + 1}" bind:value={phones[i]} />
-											<button class="wz-iconbtn" type="button" aria-label={t('Remove number')} disabled={phones.length === 1} onclick={() => (phones = phones.filter((_, j) => j !== i))}><Icon name="trash" class="wz-icon" /></button></div>
+											<button class="wz-iconbtn" type="button" aria-label={t('Remove number')} disabled={phones.length === 1} onclick={() => (phones = phones.filter((_, j) => j !== i))}><Icon name="x" class="wz-icon" /></button></div>
 									{/each}
 								</div>
 								{#if phones.length < 4}<div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (phones = [...phones, ''])}><Icon name="plus" class="wz-icon" />{t('Add Number')}</button></div>{/if}

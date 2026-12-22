@@ -367,6 +367,9 @@ pub struct ManagedCustomer {
     verification_level: Option<String>,
     /// Dokumen Verifikasi Lanjutan yang menunggu review staf.
     advanced_pending: bool,
+    customer_type: String,
+    verified_at: Option<DateTime<Utc>>,
+    active_services: i64,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -410,7 +413,9 @@ pub async fn users_data(state: &AppState, view: Option<String>) -> AppResult<Use
         "SELECT c.id, c.user_id, c.customer_code, COALESCE(c.company_name, c.full_name, '-') AS name, c.verified_email, c.status::text AS status, c.archived_at,
                 u.last_sign_in_at, customer_verification_level(c.id) AS verification_level,
                 EXISTS (SELECT 1 FROM legal_documents d WHERE d.customer_id = c.id AND d.status = 'PENDING'
-                        AND d.doc_type::text IN ('AKTA', 'AKTA_PERUBAHAN', 'SK_KEMENKUMHAM', 'NIB')) AS advanced_pending
+                        AND d.doc_type::text IN ('AKTA', 'AKTA_PERUBAHAN', 'SK_KEMENKUMHAM', 'NIB')) AS advanced_pending,
+                c.customer_type::text AS customer_type, c.verified_at,
+                (SELECT count(*) FROM user_services s WHERE s.customer_id = c.id AND s.status = 'ACTIVE') AS active_services
          FROM customers c LEFT JOIN users u ON u.id = c.user_id WHERE (c.archived_at IS NOT NULL) = $1 ORDER BY c.created_at DESC",
     )
     .bind(view == "archived")

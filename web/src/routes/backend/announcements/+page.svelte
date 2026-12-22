@@ -34,7 +34,7 @@
 		const res = await postMultipart('/backend/announcements', fd);
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { formEl.reset(); pd.load(true); }
+		if (res.ok) { formEl.reset(); annNames = ''; pd.load(true); }
 	}
 	async function act(url: string) {
 		busy = true;
@@ -48,6 +48,8 @@
 	let target = $state<A | null>(null);
 	let delOpen = $state(false);
 	let pullOpen = $state(false);
+	let annFiles: HTMLInputElement | undefined = $state();
+	let annNames = $state('');
 </script>
 
 <div class="pg-ann" style="display: contents">
@@ -61,7 +63,7 @@
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span><select class="wz-input" name="category">{#each Object.entries(CATS) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
 					<label class="wz-field"><span class="wz-label">{t('Title')}</span><input class="wz-input" name="title" minlength="3" maxlength="150" required /></label>
 					<label class="wz-field"><span class="wz-label">{t('Message')}</span><textarea class="wz-input" name="body" rows="4" minlength="3" maxlength="4000" required></textarea></label>
-					<label class="wz-field"><span class="wz-label">{t('Attachments (Optional)')}</span><input type="file" name="files" accept=".pdf,.png" multiple /><p class="wz-hint">{t('Max 5 files · PDF max 10 MB, PNG max 3 MB.')}</p></label>
+					<div class="wz-field"><span class="wz-label">{t('Attachments (Optional)')}</span><div class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 8px 10px; background: var(--surface-2); flex-wrap: nowrap"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => annFiles?.click()}><Icon name="upload" class="wz-icon" />{t('Choose File')}</button><span class="cap" style="min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap">{annNames || t('No file yet')}</span></div><input bind:this={annFiles} type="file" name="files" accept=".pdf,.png" multiple hidden onchange={() => (annNames = [...(annFiles?.files ?? [])].map((f) => f.name).join(', '))} /><p class="wz-hint">{t('Max 5 files · PDF max 10 MB, PNG max 3 MB.')}</p></div>
 					<p class="cap">{t('Published announcements are sent as a notification to every verified customer.')}</p>
 					<div class="row-end"><button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => submit('0')}>{t('Save Draft')}</button><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Publish')}</button></div>
 				</form>

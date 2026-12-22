@@ -3,7 +3,7 @@
 	import { t } from '$lib/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import type { FullAutoFill } from 'svelte/elements';
-	let { value = $bindable(''), name = '', autocomplete = 'current-password', required = true, id = '' }: { value?: string; name?: string; autocomplete?: FullAutoFill; required?: boolean; id?: string } = $props();
+	let { value = $bindable(), name = '', autocomplete = 'current-password', required = true, id = '' }: { value?: string; name?: string; autocomplete?: FullAutoFill; required?: boolean; id?: string } = $props();
 	let show = $state(false);
 </script>
 

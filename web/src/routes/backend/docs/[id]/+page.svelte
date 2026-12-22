@@ -67,7 +67,10 @@
 		const b = docStatus(doc.status);
 		const acts = [{ href: `/files/docs/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }];
 		if (doc.signed_original_name) acts.push({ href: `/files/docs/${doc.id}/signed`, icon: 'paperclip', label: t('Signed Copy') });
-		setHead(doc.doc_number ?? t('Document'), `${kindName} · ${doc.customer_name}`, { back: `${base}/backend/docs`, mobileTitle: 'Document Details', badges: [{ tone: b[0], text: t(b[1]) }], acts });
+		const LN: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+		const badges = [{ tone: b[0], text: t(b[1]) }];
+		if (doc.service_line && LN[doc.service_line]) badges.push({ tone: 'neutral', text: LN[doc.service_line] });
+		setHead(doc.doc_number ?? t('Document'), [kindName, `${doc.customer_name} ${doc.customer_code}`, doc.quotation_number, doc.parent_number].filter(Boolean).join(' · '), { back: `${base}/backend/docs`, mobileTitle: 'Document Details', badges, acts });
 	});
 
 	let busy = $state(false);
@@ -125,21 +128,15 @@
 		{#if doc.revision_note && draft}<WzBanner tone="danger" title={t('Please correct:')}>{doc.revision_note}</WzBanner>{/if}
 		<div class="g gmain">
 			<div class="stack">
-				<section class="wz-card">
-					<CardHead title={kindName} sub={doc.doc_number ?? ''} />
-					<dl class="kv">
-						<dt>{t('Customer')}</dt><dd><a href="{base}/backend/customers/{doc.customer_id}">{doc.customer_name}</a> <span class="code">{doc.customer_code}</span></dd>
-						{#if doc.quotation_number}<dt>{t('Quotation')}</dt><dd><a class="code" href="{base}/backend/billing/{doc.quotation_id}">{doc.quotation_number}</a></dd>{/if}
-						{#if doc.parent_number}<dt>{t('Subscription Form')}</dt><dd><a class="code" href="{base}/backend/docs/{doc.parent_id}">{doc.parent_number}</a></dd>{/if}
-					</dl>
-					{#if d.items.length}
-						<div class="wz-table-wrap" style="margin-top: 12px"><table class="wz-table wz-table--stack">
+				{#if d.items.length}
+					<section class="wz-card">
+						<CardHead title={t('Items')} />
+						<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 							<thead><tr><th>{t('Type')}</th><th>{t('Description')}</th><th class="num">{t('Qty')}</th><th class="num">{t('Amount')}</th></tr></thead>
 							<tbody>{#each d.items as it, i (i)}<tr><td data-label={t('Type')}>{t(KIND[it.line_kind] ?? it.line_kind)}</td><td data-label={t('Description')}>{it.description}</td><td data-label={t('Qty')} class="num">{Number(it.quantity).toLocaleString('id-ID')}</td><td data-label={t('Amount')} class="num"><Rp v={it.amount} /></td></tr>{/each}</tbody>
 						</table></div>
-					{/if}
-				</section>
-
+					</section>
+				{/if}
 				{#if later}
 					<section class="wz-card">
 						<CardHead title={t('Details')} />
@@ -314,7 +311,6 @@
 				<section class="wz-card">
 					<CardHead title={t('History')} />
 					<div class="tl">
-						<div class="tl__step"><span class="tl__dot"><Icon name="check" class="wz-icon" /></span><div><p class="tl__t">{t('Created')}</p><p class="cap">{datetime(doc.created_at)}</p></div></div>
 						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.approved_at}><Icon name={doc.approved_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.approved_at ? t('Approved') : doc.status === 'CANCELLED' ? t('Cancelled') : doc.status === 'PENDING_APPROVAL' ? t('Pending Approval') : t('Approval')}</p><p class="cap">{doc.approved_at ? datetime(doc.approved_at) : '—'}</p></div></div>
 						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.signed_at}><Icon name={doc.signed_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.signed_at ? t('Signed') : t('Signature')}</p><p class="cap">{#if doc.signed_at}{datetime(doc.signed_at)}{doc.signed_name ? ` · ${doc.signed_name}` : ''}{via[doc.signed_via] ? ` · ${t(via[doc.signed_via])}` : ''}{:else}{doc.status === 'APPROVED' ? t("Waiting for the customer's signature.") : '—'}{/if}</p></div></div>
 					</div>

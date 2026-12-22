@@ -6,12 +6,12 @@
 	import { onMount } from 'svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import { t } from '$lib/i18n.svelte';
-	let { value = $bindable(''), readonly = false, height = 180 }: { value?: string; readonly?: boolean; height?: number } = $props();
+	let { value = $bindable(), readonly = false, height = 180 }: { value?: string | null; readonly?: boolean; height?: number } = $props();
 	let el: HTMLDivElement | undefined = $state();
 	let hint = $state('');
 	// eslint-disable-next-line @typescript-eslint/no-explicit-any
 	let L: any, map: any, marker: any;
-	const parse = (v: string) => {
+	const parse = (v: string | null | undefined) => {
 		const m = String(v || '').split(/[,;]/).map((x) => parseFloat(x.trim()));
 		return m.length === 2 && m.every(isFinite) && Math.abs(m[0]) <= 90 && Math.abs(m[1]) <= 180 ? (m as [number, number]) : null;
 	};

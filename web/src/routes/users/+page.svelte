@@ -18,6 +18,7 @@
 	import { goto } from '$app/navigation';
 	import { getJson, postForm } from '$lib/api';
 	import { t, dateTime } from '$lib/i18n.svelte';
+	import { date } from '$lib/format';
 	import { toast } from '$lib/toast.svelte';
 	import { session } from '$lib/session.svelte';
 	import type { UsersPayload, StaffRow, CustomerRow, InvitationRow } from '$lib/users';
@@ -195,7 +196,7 @@
 				</LtTop>
 			{:else}
 				<LtTop bind:value={custTab} onchange={pickCust} items={[...vfOptions.map((o) => ({ key: o.value, label: o.label, count: o.count })), { key: 'invites', label: t('Invitations') }, { key: 'archived', label: t('Archived') }]}>
-					{#if canCustomers && view !== 'archived'}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="plus" class="wz-icon" />{t('Invite Client')}</button>{/if}
+					{#if canCustomers && view !== 'archived'}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="send" class="wz-icon" />{t('Invite Client')}</button>{/if}
 				</LtTop>
 			{/if}
 			<div class="lt-bar"><input class="wz-input" type="search" bind:value={query} placeholder={tab === 'staff' ? t('Name or email') : t('Company name, ID or email')} aria-label={t('Search')} style="flex: 0 1 320px; min-width: 0; min-height: 36px; height: 36px; font-size: 13px" /><span class="cap" style="flex: none">{count} {tab === 'staff' ? t('accounts') : view === 'invites' ? t('invitations') : t('customers')}</span></div>
@@ -242,15 +243,13 @@
 				{:else}
 					<ul class="wz-list">
 						{#each customers as c (c.id)}
-							<li><div class="wz-lrow" style={c.archived_at ? 'opacity: .75' : ''}><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{c.id}">{c.name}</a></p>
-								<p class="wz-lrow__meta"><span class="code">{c.customer_code}</span> · {c.verified_email} · {#if c.archived_at}{t('Archived')} {dateTime(c.archived_at)}{:else if c.last_sign_in_at}{t('Last sign-in')} {dateTime(c.last_sign_in_at)}{:else}{t('Never signed in')}{/if}</p></div>
+							<li><a class="wz-lrow" href="/app/backend/customers/{c.id}" style={c.archived_at ? 'opacity: .75' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p>
+								<p class="wz-lrow__meta">{c.customer_code} · {c.customer_type === 'ENT' ? t('enterprise') : t('personal')} · {c.active_services ? `${c.active_services} ${t('active services')}` : t('no services yet')} · {#if c.archived_at}{t('archived')} {date(c.archived_at)}{:else if c.verified_at}{t('verified')} {date(c.verified_at)}{:else}{c.verified_email}{/if}</p></div>
 								<div class="wz-lrow__end">
-									{#if c.archived_at}<Badge text={t('Archived')} />{:else}<Badge tone={statusTone(c.status)} text={t(statusLabel(c.status))} />{/if}
-									{#if c.verification_level && LEVEL[c.verification_level]}<Badge tone={c.verification_level === 'ADVANCED' ? 'success' : 'info'} text={t(LEVEL[c.verification_level])} />{/if}
+									{#if c.archived_at}<Badge text={t('Archived')} />{:else if c.status !== 'VERIFIED'}<Badge tone={statusTone(c.status)} text={t(statusLabel(c.status))} />{/if}
 									{#if c.advanced_pending}<Badge tone="warning" text={t('Documents to review')} />{/if}
-									{#if c.archived_at}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => askConfirm({ title: t('Restore this customer?'), text: `${c.customer_code} — ${t('Login is re-enabled; suspended services stay suspended.')}`, action: t('Restore'), url: `/backend/customers/${c.id}/archive`, data: { archive: 'false' }, danger: false })}><Icon name="refresh" class="wz-icon" />{t('Restore')}</button>
-									{:else}<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openPassword(c.user_id, c.verified_email, true, '/backend/users?tab=customers')}><Icon name="key" class="wz-icon" />{t('Password')}</button><button class="wz-btn wz-btn--danger-link wz-btn--sm" type="button" onclick={() => { archiveFor = c; archiveCode = ''; archOpen = true; }}><Icon name="archive" class="wz-icon" />{t('Archive')}</button>{/if}
-								</div></div></li>
+									{#if c.verification_level && LEVEL[c.verification_level]}<Badge tone={c.verification_level === 'ADVANCED' ? 'success' : 'info'} text={t(LEVEL[c.verification_level])} />{/if}
+								</div></a></li>
 						{/each}
 					</ul>
 				{/if}
