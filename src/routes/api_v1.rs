@@ -38,7 +38,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let seg: Vec<&str> = path.trim_start_matches('/').split('/').collect();
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements"] => true,
-            ["user", "tickets", "new"] => true,
+            ["user", "tickets", "new"] | ["notifications"] => true,
             ["user", "services" | "billing" | "docs" | "tickets", id] => uuid(id),
             _ => false,
         };

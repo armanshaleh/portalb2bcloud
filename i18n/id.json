@@ -2906,5 +2906,10 @@
  "Need technical help, a datacenter visit or to send goods? Create a ticket and our team will respond.": "Butuh bantuan teknis, kunjungan data center, atau kirim barang? Buat tiket dan tim kami akan merespons.",
  "Create Ticket": "Buat Tiket",
  "Down": "Terputus",
- "Paused": "Dijeda"
+ "Paused": "Dijeda",
+ "{} is now {}.": "{} kini {}.",
+ "You can now view {}.": "Kini Anda dapat melihat {}.",
+ "Reply on {}": "Balasan pada {}",
+ "Customer reply on {}": "Balasan pelanggan pada {}",
+ "unread": "belum dibaca"
 }

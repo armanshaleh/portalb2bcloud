@@ -16,6 +16,7 @@
 	import type { Snippet } from 'svelte';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
+	import { base } from '$app/paths';
 	import { session, loadSession } from '$lib/session.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
@@ -121,7 +122,7 @@
 						<h1 class="wz-head__title"><span class="wz-app-desk-inline">{head.title}</span><span class="wz-app-mob-inline">{head.mobileTitle ? t(head.mobileTitle) : head.title}</span></h1>
 						{#each head.badges as b (b.text)}<span class="wz-badge wz-badge--{b.tone} wz-app-desk-inline">{t(b.text)}</span>{/each}
 					</div>
-					{#if head.sub || head.money}<p class="wz-head__sub wz-app-desk-block">{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ""}{/if}</p>{/if}
+					{#if head.sub || head.money}<p class="wz-head__sub" class:wz-app-desk-block={!!head.mobileTitle}>{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ""}{/if}</p>{/if}
 				{:else}
 					<h1 class="wz-head__title">{page.data.title ? t(page.data.title) : ''}</h1>
 					{#if page.data.subtitle}<p class="wz-head__sub">{t(page.data.subtitle)}</p>{/if}
@@ -131,7 +132,7 @@
 				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.icon)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
 				<button class="wz-iconbtn" type="button" aria-label={t('Light / Dark')} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} class="wz-icon" /></button>
 				<span class="wz-app-desk" style="position: relative">
-					<a class="wz-iconbtn" href="/notifications" data-sveltekit-reload aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>
+					<a class="wz-iconbtn" href="{base}/notifications" aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>
 					{#if session.me?.unread}<span class="wz-count" style="position: absolute; top: 2px; right: 2px">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}
 				</span>
 				<a class="wz-userchip wz-app-desk" href="/account" data-sveltekit-reload aria-label={t('My Account')}><span class="wz-avatar">{initials}</span></a>
@@ -159,7 +160,7 @@
 		{#each quick as q (q.href)}
 			<a class="wz-tabbtn" href={q.href} data-sveltekit-reload={q.href.startsWith('/app') ? undefined : ''} aria-current={isActive(q.href) ? 'page' : undefined}><Icon name={q.icon} class="wz-icon" />{q.label}</a>
 		{/each}
-		<a class="wz-tabbtn" href="/notifications" data-sveltekit-reload><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</a>
+		<a class="wz-tabbtn" href="{base}/notifications" aria-current={page.url.pathname.startsWith(`${base}/notifications`) ? 'page' : undefined}><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</a>
 		<button class="wz-tabbtn" type="button" onclick={() => (menuOpen = true)}><Icon name="menu-2" class="wz-icon" />{t('Menu')}</button>
 	</nav>
 </div>

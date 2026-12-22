@@ -582,15 +582,25 @@ pub async fn notifications_page(State(state): State<AppState>, headers: HeaderMa
         link: Option<String>,
         read_at: Option<DateTime<Utc>>,
         created_at: DateTime<Utc>,
+        /// Title and body as shown (translated, status codes as words) — for the app.
+        #[sqlx(default)]
+        title_text: String,
+        #[sqlx(default)]
+        body_text: Option<String>,
     }
     let unread_only = q.tab.as_deref() == Some("unread");
-    let all: Vec<N> = sqlx::query_as(
+    let lang = crate::i18n::resolve(&headers, Some(user.language.as_str()));
+    let mut all: Vec<N> = sqlx::query_as(
         "SELECT id, title, body, link, read_at, created_at FROM notifications WHERE user_id = $1 AND (NOT $2 OR read_at IS NULL) ORDER BY created_at DESC LIMIT 200",
     )
     .bind(user.id)
     .bind(unread_only)
     .fetch_all(&state.db)
     .await?;
+    for n in &mut all {
+        n.title_text = crate::render::title_words(&crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, &n.title)));
+        n.body_text = n.body.as_deref().map(|b| crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, b)));
+    }
     let unread_total: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
     page(
         &state,

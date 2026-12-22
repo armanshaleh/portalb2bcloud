@@ -81,6 +81,30 @@ const STATUS_WORDS: &[&str] = &[
     "PAID", "UNPAID", "OVERDUE", "DRAFT", "APPROVED", "SENT", "CANCELLED", "COMPLETED", "PENDING_APPROVAL", "NEEDS_REVISION", "FAILED", "QUEUED",
 ];
 
+/// Like [`status_words`], with the status words in `lang` ("is now ACTIVE" → "kini Aktif"), for text built outside a template.
+pub fn status_words_in(lang: &str, s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut word = String::new();
+    let flush = |w: &mut String, out: &mut String| {
+        if STATUS_WORDS.contains(&w.as_str()) {
+            out.push_str(&crate::i18n::tr_in(lang, &title_words(&w.replace('_', " ").to_lowercase())));
+        } else {
+            out.push_str(w);
+        }
+        w.clear();
+    };
+    for c in s.chars() {
+        if c.is_ascii_uppercase() || c == '_' {
+            word.push(c);
+        } else {
+            flush(&mut word, &mut out);
+            out.push(c);
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
 /// Turns status codes inside a sentence ("is now VERIFIED") into words ("is now Verified").
 pub fn status_words(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
