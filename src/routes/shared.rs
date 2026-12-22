@@ -660,13 +660,32 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
         }
         None => (String::new(), String::new()),
     };
+    // Customers: company profile, verification level, contacts and documents for the app's account page.
+    let company: Option<serde_json::Value> = if user.is_staff {
+        None
+    } else {
+        sqlx::query_scalar(
+            "SELECT json_build_object(
+                'company_name', COALESCE(c.company_name, c.full_name), 'customer_code', c.customer_code, 'customer_type', c.customer_type::text,
+                'status', c.status::text, 'npwp', c.npwp_number, 'address', c.address, 'city', c.city, 'province', c.province, 'postal_code', c.postal_code,
+                'phone', c.phone, 'level', customer_verification_level(c.id),
+                'contacts', COALESCE((SELECT json_agg(json_build_object('contact_type', k.contact_type::text, 'name', k.name, 'email', k.email, 'phone', k.phone, 'position', k.position) ORDER BY k.contact_type)
+                    FROM customer_contacts k WHERE k.customer_id = c.id), '[]'::json),
+                'documents', COALESCE((SELECT json_agg(json_build_object('doc_type', d.doc_type::text, 'original_name', d.original_name, 'file_size', d.file_size, 'status', d.status::text, 'review_note', d.review_note) ORDER BY d.created_at)
+                    FROM legal_documents d WHERE d.customer_id = c.id), '[]'::json))
+             FROM customers c WHERE c.user_id = $1",
+        )
+        .bind(user.id)
+        .fetch_optional(&state.db)
+        .await?
+    };
     page(
         &state,
         &headers,
         Some(&user),
         "account.html",
         context! {
-            title => "My Account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature, totp_since,
+            title => "My Account", subtitle => user.email.clone(), setup, qr, uri, email_notifications, recovery_left, has_signature, totp_since, company,
             smtp => crate::settings::noreply_configured(&state), require_2fa => state.cfg.require_staff_2fa && user.is_staff,
         },
     )

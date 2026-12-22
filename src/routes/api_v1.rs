@@ -26,7 +26,7 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
 pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
     // Halaman yang sudah dibangun ulang di aplikasi Svelte (/app) membaca data halaman ini sebagai JSON.
     // Daftar eksplisit: konteks halaman lain bisa memuat data yang tidak ditampilkan.
-    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html"];
+    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html"];
     wants_json(headers) && (template.starts_with("client/") || APP.contains(&template))
 }
 
@@ -38,7 +38,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let seg: Vec<&str> = path.trim_start_matches('/').split('/').collect();
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders"] => true,
-            ["user", "tickets", "new"] | ["notifications"] => true,
+            ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
             ["user", "services" | "billing" | "docs" | "tickets", id] => uuid(id),
             _ => false,
         };

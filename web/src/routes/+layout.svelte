@@ -135,7 +135,7 @@
 					<a class="wz-iconbtn" href="{base}/notifications" aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>
 					{#if session.me?.unread}<span class="wz-count" style="position: absolute; top: 2px; right: 2px">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}
 				</span>
-				<a class="wz-userchip wz-app-desk" href="/account" data-sveltekit-reload aria-label={t('My Account')}><span class="wz-avatar">{initials}</span></a>
+				<a class="wz-userchip wz-app-desk" href="{base}/account" aria-label={t('My Account')}><span class="wz-avatar">{initials}</span></a>
 			</div>
 		</header>
 		<main class="wz-main wz-wrap">
@@ -175,7 +175,7 @@
 			{/each}
 		{/each}
 		<p class="wz-side__section">{t('Account')}</p>
-		<a class="wz-nav" href="/account" data-sveltekit-reload><Icon name="user-circle" class="wz-icon" /><span class="lbl">{t('My Account')}</span></a>
+		<a class="wz-nav" href="{base}/account"><Icon name="user-circle" class="wz-icon" /><span class="lbl">{t('My Account')}</span></a>
 		<a class="wz-nav" href={oldHref} data-sveltekit-reload><Icon name="history" class="wz-icon" /><span class="lbl">{t('Back to the current version')}</span></a>
 	</nav>
 </Dialog>
