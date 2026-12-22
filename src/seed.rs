@@ -112,6 +112,8 @@ const COMPANIES: &[Company] = &[
         orders: &[(&[("DMO-VPS4", 3)], Stage::Live, -2), (&[("DMO-IPT1G", 1), ("DMO-XC", 1)], Stage::QuotePending, 0)] },
     Company { name: "DEMO PT Kencana Properti", ent: true, city: "Jakarta Barat", province: "DKI Jakarta", business: "Properti", status: "SUSPENDED",
         orders: &[(&[("DMO-IDD100", 1), ("DMO-INS", 1)], Stage::Live, -8)] },
+    // Verifikasi Dasar (KTP + NPWP saja), terdaftar baru: hanya bisa memesan Wise Managed.
+    Company { name: "DEMO PT Prospek Jaya", ent: true, city: "Jakarta Timur", province: "DKI Jakarta", business: "Konsultan", status: "VERIFIED", orders: &[] },
     Company { name: "DEMO PT Harapan Baru Manufaktur", ent: true, city: "Cikarang", province: "Jawa Barat", business: "Manufaktur", status: "PENDING_VERIFICATION", orders: &[] },
     Company { name: "DEMO Budi Santoso", ent: false, city: "Jakarta Timur", province: "DKI Jakarta", business: "", status: "VERIFIED",
         orders: &[(&[("DMO-VPS4", 1)], Stage::Live, -6)] },
@@ -236,7 +238,8 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         let address = format!("{street}, {}", co.city);
         let phone = format!("021-{}", rng.range(4_000_000, 8_999_999));
         let mobile = format!("0812{}", rng.range(10_000_000, 99_999_999));
-        let created = today - Duration::days(rng.range(200, 400));
+        let basic = co.name == "DEMO PT Prospek Jaya";
+        let created = if basic { today } else { today - Duration::days(rng.range(200, 400)) };
         let verified = matches!(co.status, "VERIFIED" | "SUSPENDED");
         let customer_id: Uuid = sqlx::query_scalar(
             "INSERT INTO customers (user_id, customer_code, customer_type, status, company_name, npwp_number, nib_number, kemenkumham_sk, kemenkumham_sk_date,
@@ -305,7 +308,7 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 .await?;
         }
         // Verification documents (one placeholder PDF each).
-        let docs: &[&str] = if co.ent { &["KTP_DIRECTOR", "NPWP", "AKTA", "SK_KEMENKUMHAM", "NIB"] } else { &["KTP"] };
+        let docs: &[&str] = if basic { &["KTP_DIRECTOR", "NPWP"] } else if co.ent { &["KTP_DIRECTOR", "NPWP", "AKTA", "SK_KEMENKUMHAM", "NIB"] } else { &["KTP"] };
         for d in docs {
             let up = crate::storage::Upload { field: "file".into(), file_name: format!("{}-contoh.pdf", d.to_lowercase()), bytes: placeholder.clone() };
             let st = state.storage.save(customer_id, &up).await.map_err(|e| anyhow::anyhow!(e))?;
@@ -728,6 +731,49 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 .await
                 .or_else(|_| Ok::<_, sqlx::Error>(Default::default()))?;
         }
+    }
+
+    // Pesanan dari katalog (menunggu / disetujui / ditolak) dan permintaan layanan di luar katalog.
+    let cust = |slug: &str| format!("{slug}{DOMAIN}");
+    let preorders: [(&str, &str, i32, &str, &str, Option<&str>, i64); 6] = [
+        ("nusantara.data.prima", "DMO-CLC1U", 2, "QUARTERLY", "PENDING_APPROVAL", None, 1),
+        ("nusantara.data.prima", "DMO-IDD100", 1, "MONTHLY", "REJECTED", Some("Lokasi belum terjangkau jaringan serat optik kami."), 12),
+        ("garuda.media.kreatif", "DMO-VPS4", 2, "MONTHLY", "PENDING_APPROVAL", None, 2),
+        ("borneo.net.solusi", "DMO-IPT1G", 1, "ANNUALLY", "APPROVED", Some("Penawaran dikirim lewat email."), 6),
+        ("budi.santoso", "DMO-VPS8", 1, "MONTHLY", "PENDING_APPROVAL", None, 0),
+        ("prospek.jaya", "DMO-MNG-M", 1, "MONTHLY", "PENDING_APPROVAL", None, 0),
+    ];
+    for (slug, code, qty, cycle, status, note, days) in preorders {
+        let row: Option<(Uuid, Uuid)> = sqlx::query_as("SELECT c.id, u.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.email = $1").bind(cust(slug)).fetch_optional(&state.db).await?;
+        let pid: Option<Uuid> = sqlx::query_scalar("SELECT id FROM products WHERE code = $1").bind(code).fetch_optional(&state.db).await?;
+        let (Some((cid, uid)), Some(pid)) = (row, pid) else { continue };
+        let notes = match code { "DMO-CLC1U" => "Butuh 2 IP publik tambahan.", "DMO-MNG-M" => "Pengelolaan 8 perangkat di kantor pusat.", _ => "" };
+        let _ = sqlx::query(
+            "INSERT INTO pre_orders (customer_id, product_id, quantity, billing_cycle, notes, created_by, status, review_note, created_at)
+             VALUES ($1, $2, $3, $4::billing_cycle, NULLIF($5, ''), $6, $7, $8, now() - make_interval(days => $9::int))",
+        )
+        .bind(cid).bind(pid).bind(qty).bind(cycle).bind(notes).bind(uid).bind(status).bind(note).bind(days as i32)
+        .execute(&state.db)
+        .await;
+    }
+    let inquiries: [(&str, &str, &str, &str, &str, &str, i64); 4] = [
+        ("nusantara.data.prima", "NETWORK", "Internet dedicated 100 Mbps untuk kantor cabang, 2 IP publik", "Kelapa Gading, Jakarta Utara", "Januari 2027", "OPEN", 1),
+        ("samudra.energi", "CLOUD", "Colocation 2 rak untuk DR site, daya 2×16A", "Surabaya", "Februari 2027", "OPEN", 3),
+        ("cakra.edukasi", "MANAGED", "Pengelolaan Wi-Fi kampus ±40 access point", "Depok", "Semester genap 2027", "QUOTED", 9),
+        ("lintas.fintech", "NETWORK", "Metro Ethernet antar-gedung 1 Gbps", "Jakarta Pusat", "Maret 2027", "REJECTED", 15),
+    ];
+    for (slug, line, need, loc, target, status, days) in inquiries {
+        let row: Option<(Uuid, Uuid)> = sqlx::query_as("SELECT c.id, u.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.email = $1").bind(cust(slug)).fetch_optional(&state.db).await?;
+        let Some((cid, uid)) = row else { continue };
+        let _ = sqlx::query(
+            "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, status, review_note, created_at)
+             VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, now() - make_interval(days => $9::int))",
+        )
+        .bind(cid).bind(uid).bind(line).bind(need).bind(loc).bind(target).bind(status)
+        .bind((status == "REJECTED").then_some("Belum tersedia di area tersebut."))
+        .bind(days as i32)
+        .execute(&state.db)
+        .await;
     }
 
     // Network monitors (names start with "DEMO ", no Uptime Kuma link) with 48 heartbeats each, assigned to every demo customer.
