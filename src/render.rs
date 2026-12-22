@@ -428,8 +428,11 @@ mod tests {
     #[test]
     fn json_pages_hide_internal_keys() {
         let mut v = serde_json::json!({"a": 1, "kuma_monitor_id": 3, "rows": [{"password_hash": "x", "name": "n", "reset_token": "t"}]});
-        strip_internal(&mut v);
+        let mut staff = v.clone();
+        strip_internal(&mut v, false);
         assert_eq!(v, serde_json::json!({"a": 1, "rows": [{"name": "n"}]}));
+        strip_internal(&mut staff, true);
+        assert_eq!(staff, serde_json::json!({"a": 1, "kuma_monitor_id": 3, "rows": [{"name": "n"}]}));
     }
     #[test]
     fn all_templates_parse() {
