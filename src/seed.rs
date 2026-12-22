@@ -1,4 +1,4 @@
-//! `wisecloud-portal seed-demo` — fills the portal with a realistic demo set (customers, quotations, subscription
+//! `wise-zone seed-demo` — fills the portal with a realistic demo set (customers, quotations, subscription
 //! forms, work orders, activation & handover reports, MSA, invoices, services, tickets, prospects, vendors, POs).
 //! Every demo record is recognisable: emails end in `@demo.example.com`, company names start with "DEMO",
 //! product codes with `DMO-`, vendor names with "DEMO". `seed-demo --remove` deletes all of it again.
@@ -138,10 +138,10 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
     }
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email LIKE '%' || $1)").bind(DOMAIN).fetch_one(&state.db).await?;
     if exists {
-        bail!("demo data already exists; run `wisecloud-portal seed-demo --remove` first");
+        bail!("demo data already exists; run `wise-zone seed-demo --remove` first");
     }
     let admin: Option<Uuid> = sqlx::query_scalar("SELECT user_id FROM user_roles WHERE role = 'direktur' ORDER BY id LIMIT 1").fetch_optional(&state.db).await?;
-    let Some(admin) = admin else { bail!("create a superuser first (wisecloud-portal create-superuser --email …)") };
+    let Some(admin) = admin else { bail!("create a superuser first (wise-zone create-superuser --email …)") };
     let password = match password.filter(|p| !p.is_empty()) {
         Some(p) => {
             if let Some(m) = crate::util::password_problem(&p) {
@@ -808,7 +808,7 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
     }
     println!("    customer nusantara.data.prima{DOMAIN}  (and every other DEMO customer: <name>{DOMAIN})");
     println!("  Password: {password}");
-    println!("Remove everything again with: wisecloud-portal seed-demo --remove");
+    println!("Remove everything again with: wise-zone seed-demo --remove");
     Ok(())
 }
 

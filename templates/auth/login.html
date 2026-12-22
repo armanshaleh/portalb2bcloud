@@ -1,7 +1,7 @@
 {% extends "auth/base.html" %}
 {% block content %}
 <div class="stack-s"><h1>{{ t("Sign in") }}</h1><p class="muted">{{ t("Welcome back. Sign in to your Wise Zone account.") }}</p></div>
-{% if bootstrap_needed %}<div class="wz-banner wz-banner--warning"><div><b>{{ t("No Administrator Account Yet") }}</b><span class="wz-banner__text">{{ t("Run") }} <code>wisecloud-portal create-superuser --email you@company.com</code> {{ t("on the server to create the first account.") }}</span></div></div>{% endif %}
+{% if bootstrap_needed %}<div class="wz-banner wz-banner--warning"><div><b>{{ t("No Administrator Account Yet") }}</b><span class="wz-banner__text">{{ t("Run") }} <code>wise-zone create-superuser --email you@company.com</code> {{ t("on the server to create the first account.") }}</span></div></div>{% endif %}
 <form method="post" action="/auth" class="auth__card" style="max-width: none">
 <label class="wz-field"><span class="wz-label">{{ t("Email") }}</span><input class="wz-input" id="email" name="email" type="email" autocomplete="username" placeholder="{{ t("you@company.com") }}" required></label>
 <label class="wz-field"><span class="wz-label">{{ t("Password") }}</span><div style="position: relative; display: flex"><input class="wz-input" id="password" name="password" type="password" autocomplete="current-password" style="padding-right: 44px" required><button class="wz-iconbtn" type="button" data-pw-eye aria-label="{{ t("Show password") }}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%)">{{ icon("eye") }}</button></div></label>

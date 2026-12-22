@@ -915,7 +915,7 @@ check("contract recorded on the service", sql(f"SELECT contract_months || ' ' ||
 # Suspend task after three unpaid months; a payment promise clears it.
 for m in ("08", "09", "10"):
     sql(f"INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, status, subtotal, dpp, vat, stamp_duty, total, service_line) VALUES ('INV', '{newcid}', '2026-{m}-01', '2026-{m}-15', 'SENT', 1000000, 916667, 110000, 0, 1110000, 'NETWORK')")
-out = subprocess.run(["./target/debug/wisecloud-portal", "lifecycle"], capture_output=True, text=True, env=os.environ).stdout
+out = subprocess.run(["./target/debug/wise-zone", "lifecycle"], capture_output=True, text=True, env=os.environ).stdout
 body = page_ok(staff, "/backend/services")
 check("suspend task created after three unpaid months", "Needs Suspending" in body and "PT Prospek Jaya" in body, out)
 check("NOC notified of the suspend task", "service needs suspending" in page_ok(staff, "/notifications").lower())
@@ -926,7 +926,7 @@ pdate = (_dt.date.today() + _dt.timedelta(days=5)).isoformat()
 s, h, _ = staff.post(f"/backend/customers/{newcid}/promises", {"promise_date": pdate, "note": "Konfirmasi via telepon"})
 check("payment promise recorded", "recorded" in staff.flash(h), staff.flash(h))
 check("promise clears the suspend task", "Needs suspending" not in page_ok(staff, "/backend/services"))
-subprocess.run(["./target/debug/wisecloud-portal", "lifecycle"], capture_output=True, text=True, env=os.environ)
+subprocess.run(["./target/debug/wise-zone", "lifecycle"], capture_output=True, text=True, env=os.environ)
 check("no new task while the promise runs", "Needs suspending" not in page_ok(staff, "/backend/services"))
 check("promise shown on the customer page", "Konfirmasi via telepon" in page_ok(staff, f"/backend/customers/{newcid}"))
 # Early termination: 50% × MRC × remaining months, drafted for approval.
@@ -986,7 +986,7 @@ check("Managed service billed from the BAST", sql(f"SELECT next_invoice_date FRO
 check("follow-up reminder 3 months after the BAST", sql(f"SELECT due_date FROM sales_followups WHERE source_doc_id = '{mbast}'") == (_dt.date.today().replace(day=min(_dt.date.today().day, 28)) and sql(f"SELECT (((now() AT TIME ZONE 'UTC') + interval '7 hours')::date + interval '3 months')::date")))
 check("no PKS for Managed", sql(f"SELECT count(*) FROM service_docs WHERE doc_kind = 'PKS' AND parent_id = '{mba}'") == "0")
 sql(f"UPDATE sales_followups SET due_date = current_date WHERE source_doc_id = '{mbast}'")
-subprocess.run(["./target/debug/wisecloud-portal", "lifecycle"], capture_output=True, text=True, env=os.environ)
+subprocess.run(["./target/debug/wise-zone", "lifecycle"], capture_output=True, text=True, env=os.environ)
 body = page_ok(staff, "/backend/sales")
 check("follow-up shown to sales", "Follow-Ups" in body and "Ask about a new project" in body)
 fu = re.search(r'/backend/sales/followups/([0-9a-f-]{36})/done', body)
@@ -1093,7 +1093,7 @@ cust.multipart(f"/user/docs/{chg3.rsplit('/', 1)[-1]}/sign", {"name": "Andi"}, {
 check("downgrade waits for its effective date", sql(f"SELECT unit_price || ' ' || pending_price || ' ' || pending_from FROM user_services WHERE id = '{csvc}'") == f"3000000 1000000 {next1}")
 check("service page shows the scheduled change", "Colocation 1U" in page_ok(staff, f"/backend/services/{csvc}"))
 sql(f"UPDATE user_services SET pending_from = current_date WHERE id = '{csvc}'")
-subprocess.run(["./target/debug/wisecloud-portal", "lifecycle"], capture_output=True, text=True, env=os.environ)
+subprocess.run(["./target/debug/wise-zone", "lifecycle"], capture_output=True, text=True, env=os.environ)
 check("downgrade applied on its date, no extra invoice", sql(f"SELECT unit_price FROM user_services WHERE id = '{csvc}'") == "1000000" and sql("SELECT count(*) FROM billing_items WHERE description LIKE 'Upgrade Colocation 3U%'") == "0")
 # From a quotation marked as a change; from Rp 10 jt the Direktur approves.
 s, h, _ = staff.post("/backend/billing", {"doc_type": "QUO", "recipient": f"c:{cid}", "service_line": "CLOUD", "change_service_id": csvc, "kind": ["MRC", "OTC"], "desc": ["Colocation 4U", "Setup 4U"], "qty": ["1", "1"], "price": ["4.000.000", "1.000.000"]})

@@ -26,7 +26,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 #[derive(Parser)]
-#[command(name = "wisecloud-portal", version, about = "Wise Zone B2B portal")]
+#[command(name = "wise-zone", version, about = "Wise Zone B2B portal")]
 struct Cli {
     #[command(subcommand)]
     cmd: Option<Cmd>,
@@ -117,7 +117,7 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
     let state = build_state(cfg, db).await?;
     let none_yet: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'direktur')").fetch_one(&state.db).await?;
     if none_yet {
-        tracing::warn!("no superuser yet — run: wisecloud-portal create-superuser --email you@company.com");
+        tracing::warn!("no superuser yet — run: wise-zone create-superuser --email you@company.com");
     }
 
     // Hourly housekeeping: billing lifecycle (idempotent) + expired sessions/reset tokens.

@@ -9,7 +9,7 @@ User=wiseportal
 Group=wiseportal
 WorkingDirectory=/opt/wisecloud-portal
 EnvironmentFile=/opt/wisecloud-portal/.env
-ExecStart=/opt/wisecloud-portal/wisecloud-portal serve
+ExecStart=/opt/wisecloud-portal/wise-zone serve
 Restart=on-failure
 RestartSec=3
 # Hardening

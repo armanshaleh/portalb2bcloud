@@ -1,5 +1,5 @@
 [package]
-name = "wisecloud-portal"
+name = "wise-zone"
 version = "0.1.0"
 edition = "2021"
 description = "Wise Cloud B2B portal (PT Arta Teletama Teknologi) — Rust + PostgreSQL"

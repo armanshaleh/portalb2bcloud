@@ -6,7 +6,7 @@
 #
 # Requirements
 #  - psql 14+ on the machine running this script.
-#  - The NEW database is freshly migrated (`wisecloud-portal migrate`) and still EMPTY.
+#  - The NEW database is freshly migrated (`wise-zone migrate`) and still EMPTY.
 #  - DATABASE_URL must connect as a PostgreSQL superuser for this one-off import: triggers
 #    (numbering, notifications) are switched off with session_replication_role=replica so
 #    existing numbers are preserved and no notifications are re-sent.
@@ -113,5 +113,5 @@ UNION ALL SELECT 'items without document', count(*) FROM billing_items i WHERE N
 UNION ALL SELECT 'accounts without password', count(*) FROM users WHERE password_hash IS NULL;"
 echo
 echo "Done. 'accounts without password' (e.g. the old passwordless bootstrap superuser) can sign in"
-echo "after: wisecloud-portal create-superuser --email <email>   (or a staff password reset)."
+echo "after: wise-zone create-superuser --email <email>   (or a staff password reset)."
 echo "Next: copy the legal-documents bucket into STORAGE_DIR (see README), then start the portal."

@@ -47,11 +47,11 @@ cp .env.example .env && chmod 600 .env
 
 # 3. Build & superuser pertama
 cargo build --release
-./target/release/wisecloud-portal migrate
-./target/release/wisecloud-portal create-superuser --email arman@artawise.com --name "Arman"
+./target/release/wise-zone migrate
+./target/release/wise-zone create-superuser --email arman@artawise.com --name "Arman"
 
 # 4. Jalankan
-./target/release/wisecloud-portal serve
+./target/release/wise-zone serve
 ```
 
 Migrasi database dijalankan otomatis setiap start, jadi `migrate` hanya untuk persiapan awal atau CI.
@@ -71,7 +71,7 @@ Migrasi database dijalankan otomatis setiap start, jadi `migrate` hanya untuk pe
 ```bash
 sudo useradd --system --home /opt/wisecloud-portal wiseportal
 sudo mkdir -p /opt/wisecloud-portal /var/lib/wisecloud-portal/storage
-sudo cp target/release/wisecloud-portal .env /opt/wisecloud-portal/
+sudo cp target/release/wise-zone .env /opt/wisecloud-portal/
 sudo chown -R wiseportal: /opt/wisecloud-portal /var/lib/wisecloud-portal
 sudo cp deploy/wisecloud-portal.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now wisecloud-portal
@@ -85,7 +85,7 @@ dan header `X-Forwarded-For` diisi oleh proxy). Jangan expose port aplikasi lang
 ```bash
 cp .env.example .env    # isi APP_SECRET, APP_URL, dst. + POSTGRES_PASSWORD
 docker compose up -d --build
-docker compose exec portal wisecloud-portal create-superuser --email arman@artawise.com
+docker compose exec portal wise-zone create-superuser --email arman@artawise.com
 ```
 
 ### Backup
@@ -97,12 +97,12 @@ Backup **dua hal bersamaan**: database (`pg_dump`) dan folder `STORAGE_DIR` (dok
 - **Uptime Kuma** — buat notifikasi *Webhook* (JSON) ke `https://<APP_URL>/api/public/uptime/webhook`
   dengan header `Authorization: Bearer <UPTIME_KUMA_WEBHOOK_SECRET>`, lalu isi Kuma ID di menu Network monitor.
 - **Lifecycle tagihan** — otomatis tiap jam. Alternatif: `POST /api/public/cron/billing-lifecycle`
-  dengan `Authorization: Bearer <CRON_SECRET>`, atau `wisecloud-portal lifecycle` dari cron.
+  dengan `Authorization: Bearer <CRON_SECRET>`, atau `wise-zone lifecycle` dari cron.
 - **Email** — isi `SMTP_*` untuk link reset password. Tanpa SMTP, admin tetap bisa set password dari menu Users.
 
 ## Migrasi dari Supabase / Lovable Cloud
 
-1. Siapkan database baru yang kosong, jalankan `wisecloud-portal migrate`.
+1. Siapkan database baru yang kosong, jalankan `wise-zone migrate`.
 2. Salin data (butuh connection string database lama dan akses superuser di database baru):
    ```bash
    OLD_DATABASE_URL='postgres://postgres.[ref]:[password]@...supabase.com:5432/postgres' \
