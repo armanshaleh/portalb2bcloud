@@ -39,7 +39,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement"] => true,
             ["backend", "monitors", id] => uuid(id),
             ["backend", "tickets", id] => uuid(id),
             ["backend", "products", "new"] => true,
@@ -130,11 +130,11 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
         ("/app/backend/products", "Products & Pricing", "package", "Selling", c.sales),
         ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
-        ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
+        ("/app/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
         ("/backend/services", "Active Services", "server-2", "Services", c.noc),
-        ("/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
-        ("/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
-        ("/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", c.procurement),
+        ("/app/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
+        ("/app/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
+        ("/app/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", c.procurement),
         ("/backend/reports", "Reports", "chart-bar", "Finance", c.finance || c.investor || c.procurement),
         ("/app/backend/tickets", "Support Tickets", "lifebuoy", "Operations", c.noc),
         ("/app/backend/monitors", "Network Monitor", "activity", "Operations", c.noc),
@@ -157,7 +157,7 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
     let unread: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
     Ok(Json(json!({
         "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser, "is_staff": user.is_staff },
-        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/backend/spk" },
+        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/app/backend/spk" },
         "caps": user.caps,
         "lang": lang,
         "unread": unread,
