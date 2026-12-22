@@ -49,7 +49,7 @@
 					{/each}
 				</ul>
 			{:else if d}
-				<WzEmpty icon="clipboard-check" title={t('No work orders here')} text={t(d.all ? 'Work orders are issued from a signed Berita Acara in Service documents.' : 'Work orders (SPK) assigned to you will appear here.')} />
+				<WzEmpty icon="clipboard-check" title={t('No work orders here')} text={t(d.all ? 'Work orders are issued from a signed subscription form in Service Documents.' : 'Work orders (SPK) assigned to you will appear here.')} />
 			{/if}
 		</section>
 	{/if}

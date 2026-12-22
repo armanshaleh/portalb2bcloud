@@ -3038,5 +3038,8 @@
  "Tax invoice saved and queued for email.": "Faktur pajak disimpan dan masuk antrean email.",
  "Tax invoice saved, but no email was queued. Check the finance contact and SMTP.": "Faktur pajak disimpan, tetapi email tidak masuk antrean. Periksa kontak Keuangan dan SMTP.",
  "Draft saved. It is not sent yet.": "Draf disimpan. Belum dikirim.",
- "The documents are already under review or approved.": "Dokumen sedang diperiksa atau sudah disetujui."
+ "The documents are already under review or approved.": "Dokumen sedang diperiksa atau sudah disetujui.",
+ "Subscription forms and agreements appear here once a quotation is accepted.": "Formulir berlangganan dan perjanjian muncul di sini setelah penawaran disetujui.",
+ "Work orders are issued from a signed subscription form in Service Documents.": "SPK diterbitkan dari formulir berlangganan yang sudah ditandatangani di Dokumen Layanan.",
+ "Issue the work order once the subscription form is signed.": "SPK diterbitkan setelah formulir berlangganan ditandatangani."
 }

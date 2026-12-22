@@ -54,7 +54,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<WzEmpty icon="file-text" title={t('No documents here')} text={t('Berita Acara and agreements appear here once a quotation is accepted.')} />
+				<WzEmpty icon="file-text" title={t('No documents here')} text={t('Subscription forms and agreements appear here once a quotation is accepted.')} />
 			{/if}
 		</section>
 	{/if}

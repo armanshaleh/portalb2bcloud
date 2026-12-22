@@ -260,7 +260,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         sqlx::query_as("SELECT customer_id, status, data, COALESCE(doc_number, '') FROM service_docs WHERE id = $1 AND doc_kind IN ('BA', 'FAB')").bind(f.ba_id).fetch_optional(&state.db).await?;
     let Some((customer_id, ba_status, data, ba_number)) = ba else { return Err(AppError::NotFound) };
     if ba_status != "SIGNED" {
-        return Err(AppError::flash(back, "Issue the work order once the Berita Acara is signed."));
+        return Err(AppError::flash(back, "Issue the work order once the subscription form is signed."));
     }
     // The work starts once the first instalment (DP or full OTC / project value) is paid; approvers may override (audited).
     let paid = super::docs::first_instalment_paid(&state, f.ba_id).await?;
