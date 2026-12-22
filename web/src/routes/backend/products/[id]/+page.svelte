@@ -27,7 +27,7 @@
 	const pd = new PageData<Data>(() => `/backend/products/${id}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
-	$effect(() => { if (d) setHead(t(d.title), d.product ? d.subtitle : t(d.subtitle), { back: `${base}/backend/products` }); });
+	$effect(() => { if (d) setHead(d.product ? d.product.name : t(d.title), d.product ? d.subtitle : t(d.subtitle), { back: `${base}/backend/products`, badges: d.product ? [{ tone: d.product.is_active ? 'success' : 'neutral', text: d.product.is_active ? 'Active' : 'Inactive' }, { tone: 'neutral', text: d.product.is_public ? 'Public' : 'Private' }] : [] }); });
 	let f = $state<Record<string, string>>({});
 	let active = $state(true);
 	let init = '';

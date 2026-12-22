@@ -725,11 +725,10 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 .bind(class)
                 .bind(monthly)
                 .bind(k as i32)
-                .bind(if *monthly { "SUBSCRIPTION" } else { "GOODS" })
+                .bind(if *class == "OPEX" { "SERVICE" } else { "GOODS" })
                 .bind(unit)
                 .execute(&state.db)
-                .await
-                .or_else(|_| Ok::<_, sqlx::Error>(Default::default()))?;
+                .await?;
         }
     }
 

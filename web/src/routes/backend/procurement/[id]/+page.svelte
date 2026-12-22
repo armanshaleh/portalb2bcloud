@@ -41,7 +41,10 @@
 	$effect(() => {
 		if (!po) return;
 		const s = poStatus(po.status);
-		setHead(po.po_number ?? t('Draft'), po.vendor_name, { back: `${base}/backend/procurement`, mobileTitle: 'Purchase Order', badges: [{ tone: s[0], text: s[1] }], acts: [{ href: `/files/po/${po.id}/pdf`, icon: 'download', label: 'PDF' }] });
+		const LN: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+		const badges = [{ tone: s[0], text: s[1] }];
+		if (po.service_line && LN[po.service_line]) badges.push({ tone: 'neutral', text: LN[po.service_line] });
+		setHead(po.po_number ?? t('Draft'), [po.vendor_name, po.attn ? `Attn ${po.attn}` : '', po.order_date ? `${t('ordered')} ${date(po.order_date)}` : '', d?.items?.[0]?.description ?? ''].filter(Boolean).join(' · '), { back: `${base}/backend/procurement`, mobileTitle: 'Purchase Order', badges, acts: [{ href: `/files/po/${po.id}/pdf`, icon: 'download', label: 'PDF' }] });
 	});
 	let f = $state<Record<string, string>>({});
 	let lines = $state<PoLine[]>([]);
@@ -112,18 +115,10 @@
 		{:else}
 			<div class="g gmain"><div class="stack">
 				<div class="wz-card">
-					<CardHead title={t('Purchase Order')} sub={po.po_number ?? t('Draft')}>{#if po.service_line}<Badge tone="info" text={LINE[po.service_line] ?? po.service_line} />{/if}</CardHead>
-					<dl class="kv">
-						<dt>{t('Vendor')}</dt><dd><a href="{base}/backend/procurement/vendors/{po.vendor_id}">{po.vendor_name}</a>{#if po.attn} · Attn {po.attn}{/if}</dd>
-						<dt>{t('Order Date')}</dt><dd>{date(po.order_date)}</dd>
-						<dt>{t('Time of Delivery')}</dt><dd>{po.delivery_date ? date(po.delivery_date) : '—'}</dd>
-						<dt>{t('Payment')}</dt><dd>{po.payment_terms || '—'}</dd>
-						{#if po.quotation_number}<dt>{t('Customer Quotation')}</dt><dd><a class="code" href="/app/backend/billing/{po.quotation_id}">{po.quotation_number}</a></dd>{/if}
-						{#if po.service_name}<dt>{t('Customer Service')}</dt><dd><a href="/app/backend/services/{po.service_id}">{po.service_name}</a></dd>{/if}
-					</dl>
+					<CardHead title={t('Items')} />
 					<div class="wz-table-wrap"><table class="wz-table wz-lines">
-						<thead><tr><th>{t('Type')}</th><th>{t('Description')}</th><th class="num c-qty">{t('Qty')}</th><th class="num c-price">{t('Unit Price')}</th><th class="num">{t('Amount')}</th></tr></thead>
-						<tbody>{#each d.items as i, k (k)}<tr><td style="white-space: nowrap; font-size: 12.5px">{i.cost_class}{#if i.monthly} <span class="muted">· {t('monthly')}</span>{/if}</td><td class="desc"><b>{i.description}</b><small>{i.quantity} {i.unit} × {idr(i.unit_price)}</small></td><td class="num c-qty">{i.quantity} {i.unit}</td><td class="num c-price">{idr(i.unit_price)}</td><td class="num">{idr(i.amount)}</td></tr>{/each}</tbody>
+						<thead><tr><th>{t('Description')}</th><th class="num c-qty">{t('Qty')}</th><th class="num c-price">{t('Unit Price')}</th><th class="num">{t('Amount')}</th></tr></thead>
+						<tbody>{#each d.items as i, k (k)}<tr><td class="desc"><b>{i.description}</b><small>{i.cost_class} · {t(i.monthly ? 'monthly' : 'one-time')}</small></td><td class="num c-qty">{i.quantity} {i.unit}</td><td class="num c-price">{idr(i.unit_price)}</td><td class="num">{idr(i.amount)}</td></tr>{/each}</tbody>
 					</table></div>
 					<dl class="wz-totals"><dt>{t('Subtotal')}</dt><dd><span class="rp">{idr(po.subtotal)}</span></dd>
 						{#if po.with_vat}<dt>{t('PPN 12% (DPP 11/12)')}</dt><dd><span class="rp">{idr(po.vat)}</span></dd>{/if}

@@ -26,7 +26,7 @@
 	const pd = new PageData<Data>(() => `/backend/monitors/${id}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
-	$effect(() => { if (d) setHead(`${t('Monitor')} · ${d.m.name}`, t('Settings & customer access'), { back: `${base}/backend/monitors` }); });
+	$effect(() => { if (d) setHead(d.m.name, t('Settings & customer access'), { back: `${base}/backend/monitors`, mobileTitle: 'Monitor Settings', danger: d.m.id ? { icon: 'trash', label: 'Delete Monitor', onclick: () => (delOpen = true) } : null }); });
 	let f = $state({ name: '', location: '', category: 'FACILITY', kuma_id: '', is_active: true });
 	let picked = $state<string[]>([]);
 	let init = '';
@@ -71,7 +71,6 @@
 	{:else if pd.loading && !d}
 		<div class="g g2"><section class="wz-card wz-skel" style="height: 360px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
 	{:else if d}
-		<div class="row-end"><button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => (delOpen = true)}><Icon name="trash" class="wz-icon" />{t('Delete Monitor')}</button></div>
 		<div class="g g2">
 			<section class="wz-card">
 				<CardHead title={t('Settings')} />

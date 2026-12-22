@@ -133,6 +133,7 @@
 			</div>
 			<div class="wz-head__end">
 				{#each head.btns as b (b.href)}<a class="wz-btn wz-btn--sm {b.primary ? 'wz-btn--primary' : 'wz-btn--outline'} wz-app-desk-inline" href={b.href} data-sveltekit-reload={b.reload ? '' : undefined} style={b.primary ? 'color: var(--primary-ink)' : ''}><Icon name={b.icon} class="wz-icon" />{t(b.label)}</a>{/each}
+				{#if head.danger}{@const dg = head.danger}<button class="wz-btn wz-btn--danger-ghost wz-btn--sm wz-app-desk-inline" type="button" onclick={dg.onclick}><Icon name={dg.icon} class="wz-icon" />{t(dg.label)}</button><button class="wz-iconbtn wz-app-mob-inline" type="button" style="color: var(--danger)" aria-label={t(dg.label)} title={t(dg.label)} onclick={dg.onclick}><Icon name={dg.icon} class="wz-icon" /></button>{/if}
 				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.icon)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
 				<button class="wz-iconbtn" type="button" aria-label={t('Light / Dark')} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} class="wz-icon" /></button>
 				<span class="wz-app-desk" style="position: relative">
