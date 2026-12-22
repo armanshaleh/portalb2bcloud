@@ -1,53 +1,54 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tiket klien
-	 * Mobile (<768): kepala kartu: judul + jumlah kiri, tombol "New Ticket" (44px) kanan; turun ke bawah bila sempit.
-	 *   Baris: subjek (truncate) + meta (no tiket · kategori · tanggal, boleh wrap) kiri, badge kanan.
-	 * Tablet (768–1023): sama, lebih lega. Desktop (≥1024): max-w-7xl, hover baris + panah.
-	 * Overlap diantisipasi: subjek panjang (truncate), meta panjang (break-words), tombol vs judul (flex-wrap).
+	 * KONTRAK LAYOUT — Tiket Support pelanggan (board kanvas c-tickets / c-tickets-empty)
+	 * Satu kartu "Tiket Saya" (judul + jumlah, tombol Tiket Baru kanan atas) → daftar: subjek, "kode · kategori · tanggal",
+	 *   lencana status (badge tunggal di tengah kanan desktop). HP: tombol tetap di kepala kartu; subjek panjang truncate.
 	 */
+	import '$lib/pages/c-tickets.css';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
-	import { ticketStatus } from '$lib/status';
 	import { PageData } from '$lib/page.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import ListRow from '$lib/components/ListRow.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import SkeletonList from '$lib/components/SkeletonList.svelte';
-	import LoadError from '$lib/components/LoadError.svelte';
+	import { CATEGORY, ticketBadge } from '$lib/tickets';
 	import Icon from '$lib/components/Icon.svelte';
+	import CardHead from '$lib/wz/CardHead.svelte';
+	import Badge from '$lib/wz/Badge.svelte';
+	import WzEmpty from '$lib/wz/WzEmpty.svelte';
+	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Row = { id: string; subject: string; ticket_no: string; created_at: string; status: string };
-	const pd = new PageData<{ rows: Row[]; labels: string[] }>(() => '/user/tickets');
+	type Row = { id: string; ticket_no: string | null; subject: string; category: string; status: string; created_at: string };
+	type Data = { rows: Row[]; verified: boolean };
+	const pd = new PageData<Data>(() => '/user/tickets');
 	onMount(() => pd.load());
-	const newBtn = 'inline-flex min-h-11 items-center gap-2 rounded-[10px] bg-primary px-4 text-sm font-semibold text-primary-ink shadow-sm transition-colors hover:bg-primary-hover md:min-h-10';
+	const d = $derived(pd.data);
 </script>
 
-<Card title={t('My Tickets')} sub={pd.data ? `${pd.data.rows.length} ${t('tickets')}` : ''}>
-	{#snippet end()}<a href="{base}/user/tickets/new" class={newBtn}><Icon name="plus" />{t('New Ticket')}</a>{/snippet}
-	{#if pd.loading}
-		<SkeletonList />
-	{:else if pd.failed}
+<div class="pg-c-tickets" style="display: contents">
+	{#if pd.failed}
 		<LoadError retry={() => pd.load()} />
-	{:else if pd.data && pd.data.rows.length === 0}
-		<EmptyState icon="lifebuoy" title={t('No tickets yet')} text={t('Open a ticket for support or a data center visit.')}>
-			{#snippet action()}<a href="{base}/user/tickets/new" class={newBtn}><Icon name="plus" />{t('New Ticket')}</a>{/snippet}
-		</EmptyState>
-	{:else if pd.data}
-		{@const d = pd.data}
-		<ul class="flex flex-col gap-2">
-			{#each d.rows as it, i (it.id)}
-				{@const st = ticketStatus(it.status)}
-				<li>
-					<ListRow href="/user/tickets/{it.id}" title={it.subject}>
-						{#snippet meta()}<span class="font-mono">{it.ticket_no}</span> · {t(d.labels[i])} · {date(it.created_at)}{/snippet}
-						{#snippet end()}<Badge tone={st[0]}>{t(st[1])}</Badge>{/snippet}
-					</ListRow>
-				</li>
-			{/each}
-		</ul>
+	{:else if pd.loading && !d}
+		<section class="wz-card wz-skel" style="height: 280px"></section>
+	{:else if d}
+		<section class="wz-card">
+			<CardHead title={t('My Tickets')} sub="{d.rows.length} {t('tickets')}">
+				{#if d.rows.length}<a class="wz-btn wz-btn--primary" href="{base}/user/tickets/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Ticket')}</a>{/if}
+			</CardHead>
+			{#if d.rows.length}
+				<ul class="wz-list">
+					{#each d.rows as r (r.id)}
+						{@const [tone, txt] = ticketBadge(r.status)}
+						<li><a class="wz-lrow" href="{base}/user/tickets/{r.id}">
+							<div style="min-width: 0"><p class="wz-lrow__title">{r.subject}</p><p class="wz-lrow__meta"><span class="code">{r.ticket_no}</span> · {t(CATEGORY[r.category] ?? r.category)} · {date(r.created_at)}</p></div>
+							<div class="wz-lrow__end"><Badge {tone} text={txt} /></div>
+						</a></li>
+					{/each}
+				</ul>
+			{:else}
+				<WzEmpty icon="lifebuoy" title={t('No tickets yet')} text={t('Need technical help, a datacenter visit or to send goods? Create a ticket and our team will respond.')}>
+					<a class="wz-btn wz-btn--primary" href="{base}/user/tickets/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Create Ticket')}</a>
+				</WzEmpty>
+			{/if}
+		</section>
 	{/if}
-</Card>
+</div>

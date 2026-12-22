@@ -166,10 +166,12 @@ pub struct TicketMessage {
     pub body: String,
     pub is_staff: bool,
     pub created_at: DateTime<Utc>,
+    #[sqlx(default)]
+    pub author: Option<String>,
 }
 
 pub async fn ticket_messages(db: &PgPool, id: Uuid) -> AppResult<Vec<TicketMessage>> {
-    Ok(sqlx::query_as("SELECT body, is_staff, created_at FROM ticket_messages WHERE ticket_id = $1 ORDER BY created_at").bind(id).fetch_all(db).await?)
+    Ok(sqlx::query_as("SELECT m.body, m.is_staff, m.created_at, COALESCE(NULLIF(u.full_name, ''), u.email) AS author FROM ticket_messages m LEFT JOIN users u ON u.id = m.author_id WHERE m.ticket_id = $1 ORDER BY m.created_at").bind(id).fetch_all(db).await?)
 }
 
 pub fn ticket_category_label(c: &str) -> &'static str {
