@@ -28,17 +28,16 @@
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/user/services/${id}`);
 	const today = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10);
-	onMount(async () => {
-		await pd.load();
+	onMount(() => pd.load());
+	$effect(() => {
 		const s = pd.data?.s;
-		if (s) {
-			const [tone, text] = serviceBadgeKey(s.status, !!trialDay(s.activated_at, s.trial_until, today));
-			setHead(s.service_code, s.service_name, {
-				back: `${base}/user/services`, mobileTitle: 'Service Details',
-				badges: [{ tone, text }, { tone: 'neutral', text: LINE[s.service_line] ?? s.service_line }],
-				money: { v: s.unit_price, suffix: CYCLE_PER[s.billing_cycle] ?? 'month' }
-			});
-		}
+		if (!s) return;
+		const [tone, text] = serviceBadgeKey(s.status, !!trialDay(s.activated_at, s.trial_until, today));
+		setHead(s.service_code, s.service_name, {
+			back: `${base}/user/services`, mobileTitle: 'Service Details',
+			badges: [{ tone, text }, { tone: 'neutral', text: LINE[s.service_line] ?? s.service_line }],
+			money: { v: s.unit_price, suffix: CYCLE_PER[s.billing_cycle] ?? 'month' }
+		});
 	});
 	const d = $derived(pd.data);
 	const DOC: Record<string, string> = { QUO: 'Price Quotation', FAB: 'Subscription Form', BAA: 'Service Activation Certificate', BAST: 'Service Handover Certificate', PKS: 'Cooperation Agreement', BA: 'Berita Acara' };

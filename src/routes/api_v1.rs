@@ -24,7 +24,10 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
 /// Pages the app may read as JSON (their template context) instead of HTML. Each group is added after its
 /// context has been checked for anything the HTML page would not show.
 pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
-    wants_json(headers) && template.starts_with("client/")
+    // Halaman yang sudah dibangun ulang di aplikasi Svelte (/app) membaca data halaman ini sebagai JSON.
+    // Daftar eksplisit: konteks halaman lain bisa memuat data yang tidak ditampilkan.
+    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html"];
+    wants_json(headers) && (template.starts_with("client/") || APP.contains(&template))
 }
 
 /// Turns the redirect + toast of a form action into JSON for the app: `{ok, message, redirect}`.

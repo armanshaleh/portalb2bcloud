@@ -23,10 +23,10 @@
 	import Toaster from '$lib/components/Toaster.svelte';
 	import { head, setHead } from '$lib/head.svelte';
 	import { idr } from '$lib/format';
-	import { afterNavigate } from '$app/navigation';
+	import { beforeNavigate } from '$app/navigation';
 
 	let { children }: { children: Snippet } = $props();
-	afterNavigate(() => setHead(''));
+	beforeNavigate(() => setHead(''));
 	let menuOpen = $state(false);
 
 	onMount(loadSession);
@@ -128,7 +128,7 @@
 				{/if}
 			</div>
 			<div class="wz-head__end">
-				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.href)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
+				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.icon)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
 				<button class="wz-iconbtn" type="button" aria-label={t('Light / Dark')} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} class="wz-icon" /></button>
 				<span class="wz-app-desk" style="position: relative">
 					<a class="wz-iconbtn" href="/notifications" data-sveltekit-reload aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>

@@ -1,99 +1,85 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Billing klien
-	 * Mobile (<768): ringkasan tagihan 1 kolom (angka besar, meta wrap); tab scroll di dalam dirinya; baris invoice:
-	 *   nomor + meta kiri, total di atas badge di kanan.
-	 * Tablet (768–1023): sama, kartu lebih lega (p-5, gap-5); total dan badge satu baris.
-	 * Desktop (≥1024): di dalam max-w-7xl; ringkasan dua sisi (angka kiri, meta kanan); hover baris jelas.
-	 * Overlap diantisipasi: nomor dokumen panjang (truncate mono), nominal besar (tabular-nums, kolom auto), tab banyak.
+	 * KONTRAK LAYOUT — Tagihan & Faktur pelanggan (board kanvas c-billing / c-billing-empty)
+	 * Kartu ringkasan: "Belum Dibayar" + nominal besar merah (kiri), jumlah faktur & jatuh tempo berikutnya (kanan; HP turun ke bawah).
+	 * Kartu "Faktur & Penawaran": tab Belum Dibayar · Dibayar · Penawaran · Semua (dropdown bila kartu < 450px) → daftar
+	 *   baris: nomor (code) + "Jenis · terbit · jatuh tempo", nominal + lencana kanan. Kosong: wz-empty + Lihat Layanan Saya.
+	 * Teks panjang: nomor & meta truncate; nominal nowrap; baris menumpuk di kartu sempit (container query).
 	 */
+	import '$lib/pages/c-billing.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
+	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
-	import { idr, date } from '$lib/format';
-	import { docStatus } from '$lib/status';
+	import { date } from '$lib/format';
 	import { PageData } from '$lib/page.svelte';
-	import Card from '$lib/components/Card.svelte';
-	import Badge from '$lib/components/Badge.svelte';
+	import { billBadge, todayWib } from '$lib/billing';
 	import Icon from '$lib/components/Icon.svelte';
-	import Segmented from '$lib/components/Segmented.svelte';
-	import ListRow from '$lib/components/ListRow.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import SkeletonList from '$lib/components/SkeletonList.svelte';
-	import LoadError from '$lib/components/LoadError.svelte';
+	import CardHead from '$lib/wz/CardHead.svelte';
+	import Tabs from '$lib/wz/Tabs.svelte';
+	import Badge from '$lib/wz/Badge.svelte';
+	import Rp from '$lib/wz/Rp.svelte';
+	import WzEmpty from '$lib/wz/WzEmpty.svelte';
+	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Doc = { id: string; doc_number: string; issue_date: string; due_date: string | null; total: number; status: string };
-	type Data = { docs: Doc[]; labels: string[]; outstanding: number; unpaid_count: number; next_due: string | null; paid_count: number; quote_count: number; tab: string };
-
+	type Doc = { id: string; doc_type: string; doc_number: string; issue_date: string; due_date: string | null; total: number; status: string; accepted_at: string | null };
+	type Data = { docs: Doc[]; outstanding: number; unpaid_count: number; next_due: string | null; paid_count: number; quote_count: number };
 	let tab = $state(['paid', 'quotes', 'all'].includes(page.url.searchParams.get('tab') ?? '') ? (page.url.searchParams.get('tab') as string) : 'unpaid');
 	const pd = new PageData<Data>(() => `/user/billing?tab=${tab}`);
 	onMount(() => pd.load());
-
 	const d = $derived(pd.data);
-	const tabs = $derived([
-		{ value: 'unpaid', label: t('Unpaid'), count: d?.unpaid_count },
-		{ value: 'paid', label: t('Paid'), count: d?.paid_count },
-		{ value: 'quotes', label: t('Quotations'), count: d?.quote_count },
-		{ value: 'all', label: t('All') }
-	]);
-	function onTab() {
-		goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
+	const today = todayWib();
+	function onTab(k: string) {
+		goto(`${base}/user/billing${k === 'unpaid' ? '' : '?tab=' + k}`, { replaceState: true, noScroll: true, keepFocus: true });
 		pd.load(true);
 	}
+	const items = $derived([
+		{ key: 'unpaid', label: t('Unpaid'), count: d?.unpaid_count ?? 0 },
+		{ key: 'paid', label: t('Paid'), count: d?.paid_count ?? 0 },
+		{ key: 'quotes', label: t('Quotations'), count: d?.quote_count ?? 0 },
+		{ key: 'all', label: t('All') }
+	]);
+	const kind = (x: Doc) => (x.doc_type === 'QUO' ? t('Quotation') : t('Invoice'));
+	const meta = (x: Doc) => [kind(x), `${t('issued')} ${date(x.issue_date)}`, x.due_date ? (x.doc_type === 'QUO' ? `${t('valid until')} ${date(x.due_date)}` : `${t('due')} ${date(x.due_date)}`) : ''].filter(Boolean).join(' · ');
+	const empty = $derived(!!d && !d.unpaid_count && !d.paid_count && !d.quote_count);
 </script>
 
-<div class="flex flex-col gap-4 md:gap-5">
-	<!-- Summary -->
-	<section class="rounded-3xl border border-line bg-surface p-4 shadow-sm md:p-5">
-		{#if pd.loading && !d}
-			<div class="flex flex-col gap-2"><div class="h-4 w-24 animate-pulse rounded bg-hover"></div><div class="h-8 w-48 animate-pulse rounded bg-hover"></div></div>
-		{:else if d && d.unpaid_count}
-			<div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-				<div class="min-w-0">
-					<p class="text-[12.5px] font-medium text-ink-2">{t('Outstanding')}</p>
-					<p class="text-[26px] font-bold leading-9 tabular-nums break-words text-danger md:text-[30px]">{idr(d.outstanding)}</p>
-				</div>
-				<div class="flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-ink-2">
-					<span><b class="text-ink">{d.unpaid_count}</b> {t('unpaid invoice(s)')}</span>
-					{#if d.next_due}<span>{t('Next due')} <b class="text-ink">{date(d.next_due)}</b></span>{/if}
+<div class="pg-c-billing" style="display: contents">
+	{#if pd.failed}
+		<LoadError retry={() => pd.load()} />
+	{:else if pd.loading && !d}
+		<section class="wz-card wz-skel" style="height: 110px"></section><section class="wz-card wz-skel" style="height: 280px"></section>
+	{:else if d}
+		<section class="wz-card">
+			<div class="between" style="align-items: flex-end">
+				<div><p class="muted" style="font-weight: 500">{t('Outstanding')}</p><p style="font-size: 30px; line-height: 36px; font-weight: 700; color: {d.outstanding ? 'var(--danger)' : 'var(--ink)'}"><Rp v={d.outstanding} /></p></div>
+				<div class="row" style="gap: 20px; font-size: 13px; color: var(--ink-2)">
+					<span><b style="color: var(--ink)">{d.unpaid_count}</b> {t('unpaid invoices')}</span>
+					{#if d.next_due}<span>{t('Next due')} <b style="color: var(--ink)">{date(d.next_due)}</b></span>{/if}
 				</div>
 			</div>
-		{:else if d}
-			<div class="flex items-center gap-3">
-				<span class="grid size-11 shrink-0 place-items-center rounded-2xl bg-success/12 text-success"><Icon name="circle-check" class="size-6" /></span>
-				<div class="min-w-0"><p class="text-[15px] font-bold">{t('All Paid')}</p><p class="text-[12.5px] text-ink-3">{t('No unpaid invoices.')}</p></div>
-			</div>
-		{/if}
-	</section>
-
-	<Card>
-		<Segmented options={tabs} bind:value={tab} label={t('Billing')} onchange={onTab} />
-		{#if pd.loading}
-			<SkeletonList rows={3} />
-		{:else if pd.failed}
-			<LoadError retry={() => pd.load()} />
-		{:else if d && d.docs.length === 0}
-			<EmptyState
-				icon={tab === 'unpaid' ? 'circle-check' : 'receipt-2'}
-				title={tab === 'unpaid' ? t('No unpaid invoices') : t('Nothing here yet')}
-				text={tab === 'unpaid' ? t("You're all paid up.") : t('Your quotations and invoices appear here.')}
-			/>
-		{:else if d}
-			<ul class="flex flex-col gap-2">
-				{#each d.docs as doc, i (doc.id)}
-					{@const st = docStatus(doc.status)}
-					<li>
-						<ListRow href="/user/billing/{doc.id}" title={doc.doc_number} mono>
-							{#snippet meta()}{t(d.labels[i])} {t('· issued')} {date(doc.issue_date)}{#if doc.due_date} {t('· due')} {date(doc.due_date)}{/if}{/snippet}
-							{#snippet end()}
-								<span class="text-[13.5px] font-bold tabular-nums whitespace-nowrap">{idr(doc.total)}</span>
-								<Badge tone={st[0]}>{t(st[1])}</Badge>
-							{/snippet}
-						</ListRow>
-					</li>
-				{/each}
-			</ul>
-		{/if}
-	</Card>
+		</section>
+		<section class="wz-card">
+			<CardHead title={t('Invoices & Quotations')} sub="{d.unpaid_count} {t('unpaid')}" />
+			<Tabs bind:value={tab} fit={450} {items} onchange={onTab} />
+			{#if empty}
+				<WzEmpty icon="file-invoice" title={t('No invoices yet')} text={t('Your first invoice is issued once your service is active. We also send it by email.')}>
+					<a class="wz-btn wz-btn--outline" href="{base}/user/services"><Icon name="server-2" class="wz-icon" />{t('View My Services')}</a>
+				</WzEmpty>
+			{:else}
+				<ul class="wz-list">
+					{#each d.docs as x (x.id)}
+						{@const [tone, txt] = billBadge(x, today)}
+						<li><a class="wz-lrow" href="{base}/user/billing/{x.id}">
+							<div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number}</p><p class="wz-lrow__meta">{meta(x)}</p></div>
+							<div class="wz-lrow__end"><Rp v={x.total} amount /><Badge {tone} text={txt} /></div>
+						</a></li>
+					{:else}
+						<li><p class="cap" style="margin: 0">{tab === 'unpaid' ? t('No unpaid invoices. Thank you!') : t('Nothing here yet.')}</p></li>
+					{/each}
+				</ul>
+			{/if}
+		</section>
+	{/if}
 </div>

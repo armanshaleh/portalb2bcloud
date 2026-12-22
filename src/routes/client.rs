@@ -494,12 +494,15 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Clie
     let attachments = doc_attachments(&state.db, id).await?;
     let label = doc_label(&doc.doc_type);
     let can_upload = doc.status != "CANCELLED";
+    let payment = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.payment_lines(doc.customer_type == "ENT");
+    let has_work = items.iter().any(|i| i.line_kind == "JASA");
+    let me_name = user.full_name.clone();
     page(
         &state,
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false },
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, me_name },
     )
     .await
 }

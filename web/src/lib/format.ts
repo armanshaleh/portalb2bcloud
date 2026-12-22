@@ -36,3 +36,11 @@ export function filesize(n: number): string {
 }
 export const ms = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(1)} ms`);
 export const pct = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(n === 100 ? 0 : 2)}%`);
+
+/** "17 Dec 2026 09:12" (Jakarta time). */
+export function datetime(v: string | null | undefined): string {
+	if (!v) return '—';
+	const j = new Date(new Date(v).getTime() + 7 * 3600 * 1000);
+	const p = (n: number) => String(n).padStart(2, '0');
+	return `${date(v)} ${p(j.getUTCHours())}:${p(j.getUTCMinutes())}`;
+}
