@@ -63,9 +63,13 @@
 		const res = await postForm(`/backend/billing/${id}/send-quote`, {});
 		busy = false;
 		dlg = '';
-		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		const sent = (res as { page?: { link?: string; email?: string; email_sent?: boolean; email_error?: string | null; smtp_configured?: boolean } }).page;
+		if (sent?.link) { quoteSent = { link: sent.link, email: sent.email ?? '', ok: !!sent.email_sent, error: sent.email_error ?? null, smtp: !!sent.smtp_configured }; sentOpen = true; }
+		else toast(res.message ?? '', res.ok ? 'success' : 'error');
 		pd.load(true);
 	}
+	let quoteSent = $state<{ link: string; email: string; ok: boolean; error: string | null; smtp: boolean } | null>(null);
+	let sentOpen = $state(false);
 	let dlg = $state('');
 	let open = $state(false);
 	$effect(() => { open = !!dlg; });
@@ -212,3 +216,12 @@
 {:else if dlg === 'resend'}
 	<WzDialog bind:open onclose={() => (dlg = '')} icon="send" title={t('Send again? The previous link stops working.')} yes={t('Send Again by Email')} busy={busy} onconfirm={sendQuote} />
 {/if}
+
+<WzDialog bind:open={sentOpen} wide icon="send" title="{t('Quotation Sent to')} {quoteSent?.email ?? ''}" desc={t('With this private link the customer can view, download and accept the quotation. Sending again replaces the link.')} yes={t('Done')} onconfirm={() => (sentOpen = false)}>
+	{#if quoteSent}
+		{#if quoteSent.ok}<WzBanner tone="success" icon="circle-check">{t('The quotation PDF and the approval link are queued and will be emailed to')} <b>{quoteSent.email}</b> {t('in a moment (Settings → Email queue).')}</WzBanner>
+		{:else if quoteSent.error}<WzBanner tone="danger" icon="alert-triangle">{t('The email could not be sent:')} {quoteSent.error}. {t('Copy the link below and send it manually.')}</WzBanner>
+		{:else if !quoteSent.smtp}<WzBanner tone="info" icon="info-circle">{t('Email is not configured (SMTP), so copy the link below and send it manually.')}</WzBanner>{/if}
+		<div class="row" style="flex-wrap: nowrap"><input class="wz-input" readonly value={quoteSent.link} style="font-family: ui-monospace, monospace; font-size: 12.5px" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => { navigator.clipboard?.writeText(quoteSent?.link ?? ''); toast(t('Copied'), 'success'); }}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div>
+	{/if}
+</WzDialog>
