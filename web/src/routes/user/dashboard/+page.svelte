@@ -223,6 +223,6 @@
 	{/if}
 </div>
 
-<WzDialog open={!!approve} title={t('Approve the handover now?')} desc={t('Monthly billing and the contract start today. This cannot be undone.')} icon="check" yes={t('Approve SHC')} busy={approving} onconfirm={approveShc} />
+<WzDialog open={!!approve} onclose={() => (approve = null)} title={t('Approve the handover now?')} desc={t('Monthly billing and the contract start today. This cannot be undone.')} icon="check" yes={t('Approve SHC')} busy={approving} onconfirm={approveShc} />
 
 <ContactsDialog bind:open={editOpen} contacts={d?.contacts ?? []} onsaved={() => pd.load(true)} />

@@ -1,0 +1,121 @@
+<script lang="ts">
+	/*
+	 * KONTRAK LAYOUT — Detail Prospek (board kanvas prospect)
+	 * Header: kembali · nama + lencana status · subjudul undangan · tombol Buka Pelanggan (bila terdaftar).
+	 * g.gmain: kiri Penawaran (+ SPH Baru di kepala kartu bila Aktif/Diundang, daftar SPH + status); kanan Prospek
+	 *   (form ubah bila Aktif/Batal, selain itu kv) + zona "Tandai Batal" / "Buka Lagi". Tablet/HP satu kolom.
+	 */
+	import '$lib/pages/prospect.css';
+	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { base } from '$app/paths';
+	import { t } from '$lib/i18n.svelte';
+	import { idr, date, datetime } from '$lib/format';
+	import { postForm } from '$lib/api';
+	import { toast } from '$lib/toast.svelte';
+	import { PageData } from '$lib/page.svelte';
+	import { setHead } from '$lib/head.svelte';
+	import { docStatus, prospectStatus } from '$lib/staff';
+	import Icon from '$lib/components/Icon.svelte';
+	import CardHead from '$lib/wz/CardHead.svelte';
+	import Badge from '$lib/wz/Badge.svelte';
+	import WzEmpty from '$lib/wz/WzEmpty.svelte';
+	import WzDialog from '$lib/wz/WzDialog.svelte';
+	import LoadError from '$lib/wz/WzLoadError.svelte';
+
+	type P = { id: string; customer_type: string; name: string; email: string; phone: string; notes: string | null; status: string; customer_id: string | null };
+	type Q = { id: string; doc_number: string | null; service_line: string | null; issue_date: string; sent_at: string | null; accepted_at: string | null; total: number; status: string };
+	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null };
+	const id = $derived(page.data.id as string);
+	const pd = new PageData<Data>(() => `/backend/sales/prospects/${id}`);
+	onMount(() => pd.load());
+	const d = $derived(pd.data);
+	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+	$effect(() => {
+		if (!d) return;
+		const s = prospectStatus(d.p.status);
+		const inv = d.invitation;
+		const sub = inv ? `${t('Invitation sent')} ${datetime(inv[0])} · ${t(inv[1] ? 'registered' : inv[2] ? 'expired' : 'awaiting sign-up')}` : t('Prospect');
+		setHead(d.p.name, sub, {
+			back: `${base}/backend/sales`, mobileTitle: 'Prospect', badges: [{ tone: s[0], text: s[1] }],
+			btns: d.p.customer_id ? [{ href: `/backend/customers/${d.p.customer_id}`, icon: 'user', label: 'Open Customer', reload: true }] : []
+		});
+	});
+	let f = $state<Record<string, string>>({});
+	let init = '';
+	$effect(() => {
+		if (!d || init === d.p.id) return;
+		init = d.p.id;
+		f = { customer_type: d.p.customer_type, name: d.p.name, email: d.p.email, phone: d.p.phone, notes: d.p.notes ?? '' };
+	});
+	let busy = $state(false);
+	async function save(e: SubmitEvent) {
+		e.preventDefault();
+		busy = true;
+		const res = await postForm(`/backend/sales/prospects/${id}`, f);
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) pd.load(true);
+	}
+	let lostOpen = $state(false);
+	async function setStatus(status: string) {
+		busy = true;
+		const res = await postForm(`/backend/sales/prospects/${id}/status`, { status });
+		busy = false;
+		lostOpen = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		pd.load(true);
+	}
+	const canQuote = $derived(!!d && ['OPEN', 'INVITED'].includes(d.p.status));
+</script>
+
+<div class="pg-prospect" style="display: contents">
+	{#if pd.failed}
+		<LoadError retry={() => pd.load()} />
+	{:else if pd.loading && !d}
+		<div class="g gmain"><section class="wz-card wz-skel" style="height: 320px"></section><section class="wz-card wz-skel" style="height: 320px"></section></div>
+	{:else if d}
+		<div class="g gmain">
+			<section class="wz-card">
+				<CardHead title={t('Quotations')}>{#if canQuote}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new?prospect={d.p.id}" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Quotation')}</a>{/if}</CardHead>
+				{#if d.quotes.length}
+					<ul class="wz-list">
+						{#each d.quotes as x (x.id)}
+							{@const s = docStatus(x.status)}
+							<li><a class="wz-lrow" href="/backend/billing/{x.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{LINE[x.service_line ?? ''] ?? '—'} · {date(x.issue_date)}{#if x.sent_at} · {t('sent')} {date(x.sent_at)}{/if}{#if x.accepted_at} · {t('accepted')} {date(x.accepted_at)}{/if}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span>{#if x.accepted_at}<Badge tone="success" text={t('Accepted by customer')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
+						{/each}
+					</ul>
+				{:else}
+					<WzEmpty icon="file-text" title={t('No quotations yet.')} />
+				{/if}
+			</section>
+			<section class="wz-card">
+				<CardHead title={t('Prospect')} />
+				{#if d.p.status === 'OPEN' || d.p.status === 'LOST'}
+					<form class="stack" onsubmit={save}>
+						<label class="wz-field"><span class="wz-label">{t('Type')}</span><select class="wz-input" bind:value={f.customer_type}><option value="ENT">{t('Enterprise (company)')}</option><option value="IND">{t('Personal')}</option></select></label>
+						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={f.email} maxlength="255" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
+						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
+					</form>
+					<div class="wz-danger">
+						<span class="wz-danger__label">{t(d.p.status === 'OPEN' ? 'Prospect no longer interested?' : 'Interested again?')}</span>
+						{#if d.p.status === 'OPEN'}<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => (lostOpen = true)}>{t('Mark as Lost')}</button>
+						{:else}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" disabled={busy} onclick={() => setStatus('OPEN')}>{t('Reopen')}</button>{/if}
+					</div>
+				{:else}
+					<dl class="kv">
+						<dt>{t('Type')}</dt><dd>{t(d.p.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
+						<dt>{t('Email')}</dt><dd>{d.p.email}</dd>
+						<dt>{t('Phone')}</dt><dd>{d.p.phone}</dd>
+						{#if d.p.notes}<dt>{t('Notes')}</dt><dd style="white-space: pre-line">{d.p.notes}</dd>{/if}
+					</dl>
+				{/if}
+			</section>
+		</div>
+	{/if}
+</div>
+
+<WzDialog bind:open={lostOpen} danger title={t('Mark this prospect as lost?')} yes={t('Mark as Lost')} busy={busy} onconfirm={() => setStatus('LOST')} />

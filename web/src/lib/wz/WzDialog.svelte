@@ -18,10 +18,11 @@
 		busy = false,
 		wide = false,
 		children,
-		onconfirm
+		onconfirm,
+		onclose
 	}: {
 		open?: boolean; title: string; desc?: string; danger?: boolean; icon?: string; code?: string; yes?: string; busy?: boolean; wide?: boolean;
-		children?: Snippet; onconfirm?: (typed: string) => void;
+		children?: Snippet; onconfirm?: (typed: string) => void; onclose?: () => void;
 	} = $props();
 	let el: HTMLDialogElement | undefined = $state();
 	let typed = $state('');
@@ -33,7 +34,7 @@
 	const ok = $derived(!code || typed.trim() === code);
 </script>
 
-<dialog bind:this={el} class="wz-cf" class:wz-cf--wide={wide} role={danger ? 'alertdialog' : 'dialog'} aria-label={title} onclose={() => (open = false)} onclick={(e) => { if (e.target === el) el?.close(); }}>
+<dialog bind:this={el} class="wz-cf" class:wz-cf--wide={wide} role={danger ? 'alertdialog' : 'dialog'} aria-label={title} onclose={() => { open = false; onclose?.(); }} onclick={(e) => { if (e.target === el) el?.close(); }}>
 	<form class="wz-dialog cf-dialog" method="dialog" onsubmit={(e) => { e.preventDefault(); if (ok && !busy) onconfirm?.(typed.trim()); }}>
 		<div class="wz-dialog__head">
 			{#if danger || icon}

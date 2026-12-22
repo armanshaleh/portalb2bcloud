@@ -39,7 +39,10 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products"] => true,
+            ["backend", "products", "new"] => true,
+            ["backend", "products", id] => uuid(id),
+            ["backend", "sales", "prospects", id] => uuid(id),
             ["user", "services" | "billing" | "docs" | "tickets", id] => uuid(id),
             _ => false,
         };
@@ -121,9 +124,9 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
     let c = &user.caps;
     let staff: [(&str, &str, &str, &str, bool); 17] = [
         ("/app/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
-        ("/backend/sales", "Prospects & Quotations", "target", "Selling", c.sales),
-        ("/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
-        ("/backend/products", "Products & Pricing", "package", "Selling", c.sales),
+        ("/app/backend/sales", "Prospects & Quotations", "target", "Selling", c.sales),
+        ("/app/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
+        ("/app/backend/products", "Products & Pricing", "package", "Selling", c.sales),
         ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
         ("/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
         ("/backend/services", "Active Services", "server-2", "Services", c.noc),
