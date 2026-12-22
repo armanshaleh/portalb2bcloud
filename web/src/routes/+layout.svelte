@@ -45,7 +45,7 @@
 	// Bottom bar: home, the first two sections the user may open, alerts, menu.
 	// Bottom bar (HP & tablet): Ringkasan · Tagihan · Tiket, lalu Notifikasi dan Menu — sama seperti kanvas.
 	const QUICK: Record<string, string> = {
-		'/backend/dashboard': 'Overview', '/backend/billing': 'Billing', '/backend/tickets': 'Tickets',
+		'/app/backend/dashboard': 'Overview', '/app/backend/billing': 'Billing', '/app/backend/tickets': 'Tickets',
 		'/app/user/dashboard': 'Overview', '/app/user/billing': 'Billing', '/app/user/tickets': 'Tickets'
 	};
 	const quick = $derived((session.me?.nav ?? []).filter((i) => i.href in QUICK).slice(0, 3).map((i) => ({ ...i, label: t(QUICK[i.href]) })));
