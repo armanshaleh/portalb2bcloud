@@ -613,7 +613,7 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let (pdf, file) = build_pdf(&state, &po, "id").await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
-        let subject = format!("Pesanan Pembelian {number} · PT Arta Teletama Teknologi");
+        let subject = format!("Pesanan Pembelian / Purchase Order {number} · PT Arta Teletama Teknologi");
         // Kanvas e-po: ringkasan Nomor PO, Item, Grand Total, Tanggal Diperlukan.
         let item_names: Vec<String> = sqlx::query_scalar("SELECT description FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(po.id).fetch_all(&state.db).await.unwrap_or_default();
         let line = crate::mail::line_badge(po.service_line.as_deref());
@@ -632,6 +632,20 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
             if line.is_empty() { String::new() } else { format!("@@ {line}\n\n") },
             crate::mail::one_line(&po.attn.clone().unwrap_or_else(|| po.vendor_name.clone())),
         );
+        let mut facts_en = format!("| PO Number: {number}\n");
+        if !item_names.is_empty() {
+            facts_en.push_str(&format!("| Item: {}\n", crate::mail::one_line(&item_names.join(" + "))));
+        }
+        facts_en.push_str(&format!("| Grand Total: {}", format_idr(po.total)));
+        if let Some(d) = po.delivery_date {
+            facts_en.push_str(&format!("\n| Required By: {}", crate::mail::date_en(d)));
+        }
+        let en = format!(
+            "# Purchase Order\n\nDear {},\n\nPlease find our purchase order below:\n\n{facts_en}\n\n\
+             ~ Please quote this PO number on your quotation and invoice, and return the signed PO within 3 business days. Send the invoice together with the tax invoice (Faktur Pajak) to {finance}.",
+            crate::mail::one_line(&po.attn.clone().unwrap_or_else(|| po.vendor_name.clone())),
+        );
+        let body = crate::mail::bilingual(&body, &en);
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Procurement),
             to: &to,

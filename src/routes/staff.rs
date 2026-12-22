@@ -804,7 +804,14 @@ pub async fn issue_invitation(
              [[Aktivasi Akun]] {link}\n\n\
              ~ Tautan berlaku 14 hari dan hanya bisa dipakai sekali. Jika Anda tidak merasa mendaftar, abaikan email ini."
         );
-        let subject = format!("[Wise Zone] Aktivasi akun {who}");
+        let en = format!(
+            "# Activate your Wise Zone account\n\nDear {who},\n\n\
+             You have been registered on the Wise Zone customer portal. Complete your company details and create a password to start using it.\n\n\
+             [[Activate Account]] {link}\n\n\
+             ~ The link is valid for 14 days and can be used once. If you did not expect this, ignore this email."
+        );
+        let body = crate::mail::bilingual(&body, &en);
+        let subject = format!("[Wise Zone] Aktivasi akun / Account activation · {who}");
         let out = crate::mail::Outgoing {
             mailbox: None,
             to: email,

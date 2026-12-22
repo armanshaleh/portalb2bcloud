@@ -19,7 +19,6 @@ struct Pending {
     body: Option<String>,
     link: Option<String>,
     email: String,
-    language: String,
     wants: bool,
     enabled: bool,
     customer_id: Option<Uuid>,
@@ -32,7 +31,7 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         return Ok(0);
     }
     let rows: Vec<Pending> = sqlx::query_as(
-        "SELECT n.id, n.title, n.body, n.link, u.email, u.language, u.email_notifications AS wants, account_enabled(u.id) AS enabled,
+        "SELECT n.id, n.title, n.body, n.link, u.email, u.email_notifications AS wants, account_enabled(u.id) AS enabled,
                 (SELECT c.id FROM customers c WHERE c.user_id = u.id) AS customer_id
          FROM notifications n JOIN users u ON u.id = n.user_id
          WHERE n.emailed_at IS NULL AND n.email_attempts < 5 AND n.created_at > now() - interval '2 days'
@@ -66,48 +65,53 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
                 }
             }
         }
-        let lang = n.language.as_str();
-        let title = i18n::tr_in(lang, &n.title);
-        let url = format!("{}{}", state.cfg.app_url, n.link.as_deref().filter(|l| l.starts_with('/')).unwrap_or("/"));
-        // Kanvas e-due / e-ticket / e-bast: judul, ringkasan bila ada dokumen tagihan, tombol ke portal, catatan.
-        let mut facts = String::new();
-        let mut badge = String::new();
-        let mut note = i18n::tr_in(lang, "You receive this because email notifications are on in your account settings.");
+        // Setiap email berisi Indonesia lalu Inggris, apa pun bahasa akun penerimanya.
         let mut mailbox = None;
-        if let Some(bid) = n.link.as_deref().and_then(|l| l.strip_prefix("/user/billing/")).and_then(|v| Uuid::parse_str(v).ok()) {
-            let doc: Option<(Option<String>, i64, Option<chrono::NaiveDate>, Option<String>)> =
-                sqlx::query_as("SELECT doc_number, total, due_date, service_line::text FROM billing_documents WHERE id = $1").bind(bid).fetch_optional(&state.db).await?;
-            if let Some((number, total, due, line)) = doc {
-                facts = format!(
-                    "| {}: {}\n| Total: {}\n| {}: {}\n\n",
-                    i18n::tr_in(lang, "Number"),
-                    number.unwrap_or_default(),
-                    crate::render::format_idr(total),
-                    i18n::tr_in(lang, "Due date"),
-                    due.map(crate::mail::date_id).unwrap_or_else(|| "-".into())
-                );
-                let l = crate::mail::line_badge(line.as_deref());
-                if !l.is_empty() {
-                    badge = format!("@@ {l}\n\n");
+        let mut parts = Vec::new();
+        for lang in ["id", "en"] {
+            let title = i18n::tr_in(lang, &n.title);
+            let url = format!("{}{}", state.cfg.app_url, n.link.as_deref().filter(|l| l.starts_with('/')).unwrap_or("/"));
+            // Kanvas e-due / e-ticket / e-bast: judul, ringkasan bila ada dokumen tagihan, tombol ke portal, catatan.
+            let mut facts = String::new();
+            let mut badge = String::new();
+            let mut note = i18n::tr_in(lang, "You receive this because email notifications are on in your account settings.");
+            if let Some(bid) = n.link.as_deref().and_then(|l| l.strip_prefix("/user/billing/")).and_then(|v| Uuid::parse_str(v).ok()) {
+                let doc: Option<(Option<String>, i64, Option<chrono::NaiveDate>, Option<String>)> =
+                    sqlx::query_as("SELECT doc_number, total, due_date, service_line::text FROM billing_documents WHERE id = $1").bind(bid).fetch_optional(&state.db).await?;
+                if let Some((number, total, due, line)) = doc {
+                    facts = format!(
+                        "| {}: {}\n| Total: {}\n| {}: {}\n\n",
+                        i18n::tr_in(lang, "Number"),
+                        number.unwrap_or_default(),
+                        crate::render::format_idr(total),
+                        i18n::tr_in(lang, "Due date"),
+                        due.map(if lang == "id" { crate::mail::date_id } else { crate::mail::date_en }).unwrap_or_else(|| "-".into())
+                    );
+                    let l = crate::mail::line_badge(line.as_deref());
+                    if !l.is_empty() {
+                        badge = format!("@@ {l}\n\n");
+                    }
+                    note = i18n::tr_in(lang, "If you have already paid, ignore this email. Payments are recorded once the funds reach us.");
+                    mailbox = Some(crate::settings::Mailbox::Billing);
                 }
-                note = i18n::tr_in(lang, "If you have already paid, ignore this email. Payments are recorded once the funds reach us.");
-                mailbox = Some(crate::settings::Mailbox::Billing);
             }
+            let text = n.body.as_deref().map(|b| i18n::tr_in(lang, &crate::mail::one_line(b))).unwrap_or_default();
+            parts.push(format!(
+                "{badge}# {}\n\n{}\n\n{}{facts}[[{}]] {url}\n\n~ {note}",
+                crate::mail::one_line(&title),
+                i18n::tr_in(lang, "Hello,"),
+                if text.is_empty() { String::new() } else { format!("{text}\n\n") },
+                i18n::tr_in(lang, match n.link.as_deref().unwrap_or("") {
+                    l if l.starts_with("/user/billing") => "View Invoice",
+                    l if l.starts_with("/user/tickets") => "View Ticket",
+                    l if l.starts_with("/user/docs") || l.starts_with("/backend/docs") => "View Document",
+                    _ => "Open in the portal",
+                }),
+            ));
         }
-        let text = n.body.as_deref().map(|b| i18n::tr_in(lang, &crate::mail::one_line(b))).unwrap_or_default();
-        let body = format!(
-            "{badge}# {}\n\n{}\n\n{}{facts}[[{}]] {url}\n\n~ {note}",
-            crate::mail::one_line(&title),
-            i18n::tr_in(lang, "Hello,"),
-            if text.is_empty() { String::new() } else { format!("{text}\n\n") },
-            i18n::tr_in(lang, match n.link.as_deref().unwrap_or("") {
-                l if l.starts_with("/user/billing") => "View Invoice",
-                l if l.starts_with("/user/tickets") => "View Ticket",
-                l if l.starts_with("/user/docs") || l.starts_with("/backend/docs") => "View Document",
-                _ => "Open in the portal",
-            }),
-        );
-        let subject = format!("[Wise Zone] {title}");
+        let body = crate::mail::bilingual(&parts[0], &parts[1]);
+        let (id_title, en_title) = (i18n::tr_in("id", &n.title), i18n::tr_in("en", &n.title));
+        let subject = if id_title == en_title { format!("[Wise Zone] {en_title}") } else { format!("[Wise Zone] {id_title} / {en_title}") };
         let mut ok = true;
         for rcpt in &to {
             let out = crate::mail::Outgoing { mailbox, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None, priority: 9 };

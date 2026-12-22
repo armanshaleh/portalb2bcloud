@@ -228,6 +228,16 @@ pub fn date_id(d: chrono::NaiveDate) -> String {
     format!("{} {} {}", d.day(), M[d.month0() as usize], d.year())
 }
 
+/// "22 Dec 2026".
+pub fn date_en(d: chrono::NaiveDate) -> String {
+    d.format("%-d %b %Y").to_string()
+}
+
+/// One email in two languages: Indonesian on top, a divider, then English.
+pub fn bilingual(id: &str, en: &str) -> String {
+    format!("{id}\n\n---\n\n{en}")
+}
+
 /// Removes characters that would break the line-based email markup.
 pub fn one_line(s: &str) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ")
@@ -254,6 +264,10 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
             badge = format!(r#"<span style="display:inline-block;background:#e6effa;color:#1a6fbf;font-size:11px;font-weight:700;border-radius:999px;padding:4px 10px">{}</span>"#, esc(b.trim()));
             continue;
         }
+        if block == "---" {
+            parts.push(r#"<hr style="border:0;border-top:1px solid #d7dbe6;margin:20px 0">"#.to_string());
+            continue;
+        }
         if let Some(t) = lines[0].strip_prefix("# ") {
             parts.push(format!(r#"<h1 style="margin:0 0 14px;font-size:19px;line-height:26px;color:#1b2552">{}</h1>"#, esc(t.trim())));
             continue;
@@ -266,7 +280,7 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
                     let l = &l[2..];
                     let (k, v) = l.split_once(": ").unwrap_or((l, ""));
                     let top = if i == 0 { "" } else { "border-top:1px solid #e3e7ef;" };
-                    let mono = if k == "Nomor" || k.starts_with("Nomor ") { "font-family:Menlo,Consolas,monospace;" } else { "" };
+                    let mono = if k.starts_with("Nomor") || k.ends_with("Number") { "font-family:Menlo,Consolas,monospace;" } else { "" };
                     format!(
                         r#"<tr><td style="{top}padding:9px 12px;font-size:13px;color:#5a6480">{}</td><td align="right" style="{top}padding:9px 12px;font-size:13px;font-weight:700;color:#1b2552;{mono}">{}</td></tr>"#,
                         esc(k),
@@ -318,7 +332,7 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
         })
         .collect();
     let contact: String = [&company.website, &company.phone].iter().filter(|v| !v.trim().is_empty()).map(|v| format!(" · {}", esc(v.trim()))).collect();
-    let noreply = if sender.starts_with("no-reply") { ". Mohon jangan membalas email ini" } else { "" };
+    let noreply = if sender.starts_with("no-reply") { ". Mohon jangan membalas email ini / Please do not reply" } else { "" };
     format!(
         r#"<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#1b2552">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2f8;padding:28px 0"><tr><td align="center">
@@ -327,7 +341,7 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
 <tr><td style="padding:26px 28px 14px;font-size:14px;line-height:22px;color:#2a3352">{paras}</td></tr>
 <tr><td style="background:#f6f8fb;border-top:1px solid #e3e7ef;padding:16px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e7ef;padding-bottom:12px;margin-bottom:10px"><tr>{offices}</tr></table>
-<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b>{contact}<br>Email ini dikirim dari {sender}{noreply}.</p>
+<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b>{contact}<br>Email ini dikirim dari / Sent from {sender}{noreply}.</p>
 </td></tr></table></td></tr></table></body></html>"#,
         sender = esc(&sender)
     )

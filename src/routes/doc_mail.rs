@@ -4,7 +4,7 @@
 use super::billing_pdf::build_pdf;
 use super::shared::{BillingDoc, DOC_SELECT};
 use crate::error::AppResult;
-use crate::mail::{date_id, line_badge, one_line};
+use crate::mail::{bilingual, date_en, date_id, line_badge, one_line};
 use crate::render::format_idr;
 use crate::settings::{CompanySettings, Mailbox};
 use crate::state::AppState;
@@ -32,12 +32,13 @@ pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &st
     let number = doc.doc_number.clone().unwrap_or_default();
     let due = doc.due_date.map(date_id).unwrap_or_else(|| "-".into());
     let months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
-    let period = if doc.is_recurring {
+    let (period, period_en) = if doc.is_recurring {
         use chrono::Datelike;
-        format!("| Periode: {} {}\n", months[doc.issue_date.month0() as usize], doc.issue_date.year())
+        (format!("| Periode: {} {}\n", months[doc.issue_date.month0() as usize], doc.issue_date.year()), format!("| Period: {}\n", doc.issue_date.format("%B %Y")))
     } else {
-        String::new()
+        (String::new(), String::new())
     };
+    let due_en = doc.due_date.map(date_en).unwrap_or_else(|| "-".into());
     let accounts = company.payment_lines(doc.customer_type == "ENT");
     let account = accounts.first().map(|a| one_line(a)).unwrap_or_else(|| "[NOMOR REKENING]".into());
     let body = format!(
@@ -49,7 +50,16 @@ pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &st
         format_idr(doc.total),
         state.cfg.app_url,
     );
-    let subject = format!("Faktur Tagihan {number} · jatuh tempo {due}");
+    let en = format!(
+        "# Invoice issued\n\nDear {},\n\n| Invoice Number: {number}\n{period_en}| Total: {}\n| Due Date: {due_en}\n\n\
+         ~ Transfer to the company account {account} and put the invoice number in the transfer note.\n\n\
+         [[View Invoice]] {}/user/billing/{id}",
+        one_line(&doc.customer_name),
+        format_idr(doc.total),
+        state.cfg.app_url,
+    );
+    let body = bilingual(&body, &en);
+    let subject = format!("Faktur Tagihan / Invoice {number} · jatuh tempo / due {due_en}");
     let (pdf, file) = build_pdf(state, doc, "id").await?;
     crate::mail::deliver(
         state,
@@ -82,6 +92,7 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
         .paid_at
         .map(|t| date_id(t.with_timezone(&chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"))).date_naive()))
         .unwrap_or_else(|| "-".into());
+    let paid_en = doc.paid_at.map(|t| date_en((t + chrono::Duration::hours(state.cfg.tz_offset_hours.into())).date_naive())).unwrap_or_else(|| "-".into());
     let body = format!(
         "{}# Terima kasih, pembayaran diterima\n\nYth. {},\n\n| Faktur: {number}\n| Dibayar: {paid}\n| Jumlah: {}\n| Status: LUNAS\n\n\
          [[Lihat Tagihan]] {}/user/billing/{id}\n\n~ Faktur pajak dikirim terpisah setelah terbit.",
@@ -90,7 +101,15 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
         format_idr(doc.total),
         state.cfg.app_url,
     );
-    let subject = format!("Pembayaran diterima · {number}");
+    let en = format!(
+        "# Thank you, payment received\n\nDear {},\n\n| Invoice Number: {number}\n| Paid On: {paid_en}\n| Amount: {}\n| Status: PAID\n\n\
+         [[View Billing]] {}/user/billing/{id}\n\n~ The tax invoice is sent separately once issued.",
+        one_line(&doc.customer_name),
+        format_idr(doc.total),
+        state.cfg.app_url,
+    );
+    let body = bilingual(&body, &en);
+    let subject = format!("Pembayaran diterima / Payment received · {number}");
     let (pdf, file) = build_pdf(state, doc, "id").await?;
     let name = if file.starts_with("PAID-") { format!("{file}.pdf") } else { format!("PAID-{file}.pdf") };
     crate::mail::deliver(
@@ -117,7 +136,16 @@ pub async fn tax_invoice(state: &AppState, id: Uuid, nsfp: &str, pdf: Vec<u8>, a
         format_idr(doc.dpp),
         format_idr(doc.vat),
     );
-    let subject = format!("Faktur Pajak PPN · {number}");
+    let en = format!(
+        "# Tax invoice issued\n\nDear {}, here is the VAT tax invoice for your payment:\n\n| Invoice Number: {number}\n| Tax Invoice Serial Number: {}\n| Tax Base (DPP): {}\n| VAT 12%: {}\n\n\
+         ~ The tax invoice can also be checked in the DJP system. For tax questions, reply to this email.",
+        one_line(&doc.customer_name),
+        one_line(nsfp),
+        format_idr(doc.dpp),
+        format_idr(doc.vat),
+    );
+    let body = bilingual(&body, &en);
+    let subject = format!("Faktur Pajak PPN / VAT Tax Invoice · {number}");
     let name = format!("Faktur-Pajak-{}.pdf", number.replace(['/', ' '], "-"));
     crate::mail::deliver(
         state,

@@ -278,9 +278,22 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
             crate::render::format_idr(doc.total),
             crate::mail::date_id(valid_until(&doc)),
         );
+        let how_en = if personal { "click the \"Approve\" button" } else { "upload the signed and stamped quotation" };
+        let for_line_en = if line.is_empty() { String::new() } else { format!(" for {line}") };
+        let en = format!(
+            "# Price Quotation\n\nDear {},\n\nThank you for your interest. Here is our quotation{for_line_en}:\n\n\
+             | Quotation Number: {number}\n| Service: {}\n| Total: {}\n| Valid Until: {}\n\n\
+             [[Approve in Portal]] {link}\n\n\
+             ~ To approve, open the button above and {how_en}. Any questions? Reply to this email and our sales team will receive it.",
+            crate::mail::one_line(&name),
+            crate::mail::one_line(&service),
+            crate::render::format_idr(doc.total),
+            crate::mail::date_en(valid_until(&doc)),
+        );
+        let body = crate::mail::bilingual(&body, &en);
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc, "id").await?;
-        let subject = if line.is_empty() { format!("Surat Penawaran Harga {number}") } else { format!("Surat Penawaran Harga {number} · {line}") };
+        let subject = if line.is_empty() { format!("Penawaran Harga / Quotation {number}") } else { format!("Penawaran Harga / Quotation {number} · {line}") };
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Sales),
             to: &to,

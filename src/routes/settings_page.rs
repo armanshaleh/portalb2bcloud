@@ -302,6 +302,8 @@ pub async fn test_smtp(State(state): State<AppState>, Superuser(user): Superuser
         return Err(AppError::flash(back, "This account is off or not set up, so its emails go out through no-reply."));
     }
     let body = format!("Halo {},\n\nIni email uji dari akun {} portal Wise Zone. Jika email ini sampai, pengaturan SMTP-nya sudah benar.\n\n— Wise Zone", user.full_name, m.key());
+    let en = format!("Hello {},\n\nThis is a test email from the {} account of the Wise Zone portal. If it arrives, the SMTP settings are correct.\n\n— Wise Zone", user.full_name, m.key());
+    let body = crate::mail::bilingual(&body, &en);
     // Tests skip the queue so the result (or the SMTP error) shows right away.
     match crate::mail::send_now(&state, smtp.as_ref(), via, &user.email, "Email uji Wise Zone / Wise Zone test email", body, (user.id, &user.email)).await {
         Ok(_) => Ok(redirect_ok(&back, &format!("Test email sent to {}.", user.email))),
@@ -325,6 +327,8 @@ pub async fn test_noreply(State(state): State<AppState>, Superuser(user): Superu
         return Err(AppError::flash(back, "No-reply is not configured (SMTP_* in the server environment)."));
     };
     let body = format!("Halo,\n\nIni email uji dari server no-reply portal Wise Zone, dikirim oleh {}.\n\n— Wise Zone", user.email);
+    let en = format!("Hello,\n\nThis is a test email from the Wise Zone portal no-reply server, sent by {}.\n\n— Wise Zone", user.email);
+    let body = crate::mail::bilingual(&body, &en);
     match crate::mail::send_now(&state, Some(&smtp), "no-reply", &to, "Email uji no-reply Wise Zone / Wise Zone no-reply test", body, (user.id, &user.email)).await {
         Ok(_) => Ok(redirect_ok(back, &format!("Test email sent to {to}."))),
         Err(e) => Err(AppError::flash(back, format!("Test email failed: {e}"))),

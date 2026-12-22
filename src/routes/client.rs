@@ -389,7 +389,19 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
             dash(&target),
             state.cfg.app_url
         );
-        let subject = format!("[Wise Zone] Permintaan Layanan baru · {}", crate::mail::one_line(&name));
+        let files_en = if stored.is_some() { "\n| Attachment: 1 file" } else { "" };
+        let en = format!(
+            "# New Service Inquiry\n\n{} ({}) sent a need outside the catalogue:\n\n\
+             | Line: {badge}\n| Need: {}\n| Location: {}\n| Target Date: {}{files_en}\n\n[[Open in Orders]] {}/backend/orders?tab=INQUIRY",
+            crate::mail::one_line(&name),
+            c.customer_code,
+            dash(&need),
+            dash(&location),
+            dash(&target),
+            state.cfg.app_url
+        );
+        let body = crate::mail::bilingual(&body, &en);
+        let subject = format!("[Wise Zone] Permintaan Layanan baru / New service inquiry · {}", crate::mail::one_line(&name));
         let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: &subject, body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
     }
     audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;

@@ -269,7 +269,14 @@ pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
          ~ Tautan berlaku 1 jam dan hanya bisa dipakai sekali. Jika bukan Anda, abaikan email ini; kata sandi tidak berubah.",
         crate::mail::one_line(email)
     );
-    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "[Wise Zone] Atur kata sandi baru", body, reply_to: None, attachment: None, actor: None, priority: 1 };
+    let en = format!(
+        "# Set a New Password\n\nWe received a request to reset the password for {}.\n\n\
+         [[Set a New Password]] {link}\n\n\
+         ~ The link is valid for 1 hour and can be used once. If this was not you, ignore this email; your password stays the same.",
+        crate::mail::one_line(email)
+    );
+    let body = crate::mail::bilingual(&body, &en);
+    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "[Wise Zone] Atur kata sandi baru / Set a new password", body, reply_to: None, attachment: None, actor: None, priority: 1 };
     match crate::mail::deliver(state, out).await {
         Ok(sent) => {
             if !sent {
