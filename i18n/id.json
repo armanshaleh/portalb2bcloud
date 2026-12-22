@@ -198,7 +198,7 @@
  "Authorization Letter *": "Surat Kuasa *",
  "Authorization letter *": "Surat kuasa *",
  "Authorized signature": "Tanda tangan yang berwenang",
- "Availability & latency · refreshes every 30s": "Ketersediaan & latensi · diperbarui tiap 30 detik",
+ "Availability & latency · refreshes every 30s": "Ketersediaan & latensi · diperbarui setiap 30 detik",
  "Avg 24h": "Rata-rata 24 jam",
  "Awaiting Review": "Menunggu Diperiksa",
  "Awaiting Signature": "Menunggu TTD",
@@ -1050,7 +1050,7 @@
  "Office Name": "Nama Kantor",
  "Office name": "Nama kantor",
  "Offices": "Kantor",
- "Official updates from Wise Zone": "Informasi resmi dari Wise Zone",
+ "Official updates from Wise Zone": "Kabar resmi dari Wise Zone",
  "On": "Aktif",
  "On Site": "Di Lokasi",
  "On invoices.": "Tampil di faktur.",
@@ -2904,5 +2904,7 @@
  "DC Visit": "Kunjungan DC",
  "Technical Support": "Bantuan Teknis",
  "Need technical help, a datacenter visit or to send goods? Create a ticket and our team will respond.": "Butuh bantuan teknis, kunjungan data center, atau kirim barang? Buat tiket dan tim kami akan merespons.",
- "Create Ticket": "Buat Tiket"
+ "Create Ticket": "Buat Tiket",
+ "Down": "Terputus",
+ "Paused": "Dijeda"
 }

@@ -730,6 +730,26 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         }
     }
 
+    // Network monitors (names start with "DEMO ", no Uptime Kuma link) with 48 heartbeats each, assigned to every demo customer.
+    let demo_customers: Vec<Uuid> = sqlx::query_scalar("SELECT c.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.email LIKE $1")
+        .bind(format!("%{DOMAIN}"))
+        .fetch_all(&state.db)
+        .await?;
+    let monitors = [("DEMO Core Switch DC-1", "Jakarta", "FACILITY", 4.0, None), ("DEMO Link Dedicated Kelapa Gading", "Kelapa Gading", "DEDICATED", 2.4, Some(30)), ("DEMO Transit IIX", "Jakarta", "TRANSIT", 7.1, None)];
+    for (name, loc, cat, base, down_at) in monitors {
+        let mid: Uuid = sqlx::query_scalar("INSERT INTO network_monitors (name, location, category, status, last_latency_ms, last_checked_at) VALUES ($1, $2, $3, 'UP', $4, now()) RETURNING id")
+            .bind(name).bind(loc).bind(cat).bind(base).fetch_one(&state.db).await?;
+        for i in 0..48i64 {
+            let down = down_at == Some(i as usize);
+            let status = if down { "DOWN" } else if down_at.map(|d| d + 1) == Some(i as usize) { "PENDING" } else { "UP" };
+            sqlx::query("INSERT INTO monitor_heartbeats (monitor_id, status, latency_ms, checked_at) VALUES ($1, $2::monitor_status, $3, now() - make_interval(mins => $4::int))")
+                .bind(mid).bind(status).bind((!down).then_some(base + (i % 5) as f64 * 0.3)).bind(((47 - i) * 30) as i32).execute(&state.db).await?;
+        }
+        for c in &demo_customers {
+            sqlx::query("INSERT INTO monitor_assignments (monitor_id, customer_id) VALUES ($1, $2) ON CONFLICT DO NOTHING").bind(mid).bind(c).execute(&state.db).await?;
+        }
+    }
+
     // Nothing created here may be emailed (demo addresses, and staff notifications about demo records).
     sqlx::query("UPDATE notifications SET emailed_at = now() WHERE emailed_at IS NULL AND created_at >= $1").bind(started).execute(&state.db).await?;
     crate::util::audit(&state.db, None, Some("cli"), "demo.seeded", "system", None, Some(json!({ "customers": counts.0 }))).await?;
@@ -877,6 +897,7 @@ pub async fn remove(state: &AppState) -> Result<i64> {
     ] {
         sqlx::query(q).bind(&customers).bind(&prospects).bind(&vendors).execute(&mut *tx).await?;
     }
+    sqlx::query("DELETE FROM network_monitors WHERE name LIKE 'DEMO %' AND kuma_monitor_id IS NULL").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM products WHERE code LIKE 'DMO-%' AND NOT EXISTS (SELECT 1 FROM user_services s WHERE s.product_id = products.id)").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM product_categories WHERE name LIKE 'DEMO %' AND NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = product_categories.id)").execute(&mut *tx).await?;
     // Demo staff: anything they created or approved on real records keeps working (their ids stay referenced) — disable instead.
