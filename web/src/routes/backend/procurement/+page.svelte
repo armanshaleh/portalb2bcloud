@@ -35,18 +35,18 @@
 		<section class="wz-card">
 			<CardHead title={t('Purchase Orders')} sub="{d?.pos.length ?? 0} PO" />
 			<LtTop bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid') }, { key: 'ALL', label: t('All') }]}>
-				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/procurement/new" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New PO')}</a>
+				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/procurement/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New PO')}</a>
 			</LtTop>
 			<div class="lt-bar lt-bar--text"><div class="row">
-				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/procurement/vendors" data-sveltekit-reload aria-label={t('Vendors')}><Icon name="building" class="wz-icon" /><span class="lbl">{t('Vendors')}</span></a>
-				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/reports/costs" data-sveltekit-reload aria-label={t('Cost Report')}><Icon name="chart-bar" class="wz-icon" /><span class="lbl">{t('Cost Report')}</span></a>
+				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/procurement/vendors" aria-label={t('Vendors')}><Icon name="building" class="wz-icon" /><span class="lbl">{t('Vendors')}</span></a>
+				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/reports/costs" aria-label={t('Cost Report')}><Icon name="chart-bar" class="wz-icon" /><span class="lbl">{t('Cost Report')}</span></a>
 			</div></div>
 			{#if pd.loading && !d}
 				<div class="wz-skel" style="height: 240px; border-radius: 16px"></div>
 			{:else if d && d.pos.length}
 				<ul class="wz-list">
 					{#each d.pos as p (p.id)}
-						<li><a class="wz-lrow" href="/backend/procurement/{p.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{p.po_number ?? t('Draft')}</p><p class="wz-lrow__meta">{p.vendor_name}{#if p.service_name} · {p.service_name}{/if} · {date(p.order_date)}{#if p.quotation_number} · {p.quotation_number}{/if}</p></div>
+						<li><a class="wz-lrow" href="/app/backend/procurement/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{p.po_number ?? t('Draft')}</p><p class="wz-lrow__meta">{p.vendor_name}{#if p.service_name} · {p.service_name}{/if} · {date(p.order_date)}{#if p.quotation_number} · {p.quotation_number}{/if}</p></div>
 							<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.total)}</span></span><Badge tone={tone(p.status)} text={t(label(p.status))} /></div></a></li>
 					{/each}
 				</ul>

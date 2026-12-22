@@ -39,7 +39,7 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<form class="stack" onsubmit={apply}>
-			<div class="rp-top"><Tabs fit={200} bind:value={tab} onchange={(k) => { if (k === 'costs') location.assign('/backend/reports/costs'); }} items={[{ key: 'revenue', label: t('Revenue') }, { key: 'costs', label: t('Costs') }]} />
+			<div class="rp-top"><Tabs fit={200} bind:value={tab} onchange={(k) => { if (k === 'costs') location.assign('/app/backend/reports/costs'); }} items={[{ key: 'revenue', label: t('Revenue') }, { key: 'costs', label: t('Costs') }]} />
 				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/reports/export.xlsx?from={from}&to={to}" style="color: var(--primary-ink)"><Icon name="download" class="wz-icon" />{t('Export Excel')}</a></div>
 			<div class="rp-dates"><input class="wz-input" type="date" bind:value={from} aria-label={t('From')} /><span class="dash">–</span><input class="wz-input" type="date" bind:value={to} aria-label={t('To')} /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit">{t('Apply')}</button></div>
 		</form>
