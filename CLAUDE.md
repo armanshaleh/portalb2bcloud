@@ -12,6 +12,7 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 
 ## Cara kerja
 - Skill **Ponytail** level **lite** aktif untuk project ini (`.claude/skills/ponytail/SKILL.md`): bangun yang diminta dengan perubahan sekecil mungkin yang tetap lengkap, sebut opsi yang lebih kecil dalam satu baris, akhiri balasan dengan apa yang tidak dicek/risikonya. Validasi, keamanan, aksesibilitas, dan aturan di file ini tetap berlaku.
+- Skill **caveman** aktif untuk project ini (`.claude/skills/caveman/SKILL.md`): balasan di chat singkat (jawaban dulu, tanpa basa-basi), semua fakta teknis tetap utuh, tetap bahasa Indonesia. Tidak berlaku untuk kode, komentar, commit, dokumen, dan pertanyaan ke user (kalimat lengkap). Matikan dengan "stop caveman".
 - Tanya dan konfirmasi dulu sebelum mengerjakan. Untuk pilihan UI, tunjukkan gambar tiap opsi sebelum minta dipilih.
 - Jangan merge ke `main` atau `rust` tanpa persetujuan. Push hanya ke `svelte`:
   `git -c push.negotiate=true push -q origin HEAD:svelte`
