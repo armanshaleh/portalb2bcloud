@@ -119,7 +119,7 @@
 						<dt>{t('Time of Delivery')}</dt><dd>{po.delivery_date ? date(po.delivery_date) : '—'}</dd>
 						<dt>{t('Payment')}</dt><dd>{po.payment_terms || '—'}</dd>
 						{#if po.quotation_number}<dt>{t('Customer Quotation')}</dt><dd><a class="code" href="/app/backend/billing/{po.quotation_id}">{po.quotation_number}</a></dd>{/if}
-						{#if po.service_name}<dt>{t('Customer Service')}</dt><dd><a href="/backend/services/{po.service_id}" data-sveltekit-reload>{po.service_name}</a></dd>{/if}
+						{#if po.service_name}<dt>{t('Customer Service')}</dt><dd><a href="/app/backend/services/{po.service_id}">{po.service_name}</a></dd>{/if}
 					</dl>
 					<div class="wz-table-wrap"><table class="wz-table wz-lines">
 						<thead><tr><th>{t('Type')}</th><th>{t('Description')}</th><th class="num c-qty">{t('Qty')}</th><th class="num c-price">{t('Unit Price')}</th><th class="num">{t('Amount')}</th></tr></thead>

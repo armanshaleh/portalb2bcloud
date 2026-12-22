@@ -86,7 +86,7 @@
 				{#if d.service_rows.length}
 					<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 						<thead><tr><th>{t('Service')}</th><th class="num">MRC</th><th class="num">OPEX</th><th class="num">{t('Margin')}</th></tr></thead>
-						<tbody>{#each d.service_rows as r (r.id)}<tr><td><a href="/backend/services/{r.id}" data-sveltekit-reload>{r.code}</a><div class="cap">{r.name}</div></td><td data-label="MRC" class="num">{idr(r.mrc)}</td><td data-label="OPEX" class="num">{idr(r.opex)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b></td></tr>{/each}</tbody>
+						<tbody>{#each d.service_rows as r (r.id)}<tr><td><a href="/app/backend/services/{r.id}">{r.code}</a><div class="cap">{r.name}</div></td><td data-label="MRC" class="num">{idr(r.mrc)}</td><td data-label="OPEX" class="num">{idr(r.opex)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b></td></tr>{/each}</tbody>
 					</table></div>
 				{:else}<p class="cap">{t('Link a monthly purchase order to a customer service to see its margin.')}</p>{/if}
 			</div>

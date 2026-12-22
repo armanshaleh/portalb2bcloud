@@ -43,7 +43,7 @@
 			{:else if d && d.orders.length}
 				<ul class="wz-list">
 					{#each d.orders as w (w.id)}
-						<li><a class="wz-lrow" href="/backend/spk/{w.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p>
+						<li><a class="wz-lrow" href="/app/backend/spk/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p>
 							<p class="wz-lrow__meta">{#if w.instructions}{short(w.instructions)} · {/if}{w.customer_name}{#if w.status === 'DONE' && w.completed_at} · {t('done')} {date(w.completed_at)}{:else if w.scheduled_at} · {t('schedule')} {datetime(w.scheduled_at)}{/if} · {#if w.executor === 'VENDOR'}{w.vendor_name} ({t('vendor')}){:else}{w.assignees || '—'}{/if}</p></div>
 							<div class="wz-lrow__end"><Badge tone={tone(w.status)} text={t(ST[w.status] ?? w.status)} /></div></a></li>
 					{/each}

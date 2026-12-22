@@ -114,7 +114,7 @@
 					<dl class="kv">
 						<dt>{t('Number')}</dt><dd class="code">{tk.ticket_no}</dd>
 						<dt>{t('Customer')}</dt><dd><a href="/backend/customers/{tk.customer_id}" data-sveltekit-reload>{tk.customer_name}</a></dd>
-						{#if tk.service_id}<dt>{t('Service')}</dt><dd><a href="/backend/services/{tk.service_id}" data-sveltekit-reload>{tk.service_code}</a></dd>{/if}
+						{#if tk.service_id}<dt>{t('Service')}</dt><dd><a href="/app/backend/services/{tk.service_id}">{tk.service_code}</a></dd>{/if}
 						<dt>{t('Category')}</dt><dd>{t(CATEGORY[tk.category] ?? tk.category)}</dd>
 						<dt>{t('Status')}</dt><dd>{t(NAMES[tk.status] ?? tk.status)}</dd>
 						<dt>{t('Opened')}</dt><dd>{datetime(tk.created_at)}</dd>

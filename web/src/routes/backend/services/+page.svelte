@@ -91,7 +91,7 @@
 				{#if d.shown.length}
 					<ul class="wz-list">
 						{#each d.shown as s (s.id)}
-							<li><a class="wz-lrow" href="/backend/services/{s.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p>
+							<li><a class="wz-lrow" href="/app/backend/services/{s.id}"><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p>
 								<p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line} · {LINE[s.service_line]}{/if} · {s.customer_code} · {s.customer_name} · {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack} · {t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses} · {s.ip_addresses}{/if}{#if s.vlan} · VLAN {s.vlan}{/if}</p></div>
 								<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(s.unit_price)}</span></span><Badge tone={tone(s.status)} text={t(LABELS[s.status] ?? s.status)} /></div></a></li>
 						{/each}

@@ -45,6 +45,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
             ["backend", "procurement", "new"] | ["backend", "billing", "new"] => true,
             ["backend", "billing", id, "edit"] => uuid(id),
             ["backend", "billing", id] => uuid(id),
+            ["backend", "services", id] | ["backend", "spk", id] => uuid(id),
             ["backend", "procurement", id] => uuid(id),
             ["backend", "monitors", id] => uuid(id),
             ["backend", "tickets", id] => uuid(id),
