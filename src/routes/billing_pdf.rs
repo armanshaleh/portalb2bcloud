@@ -278,7 +278,15 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
 }
 
 fn doc_number_file(doc: &BillingDoc) -> String {
-    doc.doc_number.clone().unwrap_or_else(|| "document".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect()
+    pdf_file_name(doc.doc_number.as_deref(), "document", &doc.customer_name)
+}
+
+/// Nama file unduhan PDF tanpa spasi: `NOMOR_NAMAPT`, mis. `INV-ENT-ATT-26-12-0002_PTNusantaraDataPrima`.
+/// Nomor: `/` dan karakter lain jadi `-`. Nama: hanya huruf dan angka (header HTTP hanya ASCII), maks. 80 karakter.
+pub fn pdf_file_name(number: Option<&str>, fallback: &str, party: &str) -> String {
+    let no: String = number.unwrap_or(fallback).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
+    let name: String = party.chars().filter(|c| c.is_ascii_alphanumeric()).take(80).collect();
+    if name.is_empty() { no } else { format!("{no}_{name}") }
 }
 
 /// Built-in PDF fonts only cover Latin-1; keep text printable.
@@ -1786,4 +1794,14 @@ pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]
         }
     }
     Some(points)
+}
+
+#[cfg(test)]
+mod file_name_tests {
+    #[test]
+    fn number_then_company() {
+        assert_eq!(super::pdf_file_name(Some("INV-ENT/ATT/26/12/0002"), "document", "PT Nusantara Data Prima"), "INV-ENT-ATT-26-12-0002_PTNusantaraDataPrima");
+        assert_eq!(super::pdf_file_name(None, "document", "CV Fifa \"Pay\"  Indonesia"), "document_CVFifaPayIndonesia");
+        assert_eq!(super::pdf_file_name(Some("PO/1"), "po", ""), "PO-1");
+    }
 }

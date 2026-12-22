@@ -876,7 +876,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
     };
     let lang = lang.to_string();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
-    let name: String = po.po_number.clone().unwrap_or_else(|| "po".into()).chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' { c } else { '-' }).collect();
+    let name = super::billing_pdf::pdf_file_name(po.po_number.as_deref(), "po", &po.vendor_name);
     Ok((bytes, name))
 }
 
