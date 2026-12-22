@@ -278,7 +278,9 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
 }
 
 fn doc_number_file(doc: &BillingDoc) -> String {
-    pdf_file_name(doc.doc_number.as_deref(), "document", &doc.customer_name)
+    let name = pdf_file_name(doc.doc_number.as_deref(), "document", &doc.customer_name);
+    // Faktur tagihan yang sudah lunas: PAID-INV-…_NAMAPT.
+    if doc.doc_type == "INV" && doc.status == "PAID" { format!("PAID-{name}") } else { name }
 }
 
 /// Nama file unduhan PDF tanpa spasi: `NOMOR_NAMAPT`, mis. `INV-ENT-ATT-26-12-0002_PTNusantaraDataPrima`.

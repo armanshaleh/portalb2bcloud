@@ -1,5 +1,5 @@
 //! Email dokumen tagihan ke pelanggan (kanvas e-inv, e-paid): faktur tagihan terbit (dari mailbox Billing, PDF
-//! terlampir) dan pembayaran diterima (dari mailbox Finance, kuitansi terlampir). Dikirim lewat antrean email.
+//! terlampir) dan pembayaran diterima (dari mailbox Finance, PAID INV terlampir). Dikirim lewat antrean email.
 
 use super::billing_pdf::build_pdf;
 use super::shared::{BillingDoc, DOC_SELECT};
@@ -92,7 +92,7 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
     );
     let subject = format!("Pembayaran diterima · {number}");
     let (pdf, file) = build_pdf(state, doc, "id").await?;
-    let name = if file.to_uppercase().starts_with("KUITANSI") { format!("{file}.pdf") } else { format!("KUITANSI-{file}.pdf") };
+    let name = if file.starts_with("PAID-") { format!("{file}.pdf") } else { format!("PAID-{file}.pdf") };
     crate::mail::deliver(
         state,
         crate::mail::Outgoing { mailbox: Some(Mailbox::Finance), to: &to, subject: &subject, body, reply_to: Some(company.finance_email()), attachment: Some((name, pdf, "application/pdf")), actor, priority: 3 },
