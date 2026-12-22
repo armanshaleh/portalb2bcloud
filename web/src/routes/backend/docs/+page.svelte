@@ -42,7 +42,7 @@
 			<CardHead title={t('Documents')} sub="{d?.docs.length ?? 0} {t('documents')}" />
 			<Tabs fit={720} bind:value={status} onchange={reload} items={[{ key: 'ALL', label: t('All') }, { key: 'DRAFT', label: t('To Complete'), count: d?.counts.draft }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'APPROVED', label: t('Awaiting Signature'), count: d?.counts.approved }, { key: 'SIGNED', label: t('Signed'), count: d?.counts.signed }]} />
 			<div class="lt-bar"><div class="row"><input class="wz-input" type="search" bind:value={q} oninput={() => { clearTimeout(timer); timer = setTimeout(reload, 300); }} placeholder={t('Number or customer')} aria-label={t('Search')} style="width: 260px; min-height: 32px; height: 32px; font-size: 13px" /></div>
-				{#if session.me?.caps?.legal}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/contracts" data-sveltekit-reload><Icon name="file-text" class="wz-icon" /><span class="lbl">{t('Other Documents')}</span></a>{/if}</div>
+				{#if session.me?.caps?.legal}<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/contracts"><Icon name="file-text" class="wz-icon" /><span class="lbl">{t('Other Documents')}</span></a>{/if}</div>
 			{#if pd.loading && !d}
 				<div class="wz-skel" style="height: 240px; border-radius: 16px"></div>
 			{:else if d && d.docs.length}

@@ -39,7 +39,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs" | "reports" | "contracts"] => true,
             ["backend", "procurement", "vendors"] => true,
             ["backend", "procurement", "vendors", id] => uuid(id),
             ["backend", "monitors", id] => uuid(id),
@@ -137,7 +137,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
         ("/app/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
         ("/app/backend/procurement", "Vendor Procurement", "truck-delivery", "Finance", c.procurement),
-        ("/backend/reports", "Reports", "chart-bar", "Finance", c.finance || c.investor || c.procurement),
+        ("/app/backend/reports", "Reports", "chart-bar", "Finance", c.finance || c.investor || c.procurement),
         ("/app/backend/tickets", "Support Tickets", "lifebuoy", "Operations", c.noc),
         ("/app/backend/monitors", "Network Monitor", "activity", "Operations", c.noc),
         ("/app/backend/announcements", "Announcements", "speakerphone", "Operations", c.noc),

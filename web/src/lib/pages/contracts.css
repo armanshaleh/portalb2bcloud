@@ -1,0 +1,825 @@
+/* Dibuat dari board kanvas contracts (web/tools/board.py). Jangan diedit manual. */
+@media (min-width: 1024px){.pg-contracts .tsel{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.wz-tabs{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.tsel{display:block;width:100%;min-height:40px}}
+@media (min-width: 1024px){.pg-contracts .wz-tabsx{container-type:inline-size}}
+@media (min-width: 1024px){.pg-contracts :is(.nt-bar,.rp-top,.q-tools)>.wz-tabsx{flex:1 1 auto;min-width:0}}
+@media (min-width: 1024px){@container (max-width:200px){.pg-contracts .tw-200>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:200px){.pg-contracts .tw-200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:210px){.pg-contracts .tw-210>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:210px){.pg-contracts .tw-210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:220px){.pg-contracts .tw-220>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:220px){.pg-contracts .tw-220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:230px){.pg-contracts .tw-230>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:230px){.pg-contracts .tw-230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:240px){.pg-contracts .tw-240>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:240px){.pg-contracts .tw-240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:250px){.pg-contracts .tw-250>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:250px){.pg-contracts .tw-250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:260px){.pg-contracts .tw-260>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:260px){.pg-contracts .tw-260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:270px){.pg-contracts .tw-270>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:270px){.pg-contracts .tw-270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:280px){.pg-contracts .tw-280>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:280px){.pg-contracts .tw-280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:290px){.pg-contracts .tw-290>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:290px){.pg-contracts .tw-290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:300px){.pg-contracts .tw-300>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:300px){.pg-contracts .tw-300>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:310px){.pg-contracts .tw-310>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:310px){.pg-contracts .tw-310>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:320px){.pg-contracts .tw-320>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:320px){.pg-contracts .tw-320>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:330px){.pg-contracts .tw-330>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:330px){.pg-contracts .tw-330>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:340px){.pg-contracts .tw-340>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:340px){.pg-contracts .tw-340>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:350px){.pg-contracts .tw-350>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:350px){.pg-contracts .tw-350>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:360px){.pg-contracts .tw-360>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:360px){.pg-contracts .tw-360>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:370px){.pg-contracts .tw-370>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:370px){.pg-contracts .tw-370>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:380px){.pg-contracts .tw-380>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:380px){.pg-contracts .tw-380>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:390px){.pg-contracts .tw-390>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:390px){.pg-contracts .tw-390>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:400px){.pg-contracts .tw-400>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:400px){.pg-contracts .tw-400>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:410px){.pg-contracts .tw-410>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:410px){.pg-contracts .tw-410>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:420px){.pg-contracts .tw-420>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:420px){.pg-contracts .tw-420>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:430px){.pg-contracts .tw-430>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:430px){.pg-contracts .tw-430>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .tw-440>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .tw-440>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:450px){.pg-contracts .tw-450>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:450px){.pg-contracts .tw-450>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:460px){.pg-contracts .tw-460>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:460px){.pg-contracts .tw-460>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:470px){.pg-contracts .tw-470>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:470px){.pg-contracts .tw-470>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:480px){.pg-contracts .tw-480>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:480px){.pg-contracts .tw-480>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:490px){.pg-contracts .tw-490>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:490px){.pg-contracts .tw-490>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:500px){.pg-contracts .tw-500>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:500px){.pg-contracts .tw-500>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:510px){.pg-contracts .tw-510>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:510px){.pg-contracts .tw-510>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:520px){.pg-contracts .tw-520>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:520px){.pg-contracts .tw-520>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:530px){.pg-contracts .tw-530>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:530px){.pg-contracts .tw-530>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:540px){.pg-contracts .tw-540>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:540px){.pg-contracts .tw-540>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:550px){.pg-contracts .tw-550>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:550px){.pg-contracts .tw-550>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:560px){.pg-contracts .tw-560>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:560px){.pg-contracts .tw-560>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:570px){.pg-contracts .tw-570>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:570px){.pg-contracts .tw-570>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:580px){.pg-contracts .tw-580>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:580px){.pg-contracts .tw-580>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:590px){.pg-contracts .tw-590>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:590px){.pg-contracts .tw-590>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:600px){.pg-contracts .tw-600>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:600px){.pg-contracts .tw-600>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:610px){.pg-contracts .tw-610>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:610px){.pg-contracts .tw-610>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:620px){.pg-contracts .tw-620>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:620px){.pg-contracts .tw-620>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:630px){.pg-contracts .tw-630>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:630px){.pg-contracts .tw-630>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:640px){.pg-contracts .tw-640>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:640px){.pg-contracts .tw-640>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:650px){.pg-contracts .tw-650>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:650px){.pg-contracts .tw-650>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:660px){.pg-contracts .tw-660>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:660px){.pg-contracts .tw-660>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:670px){.pg-contracts .tw-670>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:670px){.pg-contracts .tw-670>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:680px){.pg-contracts .tw-680>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:680px){.pg-contracts .tw-680>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:690px){.pg-contracts .tw-690>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:690px){.pg-contracts .tw-690>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:700px){.pg-contracts .tw-700>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:700px){.pg-contracts .tw-700>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:710px){.pg-contracts .tw-710>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:710px){.pg-contracts .tw-710>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:720px){.pg-contracts .tw-720>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:720px){.pg-contracts .tw-720>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:730px){.pg-contracts .tw-730>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:730px){.pg-contracts .tw-730>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:740px){.pg-contracts .tw-740>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:740px){.pg-contracts .tw-740>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:750px){.pg-contracts .tw-750>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:750px){.pg-contracts .tw-750>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:760px){.pg-contracts .tw-760>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:760px){.pg-contracts .tw-760>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:770px){.pg-contracts .tw-770>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:770px){.pg-contracts .tw-770>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:780px){.pg-contracts .tw-780>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:780px){.pg-contracts .tw-780>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:790px){.pg-contracts .tw-790>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:790px){.pg-contracts .tw-790>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:800px){.pg-contracts .tw-800>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:800px){.pg-contracts .tw-800>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:810px){.pg-contracts .tw-810>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:810px){.pg-contracts .tw-810>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:820px){.pg-contracts .tw-820>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:820px){.pg-contracts .tw-820>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:830px){.pg-contracts .tw-830>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:830px){.pg-contracts .tw-830>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:840px){.pg-contracts .tw-840>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:840px){.pg-contracts .tw-840>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:850px){.pg-contracts .tw-850>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:850px){.pg-contracts .tw-850>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:860px){.pg-contracts .tw-860>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:860px){.pg-contracts .tw-860>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:870px){.pg-contracts .tw-870>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:870px){.pg-contracts .tw-870>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:880px){.pg-contracts .tw-880>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:880px){.pg-contracts .tw-880>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:890px){.pg-contracts .tw-890>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:890px){.pg-contracts .tw-890>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:900px){.pg-contracts .tw-900>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:900px){.pg-contracts .tw-900>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:910px){.pg-contracts .tw-910>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:910px){.pg-contracts .tw-910>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:920px){.pg-contracts .tw-920>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:920px){.pg-contracts .tw-920>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:930px){.pg-contracts .tw-930>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:930px){.pg-contracts .tw-930>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:940px){.pg-contracts .tw-940>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:940px){.pg-contracts .tw-940>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:950px){.pg-contracts .tw-950>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:950px){.pg-contracts .tw-950>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:960px){.pg-contracts .tw-960>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:960px){.pg-contracts .tw-960>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:970px){.pg-contracts .tw-970>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:970px){.pg-contracts .tw-970>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:980px){.pg-contracts .tw-980>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:980px){.pg-contracts .tw-980>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:990px){.pg-contracts .tw-990>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:990px){.pg-contracts .tw-990>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1000px){.pg-contracts .tw-1000>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1000px){.pg-contracts .tw-1000>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1010px){.pg-contracts .tw-1010>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1010px){.pg-contracts .tw-1010>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1020px){.pg-contracts .tw-1020>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1020px){.pg-contracts .tw-1020>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1030px){.pg-contracts .tw-1030>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1030px){.pg-contracts .tw-1030>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1040px){.pg-contracts .tw-1040>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1040px){.pg-contracts .tw-1040>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1050px){.pg-contracts .tw-1050>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1050px){.pg-contracts .tw-1050>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1060px){.pg-contracts .tw-1060>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1060px){.pg-contracts .tw-1060>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1070px){.pg-contracts .tw-1070>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1070px){.pg-contracts .tw-1070>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1080px){.pg-contracts .tw-1080>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1080px){.pg-contracts .tw-1080>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1090px){.pg-contracts .tw-1090>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1090px){.pg-contracts .tw-1090>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1100px){.pg-contracts .tw-1100>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1100px){.pg-contracts .tw-1100>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1110px){.pg-contracts .tw-1110>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1110px){.pg-contracts .tw-1110>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1120px){.pg-contracts .tw-1120>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1120px){.pg-contracts .tw-1120>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1130px){.pg-contracts .tw-1130>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1130px){.pg-contracts .tw-1130>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1140px){.pg-contracts .tw-1140>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1140px){.pg-contracts .tw-1140>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1150px){.pg-contracts .tw-1150>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1150px){.pg-contracts .tw-1150>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1160px){.pg-contracts .tw-1160>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1160px){.pg-contracts .tw-1160>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1170px){.pg-contracts .tw-1170>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1170px){.pg-contracts .tw-1170>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1180px){.pg-contracts .tw-1180>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1180px){.pg-contracts .tw-1180>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1190px){.pg-contracts .tw-1190>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1190px){.pg-contracts .tw-1190>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1200px){.pg-contracts .tw-1200>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1200px){.pg-contracts .tw-1200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1210px){.pg-contracts .tw-1210>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1210px){.pg-contracts .tw-1210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1220px){.pg-contracts .tw-1220>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1220px){.pg-contracts .tw-1220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1230px){.pg-contracts .tw-1230>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1230px){.pg-contracts .tw-1230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1240px){.pg-contracts .tw-1240>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1240px){.pg-contracts .tw-1240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1250px){.pg-contracts .tw-1250>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1250px){.pg-contracts .tw-1250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1260px){.pg-contracts .tw-1260>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1260px){.pg-contracts .tw-1260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1270px){.pg-contracts .tw-1270>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1270px){.pg-contracts .tw-1270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1280px){.pg-contracts .tw-1280>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1280px){.pg-contracts .tw-1280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){@container (max-width:1290px){.pg-contracts .tw-1290>.wz-tabs{display:none}}}
+@media (min-width: 1024px){@container (max-width:1290px){.pg-contracts .tw-1290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 1024px){.pg-contracts .rp{font-weight:700;color:var(--ink)}}
+@media (min-width: 1024px){.pg-contracts .kv{grid-template-columns:auto minmax(0,1fr) !important}}
+@media (min-width: 1024px){.pg-contracts .kv dd{text-align:right}}
+@media (min-width: 1024px){.pg-contracts .row-end .wz-btn--sm:not(.wz-btn--link):not(.wz-btn--ghost){min-height:40px;padding:0 16px;font-size:14px;gap:8px}}
+@media (min-width: 1024px){.pg-contracts .wz-totals{padding-right:6px}}
+@media (max-width: 767px){.pg-contracts .wz-table-wrap:has(.wz-table--stack)+.wz-totals{padding-right:9px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 1024px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{margin-right:-10px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (min-width: 1024px){.pg-contracts .kat-card>.wz-card__head{flex-wrap:nowrap}}
+@media (min-width: 1024px){.pg-contracts .kat-card>.wz-card__head>.row{flex:none}}
+@media (min-width: 1024px){.pg-contracts .kat-list{display:flex;flex-direction:column;gap:20px}}
+@media (min-width: 1024px){.pg-contracts .kat-lini{display:block;margin:0 0 6px !important}}
+@media (min-width: 1024px){.pg-contracts .kat-box{border:1px solid var(--line);border-radius:var(--radius-row);background:var(--surface-2);overflow:hidden}}
+@media (min-width: 1024px){.pg-contracts .kat-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 16px;color:inherit;text-decoration:none}}
+@media (min-width: 1024px){.pg-contracts .kat-row+.kat-row{border-top:1px solid var(--line)}}
+@media (min-width: 1024px){.pg-contracts .kat-name{flex:1 1 auto;min-width:0;font-size:14px}}
+@media (min-width: 1024px){.pg-contracts .kat-pill{flex:none;font-size:12px;color:var(--ink-3);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 8px}}
+@media (min-width: 1024px){.pg-contracts .kat-row>.wz-icon{flex:none;color:var(--ink-3)}}
+@media (min-width: 1024px){.pg-contracts .wz-notif .rp{font-weight:inherit;color:inherit}}
+@media (min-width: 1024px){.pg-contracts .dz-cust{gap:6px 10px}}
+@media (min-width: 1024px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (max-width: 767px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (min-width: 1024px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (max-width: 767px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (min-width: 1024px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (max-width: 767px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .dz-cust>.wz-btn{margin-right:-12px}}
+@media (min-width: 1024px){.pg-contracts .wz-list{container-type:inline-size}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow{grid-template-columns:minmax(0,1fr) !important}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow__end{grid-column:1/-1 !important;justify-self:end}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child){grid-template-columns:minmax(0,1fr) auto !important}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child)>.wz-lrow__end{grid-column:2 !important;grid-row:1 !important;align-self:center}}}
+@media (max-width: 767px){.pg-contracts .wz-foot__total b{white-space:nowrap}}
+@media (max-width: 767px){.pg-contracts .wz-foot{flex-wrap:wrap;gap:10px 8px}}
+@media (max-width: 767px){.pg-contracts .wz-foot__total{flex:1 1 100%;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;margin-right:0}}
+@media (max-width: 767px){.pg-contracts .wz-foot>.wz-btn{flex:1 1 0;justify-content:center}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn{flex:1 1 0;min-width:0;min-height:0;padding:6px 2px;gap:2px;border-radius:999px;color:var(--ink-2);font-weight:500;line-height:1.2}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn{flex:1 1 0;min-width:0;min-height:0;padding:6px 2px;gap:2px;border-radius:999px;color:var(--ink-2);font-weight:500;line-height:1.2}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn[aria-current="page"]{background:var(--primary-soft);color:var(--primary-text);font-weight:650}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn[aria-current="page"]{background:var(--primary-soft);color:var(--primary-text);font-weight:650}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn{position:relative}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn{position:relative}}
+@media (max-width: 767px){.pg-contracts .wz-tabcount{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabcount{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-main{padding-bottom:104px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .tsel{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.wz-tabs{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.tsel{display:block;width:100%;min-height:40px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabsx{container-type:inline-size}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts :is(.nt-bar,.rp-top,.q-tools)>.wz-tabsx{flex:1 1 auto;min-width:0}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:200px){.pg-contracts .tw-200>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:200px){.pg-contracts .tw-200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:210px){.pg-contracts .tw-210>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:210px){.pg-contracts .tw-210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:220px){.pg-contracts .tw-220>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:220px){.pg-contracts .tw-220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:230px){.pg-contracts .tw-230>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:230px){.pg-contracts .tw-230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:240px){.pg-contracts .tw-240>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:240px){.pg-contracts .tw-240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:250px){.pg-contracts .tw-250>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:250px){.pg-contracts .tw-250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:260px){.pg-contracts .tw-260>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:260px){.pg-contracts .tw-260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:270px){.pg-contracts .tw-270>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:270px){.pg-contracts .tw-270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:280px){.pg-contracts .tw-280>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:280px){.pg-contracts .tw-280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:290px){.pg-contracts .tw-290>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:290px){.pg-contracts .tw-290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:300px){.pg-contracts .tw-300>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:300px){.pg-contracts .tw-300>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:310px){.pg-contracts .tw-310>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:310px){.pg-contracts .tw-310>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:320px){.pg-contracts .tw-320>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:320px){.pg-contracts .tw-320>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:330px){.pg-contracts .tw-330>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:330px){.pg-contracts .tw-330>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:340px){.pg-contracts .tw-340>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:340px){.pg-contracts .tw-340>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:350px){.pg-contracts .tw-350>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:350px){.pg-contracts .tw-350>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:360px){.pg-contracts .tw-360>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:360px){.pg-contracts .tw-360>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:370px){.pg-contracts .tw-370>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:370px){.pg-contracts .tw-370>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:380px){.pg-contracts .tw-380>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:380px){.pg-contracts .tw-380>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:390px){.pg-contracts .tw-390>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:390px){.pg-contracts .tw-390>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:400px){.pg-contracts .tw-400>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:400px){.pg-contracts .tw-400>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:410px){.pg-contracts .tw-410>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:410px){.pg-contracts .tw-410>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:420px){.pg-contracts .tw-420>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:420px){.pg-contracts .tw-420>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:430px){.pg-contracts .tw-430>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:430px){.pg-contracts .tw-430>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:440px){.pg-contracts .tw-440>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:440px){.pg-contracts .tw-440>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:450px){.pg-contracts .tw-450>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:450px){.pg-contracts .tw-450>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:460px){.pg-contracts .tw-460>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:460px){.pg-contracts .tw-460>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:470px){.pg-contracts .tw-470>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:470px){.pg-contracts .tw-470>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:480px){.pg-contracts .tw-480>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:480px){.pg-contracts .tw-480>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:490px){.pg-contracts .tw-490>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:490px){.pg-contracts .tw-490>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:500px){.pg-contracts .tw-500>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:500px){.pg-contracts .tw-500>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:510px){.pg-contracts .tw-510>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:510px){.pg-contracts .tw-510>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:520px){.pg-contracts .tw-520>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:520px){.pg-contracts .tw-520>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:530px){.pg-contracts .tw-530>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:530px){.pg-contracts .tw-530>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:540px){.pg-contracts .tw-540>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:540px){.pg-contracts .tw-540>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:550px){.pg-contracts .tw-550>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:550px){.pg-contracts .tw-550>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:560px){.pg-contracts .tw-560>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:560px){.pg-contracts .tw-560>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:570px){.pg-contracts .tw-570>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:570px){.pg-contracts .tw-570>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:580px){.pg-contracts .tw-580>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:580px){.pg-contracts .tw-580>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:590px){.pg-contracts .tw-590>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:590px){.pg-contracts .tw-590>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:600px){.pg-contracts .tw-600>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:600px){.pg-contracts .tw-600>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:610px){.pg-contracts .tw-610>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:610px){.pg-contracts .tw-610>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:620px){.pg-contracts .tw-620>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:620px){.pg-contracts .tw-620>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:630px){.pg-contracts .tw-630>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:630px){.pg-contracts .tw-630>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:640px){.pg-contracts .tw-640>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:640px){.pg-contracts .tw-640>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:650px){.pg-contracts .tw-650>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:650px){.pg-contracts .tw-650>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:660px){.pg-contracts .tw-660>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:660px){.pg-contracts .tw-660>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:670px){.pg-contracts .tw-670>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:670px){.pg-contracts .tw-670>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:680px){.pg-contracts .tw-680>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:680px){.pg-contracts .tw-680>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:690px){.pg-contracts .tw-690>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:690px){.pg-contracts .tw-690>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:700px){.pg-contracts .tw-700>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:700px){.pg-contracts .tw-700>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:710px){.pg-contracts .tw-710>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:710px){.pg-contracts .tw-710>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:720px){.pg-contracts .tw-720>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:720px){.pg-contracts .tw-720>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:730px){.pg-contracts .tw-730>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:730px){.pg-contracts .tw-730>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:740px){.pg-contracts .tw-740>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:740px){.pg-contracts .tw-740>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:750px){.pg-contracts .tw-750>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:750px){.pg-contracts .tw-750>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:760px){.pg-contracts .tw-760>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:760px){.pg-contracts .tw-760>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:770px){.pg-contracts .tw-770>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:770px){.pg-contracts .tw-770>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:780px){.pg-contracts .tw-780>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:780px){.pg-contracts .tw-780>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:790px){.pg-contracts .tw-790>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:790px){.pg-contracts .tw-790>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:800px){.pg-contracts .tw-800>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:800px){.pg-contracts .tw-800>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:810px){.pg-contracts .tw-810>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:810px){.pg-contracts .tw-810>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:820px){.pg-contracts .tw-820>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:820px){.pg-contracts .tw-820>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:830px){.pg-contracts .tw-830>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:830px){.pg-contracts .tw-830>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:840px){.pg-contracts .tw-840>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:840px){.pg-contracts .tw-840>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:850px){.pg-contracts .tw-850>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:850px){.pg-contracts .tw-850>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:860px){.pg-contracts .tw-860>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:860px){.pg-contracts .tw-860>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:870px){.pg-contracts .tw-870>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:870px){.pg-contracts .tw-870>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:880px){.pg-contracts .tw-880>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:880px){.pg-contracts .tw-880>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:890px){.pg-contracts .tw-890>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:890px){.pg-contracts .tw-890>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:900px){.pg-contracts .tw-900>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:900px){.pg-contracts .tw-900>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:910px){.pg-contracts .tw-910>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:910px){.pg-contracts .tw-910>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:920px){.pg-contracts .tw-920>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:920px){.pg-contracts .tw-920>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:930px){.pg-contracts .tw-930>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:930px){.pg-contracts .tw-930>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:940px){.pg-contracts .tw-940>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:940px){.pg-contracts .tw-940>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:950px){.pg-contracts .tw-950>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:950px){.pg-contracts .tw-950>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:960px){.pg-contracts .tw-960>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:960px){.pg-contracts .tw-960>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:970px){.pg-contracts .tw-970>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:970px){.pg-contracts .tw-970>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:980px){.pg-contracts .tw-980>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:980px){.pg-contracts .tw-980>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:990px){.pg-contracts .tw-990>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:990px){.pg-contracts .tw-990>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1000px){.pg-contracts .tw-1000>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1000px){.pg-contracts .tw-1000>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1010px){.pg-contracts .tw-1010>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1010px){.pg-contracts .tw-1010>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1020px){.pg-contracts .tw-1020>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1020px){.pg-contracts .tw-1020>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1030px){.pg-contracts .tw-1030>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1030px){.pg-contracts .tw-1030>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1040px){.pg-contracts .tw-1040>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1040px){.pg-contracts .tw-1040>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1050px){.pg-contracts .tw-1050>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1050px){.pg-contracts .tw-1050>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1060px){.pg-contracts .tw-1060>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1060px){.pg-contracts .tw-1060>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1070px){.pg-contracts .tw-1070>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1070px){.pg-contracts .tw-1070>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1080px){.pg-contracts .tw-1080>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1080px){.pg-contracts .tw-1080>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1090px){.pg-contracts .tw-1090>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1090px){.pg-contracts .tw-1090>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1100px){.pg-contracts .tw-1100>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1100px){.pg-contracts .tw-1100>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1110px){.pg-contracts .tw-1110>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1110px){.pg-contracts .tw-1110>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1120px){.pg-contracts .tw-1120>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1120px){.pg-contracts .tw-1120>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1130px){.pg-contracts .tw-1130>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1130px){.pg-contracts .tw-1130>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1140px){.pg-contracts .tw-1140>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1140px){.pg-contracts .tw-1140>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1150px){.pg-contracts .tw-1150>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1150px){.pg-contracts .tw-1150>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1160px){.pg-contracts .tw-1160>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1160px){.pg-contracts .tw-1160>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1170px){.pg-contracts .tw-1170>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1170px){.pg-contracts .tw-1170>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1180px){.pg-contracts .tw-1180>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1180px){.pg-contracts .tw-1180>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1190px){.pg-contracts .tw-1190>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1190px){.pg-contracts .tw-1190>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1200px){.pg-contracts .tw-1200>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1200px){.pg-contracts .tw-1200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1210px){.pg-contracts .tw-1210>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1210px){.pg-contracts .tw-1210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1220px){.pg-contracts .tw-1220>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1220px){.pg-contracts .tw-1220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1230px){.pg-contracts .tw-1230>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1230px){.pg-contracts .tw-1230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1240px){.pg-contracts .tw-1240>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1240px){.pg-contracts .tw-1240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1250px){.pg-contracts .tw-1250>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1250px){.pg-contracts .tw-1250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1260px){.pg-contracts .tw-1260>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1260px){.pg-contracts .tw-1260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1270px){.pg-contracts .tw-1270>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1270px){.pg-contracts .tw-1270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1280px){.pg-contracts .tw-1280>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1280px){.pg-contracts .tw-1280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1290px){.pg-contracts .tw-1290>.wz-tabs{display:none}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:1290px){.pg-contracts .tw-1290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .rp{font-weight:700;color:var(--ink)}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kv{grid-template-columns:auto minmax(0,1fr) !important}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kv dd{text-align:right}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .row-end .wz-btn--sm:not(.wz-btn--link):not(.wz-btn--ghost){min-height:40px;padding:0 16px;font-size:14px;gap:8px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-totals{padding-right:6px}}
+@media (max-width: 767px){.pg-contracts .wz-table-wrap:has(.wz-table--stack)+.wz-totals{padding-right:9px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 1024px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{margin-right:-10px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-card>.wz-card__head{flex-wrap:nowrap}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-card>.wz-card__head>.row{flex:none}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-list{display:flex;flex-direction:column;gap:20px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-lini{display:block;margin:0 0 6px !important}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-box{border:1px solid var(--line);border-radius:var(--radius-row);background:var(--surface-2);overflow:hidden}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 16px;color:inherit;text-decoration:none}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-row+.kat-row{border-top:1px solid var(--line)}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-name{flex:1 1 auto;min-width:0;font-size:14px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-pill{flex:none;font-size:12px;color:var(--ink-3);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 8px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .kat-row>.wz-icon{flex:none;color:var(--ink-3)}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-notif .rp{font-weight:inherit;color:inherit}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .dz-cust{gap:6px 10px}}
+@media (min-width: 1024px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (max-width: 767px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (min-width: 1024px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (max-width: 767px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (min-width: 1024px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (max-width: 767px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .dz-cust>.wz-btn{margin-right:-12px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-list{container-type:inline-size}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:440px){.pg-contracts .wz-lrow{grid-template-columns:minmax(0,1fr) !important}}}
+@media (min-width: 768px) and (max-width: 1023px){@container (max-width:440px){.pg-contracts .wz-lrow__end{grid-column:1/-1 !important;justify-self:end}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child){grid-template-columns:minmax(0,1fr) auto !important}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child)>.wz-lrow__end{grid-column:2 !important;grid-row:1 !important;align-self:center}}}
+@media (max-width: 767px){.pg-contracts .wz-foot__total b{white-space:nowrap}}
+@media (max-width: 767px){.pg-contracts .wz-foot{flex-wrap:wrap;gap:10px 8px}}
+@media (max-width: 767px){.pg-contracts .wz-foot__total{flex:1 1 100%;flex-direction:row;align-items:baseline;justify-content:space-between;gap:12px;margin-right:0}}
+@media (max-width: 767px){.pg-contracts .wz-foot>.wz-btn{flex:1 1 0;justify-content:center}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn{flex:1 1 0;min-width:0;min-height:0;padding:6px 2px;gap:2px;border-radius:999px;color:var(--ink-2);font-weight:500;line-height:1.2}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn{flex:1 1 0;min-width:0;min-height:0;padding:6px 2px;gap:2px;border-radius:999px;color:var(--ink-2);font-weight:500;line-height:1.2}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn[aria-current="page"]{background:var(--primary-soft);color:var(--primary-text);font-weight:650}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn[aria-current="page"]{background:var(--primary-soft);color:var(--primary-text);font-weight:650}}
+@media (max-width: 767px){.pg-contracts .wz-tabbtn{position:relative}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabbtn{position:relative}}
+@media (max-width: 767px){.pg-contracts .wz-tabcount{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-tabcount{position:absolute;top:2px;left:calc(50% + 6px);min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--danger);color:#fff;font-size:10px;font-weight:700;line-height:17px;text-align:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-main{padding-bottom:104px}}
+@media (max-width: 767px){.pg-contracts .tsel{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.wz-tabs{display:none}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx>.tsel{display:block;width:100%;min-height:40px}}
+@media (max-width: 767px){.pg-contracts .wz-tabsx{container-type:inline-size}}
+@media (max-width: 767px){.pg-contracts :is(.nt-bar,.rp-top,.q-tools)>.wz-tabsx{flex:1 1 auto;min-width:0}}
+@media (max-width: 767px){@container (max-width:200px){.pg-contracts .tw-200>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:200px){.pg-contracts .tw-200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:210px){.pg-contracts .tw-210>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:210px){.pg-contracts .tw-210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:220px){.pg-contracts .tw-220>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:220px){.pg-contracts .tw-220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:230px){.pg-contracts .tw-230>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:230px){.pg-contracts .tw-230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:240px){.pg-contracts .tw-240>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:240px){.pg-contracts .tw-240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:250px){.pg-contracts .tw-250>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:250px){.pg-contracts .tw-250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:260px){.pg-contracts .tw-260>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:260px){.pg-contracts .tw-260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:270px){.pg-contracts .tw-270>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:270px){.pg-contracts .tw-270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:280px){.pg-contracts .tw-280>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:280px){.pg-contracts .tw-280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:290px){.pg-contracts .tw-290>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:290px){.pg-contracts .tw-290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:300px){.pg-contracts .tw-300>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:300px){.pg-contracts .tw-300>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:310px){.pg-contracts .tw-310>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:310px){.pg-contracts .tw-310>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:320px){.pg-contracts .tw-320>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:320px){.pg-contracts .tw-320>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:330px){.pg-contracts .tw-330>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:330px){.pg-contracts .tw-330>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:340px){.pg-contracts .tw-340>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:340px){.pg-contracts .tw-340>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:350px){.pg-contracts .tw-350>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:350px){.pg-contracts .tw-350>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:360px){.pg-contracts .tw-360>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:360px){.pg-contracts .tw-360>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:370px){.pg-contracts .tw-370>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:370px){.pg-contracts .tw-370>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:380px){.pg-contracts .tw-380>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:380px){.pg-contracts .tw-380>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:390px){.pg-contracts .tw-390>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:390px){.pg-contracts .tw-390>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:400px){.pg-contracts .tw-400>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:400px){.pg-contracts .tw-400>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:410px){.pg-contracts .tw-410>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:410px){.pg-contracts .tw-410>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:420px){.pg-contracts .tw-420>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:420px){.pg-contracts .tw-420>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:430px){.pg-contracts .tw-430>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:430px){.pg-contracts .tw-430>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:440px){.pg-contracts .tw-440>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:440px){.pg-contracts .tw-440>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:450px){.pg-contracts .tw-450>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:450px){.pg-contracts .tw-450>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:460px){.pg-contracts .tw-460>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:460px){.pg-contracts .tw-460>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:470px){.pg-contracts .tw-470>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:470px){.pg-contracts .tw-470>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:480px){.pg-contracts .tw-480>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:480px){.pg-contracts .tw-480>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:490px){.pg-contracts .tw-490>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:490px){.pg-contracts .tw-490>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:500px){.pg-contracts .tw-500>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:500px){.pg-contracts .tw-500>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:510px){.pg-contracts .tw-510>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:510px){.pg-contracts .tw-510>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:520px){.pg-contracts .tw-520>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:520px){.pg-contracts .tw-520>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:530px){.pg-contracts .tw-530>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:530px){.pg-contracts .tw-530>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:540px){.pg-contracts .tw-540>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:540px){.pg-contracts .tw-540>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:550px){.pg-contracts .tw-550>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:550px){.pg-contracts .tw-550>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:560px){.pg-contracts .tw-560>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:560px){.pg-contracts .tw-560>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:570px){.pg-contracts .tw-570>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:570px){.pg-contracts .tw-570>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:580px){.pg-contracts .tw-580>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:580px){.pg-contracts .tw-580>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:590px){.pg-contracts .tw-590>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:590px){.pg-contracts .tw-590>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:600px){.pg-contracts .tw-600>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:600px){.pg-contracts .tw-600>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:610px){.pg-contracts .tw-610>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:610px){.pg-contracts .tw-610>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:620px){.pg-contracts .tw-620>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:620px){.pg-contracts .tw-620>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:630px){.pg-contracts .tw-630>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:630px){.pg-contracts .tw-630>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:640px){.pg-contracts .tw-640>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:640px){.pg-contracts .tw-640>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:650px){.pg-contracts .tw-650>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:650px){.pg-contracts .tw-650>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:660px){.pg-contracts .tw-660>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:660px){.pg-contracts .tw-660>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:670px){.pg-contracts .tw-670>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:670px){.pg-contracts .tw-670>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:680px){.pg-contracts .tw-680>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:680px){.pg-contracts .tw-680>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:690px){.pg-contracts .tw-690>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:690px){.pg-contracts .tw-690>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:700px){.pg-contracts .tw-700>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:700px){.pg-contracts .tw-700>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:710px){.pg-contracts .tw-710>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:710px){.pg-contracts .tw-710>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:720px){.pg-contracts .tw-720>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:720px){.pg-contracts .tw-720>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:730px){.pg-contracts .tw-730>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:730px){.pg-contracts .tw-730>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:740px){.pg-contracts .tw-740>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:740px){.pg-contracts .tw-740>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:750px){.pg-contracts .tw-750>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:750px){.pg-contracts .tw-750>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:760px){.pg-contracts .tw-760>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:760px){.pg-contracts .tw-760>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:770px){.pg-contracts .tw-770>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:770px){.pg-contracts .tw-770>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:780px){.pg-contracts .tw-780>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:780px){.pg-contracts .tw-780>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:790px){.pg-contracts .tw-790>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:790px){.pg-contracts .tw-790>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:800px){.pg-contracts .tw-800>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:800px){.pg-contracts .tw-800>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:810px){.pg-contracts .tw-810>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:810px){.pg-contracts .tw-810>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:820px){.pg-contracts .tw-820>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:820px){.pg-contracts .tw-820>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:830px){.pg-contracts .tw-830>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:830px){.pg-contracts .tw-830>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:840px){.pg-contracts .tw-840>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:840px){.pg-contracts .tw-840>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:850px){.pg-contracts .tw-850>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:850px){.pg-contracts .tw-850>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:860px){.pg-contracts .tw-860>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:860px){.pg-contracts .tw-860>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:870px){.pg-contracts .tw-870>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:870px){.pg-contracts .tw-870>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:880px){.pg-contracts .tw-880>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:880px){.pg-contracts .tw-880>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:890px){.pg-contracts .tw-890>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:890px){.pg-contracts .tw-890>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:900px){.pg-contracts .tw-900>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:900px){.pg-contracts .tw-900>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:910px){.pg-contracts .tw-910>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:910px){.pg-contracts .tw-910>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:920px){.pg-contracts .tw-920>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:920px){.pg-contracts .tw-920>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:930px){.pg-contracts .tw-930>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:930px){.pg-contracts .tw-930>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:940px){.pg-contracts .tw-940>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:940px){.pg-contracts .tw-940>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:950px){.pg-contracts .tw-950>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:950px){.pg-contracts .tw-950>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:960px){.pg-contracts .tw-960>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:960px){.pg-contracts .tw-960>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:970px){.pg-contracts .tw-970>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:970px){.pg-contracts .tw-970>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:980px){.pg-contracts .tw-980>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:980px){.pg-contracts .tw-980>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:990px){.pg-contracts .tw-990>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:990px){.pg-contracts .tw-990>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1000px){.pg-contracts .tw-1000>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1000px){.pg-contracts .tw-1000>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1010px){.pg-contracts .tw-1010>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1010px){.pg-contracts .tw-1010>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1020px){.pg-contracts .tw-1020>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1020px){.pg-contracts .tw-1020>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1030px){.pg-contracts .tw-1030>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1030px){.pg-contracts .tw-1030>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1040px){.pg-contracts .tw-1040>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1040px){.pg-contracts .tw-1040>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1050px){.pg-contracts .tw-1050>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1050px){.pg-contracts .tw-1050>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1060px){.pg-contracts .tw-1060>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1060px){.pg-contracts .tw-1060>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1070px){.pg-contracts .tw-1070>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1070px){.pg-contracts .tw-1070>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1080px){.pg-contracts .tw-1080>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1080px){.pg-contracts .tw-1080>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1090px){.pg-contracts .tw-1090>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1090px){.pg-contracts .tw-1090>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1100px){.pg-contracts .tw-1100>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1100px){.pg-contracts .tw-1100>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1110px){.pg-contracts .tw-1110>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1110px){.pg-contracts .tw-1110>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1120px){.pg-contracts .tw-1120>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1120px){.pg-contracts .tw-1120>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1130px){.pg-contracts .tw-1130>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1130px){.pg-contracts .tw-1130>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1140px){.pg-contracts .tw-1140>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1140px){.pg-contracts .tw-1140>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1150px){.pg-contracts .tw-1150>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1150px){.pg-contracts .tw-1150>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1160px){.pg-contracts .tw-1160>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1160px){.pg-contracts .tw-1160>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1170px){.pg-contracts .tw-1170>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1170px){.pg-contracts .tw-1170>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1180px){.pg-contracts .tw-1180>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1180px){.pg-contracts .tw-1180>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1190px){.pg-contracts .tw-1190>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1190px){.pg-contracts .tw-1190>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1200px){.pg-contracts .tw-1200>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1200px){.pg-contracts .tw-1200>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1210px){.pg-contracts .tw-1210>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1210px){.pg-contracts .tw-1210>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1220px){.pg-contracts .tw-1220>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1220px){.pg-contracts .tw-1220>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1230px){.pg-contracts .tw-1230>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1230px){.pg-contracts .tw-1230>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1240px){.pg-contracts .tw-1240>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1240px){.pg-contracts .tw-1240>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1250px){.pg-contracts .tw-1250>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1250px){.pg-contracts .tw-1250>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1260px){.pg-contracts .tw-1260>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1260px){.pg-contracts .tw-1260>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1270px){.pg-contracts .tw-1270>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1270px){.pg-contracts .tw-1270>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1280px){.pg-contracts .tw-1280>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1280px){.pg-contracts .tw-1280>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){@container (max-width:1290px){.pg-contracts .tw-1290>.wz-tabs{display:none}}}
+@media (max-width: 767px){@container (max-width:1290px){.pg-contracts .tw-1290>.tsel{display:block;width:100%;min-height:40px}}}
+@media (max-width: 767px){.pg-contracts .rp{font-weight:700;color:var(--ink)}}
+@media (max-width: 767px){.pg-contracts .kv{grid-template-columns:auto minmax(0,1fr) !important}}
+@media (max-width: 767px){.pg-contracts .kv dd{text-align:right}}
+@media (max-width: 767px){.pg-contracts .row-end .wz-btn--sm:not(.wz-btn--link):not(.wz-btn--ghost){min-height:40px;padding:0 16px;font-size:14px;gap:8px}}
+@media (max-width: 767px){.pg-contracts .wz-totals{padding-right:6px}}
+@media (max-width: 767px){.pg-contracts .wz-table-wrap:has(.wz-table--stack)+.wz-totals{padding-right:9px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-template-columns:minmax(0,1fr) auto !important;align-items:start}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end:has(>:only-child.wz-iconbtn[aria-label^="Ubah"]){grid-column:2 !important;grid-row:1 !important;align-self:start !important;justify-self:end !important;margin:0;height:24px;display:flex;align-items:center;justify-content:flex-end}}
+@media (max-width: 767px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{width:32px;height:32px;min-width:0;min-height:0;padding:0;margin:-4px -8px -4px 0;flex:none}}
+@media (min-width: 1024px){.pg-contracts .wz-lrow>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child{margin-right:-10px}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child)>div:first-child{grid-column:1/-1 !important;grid-row:1 !important}}
+@media (max-width: 767px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-iconbtn[aria-label^="Ubah"]:only-child) .wz-lrow__title{padding-right:36px;margin-bottom:6px}}
+@media (max-width: 767px){.pg-contracts .kat-card>.wz-card__head{flex-wrap:nowrap}}
+@media (max-width: 767px){.pg-contracts .kat-card>.wz-card__head>.row{flex:none}}
+@media (max-width: 767px){.pg-contracts .kat-list{display:flex;flex-direction:column;gap:20px}}
+@media (max-width: 767px){.pg-contracts .kat-lini{display:block;margin:0 0 6px !important}}
+@media (max-width: 767px){.pg-contracts .kat-box{border:1px solid var(--line);border-radius:var(--radius-row);background:var(--surface-2);overflow:hidden}}
+@media (max-width: 767px){.pg-contracts .kat-row{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 12px 0 16px;color:inherit;text-decoration:none}}
+@media (max-width: 767px){.pg-contracts .kat-row+.kat-row{border-top:1px solid var(--line)}}
+@media (max-width: 767px){.pg-contracts .kat-name{flex:1 1 auto;min-width:0;font-size:14px}}
+@media (max-width: 767px){.pg-contracts .kat-pill{flex:none;font-size:12px;color:var(--ink-3);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 8px}}
+@media (max-width: 767px){.pg-contracts .kat-row>.wz-icon{flex:none;color:var(--ink-3)}}
+@media (max-width: 767px){.pg-contracts .wz-notif .rp{font-weight:inherit;color:inherit}}
+@media (max-width: 767px){.pg-contracts .dz-cust{gap:6px 10px}}
+@media (min-width: 1024px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (max-width: 767px){.pg-contracts .dz-cust{flex-direction:column;align-items:stretch}}
+@media (min-width: 1024px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (max-width: 767px){.pg-contracts .dz-cust .wz-danger__label{margin:0;text-align:left}}
+@media (min-width: 1024px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (max-width: 767px){.pg-contracts .dz-cust>.wz-btn{align-self:center}}
+@media (min-width: 768px) and (max-width: 1023px){.pg-contracts .dz-cust>.wz-btn{margin-right:-12px}}
+@media (max-width: 767px){.pg-contracts .wz-list{container-type:inline-size}}
+@media (max-width: 767px){@container (max-width:440px){.pg-contracts .wz-lrow{grid-template-columns:minmax(0,1fr) !important}}}
+@media (max-width: 767px){@container (max-width:440px){.pg-contracts .wz-lrow__end{grid-column:1/-1 !important;justify-self:end}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child){grid-template-columns:minmax(0,1fr) auto !important}}}
+@media (min-width: 1024px){@container (max-width:440px){.pg-contracts .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child)>.wz-lrow__end{grid-column:2 !important;grid-row:1 !important;align-self:center}}}
