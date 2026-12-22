@@ -1,6 +1,7 @@
 //! Optional SMTP delivery (password reset). Without SMTP the link is logged for the operator
 //! and staff can still set passwords directly from Users.
 
+use crate::settings::CompanySettings;
 use crate::config::SmtpConfig;
 use lettre::message::header::ContentType;
 use lettre::transport::smtp::authentication::Credentials;
@@ -35,6 +36,7 @@ pub async fn send_with(
     body: String,
     reply_to: Option<&str>,
     attachment: Option<(String, Vec<u8>, &str)>,
+    company: &CompanySettings,
 ) -> anyhow::Result<bool> {
     let Some(cfg) = smtp else {
         tracing::warn!(%to, %subject, "SMTP not configured; email not sent");
@@ -47,8 +49,8 @@ pub async fn send_with(
     if let Some(r) = reply_to.and_then(|r| parse_mailbox(r).ok()) {
         builder = builder.reply_to(r);
     }
-    // Teks biasa + versi HTML berdesain kanvas Wise Zone (logo Wise Zone, footer 3 kantor).
-    let html = html_email_with(&body, &cfg.from, attachment.as_ref().map(|a| a.0.as_str()));
+    // Teks biasa + versi HTML berdesain kanvas Wise Zone (logo Wise Zone; footer kantor, situs, dan telepon dari Pengaturan).
+    let html = html_email_with(&body, &cfg.from, attachment.as_ref().map(|a| a.0.as_str()), company);
     let alt = lettre::message::MultiPart::alternative_plain_html(plain_text(&body), html);
     let msg = match attachment {
         None => builder.multipart(alt)?,
@@ -123,7 +125,8 @@ pub async fn deliver(state: &crate::state::AppState, m: Outgoing<'_>) -> anyhow:
 
 /// Sends immediately (test buttons), bypassing the queue, and audits the result.
 pub async fn send_now(state: &crate::state::AppState, smtp: Option<&SmtpConfig>, via: &str, to: &str, subject: &str, body: String, actor: (uuid::Uuid, &str)) -> anyhow::Result<bool> {
-    let result = send_with(smtp, to, subject, body, None, None).await;
+    let company = CompanySettings::load(&state.db, &state.cfg).await.map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let result = send_with(smtp, to, subject, body, None, None, &company).await;
     let (action, error) = match &result {
         Ok(true) => ("email.sent", None),
         Ok(false) => ("email.failed", Some("SMTP not configured".to_string())),
@@ -139,6 +142,7 @@ pub async fn send_now(state: &crate::state::AppState, smtp: Option<&SmtpConfig>,
 #[cfg(test)]
 mod tests {
     use super::{html_email_with, parse_mailbox, plain_text};
+    use crate::settings::{CompanySettings, Office};
 
     #[test]
     fn lenient_from_addresses() {
@@ -160,13 +164,16 @@ mod tests {
     #[test]
     fn email_markup_renders() {
         let body = "@@ Wise Cloud\n\n# Faktur tagihan terbit\n\nYth. PT A,\n\n| Nomor: INV-1\n| Total: Rp 1\n\n[[Lihat Faktur]] https://x/y\n\n~ Catatan";
-        let html = html_email_with(body, "Wise Zone <billing@artawise.com>", Some("INV-1.pdf"));
+        let company: CompanySettings = serde_json::from_str(r#"{"phone":"+62 1","email":"a@b.c","website":"w.id","npwp":"","offices":[],"payment_info":"","payment_info_personal":"","due_cloud":7,"due_network":14,"due_managed":21,"due_merged":7}"#).unwrap();
+        let company = CompanySettings { offices: vec![Office { label: "Kantor A".into(), address: "Jl. Satu\nBekasi".into() }], ..company };
+        let html = html_email_with(body, "Wise Zone <billing@artawise.com>", Some("INV-1.pdf"), &company);
+        assert!(html.contains("Kantor A</b>Jl. Satu<br>Bekasi") && html.contains("w.id · +62 1"));
         assert!(html.contains("Faktur tagihan terbit</h1>") && html.contains("INV-1.pdf") && html.contains(">Lihat Faktur</a>") && html.contains("Wise Cloud</span>"));
         assert_eq!(plain_text(body), "# Faktur tagihan terbit".trim_start_matches("# ").to_string() + "\n\nYth. PT A,\n\nNomor: INV-1\nTotal: Rp 1\n\nLihat Faktur: https://x/y\n\nCatatan");
         // Pratinjau manual: EMAIL_PREVIEW=/tmp/x.html cargo test email_markup_renders
         if let (Ok(path), Ok(src)) = (std::env::var("EMAIL_PREVIEW"), std::env::var("EMAIL_BODY_FILE").and_then(|f| std::fs::read_to_string(f).map_err(|_| std::env::VarError::NotPresent))) {
             let att = std::env::var("EMAIL_ATTACHMENT").ok();
-            std::fs::write(path, html_email_with(&src, "Wise Zone <billing@artawise.com>", att.as_deref())).ok();
+            std::fs::write(path, html_email_with(&src, "Wise Zone <billing@artawise.com>", att.as_deref(), &company)).ok();
         }
     }
 }
@@ -227,8 +234,8 @@ pub fn one_line(s: &str) -> String {
 }
 
 /// HTML email in the Wise Zone card style (e-* boards on the design canvas): Wise Zone logo (+ service-line badge),
-/// heading, paragraphs, summary box, PDF chip for the attachment, primary button, note, and the three offices.
-pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>) -> String {
+/// heading, paragraphs, summary box, PDF chip for the attachment, primary button, note, and the offices, website and phone from Settings.
+pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company: &CompanySettings) -> String {
     let base = std::env::var("APP_URL").unwrap_or_default().trim_end_matches('/').to_string();
     let sender = from.rsplit('<').next().unwrap_or(from).trim_end_matches('>').trim().to_string();
     let mut badge = String::new();
@@ -296,19 +303,21 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>) -> Stri
         parts.push(chip(attachment.unwrap_or_default()));
     }
     let paras = parts.concat();
-    let col = |title: &str, lines: [&str; 3], first: bool| {
-        let border = if first { "" } else { "border-left:1px solid #c9cfdc;" };
-        format!(
-            r#"<td valign="top" style="{border}padding:0 10px;font-size:10px;line-height:15px;color:#5a6480;white-space:nowrap"><b style="display:block;color:#1b2552;font-size:11.5px">{title}</b>{}<br>{}<br>{}</td>"#,
-            lines[0], lines[1], lines[2]
-        )
-    };
-    let offices = format!(
-        "{}{}{}",
-        col("Head Office", ["Jl. Patriot, RT.001/RW.003", "Jakasampurna, Kec. Bekasi Barat", "Kota Bekasi, Jawa Barat 17145"], true),
-        col("Registered Office", ["Jl. Gading Kirana Tim. No.A-11/15", "Kel. Kelapa Gading Barat", "Jakarta Utara, DKI Jakarta 14240"], false),
-        col("NOC", ["Jl. Al-Ikhlas No.4, RT.010/RW.005", "Jakasampurna, Kec. Bekasi Barat", "Kota Bekasi, Jawa Barat 17145"], false),
-    );
+    let offices: String = company
+        .offices
+        .iter()
+        .take(3)
+        .enumerate()
+        .map(|(i, o)| {
+            let border = if i == 0 { "" } else { "border-left:1px solid #c9cfdc;" };
+            let address = o.address.lines().map(|l| esc(l.trim())).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("<br>");
+            format!(
+                r#"<td valign="top" style="{border}padding:0 10px;font-size:10px;line-height:15px;color:#5a6480"><b style="display:block;color:#1b2552;font-size:11.5px">{}</b>{address}</td>"#,
+                esc(&o.label)
+            )
+        })
+        .collect();
+    let contact: String = [&company.website, &company.phone].iter().filter(|v| !v.trim().is_empty()).map(|v| format!(" · {}", esc(v.trim()))).collect();
     let noreply = if sender.starts_with("no-reply") { ". Mohon jangan membalas email ini" } else { "" };
     format!(
         r#"<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#1b2552">
@@ -318,7 +327,7 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>) -> Stri
 <tr><td style="padding:26px 28px 14px;font-size:14px;line-height:22px;color:#2a3352">{paras}</td></tr>
 <tr><td style="background:#f6f8fb;border-top:1px solid #e3e7ef;padding:16px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e7ef;padding-bottom:12px;margin-bottom:10px"><tr>{offices}</tr></table>
-<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b> · wise.net.id · +62 21-89494376<br>Email ini dikirim dari {sender}{noreply}.</p>
+<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b>{contact}<br>Email ini dikirim dari {sender}{noreply}.</p>
 </td></tr></table></td></tr></table></body></html>"#,
         sender = esc(&sender)
     )

@@ -178,7 +178,7 @@ pub async fn run_outbox(state: &AppState, last: &mut std::collections::HashMap<&
             (Some(n), Some(b), Some(m)) => Some((n.clone(), b, m.as_str())),
             _ => None,
         };
-        let result = crate::mail::send_with(smtp.as_ref(), &r.to_addr, &r.subject, r.body, r.reply_to.as_deref(), attachment).await;
+        let result = crate::mail::send_with(smtp.as_ref(), &r.to_addr, &r.subject, r.body, r.reply_to.as_deref(), attachment, &company).await;
         let error = match result {
             Ok(true) => None,
             Ok(false) => Some("SMTP not configured".to_string()),
