@@ -46,7 +46,7 @@ pub async fn show(
             let active = profiles.own(m, &s, &state.cfg.app_secret).is_some();
             context! { key => m.key(), address => m.address(&s), enabled => p.enabled, host => p.host, port => if p.port == 0 { 587 } else { p.port },
                        security => if p.security.is_empty() { "starttls".to_string() } else { p.security }, username => p.username,
-                       has_password => !p.password_enc.is_empty(), active }
+                       has_password => !p.password_enc.is_empty(), saved_pw => !p.password_enc.is_empty(), active }
         })
         .collect();
     let noreply = state.cfg.smtp.as_ref().map(|e| context! { host => e.host, port => e.port, from => e.from });

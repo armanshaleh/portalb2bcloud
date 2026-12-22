@@ -64,7 +64,7 @@
 				{#if d.rows.length}
 					<ul class="wz-list">
 						{#each d.rows as c (c.id)}
-							<li><div class="wz-lrow"><a href="/backend/contracts/{c.id}" data-sveltekit-reload style="min-width: 0"><p class="wz-lrow__title">{c.title}</p><p class="wz-lrow__meta">{c.customer_code} · {c.customer_name} · {date(c.start_date)} – {date(c.end_date)}</p></a>
+							<li><div class="wz-lrow"><a href="/app/backend/contracts/{c.id}" style="min-width: 0"><p class="wz-lrow__title">{c.title}</p><p class="wz-lrow__meta">{c.customer_code} · {c.customer_name} · {date(c.start_date)} – {date(c.end_date)}</p></a>
 								<div class="wz-lrow__end"><span class="wz-badge wz-badge--neutral">{c.contract_type}</span><button class="wz-iconbtn" type="button" aria-label={t('Delete')} style="color: var(--danger)" onclick={() => { del = c; delOpen = true; }}><Icon name="trash" class="wz-icon" /></button></div></div></li>
 						{/each}
 					</ul>

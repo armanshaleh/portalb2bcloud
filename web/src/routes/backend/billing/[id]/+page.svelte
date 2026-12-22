@@ -183,7 +183,7 @@
 				{#if d.service_docs.length}
 					<section class="wz-card">
 						<CardHead title={t('Service Documents')} />
-						<ul class="wz-list">{#each d.service_docs as sd (sd[0])}{@const s = docStatus(sd[3])}<li><a class="wz-lrow" href="/backend/docs/{sd[0]}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{sd[2]}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.service_docs as sd (sd[0])}{@const s = docStatus(sd[3])}<li><a class="wz-lrow" href="/app/backend/docs/{sd[0]}"><div style="min-width: 0"><p class="wz-lrow__title code">{sd[2]}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>{/each}</ul>
 					</section>
 				{/if}
 				<section class="wz-card">

@@ -48,7 +48,7 @@
 			{:else if d && d.docs.length}
 				<ul class="wz-list">
 					{#each d.docs as x (x.id)}
-						<li><a class="wz-lrow" href="/backend/docs/{x.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number}</p>
+						<li><a class="wz-lrow" href="/app/backend/docs/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number}</p>
 							<p class="wz-lrow__meta">{t(KIND[x.doc_kind] ?? x.doc_kind)}{#if x.service_line} · {LINE[x.service_line]}{/if} · {x.customer_name} ({x.customer_code}){#if x.quotation_number} · {x.quotation_number}{/if} · {date(x.created_at)}</p></div>
 							<div class="wz-lrow__end"><Badge tone={tone(x.status)} text={t(ST[x.status] ?? x.status)} /></div></a></li>
 					{/each}

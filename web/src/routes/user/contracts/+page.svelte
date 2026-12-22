@@ -53,7 +53,7 @@
 			<CardHead title={t('Agreements')} />
 			<ul class="wz-list">
 				{#each d.rows as r (r.id)}
-					<li><a class="wz-lrow" href="/user/contracts/{r.id}" data-sveltekit-reload>
+					<li><a class="wz-lrow" href="/app/user/contracts/{r.id}">
 						<div style="min-width: 0"><p class="wz-lrow__title">{r.title}</p><p class="wz-lrow__meta">{period(r)}</p></div>
 						<div class="wz-lrow__end"><Badge tone="neutral" text={r.contract_type} /></div>
 					</a></li>

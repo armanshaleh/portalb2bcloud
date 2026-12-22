@@ -87,7 +87,7 @@
 						<dt>{t(d.trial ? 'Activated (SAC)' : 'Activated')}</dt><dd>{d.trial ? date(d.trial.activation) : s.activated_at ? datetime(s.activated_at) : '—'}</dd>
 						{#if d.trial}
 							<dt>{t('Trial')}</dt><dd>{#if d.trial.held}{t('Extended · ticket open')}{:else}{t('Day')} {d.trial.day} {t('of')} {d.trial.days_total} · {t('until')} {date(d.trial.until)}{/if}</dd>
-							<dt>SHC</dt><dd>{#if d.trial.held}{t('On hold')}{:else}{t('Automatic')} {date(d.trial.auto_date)}{/if} · <a href="/backend/docs/{d.trial.bast_id}" data-sveltekit-reload>{t('open')}</a></dd>
+							<dt>SHC</dt><dd>{#if d.trial.held}{t('On hold')}{:else}{t('Automatic')} {date(d.trial.auto_date)}{/if} · <a href="/app/backend/docs/{d.trial.bast_id}">{t('open')}</a></dd>
 						{/if}
 						{#if s.suspended_at}<dt>{t('Suspended')}</dt><dd>{datetime(s.suspended_at)}</dd>{/if}
 						{#if s.terminated_at}<dt>{t('Terminated')}</dt><dd>{datetime(s.terminated_at)}</dd>{/if}
@@ -106,7 +106,7 @@
 					<section class="wz-card" id="change">
 						<CardHead title={t('Service Change')} />
 						{#if d.pending}<WzBanner tone="info" icon="info-circle">{t('Scheduled change')}: <b style="display: inline">{d.pending.name}</b> · {idr(d.pending.price)} {t('from')} {date(d.pending.from)}</WzBanner>{/if}
-						{#if d.changes.length}<ul class="wz-list">{#each d.changes as c (c.id)}{@const b = docStatus(c.status)}<li><a class="wz-lrow" href="/backend/docs/{c.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{c.number}</p><p class="wz-lrow__meta">→ {c.new_name} · {t('effective')} {date(c.effective)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>{/if}
+						{#if d.changes.length}<ul class="wz-list">{#each d.changes as c (c.id)}{@const b = docStatus(c.status)}<li><a class="wz-lrow" href="/app/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.number}</p><p class="wz-lrow__meta">→ {c.new_name} · {t('effective')} {date(c.effective)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>{/if}
 						{#if s.status === 'ACTIVE' && (caps.noc || caps.sales)}
 							{#if !chOpen && d.changes.length}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" style="width: max-content" onclick={() => (chOpen = true)}><Icon name="plus" class="wz-icon" />{t('Upgrade / Downgrade')}</button>
 							{:else}

@@ -2979,5 +2979,17 @@
  "Contacts & Account": "Kontak & Akun",
  "Company name, ID or email": "Nama perusahaan, ID atau email",
  "Staff, levels & divisions": "Staf, level & divisi",
- "Customers, verification & invitations": "Pelanggan, verifikasi & undangan"
+ "Customers, verification & invitations": "Pelanggan, verifikasi & undangan",
+ "No work order yet.": "Belum ada SPK.",
+ "Last Changed": "Terakhir Diubah",
+ "Max 3 offices. Every address is printed in the footer of each document exactly as typed (up to 4 lines per address). Office names can be changed; leave an address empty to hide that office.": "Maks 3 kantor. Semua alamat dicetak di footer setiap dokumen, persis seperti diketik (maks 4 baris per alamat). Nama kantor bisa diubah; kosongkan alamat untuk menyembunyikan kantor.",
+ "One account per line, e.g. “BCA [NOMOR REKENING] a.n. PT Arta Teletama Teknologi”. Only the Administrator and the Director can see this section.": "Satu rekening per baris, contoh: “BCA [NOMOR REKENING] a.n. PT Arta Teletama Teknologi”. Hanya Administrator dan Direktur yang dapat melihat bagian ini.",
+ "Company accounts, max 2 accounts.": "Rekening perusahaan, maks 2 rekening.",
+ "The director's personal accounts, max 4 accounts.": "Rekening pribadi Direktur, maks 4 rekening.",
+ "Used when the subscription form does not say otherwise.": "Dipakai jika SOF tidak menentukan lain.",
+ "Queued At": "Masuk Antrean",
+ "attempts": "percobaan",
+ "No emails waiting. Sent emails leave the queue.": "Tidak ada email yang menunggu. Email terkirim keluar dari antrean.",
+ "Delete this template?": "Hapus template ini?",
+ "This cannot be undone.": "Tindakan ini tidak bisa dibatalkan."
 }

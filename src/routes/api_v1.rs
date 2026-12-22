@@ -26,7 +26,7 @@ pub fn wants_json(headers: &HeaderMap) -> bool {
 pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
     // Halaman yang sudah dibangun ulang di aplikasi Svelte (/app) membaca data halaman ini sebagai JSON.
     // Daftar eksplisit: konteks halaman lain bisa memuat data yang tidak ditampilkan.
-    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html"];
+    const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html", "contract_view.html"];
     wants_json(headers) && (template.starts_with("client/") || template.starts_with("staff/") || APP.contains(&template))
 }
 
@@ -39,20 +39,20 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs" | "reports" | "contracts"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs" | "reports" | "contracts" | "settings" | "quote-terms"] => true,
             ["backend", "procurement", "vendors"] | ["backend", "reports", "costs"] => true,
             ["backend", "procurement", "vendors", id] => uuid(id),
             ["backend", "procurement", "new"] | ["backend", "billing", "new"] => true,
             ["backend", "billing", id, "edit"] => uuid(id),
             ["backend", "billing", id] => uuid(id),
-            ["backend", "services", id] | ["backend", "spk", id] | ["backend", "customers", id] => uuid(id),
+            ["backend", "services", id] | ["backend", "spk", id] | ["backend", "customers", id] | ["backend", "docs", id] | ["backend", "contracts", id] => uuid(id),
             ["backend", "procurement", id] => uuid(id),
             ["backend", "monitors", id] => uuid(id),
             ["backend", "tickets", id] => uuid(id),
             ["backend", "products", "new"] => true,
             ["backend", "products", id] => uuid(id),
             ["backend", "sales", "prospects", id] => uuid(id),
-            ["user", "services" | "billing" | "docs" | "tickets", id] => uuid(id),
+            ["user", "services" | "billing" | "docs" | "tickets" | "contracts", id] => uuid(id),
             _ => false,
         };
         if moved {
@@ -131,7 +131,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
             .collect();
     }
     let c = &user.caps;
-    let staff: [(&str, &str, &str, &str, bool); 17] = [
+    let staff: [(&str, &str, &str, &str, bool); 18] = [
         ("/app/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
         ("/app/backend/sales", "Prospects & Quotations", "target", "Selling", c.sales),
         ("/app/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
@@ -148,7 +148,8 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/announcements", "Announcements", "speakerphone", "Operations", c.noc),
         ("/app/users?tab=staff", "Staff Accounts", "user", "System", c.manage_staff),
         ("/app/backend/audit-logs", "Audit Logs", "history", "System", c.audit),
-        ("/backend/settings", "Settings", "settings", "System", c.settings),
+        ("/app/backend/quote-terms", "Quotation Terms", "file-text", "System", c.approve && !c.settings),
+        ("/app/backend/settings", "Settings", "settings", "System", c.settings),
     ];
     staff
         .into_iter()

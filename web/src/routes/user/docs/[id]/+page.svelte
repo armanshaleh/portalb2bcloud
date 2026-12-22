@@ -23,7 +23,7 @@
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import Rp from '$lib/wz/Rp.svelte';
 	import WzBanner from '$lib/wz/WzBanner.svelte';
-	import MapPicker from '$lib/wz/MapPicker.svelte';
+	import FabForm from '$lib/wz/FabForm.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Doc = { id: string; doc_kind: string; doc_number: string | null; quotation_number: string | null; status: string; service_line: string | null; customer_name: string; customer_type: string; data: Record<string, string>; revision_note: string | null; signed_at: string | null; signed_name: string | null; approved_at: string | null };
@@ -54,7 +54,6 @@
 	const doc = $derived(d?.doc);
 	const fab = $derived(doc?.doc_kind === 'FAB');
 	const editing = $derived(fab && doc?.status === 'DRAFT' && 'site_coords' in f);
-	const network = $derived(d?.variant === 'NETWORK' || d?.variant === 'TRANSIT');
 	const otc = $derived((d?.items ?? []).filter((i) => i.line_kind !== 'MRC').reduce((a, i) => a + i.amount, 0));
 	const v = (k: string) => doc?.data?.[k] ?? '';
 	const sched = (dt: string, tm: string) => (dt ? `${date(dt)}${tm ? ' · ' + tm : ''}` : '—');
@@ -98,7 +97,6 @@
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) load(true);
 	}
-	const sel = (k: string, opts: string[]) => opts;
 </script>
 
 <div class="pg-c-doc" style="display: contents">
@@ -127,73 +125,7 @@
 			</div>
 			<div class="stack">
 				{#if editing}
-					<section class="wz-card">
-						<CardHead title={t('Fill In the Form')} sub={t('Used for the work order schedule and the installation invoice')} />
-						<div class="stack">
-							<label class="wz-field"><span class="wz-label">{t('Installation Address')}</span><textarea class="wz-input" rows="3" maxlength="400" bind:value={f.install_address}></textarea></label>
-							<div class="wz-field">
-								<span class="wz-label">{t('Coordinates')}</span>
-								<MapPicker bind:value={f.site_coords} />
-								<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.site_coords || '—'}</span></p>
-							</div>
-							<div class="f2">
-								<label class="wz-field"><span class="wz-label">{t('Site Contact (Name)')}</span><input class="wz-input" maxlength="120" bind:value={f.site_pic} /></label>
-								<label class="wz-field"><span class="wz-label">{t('Site Contact Phone')}</span><input class="wz-input" type="tel" maxlength="32" bind:value={f.site_phone} /></label>
-							</div>
-							<div class="f2">
-								<label class="wz-field"><span class="wz-label">{doc.service_line === 'CLOUD' ? t('Preferred Activation Date') : t('Requested Installation Date')}</span><input class="wz-input" type="date" bind:value={f.install_date} /></label>
-								<label class="wz-field"><span class="wz-label">{t('Time')} ({t('Optional')})</span><input class="wz-input" type="time" bind:value={f.install_time} /></label>
-							</div>
-							{#if otc > 0 && doc.service_line === 'NETWORK'}
-								<div class="wz-field">
-									<span class="wz-label">{t('OTC Payment')}</span>
-									<div style="display: flex; flex-direction: column; gap: 8px" role="radiogroup">
-										{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% after SAC · 20% after SHC')}`]] as [val, b, c] (val)}
-											<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid {(f.otc_terms || 'FULL') === val ? 'var(--primary)' : 'var(--line)'}; background: {(f.otc_terms || 'FULL') === val ? 'var(--primary-soft)' : 'transparent'}">
-												<input type="radio" name="otc" value={val} bind:group={f.otc_terms} style="margin: 0; flex: none" />
-												<span style="min-width: 0"><b style="display: block; font-size: 13.5px">{b}</b><span class="cap">{c}</span></span>
-											</label>
-										{/each}
-									</div>
-								</div>
-							{/if}
-						</div>
-					</section>
-					{#if network}
-						<section class="wz-card">
-							<CardHead title={t('Technical Requirements')} sub={t('Filled in by you; our team sets the rest according to the package')} />
-							<div class="stack">
-								<div class="f2">
-									{#if d.variant === 'NETWORK'}
-										<label class="wz-field"><span class="wz-label">{t('IP Mode')}</span><select class="wz-input" bind:value={f.tech_ip_mode}>{#each sel('ip', ['Routing', 'Bridge']) as o (o)}<option>{o}</option>{/each}</select></label>
-										<label class="wz-field"><span class="wz-label">IPv6</span><select class="wz-input" bind:value={f.tech_ipv6}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
-									{/if}
-									<label class="wz-field"><span class="wz-label">Jumbo Frame</span><select class="wz-input" bind:value={f.tech_jumbo}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
-									<label class="wz-field"><span class="wz-label">MTU</span><input class="wz-input" inputmode="numeric" maxlength="5" bind:value={f.tech_mtu} placeholder="1500" /></label>
-								</div>
-								{#if d.variant === 'NETWORK'}
-									<label class="wz-field"><span class="wz-label">Reverse DNS (PTR)</span><textarea class="wz-input" rows="3" maxlength="600" bind:value={f.tech_rdns} placeholder="103.255.255.254 mail.example.co.id"></textarea><p class="wz-hint">{t('One per line: IP address, space, host name. At most 5.')}</p></label>
-									<div class="f2">
-										{#each [['site_name', 'Location Name'], ['site_building', 'Building / Floor / Room'], ['site_device', 'Device Placement'], ['site_backup', 'Backup Contact'], ['site_bm', 'Building Management'], ['site_hours', 'Site Access Hours']] as [k, l] (k)}
-											<label class="wz-field"><span class="wz-label">{t(l)}</span><input class="wz-input" maxlength="160" bind:value={f[k]} /></label>
-										{/each}
-									</div>
-									<label class="wz-field"><span class="wz-label">{t('Building Requirements')}</span><input class="wz-input" maxlength="200" bind:value={f.site_rules} /></label>
-								{:else}
-									<div class="f2">
-										<label class="wz-field"><span class="wz-label">ASN</span><input class="wz-input" maxlength="20" bind:value={f.bgp_asn} placeholder="AS64500" /></label>
-										<label class="wz-field"><span class="wz-label">AS-SET</span><input class="wz-input" maxlength="80" bind:value={f.bgp_asset} /></label>
-									</div>
-									<label class="wz-field"><span class="wz-label">{t('Prefix Address')}</span><textarea class="wz-input" rows="2" maxlength="600" bind:value={f.bgp_prefix}></textarea></label>
-									<div class="f2">
-										<label class="wz-field"><span class="wz-label">{t('Downstream ASN')}</span><input class="wz-input" maxlength="200" bind:value={f.bgp_down_asn} /></label>
-										<label class="wz-field"><span class="wz-label">{t('Downstream Prefixes')}</span><input class="wz-input" maxlength="600" bind:value={f.bgp_down_prefix} /></label>
-									</div>
-									<p class="wz-hint">{t('ASN, AS-SET and every prefix (downstream included) must be registered to their owner at an RIR/NIR with valid route objects and RPKI.')}</p>
-								{/if}
-							</div>
-						</section>
-					{/if}
+					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} />
 					<div class="row-end">
 						<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
 						<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Send')}</button>
