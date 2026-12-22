@@ -1,93 +1,172 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pesan layanan
-	 * Mobile (<768): form pesanan di atas (field 1 kolom, 44px), daftar pesanan di bawah; tombol kirim lebar penuh.
-	 * Tablet (768–1023): form dan daftar tetap bertumpuk, tetapi Jumlah + Siklus jadi 2 kolom; gap-5.
-	 * Desktop (≥1024): grid 3 kolom: form 1 kolom (sticky di atas), daftar 2 kolom.
-	 * Overlap diantisipasi: nama produk + harga panjang di select (w-full min-w-0), catatan review panjang (break-words).
+	 * KONTRAK LAYOUT — Pesan Layanan (board kanvas c-orders / c-orders-basic / c-inquiry)
+	 * Tab Katalog / Permintaan Layanan (+jumlah; HP jadi select).
+	 * Katalog: g.gside — kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, Catatan, cap harga final, Kirim lebar penuh);
+	 *   kanan "Pesanan Saya" (wz-list: produk × jumlah, "siklus · tanggal · SPH/catatan", lencana status).
+	 *   Level Dasar: banner peringatan di atas grid + kartu kanan "Level Verifikasi" (lini aktif/terkunci, tombol Lengkapi).
+	 * Permintaan Layanan: kiri form (Lini Layanan, Kebutuhan, Lokasi, Target Aktif, Lampiran dropzone) ; kanan "Permintaan Saya".
+	 * Tablet/HP: satu kolom, form di atas.
 	 */
+	import '$lib/pages/c-orders-basic.css';
+	import '$lib/pages/c-inquiry.css';
 	import { onMount } from 'svelte';
+	import { page } from '$app/state';
+	import { goto } from '$app/navigation';
+	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
-	import { idr, date, label } from '$lib/format';
-	import { orderStatus } from '$lib/status';
-	import { postForm } from '$lib/api';
+	import { idr, date } from '$lib/format';
+	import { postForm, postMultipart } from '$lib/api';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
-	import { inputCls, textareaCls, labelCls } from '$lib/ui';
-	import Card from '$lib/components/Card.svelte';
-	import Badge from '$lib/components/Badge.svelte';
-	import Banner from '$lib/components/Banner.svelte';
-	import Button from '$lib/components/Button.svelte';
-	import ListRow from '$lib/components/ListRow.svelte';
-	import EmptyState from '$lib/components/EmptyState.svelte';
-	import SkeletonList from '$lib/components/SkeletonList.svelte';
-	import LoadError from '$lib/components/LoadError.svelte';
+	import { setHead } from '$lib/head.svelte';
+	import Icon from '$lib/components/Icon.svelte';
+	import CardHead from '$lib/wz/CardHead.svelte';
+	import Tabs from '$lib/wz/Tabs.svelte';
+	import Badge from '$lib/wz/Badge.svelte';
+	import WzBanner from '$lib/wz/WzBanner.svelte';
+	import WzEmpty from '$lib/wz/WzEmpty.svelte';
+	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Product = { id: string; name: string; unit_price: number; setup_fee: number };
-	type Order = { product_name: string; quantity: number; billing_cycle: string; created_at: string; review_note: string | null; doc_number: string | null; status: string };
-	const pd = new PageData<{ products: Product[]; orders: Order[]; verified: boolean }>(() => '/user/orders');
+	type Product = { id: string; name: string; unit_price: number; setup_fee: number; service_line: string | null };
+	type Order = { product_name: string; quantity: number; billing_cycle: string; created_at: string; notes: string | null; review_note: string | null; doc_number: string | null; status: string };
+	type Inq = { service_line: string; need: string; location: string; target: string; status: string; review_note: string | null; doc_number: string | null; attachment_name: string | null; created_at: string };
+	type Data = { products: Product[]; orders: Order[]; inquiries: Inq[]; verified: boolean; level: string | null; needs_advanced: boolean };
+	const pd = new PageData<Data>(() => '/user/orders');
 	onMount(() => pd.load());
+	const d = $derived(pd.data);
+	let tab = $state(page.url.searchParams.get('tab') === 'inquiry' ? 'inquiry' : 'catalog');
+	$effect(() => setHead(t('Order Service'), t(tab === 'inquiry' ? 'Needs outside the catalogue' : 'Request a new service')));
+	const switchTab = (k: string) => goto(k === 'inquiry' ? '?tab=inquiry' : '?', { replaceState: true, keepFocus: true, noScroll: true });
+
+	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+	const CYCLE: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually' };
+	const STATUS: Record<string, [string, string]> = { PENDING_APPROVAL: ['warning', 'Pending'], OPEN: ['warning', 'Pending'], APPROVED: ['success', 'Approved'], QUOTED: ['success', 'Quoted'], REJECTED: ['danger', 'Rejected'] };
+	const st = (s: string) => STATUS[s] ?? ['neutral', s];
+	const locked = (p: Product) => !!d?.needs_advanced && (p.service_line === 'CLOUD' || p.service_line === 'NETWORK');
+	const open = $derived((d?.products ?? []).filter((p) => !locked(p)));
+	const lockedLines = $derived([...new Set((d?.products ?? []).filter(locked).map((p) => p.service_line as string))]);
 
 	let form = $state({ product_id: '', quantity: '1', billing_cycle: 'MONTHLY', notes: '' });
 	let busy = $state(false);
-	const verified = $derived(pd.data?.verified ?? true);
-
-	async function submit(e: SubmitEvent) {
+	async function order(e: SubmitEvent) {
 		e.preventDefault();
 		busy = true;
 		const res = await postForm('/user/orders', form);
 		busy = false;
-		toast(res.message ?? (res.ok ? t('Order submitted.') : t('Something went wrong. Try again.')), res.ok ? 'success' : 'error');
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) { form = { product_id: '', quantity: '1', billing_cycle: 'MONTHLY', notes: '' }; pd.load(true); }
+	}
+	let fileName = $state('');
+	async function inquiry(e: SubmitEvent) {
+		e.preventDefault();
+		const el = e.currentTarget as HTMLFormElement;
+		busy = true;
+		const res = await postMultipart('/user/inquiries', new FormData(el));
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { el.reset(); fileName = ''; pd.load(true); }
 	}
 </script>
 
-<div class="grid grid-cols-1 items-start gap-4 md:gap-5 lg:grid-cols-3">
-	<Card title={t('New Order')} class="lg:sticky lg:top-20">
-		{#if pd.data && !verified}<Banner tone="warning">{t('Ordering opens once your account is verified.')}</Banner>{/if}
-		<form class="flex flex-col gap-4" onsubmit={submit}>
-			<label class="flex flex-col gap-1.5"><span class={labelCls}>{t('Service')}</span>
-				<select bind:value={form.product_id} required disabled={!verified || pd.loading} class={inputCls}>
-					<option value="">{t('Choose a service…')}</option>
-					{#each pd.data?.products ?? [] as p (p.id)}
-						<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} {t('+ setup')} {idr(p.setup_fee)}{/if}</option>
-					{/each}
-				</select>
-			</label>
-			<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
-				<label class="flex min-w-0 flex-col gap-1.5"><span class={labelCls}>{t('Quantity')}</span>
-					<input type="number" min="1" max="1000" bind:value={form.quantity} required disabled={!verified} class={inputCls} /></label>
-				<label class="flex min-w-0 flex-col gap-1.5"><span class={labelCls}>{t('Billing Cycle')}</span>
-					<select bind:value={form.billing_cycle} disabled={!verified} class={inputCls}>
-						<option value="MONTHLY">{t('Monthly')}</option><option value="QUARTERLY">{t('Quarterly')}</option><option value="ANNUALLY">{t('Annually')}</option>
-					</select></label>
+<div class={tab === 'inquiry' ? 'pg-c-inquiry' : 'pg-c-orders-basic'} style="display: contents">
+	{#if pd.failed}
+		<LoadError retry={() => pd.load()} />
+	{:else}
+		<Tabs fit={270} bind:value={tab} onchange={switchTab} items={[{ key: 'catalog', label: t('Catalogue') }, { key: 'inquiry', label: t('Service Inquiry'), count: d?.inquiries.length ?? 0 }]} />
+		{#if pd.loading && !d}
+			<div class="g gside"><section class="wz-card wz-skel" style="height: 360px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
+		{:else if d && !d.verified}
+			<WzBanner tone="warning" title={t('Ordering opens once your account is verified.')}><a href="{base}/user/dashboard" style="font-weight: 600">{t('Complete verification')}</a></WzBanner>
+		{:else if d && tab === 'catalog'}
+			{#if d.needs_advanced}
+				<WzBanner tone="warning" title={t('Wise Cloud & Wise Network are not available yet')}>{t('Your account is at Basic Verification, so it can only order Wise Managed. Complete Advanced Verification to order Wise Cloud and Wise Network.')} <a href="/user/verification" data-sveltekit-reload style="font-weight: 600">{t('Complete now')}</a></WzBanner>
+			{/if}
+			<div class="g gside">
+				<section class="wz-card">
+					<CardHead title={t('New Order')} />
+					<form class="stack" onsubmit={order}>
+						<label class="wz-field"><span class="wz-label">{t('Service')}</span>
+							<select class="wz-input" bind:value={form.product_id} required>
+								<option value="">{t('Choose a service…')}</option>
+								{#each open as p (p.id)}<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
+								{#each lockedLines as l (l)}<option disabled>— {LINE[l]} ({t('needs Advanced Verification')}) —</option>{/each}
+							</select>
+						</label>
+						<div class="f2">
+							<label class="wz-field"><span class="wz-label">{t('Quantity')}</span><input class="wz-input" type="number" min="1" max="1000" bind:value={form.quantity} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" bind:value={form.billing_cycle}>{#each Object.entries(CYCLE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
+						</div>
+						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="3" maxlength="1000" bind:value={form.notes} placeholder={t('Example: install a patch cord in rack A-12')}></textarea></label>
+						<p class="cap">{t('Final price, VAT and setup fees are stated in the quotation.')}</p>
+						<div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Submit Order')}</button></div>
+					</form>
+				</section>
+				<div class="stack">
+					{#if d.needs_advanced}
+						<section class="wz-card">
+							<CardHead title={t('Verification Level')} sub={t('Determines which service lines you can order')}><Badge tone="info" text={t('Basic')} /></CardHead>
+							<div class="lv-head"><span class="lv-ic"><Icon name="shield-check" class="wz-icon" /></span><div><b>{t('Basic Verified')}</b><span>{t('Can order Wise Managed.')}</span></div></div>
+							<div class="lv-lines">
+								<div class="on"><Icon name="circle-check" class="wz-icon" />Wise Managed</div>
+								<div class="off"><Icon name="lock" class="wz-icon" />Wise Cloud</div>
+								<div class="off"><Icon name="lock" class="wz-icon" />Wise Network</div>
+							</div>
+							<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--primary" href="/user/verification" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="shield-check" class="wz-icon" />{t('Complete Advanced Verification')}</a></div>
+						</section>
+					{/if}
+					{#if d.orders.length || !d.needs_advanced}
+						<section class="wz-card">
+							<CardHead title={t('My Orders')} sub="{d.orders.length} {t('orders')}" />
+							{#if d.orders.length}
+								<ul class="wz-list">
+									{#each d.orders as o, i (i)}
+										{@const s = st(o.status)}
+										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.doc_number} · SPH <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes} · {o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+									{/each}
+								</ul>
+							{:else}
+								<WzEmpty icon="shopping-cart" title={t('No orders yet')} text={t('Choose a service on the left to send your first order.')} />
+							{/if}
+						</section>
+					{/if}
+				</div>
 			</div>
-			<label class="flex flex-col gap-1.5"><span class={labelCls}>{t('Notes')}</span>
-				<textarea rows="3" maxlength="1000" bind:value={form.notes} disabled={!verified} class={textareaCls}></textarea></label>
-			<p class="text-[12px] text-ink-3">{t('Final prices, VAT and setup fees appear on the quotation.')}</p>
-			<Button type="submit" icon="send" loading={busy} disabled={!verified || pd.loading} class="w-full md:ml-auto md:w-auto">{t('Submit Order')}</Button>
-		</form>
-	</Card>
-
-	<Card title={t('My Orders')} sub={pd.data ? `${pd.data.orders.length} ${t('orders')}` : ''} class="lg:col-span-2">
-		{#if pd.loading}
-			<SkeletonList rows={3} />
-		{:else if pd.failed}
-			<LoadError retry={() => pd.load()} />
-		{:else if pd.data && pd.data.orders.length === 0}
-			<EmptyState icon="shopping-cart" title={t('No orders yet')} text={t('Order a service with the form.')} />
-		{:else if pd.data}
-			<ul class="flex flex-col gap-2">
-				{#each pd.data.orders as o, i (i)}
-					{@const st = orderStatus(o.status)}
-					<li>
-						<ListRow title="{o.product_name} × {o.quantity}">
-							{#snippet meta()}{t(label(o.billing_cycle))} · {date(o.created_at)}{#if o.doc_number} {t('· quotation')} <span class="font-mono">{o.doc_number}</span>{/if}{#if o.review_note} · {o.review_note}{/if}{/snippet}
-							{#snippet end()}<Badge tone={st[0]}>{t(st[1])}</Badge>{/snippet}
-						</ListRow>
-					</li>
-				{/each}
-			</ul>
+		{:else if d}
+			<div class="g gside">
+				<section class="wz-card">
+					<CardHead title={t('Service Inquiry')} sub={t("Need something that isn't in the catalogue? Tell us here.")} />
+					<form class="stack" onsubmit={inquiry}>
+						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" name="service_line">{#each Object.entries(LINE) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Requirement')}</span><textarea class="wz-input" name="need" rows="3" maxlength="2000" required placeholder={t('Example: dedicated internet 100 Mbps, 2 public IPs')}></textarea></label>
+						<label class="wz-field"><span class="wz-label">{t('Location')}</span><input class="wz-input" name="location" maxlength="300" placeholder={t('Address or building (optional)')} /></label>
+						<label class="wz-field"><span class="wz-label">{t('Target Go-live')}</span><input class="wz-input" name="target" maxlength="100" placeholder={t('Example: January 2027')} /></label>
+						<div class="wz-field"><span class="wz-label">{t('Attachment (Optional)')}</span>
+							<label class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap; cursor: pointer">
+								<span class="wz-btn wz-btn--outline wz-btn--sm"><Icon name="upload" class="wz-icon" />{t('Choose File')}</span>
+								<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{fileName || t('No file yet')}</span>
+								<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png" hidden onchange={(e) => (fileName = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} />
+							</label>
+							<p class="wz-hint">{t('PDF/JPG max 10 MB · floor plans, specifications, etc.')}</p>
+						</div>
+						<p class="cap">{t('Sales will contact you and send a quotation.')}</p>
+						<div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Send Inquiry')}</button></div>
+					</form>
+				</section>
+				<section class="wz-card">
+					<CardHead title={t('My Inquiries')} sub="{d.inquiries.length} {t('inquiries')}" />
+					{#if d.inquiries.length}
+						<ul class="wz-list">
+							{#each d.inquiries as q, i (i)}
+								{@const s = st(q.status)}
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number} · SPH <span class="code">{q.doc_number}</span>{:else}{#if q.location} · {q.location}{/if}{#if q.target} · {t('target')} {q.target}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+							{/each}
+						</ul>
+					{:else}
+						<WzEmpty icon="message-question" title={t('No inquiries yet')} text={t('Requests you send appear here with their status.')} />
+					{/if}
+				</section>
+			</div>
 		{/if}
-	</Card>
+	{/if}
 </div>

@@ -258,6 +258,8 @@ struct ProductOption {
     name: String,
     unit_price: i64,
     setup_fee: i64,
+    #[sqlx(default)]
+    service_line: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -281,7 +283,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     let c = require_customer(&state, user.id).await?;
     // Show the customer's private price when one exists.
     let products: Vec<ProductOption> = sqlx::query_as(
-        "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee
+        "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee, p.service_line::text AS service_line
          FROM products p LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $1
          WHERE p.is_active AND p.is_public AND p.charge_type = 'MONTHLY' ORDER BY p.name",
     )
@@ -304,7 +306,13 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     .bind(c.id)
     .fetch_all(&state.db)
     .await?;
-    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, inquiries, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
+    let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
+    // Same rule as the database guard (migration 0028): Wise Cloud & Network need Advanced Verification for newer customers.
+    let needs_advanced: bool = sqlx::query_scalar("SELECT created_at >= timestamptz '2026-12-22 00:00:00+07' AND customer_verification_level(id) <> 'ADVANCED' FROM customers WHERE id = $1")
+        .bind(c.id)
+        .fetch_one(&state.db)
+        .await?;
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, inquiries, level, needs_advanced, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
 }
 
 #[derive(Serialize, sqlx::FromRow)]

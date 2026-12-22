@@ -46,3 +46,6 @@ dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px)
 .wz-head__back{margin-left:-5px;margin-right:-2px}
 .wz-app-mob-block{display:none}
 @media (max-width:767px){.wz-app-mob-block{display:flex}}
+
+/* Kanvas memakai kelas "grow" sebagai penanda tombol lebar-penuh di HP; utilitas Tailwind .grow tidak boleh melebarkannya di tablet/desktop. */
+@media (min-width: 768px) { .row-end > .grow { flex-grow: 0; } }
