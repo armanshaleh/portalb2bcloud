@@ -56,6 +56,24 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Staff(
         .filter(|c| search.is_empty() || format!("{} {} {}", c.customer_code, c.name, c.verified_email).to_lowercase().contains(&search))
         .collect();
     let ov = overview(&state.db, None).await?;
+    // "Perlu Tindakan": notifikasi belum dibaca, teks sudah diterjemahkan (untuk aplikasi).
+    let lang = crate::i18n::resolve(&headers, Some(user.language.as_str()));
+    let todo: Vec<serde_json::Value> = sqlx::query_as::<_, (Uuid, String, Option<String>, Option<String>, DateTime<Utc>)>(
+        "SELECT id, title, body, link, created_at FROM notifications WHERE user_id = $1 AND read_at IS NULL ORDER BY created_at DESC LIMIT 5",
+    )
+    .bind(user.id)
+    .fetch_all(&state.db)
+    .await?
+    .into_iter()
+    .map(|(id, title, body, link, at)| {
+        serde_json::json!({
+            "id": id,
+            "title": crate::render::title_words(&crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, &title))),
+            "body": body.map(|b| crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, &b))),
+            "link": link, "created_at": at,
+        })
+    })
+    .collect();
     page(
         &state,
         &headers,
@@ -63,7 +81,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Staff(
         "staff/dashboard.html",
         context! {
             title => "Overview", subtitle => crate::render::BRAND_LEGAL,
-            ov, pending, filtered, search, tab => q.tab.unwrap_or_else(|| "queue".into()),
+            ov, pending, filtered, search, todo, tab => q.tab.unwrap_or_else(|| "queue".into()),
             n_pending => pending.len(), n_verified => count("VERIFIED"), n_suspended => count("SUSPENDED"), n_total => customers.len(),
         },
     )

@@ -27,7 +27,7 @@ pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
     // Halaman yang sudah dibangun ulang di aplikasi Svelte (/app) membaca data halaman ini sebagai JSON.
     // Daftar eksplisit: konteks halaman lain bisa memuat data yang tidak ditampilkan.
     const APP: &[&str] = &["billing_doc.html", "doc_view.html", "notifications.html", "account.html", "ticket_view.html", "recovery_codes.html"];
-    wants_json(headers) && (template.starts_with("client/") || APP.contains(&template))
+    wants_json(headers) && (template.starts_with("client/") || template.starts_with("staff/") || APP.contains(&template))
 }
 
 /// Alamat lama halaman yang sudah dibangun ulang di Svelte → halaman baru di /app (GET dari browser saja; JSON tetap dilayani).
@@ -39,6 +39,7 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
+            ["backend", "dashboard"] => true,
             ["user", "services" | "billing" | "docs" | "tickets", id] => uuid(id),
             _ => false,
         };
@@ -119,7 +120,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
     }
     let c = &user.caps;
     let staff: [(&str, &str, &str, &str, bool); 17] = [
-        ("/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
+        ("/app/backend/dashboard", "Overview", "layout-dashboard", "", c.dashboard),
         ("/backend/sales", "Prospects & Quotations", "target", "Selling", c.sales),
         ("/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
         ("/backend/products", "Products & Pricing", "package", "Selling", c.sales),
@@ -151,7 +152,7 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
     let unread: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
     Ok(Json(json!({
         "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser, "is_staff": user.is_staff },
-        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/backend/dashboard" } else { "/backend/spk" },
+        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/backend/spk" },
         "caps": user.caps,
         "lang": lang,
         "unread": unread,
