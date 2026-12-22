@@ -66,12 +66,6 @@
 	{:else if pd.loading && !d}
 		<section class="wz-card wz-skel" style="height: 280px"></section>
 	{:else if d}
-		{@const [tone, txt] = serviceBadge(d.s.status, !!trialDay(d.s.activated_at, d.s.trial_until, today))}
-		<div class="wz-app-mob-block" style="flex-direction: column; gap: 8px">
-			<p class="wz-dhead__code" style="margin: 0; min-width: 0; overflow-wrap: anywhere">{d.s.service_code}</p>
-			<div style="display: flex; flex-wrap: wrap; gap: 6px"><Badge {tone} text={txt} /><Badge tone="neutral" text={LINE[d.s.service_line] ?? d.s.service_line} /></div>
-			<p style="margin: 0; font-size: 12.5px; color: var(--ink-2)">{d.s.service_name} · <Rp v={d.s.unit_price} /> / {t(CYCLE_PER[d.s.billing_cycle] ?? 'month')}</p>
-		</div>
 		<div class="g gmain">
 			<div class="stack">
 				<section class="wz-card"><dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr)">{#each rows as [k, v] (k)}<dt>{k}</dt><dd>{v}</dd>{/each}</dl></section>

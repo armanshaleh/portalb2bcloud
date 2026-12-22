@@ -138,6 +138,14 @@
 			</div>
 		</header>
 		<main class="wz-main wz-wrap">
+			{#if head.title && head.mobileTitle}
+				<!-- HP: judul detail (nomor + lencana + subjudul) pindah ke atas isi halaman, header hanya judul umum (kanvas). -->
+				<div class="wz-app-mob-block" style="flex-direction: column; gap: 8px">
+					<p class="wz-dhead__code" style="margin: 0; min-width: 0; overflow-wrap: anywhere">{head.title}</p>
+					{#if head.badges.length}<div style="display: flex; flex-wrap: wrap; gap: 6px">{#each head.badges as b (b.text)}<span class="wz-badge wz-badge--{b.tone}">{t(b.text)}</span>{/each}</div>{/if}
+					{#if head.sub || head.money}<p style="margin: 0; font-size: 12.5px; color: var(--ink-2)">{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ''}{/if}</p>{/if}
+				</div>
+			{/if}
 			{#if session.error === 'unavailable'}
 				<div class="wz-banner wz-banner--danger"><div><b>{t('The server could not be reached. Try again in a moment.')}</b></div></div>
 			{:else}

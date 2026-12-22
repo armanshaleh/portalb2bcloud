@@ -30,6 +30,25 @@ pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
     wants_json(headers) && (template.starts_with("client/") || APP.contains(&template))
 }
 
+/// Alamat lama halaman yang sudah dibangun ulang di Svelte → halaman baru di /app (GET dari browser saja; JSON tetap dilayani).
+pub async fn app_redirect(req: Request, next: Next) -> Response {
+    if req.method() == axum::http::Method::GET && !wants_json(req.headers()) {
+        let path = req.uri().path();
+        let uuid = |p: &str| p.len() == 36 && p.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
+        let seg: Vec<&str> = path.trim_start_matches('/').split('/').collect();
+        let moved = match seg.as_slice() {
+            ["user", "dashboard" | "services" | "billing" | "contracts"] => true,
+            ["user", "services" | "billing" | "docs", id] => uuid(id),
+            _ => false,
+        };
+        if moved {
+            let q = req.uri().query().map(|q| format!("?{q}")).unwrap_or_default();
+            return axum::response::Redirect::to(&format!("/app{path}{q}")).into_response();
+        }
+    }
+    next.run(req).await
+}
+
 /// Turns the redirect + toast of a form action into JSON for the app: `{ok, message, redirect}`.
 /// A redirect without a toast (for example to the sign-in page) comes back as `{ok: false, redirect}`.
 pub async fn json_actions(req: Request, next: Next) -> Response {

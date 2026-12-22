@@ -341,6 +341,7 @@ pub fn router(state: AppState) -> Router {
         .fallback(not_found)
         .layer(middleware::from_fn(maintenance))
         .layer(middleware::from_fn(api_v1::json_actions))
+        .layer(middleware::from_fn(api_v1::app_redirect))
         .layer(middleware::from_fn_with_state(state.clone(), same_origin))
         .layer(middleware::from_fn_with_state(state.clone(), client_ip))
         .layer(middleware::from_fn(security_headers))
