@@ -106,7 +106,7 @@
 						<ul class="wz-list">
 							{#each d.open_quotes as x (x.id)}
 								{@const s = docStatus(x.status)}
-								<li><a class="wz-lrow" href="/backend/billing/{x.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{t('Price Quotation')} · {x.customer_name}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
+								<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{t('Price Quotation')} · {x.customer_name}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
 							{/each}
 						</ul>
 					{:else}

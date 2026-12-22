@@ -2974,5 +2974,6 @@
  "Wise Zone NOC": "NOC Wise Zone",
  "Copied": "Tersalin",
  "not configured — set UPTIME_KUMA_WEBHOOK_SECRET": "belum diatur — isi UPTIME_KUMA_WEBHOOK_SECRET",
- "Monitor": "Monitor"
+ "Monitor": "Monitor",
+ "Revise": "Revisi"
 }

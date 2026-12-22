@@ -60,7 +60,7 @@
 		<section class="wz-card">
 			<CardHead title={t('Billing Documents')} sub="{d?.total_shown ?? 0} {t('documents')}" />
 			<LtTop bind:value={tab} onchange={() => { pg = 1; reload(); }} items={[{ key: 'all', label: t('All') }, { key: 'pending', label: t('Pending Approval'), count: d?.pending_count }, { key: 'rejected', label: t('Needs Revision'), count: d?.rejected_count }, { key: 'proofs', label: t('Proofs to Verify'), count: d?.proofs_count }]}>
-				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Document')}</a>
+				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Document')}</a>
 			</LtTop>
 			<div class="lt-bar">
 				<div class="row">
@@ -78,7 +78,7 @@
 				<ul class="wz-list">
 					{#each d.shown as x, i (x.id)}
 						{@const s = docStatus(x.status)}
-						<li><a class="wz-lrow" href="/backend/billing/{x.id}" data-sveltekit-reload><div style="min-width: 0">
+						<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0">
 							<p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p>
 							<p class="wz-lrow__meta">{x.doc_type === 'QUO' ? t('Quote') : x.doc_type === 'INV' ? t('Bill') : t(d.labels[i] ?? x.doc_type)}{#if x.service_line} · {LINE[x.service_line]}{/if}{#if x.is_recurring} · {t('recurring')}{/if} · {x.customer_name} ({x.customer_code ?? t('prospect')}) · {date(x.issue_date)}{#if d.proofs[i]} · {d.proofs[i]} {t('proofs to verify')}{/if}</p>
 							{#if x.status === 'REJECTED' && x.revision_note}<p class="wz-lrow__meta" style="color: var(--danger)">{t('Revision:')} {x.revision_note}</p>{/if}

@@ -77,12 +77,12 @@
 	{:else if d}
 		<div class="g gmain">
 			<section class="wz-card">
-				<CardHead title={t('Quotations')}>{#if canQuote}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/backend/billing/new?prospect={d.p.id}" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Quotation')}</a>{/if}</CardHead>
+				<CardHead title={t('Quotations')}>{#if canQuote}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new?prospect={d.p.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Quotation')}</a>{/if}</CardHead>
 				{#if d.quotes.length}
 					<ul class="wz-list">
 						{#each d.quotes as x (x.id)}
 							{@const s = docStatus(x.status)}
-							<li><a class="wz-lrow" href="/backend/billing/{x.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{LINE[x.service_line ?? ''] ?? '—'} · {date(x.issue_date)}{#if x.sent_at} · {t('sent')} {date(x.sent_at)}{/if}{#if x.accepted_at} · {t('accepted')} {date(x.accepted_at)}{/if}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span>{#if x.accepted_at}<Badge tone="success" text={t('Accepted by customer')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
+							<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{LINE[x.service_line ?? ''] ?? '—'} · {date(x.issue_date)}{#if x.sent_at} · {t('sent')} {date(x.sent_at)}{/if}{#if x.accepted_at} · {t('accepted')} {date(x.accepted_at)}{/if}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span>{#if x.accepted_at}<Badge tone="success" text={t('Accepted by customer')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
 						{/each}
 					</ul>
 				{:else}

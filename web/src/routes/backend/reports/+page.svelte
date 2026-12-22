@@ -59,7 +59,7 @@
 					<tbody>
 						{#each d.docs as x (x.id)}
 							{@const s = docStatus(x.status)}
-							<tr><td data-label={t('Number')} class="code"><a href="/backend/billing/{x.id}" data-sveltekit-reload>{x.doc_number}</a></td><td data-label={t('Customer')}>{x.customer_code ?? t('prospect')} · {x.customer_name}</td><td data-label={t('Status')}><Badge tone={s[0]} text={t(s[1])} /></td><td data-label={t('Total')} class="num"><span class="rp">{idr(x.total)}</span></td><td data-label={t('Created')}>{date(x.created_at)}</td></tr>
+							<tr><td data-label={t('Number')} class="code"><a href="/app/backend/billing/{x.id}">{x.doc_number}</a></td><td data-label={t('Customer')}>{x.customer_code ?? t('prospect')} · {x.customer_name}</td><td data-label={t('Status')}><Badge tone={s[0]} text={t(s[1])} /></td><td data-label={t('Total')} class="num"><span class="rp">{idr(x.total)}</span></td><td data-label={t('Created')}>{date(x.created_at)}</td></tr>
 						{:else}
 							<tr><td colspan="5"><WzEmpty icon="chart-bar" title={t('No documents in this period.')} /></td></tr>
 						{/each}

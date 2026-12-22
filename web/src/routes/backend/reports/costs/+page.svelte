@@ -77,7 +77,7 @@
 				{#if d.project_rows.length}
 					<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 						<thead><tr><th>{t('Quotation')}</th><th class="num">{t('Revenue')}</th><th class="num">HPP</th><th class="num">{t('Margin')}</th></tr></thead>
-						<tbody>{#each d.project_rows as r (r.id)}<tr><td><a class="code" href="/backend/billing/{r.id}" data-sveltekit-reload>{r.number}</a><div class="cap">{r.customer}</div></td><td data-label={t('Revenue')} class="num">{idr(r.revenue)}</td><td data-label="HPP" class="num">{idr(r.hpp)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b> <span class="cap">({r.pct}%)</span></td></tr>{/each}</tbody>
+						<tbody>{#each d.project_rows as r (r.id)}<tr><td><a class="code" href="/app/backend/billing/{r.id}">{r.number}</a><div class="cap">{r.customer}</div></td><td data-label={t('Revenue')} class="num">{idr(r.revenue)}</td><td data-label="HPP" class="num">{idr(r.hpp)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b> <span class="cap">({r.pct}%)</span></td></tr>{/each}</tbody>
 					</table></div>
 				{:else}<p class="cap">{t('Link a purchase order to a customer quotation to see its margin.')}</p>{/if}
 			</div>
