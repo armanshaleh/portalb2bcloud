@@ -1,0 +1,2 @@
+export type Beat = { status: string; latency_ms: number | null; checked_at: string } | null;
+export type Mon = { id: string; name: string; location: string | null; category: string; status: string; beats: Beat[]; last_latency_ms: number | null; avg_latency24h: number | null; uptime24h: number | null; last_checked_at: string | null; kuma_monitor_id?: number | null; customer_count?: number; is_active?: boolean };

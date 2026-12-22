@@ -892,7 +892,7 @@ pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/monitors.html",
-        context! { title => "Network Monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token, refresh => 30 },
+        context! { title => "Network Monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token => token.clone(), kuma_key => token, refresh => 30 },
     )
     .await
 }

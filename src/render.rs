@@ -325,17 +325,18 @@ struct NotificationRow {
 }
 
 /// Keys a page never shows (internal ids, credentials) are dropped from the JSON copy of its context.
-fn strip_internal(v: &mut serde_json::Value) {
+fn strip_internal(v: &mut serde_json::Value, staff: bool) {
+    // Kolom internal disembunyikan dari pelanggan; halaman staf memerlukannya (ID Kuma, jumlah pelanggan).
     const HIDE: [&str; 3] = ["kuma_monitor_id", "customer_count", "customer_user_id"];
     match v {
         serde_json::Value::Object(map) => {
             map.retain(|k, _| {
                 let k = k.to_ascii_lowercase();
-                !(HIDE.contains(&k.as_str()) || k.contains("password") || k.contains("secret") || k.contains("token") || k.ends_with("_hash"))
+                !((!staff && HIDE.contains(&k.as_str())) || k.contains("password") || k.contains("secret") || k.contains("token") || k.ends_with("_hash"))
             });
-            map.values_mut().for_each(strip_internal);
+            map.values_mut().for_each(|x| strip_internal(x, staff));
         }
-        serde_json::Value::Array(a) => a.iter_mut().for_each(strip_internal),
+        serde_json::Value::Array(a) => a.iter_mut().for_each(|x| strip_internal(x, staff)),
         _ => {}
     }
 }
@@ -362,7 +363,7 @@ pub async fn page(state: &AppState, headers: &HeaderMap, user: Option<&CurrentUs
     crate::i18n::set_current(lang);
     if crate::routes::api_v1::json_page(headers, template) {
         let mut data = serde_json::to_value(&ctx).map_err(anyhow::Error::from)?;
-        strip_internal(&mut data);
+        strip_internal(&mut data, template.starts_with("staff/"));
         return Ok(axum::Json(serde_json::json!({ "page": data, "unread": unread, "lang": lang })).into_response());
     }
     let fl = flash::read(headers).map(|f| flash::Flash { msg: crate::i18n::tr(&f.msg), ..f });

@@ -2970,5 +2970,9 @@
  "Complete the documents to order Wise Cloud & Wise Network": "Lengkapi dokumen untuk memesan Wise Cloud & Wise Network",
  "awaiting verification": "menunggu verifikasi",
  "Revenue Received": "Pendapatan Diterima",
- "Reject this order?": "Tolak pesanan ini?"
+ "Reject this order?": "Tolak pesanan ini?",
+ "Wise Zone NOC": "NOC Wise Zone",
+ "Copied": "Tersalin",
+ "not configured — set UPTIME_KUMA_WEBHOOK_SECRET": "belum diatur — isi UPTIME_KUMA_WEBHOOK_SECRET",
+ "Monitor": "Monitor"
 }
