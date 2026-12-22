@@ -38,7 +38,7 @@
 	$effect(() => {
 		if (!s) return;
 		const b = SL[s.status] ?? ['neutral', s.status];
-		setHead(s.service_code, `${s.customer_code} · ${s.customer_name}`, { back: `${base}/backend/services`, mobileTitle: 'Service', badges: [{ tone: b[0], text: b[1] }], btns: [{ href: `/app/backend/customers/${s.customer_id}`, icon: 'user', label: 'Open Customer' }] });
+		setHead(s.service_code, `${s.customer_code} · ${s.customer_name}`, { back: `${base}/backend/services`, mobileTitle: 'Service', badges: [{ tone: b[0], text: b[1] }], btns: [{ href: `/app/backend/customers/${s.customer_id}`, icon: 'external-link', label: 'Open Customer' }] });
 	});
 	const KEYS = ['product_id', 'service_line', 'service_name', 'billing_cycle', 'unit_price', 'setup_fee', 'vlan', 'rack', 'u_position', 'ip_addresses', 'next_invoice_date', 'notes'];
 	let f = $state<Record<string, string>>({});

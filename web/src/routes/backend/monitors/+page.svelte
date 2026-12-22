@@ -74,10 +74,7 @@
 		{#if !d.monitors.length}<section class="wz-card"><WzEmpty icon="activity" title={t('No monitors yet')} text={t('Add one (for example Core Switch DC-1) and link its Uptime Kuma ID.')} /></section>{/if}
 		<div class="g g3">
 			{#each d.monitors as m (m.id)}
-				<MonitorCard {m}>
-					<div class="between"><span class="cap">{t('Kuma #')}{m.kuma_monitor_id ?? '—'} · {m.customer_count ?? 0} {t('customers')}{#if m.is_active === false} · {t('inactive')}{/if}</span>
-						<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/monitors/{m.id}"><Icon name="settings" class="wz-icon" />{t('Settings & Access')}</a></div>
-				</MonitorCard>
+				<MonitorCard {m} href="/app/backend/monitors/{m.id}" />
 			{/each}
 		</div>
 	{/if}

@@ -3019,5 +3019,9 @@
  "KTP Photo": "Foto KTP",
  "one-time": "sekali bayar",
  "ordered": "dipesan",
- "Monitor Settings": "Pengaturan Monitor"
+ "Monitor Settings": "Pengaturan Monitor",
+ "More Details (Optional)": "Detail Tambahan (Opsional)",
+ "Hide Details": "Sembunyikan Detail",
+ "Leave the price empty to use the customer's special price or the catalogue price.": "Kosongkan harga untuk memakai harga khusus pelanggan atau harga katalog.",
+ "Prospect Details": "Detail Prospek"
 }

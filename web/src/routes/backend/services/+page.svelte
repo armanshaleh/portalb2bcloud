@@ -64,6 +64,7 @@
 		pd.load(true);
 	}
 	const empty = $derived(!!q || status !== 'ALL');
+	let more = $state(false);
 </script>
 
 <div class="pg-services" style="display: contents">
@@ -101,24 +102,32 @@
 				{/if}
 			</section>
 			<section class="wz-card">
-				<CardHead title={t('Add Service')} sub={t("Leave the price empty to use the customer's private price or the catalogue price.")} />
+				<CardHead title={t('Add Service')} sub={t("Leave the price empty to use the customer's special price or the catalogue price.")} />
 				<form class="stack" onsubmit={add}>
 					<label class="wz-field"><span class="wz-label">{t('Customer (Verified)')}</span><select class="wz-input" bind:value={f.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
 					<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name} ({idr(p.unit_price)}{t('/mo)')}</option>{/each}</select></label>
-					<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="">{t('Follows the product')}</option><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
-					<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input class="wz-input" bind:value={f.service_name} maxlength="160" placeholder={t('Defaults to the product name')} /></label>
 					<div class="f2">
-						<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" bind:value={f.billing_cycle}><option value="MONTHLY">{t('Monthly')}</option><option value="QUARTERLY">{t('Quarterly')}</option><option value="ANNUALLY">{t('Annually')}</option></select></label>
+						<label class="wz-field"><span class="wz-label">{t('Cycle')}</span><select class="wz-input" bind:value={f.billing_cycle}><option value="MONTHLY">{t('Monthly')}</option><option value="QUARTERLY">{t('Quarterly')}</option><option value="ANNUALLY">{t('Annually')}</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Price / Month')}</span><MoneyInput bind:value={f.unit_price} placeholder={t('Empty = catalogue price')} /></label>
-						<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={f.setup_fee} /></label>
-						<label class="wz-field"><span class="wz-label">VLAN</span><input class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
-						<label class="wz-field"><span class="wz-label">{t('Rack')}</span><input class="wz-input" bind:value={f.rack} maxlength="60" placeholder="DC1-R05" /></label>
-						<label class="wz-field"><span class="wz-label">{t('U Position')}</span><input class="wz-input" bind:value={f.u_position} maxlength="60" placeholder="12-13" /></label>
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('IP Addresses')}</span><input class="wz-input" bind:value={f.ip_addresses} maxlength="500" placeholder="103.x.x.10/29" /></label>
-					<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
-					<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={activate} /> {t('Activate now')}</label>
-					<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Add Service')}</button></div>
+					{#if more}
+						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="">{t('Follows the product')}</option><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
+						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input class="wz-input" bind:value={f.service_name} maxlength="160" placeholder={t('Defaults to the product name')} /></label>
+						<div class="f2">
+							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={f.setup_fee} /></label>
+							<label class="wz-field"><span class="wz-label">VLAN</span><input class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Rack')}</span><input class="wz-input" bind:value={f.rack} maxlength="60" placeholder="DC1-R05" /></label>
+							<label class="wz-field"><span class="wz-label">{t('U Position')}</span><input class="wz-input" bind:value={f.u_position} maxlength="60" placeholder="12-13" /></label>
+						</div>
+						<label class="wz-field"><span class="wz-label">{t('IP Addresses')}</span><input class="wz-input" bind:value={f.ip_addresses} maxlength="500" placeholder="103.x.x.10/29" /></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
+						<label class="check"><input type="checkbox" bind:checked={activate} /> {t('Activate now')}</label>
+					{/if}
+					<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
+						<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" aria-expanded={more} onclick={() => (more = !more)}><Icon name={more ? 'chevron-up' : 'chevron-down'} class="wz-icon" />{t(more ? 'Hide Details' : 'More Details (Optional)')}</button>
+						<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Add Service')}</button>
+					</div>
+
 				</form>
 			</section>
 		</div>

@@ -37,8 +37,8 @@
 		const inv = d.invitation;
 		const sub = inv ? `${t('Invitation sent')} ${datetime(inv[0])} · ${t(inv[1] ? 'registered' : inv[2] ? 'expired' : 'awaiting sign-up')}` : t('Prospect');
 		setHead(d.p.name, sub, {
-			back: `${base}/backend/sales`, mobileTitle: 'Prospect', badges: [{ tone: s[0], text: s[1] }],
-			btns: d.p.customer_id ? [{ href: `/app/backend/customers/${d.p.customer_id}`, icon: 'user', label: 'Open Customer' }] : []
+			back: `${base}/backend/sales`, mobileTitle: 'Prospect Details', badges: [{ tone: s[0], text: s[1] }],
+			btns: d.p.customer_id ? [{ href: `/app/backend/customers/${d.p.customer_id}`, icon: 'external-link', label: 'Open Customer' }] : []
 		});
 	});
 	let f = $state<Record<string, string>>({});
