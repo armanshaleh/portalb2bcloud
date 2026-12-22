@@ -102,6 +102,32 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
     Ok(())
 }
 
+/// Faktur pajak terbit (kanvas e-tax) dari mailbox Finance, PDF terlampir. `false` bila tidak ada penerima.
+pub async fn tax_invoice(state: &AppState, id: Uuid, nsfp: &str, pdf: Vec<u8>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
+    let Some(doc) = load(state, id).await? else { return Ok(false) };
+    let Some(to) = super::sales::recipient_email(state, &doc).await? else { return Ok(false) };
+    let company = CompanySettings::load(&state.db, &state.cfg).await?;
+    let number = doc.doc_number.clone().unwrap_or_default();
+    let body = format!(
+        "{}# Faktur pajak terbit\n\nYth. {}, berikut faktur pajak PPN untuk pembayaran Anda:\n\n| Faktur Tagihan: {number}\n| Nomor Seri Faktur Pajak: {}\n| DPP: {}\n| PPN 12%: {}\n\n\
+         ~ Faktur pajak juga dapat dicek di sistem DJP. Untuk pertanyaan perpajakan, balas email ini.",
+        badge(&doc),
+        one_line(&doc.customer_name),
+        one_line(nsfp),
+        format_idr(doc.dpp),
+        format_idr(doc.vat),
+    );
+    let subject = format!("Faktur Pajak PPN · {number}");
+    let name = format!("Faktur-Pajak-{}.pdf", number.replace(['/', ' '], "-"));
+    crate::mail::deliver(
+        state,
+        crate::mail::Outgoing { mailbox: Some(Mailbox::Finance), to: &to, subject: &subject, body, reply_to: Some(company.finance_email()), attachment: Some((name, pdf, "application/pdf")), actor, priority: 3 },
+    )
+    .await
+    .map_err(|e| anyhow::anyhow!(e))?;
+    Ok(true)
+}
+
 /// Kirim tanpa menggagalkan aksi yang memicunya (kesalahan hanya dicatat).
 pub async fn after_issue(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) {
     if let Err(e) = invoice_issued(state, id, actor).await {

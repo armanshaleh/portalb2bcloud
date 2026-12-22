@@ -29,7 +29,7 @@
 	type Doc = { id: string; doc_number: string | null; doc_type: string; status: string; customer_type: string; customer_name: string; customer_code: string | null; prospect_id: string | null; service_line: string | null; issue_date: string; due_date: string | null; subtotal: number; dpp: number; vat: number; total: number; notes: string | null; revision_note: string | null; accepted_at: string | null; accepted_name: string | null; accepted_via: string | null; sent_at: string | null; paid_at: string | null; created_at: string; dp70_allowed: boolean };
 	type Item = { description: string; quantity: string | number; unit_price: number; amount: number; line_kind: string };
 	type Att = { id: string; kind: string; original_name: string; file_size: number; created_at: string; review_note: string | null; status: string };
-	type Data = { doc: Doc; items: Item[]; attachments: Att[]; label: string; can_approve: boolean; approver: string; valid_until: string | null; service_docs: [string, string, string | null, string][] };
+	type Data = { doc: Doc; items: Item[]; attachments: Att[]; label: string; can_approve: boolean; approver: string; can_tax: boolean; tax: { nsfp: string; original_name: string; file_size: number; created_at: string } | null; valid_until: string | null; service_docs: [string, string, string | null, string][] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/billing/${id}`);
 	onMount(() => pd.load());
@@ -89,6 +89,15 @@
 		rejectNote = '';
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		pd.load(true);
+	}
+	let taxOpen = $state(false);
+	async function uploadTax(e: SubmitEvent) {
+		e.preventDefault();
+		busy = true;
+		const res = await postMultipart(`/backend/billing/${id}/tax-invoice`, new FormData(e.currentTarget as HTMLFormElement));
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { taxOpen = false; pd.load(true); }
 	}
 	let accOpen = $state(false);
 	async function accept(e: SubmitEvent) {
@@ -184,6 +193,25 @@
 					{/if}
 					{#if ['PAID', 'CANCELLED'].includes(doc.status)}<p class="muted">{t('No further actions.')}</p>{/if}
 				</section>
+				{#if d.tax || d.can_tax}
+					<section class="wz-card">
+						<CardHead title={t('Tax Invoice')} />
+						{#if d.tax}
+							<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)} · {datetime(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
+						{/if}
+						{#if d.can_tax}
+							{#if d.tax && !taxOpen}<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" style="width: max-content" onclick={() => (taxOpen = true)}><Icon name="upload" class="wz-icon" />{t('Replace and Send Again')}</button>
+							{:else}
+								<form class="stack" onsubmit={uploadTax}>
+									<label class="wz-field"><span class="wz-label">{t('Tax Invoice Serial Number')}</span><input class="wz-input" name="nsfp" maxlength="40" required /></label>
+									<label class="wz-field"><span class="wz-label">{t('Tax Invoice (PDF)')}</span><input type="file" name="file" accept=".pdf" required /></label>
+									<p class="wz-hint">{t('Emailed to the customer from finance with the PDF attached.')}</p>
+									<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Upload and Send')}</button></div>
+								</form>
+							{/if}
+						{/if}
+					</section>
+				{/if}
 				{#if d.service_docs.length}
 					<section class="wz-card">
 						<CardHead title={t('Service Documents')} />

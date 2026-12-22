@@ -10,8 +10,9 @@ use crate::render::page;
 use crate::security;
 use crate::settings::CompanySettings;
 use crate::state::AppState;
-use crate::util::{audit, len_between, parse_date, parse_money};
-use axum::extract::{Path, Query, State};
+use crate::storage::clean_name;
+use crate::util::{audit, len_between, parse_date, parse_money, read_multipart};
+use axum::extract::{Multipart, Path, Query, State};
 use axum::http::{header, HeaderMap};
 use axum::response::{IntoResponse, Response};
 use axum::Form;
@@ -362,6 +363,8 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
     let items = doc_items(&state.db, id).await?;
     let attachments = doc_attachments(&state.db, id).await?;
     let label = doc_label(&doc.doc_type);
+    let tax = tax_invoice(&state.db, id).await?;
+    let can_tax = user.caps.finance && takes_tax_invoice(&doc);
     let can_approve = super::sales::can_approve(&user, &doc.doc_type, doc.total);
     let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "C Level or Administrator" } else { "Administrator" };
     let valid_until = super::sales::valid_until(&doc);
@@ -373,9 +376,65 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
         Some(&user),
         "billing_doc.html",
         context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
-                   can_approve, approver, valid_until, service_docs },
+                   can_approve, approver, valid_until, service_docs, tax, can_tax },
     )
     .await
+}
+
+/// Faktur pajak hanya untuk faktur tagihan berfaktur (ada PPN) yang sudah lunas.
+fn takes_tax_invoice(doc: &BillingDoc) -> bool {
+    doc.doc_type == "INV" && doc.status == "PAID" && doc.customer_type == "ENT" && doc.vat > 0 && doc.customer_id.is_some()
+}
+
+/// Unggah (atau ganti) faktur pajak; dikirim ke kontak Keuangan pelanggan dari mailbox Finance.
+pub async fn upload_tax_invoice(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
+    let back = format!("/backend/billing/{id}");
+    let doc: BillingDoc = sqlx::query_as(&format!("{DOC_SELECT} WHERE d.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
+    if !user.caps.finance {
+        return Err(AppError::flash(back, "Only finance can upload the tax invoice."));
+    }
+    if !takes_tax_invoice(&doc) {
+        return Err(AppError::flash(back, "A tax invoice is only for paid invoices with PPN."));
+    }
+    let f = read_multipart(mp, &back).await?;
+    let nsfp = f.text("nsfp").trim().to_string();
+    if nsfp.is_empty() || nsfp.chars().count() > 40 {
+        return Err(AppError::flash(back, "Fill in the tax invoice serial number."));
+    }
+    let Some(file) = f.file("file") else { return Err(AppError::flash(back, "Choose the tax invoice PDF.")) };
+    if !file.file_name.to_ascii_lowercase().ends_with(".pdf") {
+        return Err(AppError::flash(back, "The tax invoice must be a PDF."));
+    }
+    let stored = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(&back, m))?;
+    let old: Option<String> = sqlx::query_scalar("SELECT storage_path FROM tax_invoices WHERE document_id = $1").bind(id).fetch_optional(&state.db).await?;
+    let res = sqlx::query(
+        "INSERT INTO tax_invoices (document_id, nsfp, storage_path, original_name, file_size, uploaded_by) VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (document_id) DO UPDATE SET nsfp = $2, storage_path = $3, original_name = $4, file_size = $5, uploaded_by = $6, created_at = now()",
+    )
+    .bind(id)
+    .bind(&nsfp)
+    .bind(&stored.path)
+    .bind(clean_name(&file.file_name))
+    .bind(stored.size)
+    .bind(user.id)
+    .execute(&state.db)
+    .await;
+    if let Err(e) = res {
+        state.storage.remove(&stored.path).await;
+        return Err(e.into());
+    }
+    if let Some(p) = old {
+        state.storage.remove(&p).await;
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "billing.tax_invoice", "billing_document", Some(id), Some(serde_json::json!({ "nsfp": nsfp }))).await?;
+    let sent = match super::doc_mail::tax_invoice(&state, id, &nsfp, file.bytes.clone(), Some((user.id, &user.email))).await {
+        Ok(sent) => sent,
+        Err(e) => {
+            tracing::warn!(error = %e, %id, "tax invoice email not queued");
+            false
+        }
+    };
+    Ok(redirect_ok(&back, if sent { "Tax invoice saved and queued for email." } else { "Tax invoice saved, but no email was queued. Check the finance contact and SMTP." }))
 }
 
 #[derive(Deserialize)]

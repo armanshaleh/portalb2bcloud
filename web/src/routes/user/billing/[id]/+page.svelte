@@ -30,7 +30,7 @@
 	type Doc = { id: string; doc_type: string; doc_number: string; status: string; issue_date: string; due_date: string | null; subtotal: number; dpp: number; vat: number; stamp_duty: number; total: number; customer_name: string; customer_code: string | null; customer_type: string; service_line: string | null; accepted_at: string | null; accepted_name: string | null; dp70_allowed: boolean; notes: string | null; paid_at: string | null };
 	type Item = { description: string; quantity: string | number; unit_price: number; amount: number; line_kind: string };
 	type Att = { id: string; kind: string; original_name: string; file_size: number; status: string; review_note: string | null; created_at: string };
-	type Data = { doc: Doc; items: Item[]; attachments: Att[]; can_upload: boolean; payment: string[]; has_work: boolean; me_name: string | null };
+	type Data = { doc: Doc; items: Item[]; attachments: Att[]; can_upload: boolean; payment: string[]; has_work: boolean; me_name: string | null; tax: { nsfp: string; file_size: number; created_at: string } | null };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/user/billing/${id}`);
 	const today = todayWib();
@@ -225,6 +225,12 @@
 							</form>
 						</section>
 					{/if}
+				{/if}
+				{#if d.tax}
+					<section class="wz-card">
+						<CardHead title={t('Tax Invoice')} />
+						<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)} · {date(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
+					</section>
 				{/if}
 				{#if d.attachments.length}
 					<section class="wz-card">

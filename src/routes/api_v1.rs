@@ -94,8 +94,13 @@ pub async fn json_actions(req: Request, next: Next) -> Response {
             }
             let f = crate::flash::read(&fake);
             let ok = f.as_ref().map(|f| f.kind == "success").unwrap_or(false);
+            // "Urungkan": target and fields of the undo action, when the route offers one.
+            let undo = f.as_ref().and_then(|f| f.undo_action.clone().map(|action| {
+                let fields: serde_json::Map<String, serde_json::Value> = f.undo_fields.iter().map(|(k, v)| (k.clone(), json!(v))).collect();
+                json!({ "action": action, "fields": fields })
+            }));
             let msg = f.map(|f| crate::i18n::tr(&f.msg)).unwrap_or_default();
-            json!({ "ok": ok, "message": msg, "redirect": to })
+            json!({ "ok": ok, "message": msg, "redirect": to, "undo": undo })
         }
         None => json!({ "ok": false, "redirect": to, "auth": to.starts_with("/auth") }),
     };

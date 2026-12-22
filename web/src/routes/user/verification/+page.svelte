@@ -48,7 +48,7 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		busy = true;
-		const res = await postMultipart('/user/verification', new FormData(e.currentTarget as HTMLFormElement));
+		const res = await postMultipart('/user/verification', new FormData(e.currentTarget as HTMLFormElement, e.submitter));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) { picked = {}; pd.load(true); }
@@ -111,7 +111,7 @@
 					<p class="rg-doc">NIB</p>
 					{@render field('NIB Number', 'nib_number', 'text', 32, '13 digit')}
 					{@render filebox('NIB File', 'NIB')}
-					{#if !ro}<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Send for Verification')}</button></div>{/if}
+					{#if !ro}<div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" name="draft" value="1" formnovalidate disabled={busy}>{t('Save Draft')}</button><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Send for Verification')}</button></div>{/if}
 				</form>
 			</section>
 			<div class="stack">

@@ -3023,5 +3023,20 @@
  "More Details (Optional)": "Detail Tambahan (Opsional)",
  "Hide Details": "Sembunyikan Detail",
  "Leave the price empty to use the customer's special price or the catalogue price.": "Kosongkan harga untuk memakai harga khusus pelanggan atau harga katalog.",
- "Prospect Details": "Detail Prospek"
+ "Prospect Details": "Detail Prospek",
+ "Tax Invoice": "Faktur Pajak",
+ "Replace and Send Again": "Ganti dan Kirim Ulang",
+ "Tax Invoice Serial Number": "Nomor Seri Faktur Pajak",
+ "Tax Invoice (PDF)": "Faktur Pajak (PDF)",
+ "Emailed to the customer from finance with the PDF attached.": "Dikirim ke email pelanggan dari Finance dengan PDF terlampir.",
+ "Upload and Send": "Unggah dan Kirim",
+ "Only finance can upload the tax invoice.": "Faktur pajak hanya bisa diunggah oleh Finance.",
+ "A tax invoice is only for paid invoices with PPN.": "Faktur pajak hanya untuk faktur tagihan ber-PPN yang sudah lunas.",
+ "Fill in the tax invoice serial number.": "Isi nomor seri faktur pajak.",
+ "Choose the tax invoice PDF.": "Pilih PDF faktur pajak.",
+ "The tax invoice must be a PDF.": "Faktur pajak harus berupa PDF.",
+ "Tax invoice saved and queued for email.": "Faktur pajak disimpan dan masuk antrean email.",
+ "Tax invoice saved, but no email was queued. Check the finance contact and SMTP.": "Faktur pajak disimpan, tetapi email tidak masuk antrean. Periksa kontak Keuangan dan SMTP.",
+ "Draft saved. It is not sent yet.": "Draf disimpan. Belum dikirim.",
+ "The documents are already under review or approved.": "Dokumen sedang diperiksa atau sudah disetujui."
 }

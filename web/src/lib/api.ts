@@ -1,6 +1,8 @@
 /** Talks to the Rust backend. Reads use /api/v1/*; actions post to the existing form routes in JSON mode. */
 
-export type ActionResult = { ok: boolean; message?: string; redirect?: string; auth?: boolean; [k: string]: unknown };
+import { offerUndo, type Undo } from './toast.svelte';
+
+export type ActionResult = { ok: boolean; message?: string; redirect?: string; auth?: boolean; undo?: Undo | null; [k: string]: unknown };
 
 const APP_HEADER = { 'x-wz-app': '1' };
 
@@ -39,6 +41,7 @@ export async function postForm(url: string, data: Record<string, string | string
 		if (!type.includes('application/json')) return { ok: false, message: res.status === 403 ? 'Not allowed.' : 'Something went wrong. Try again.' };
 		const out = (await res.json()) as ActionResult;
 		if (out.auth) toSignIn();
+		if (out.ok && out.undo && out.message) offerUndo(out.message, out.undo);
 		return out;
 	} catch {
 		return { ok: false, message: 'No connection. Check your network and try again.' };

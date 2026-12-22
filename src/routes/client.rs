@@ -505,12 +505,13 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Clie
     let payment = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.payment_lines(doc.customer_type == "ENT");
     let has_work = items.iter().any(|i| i.line_kind == "JASA");
     let me_name = user.full_name.clone();
+    let tax = tax_invoice(&state.db, id).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, me_name },
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, me_name, tax },
     )
     .await
 }
@@ -807,6 +808,16 @@ pub async fn verification_page(State(state): State<AppState>, headers: HeaderMap
     .bind(c.id)
     .fetch_all(&state.db)
     .await?;
+    // Berkas draf belum dikirim menggantikan unggahan lama jenis yang sama di tampilan.
+    let drafts: Vec<VerifyDoc> = sqlx::query_as(
+        "SELECT doc_type, original_name, file_size, 'DRAFT'::text AS status, NULL::text AS review_note, created_at FROM verification_drafts WHERE customer_id = $1",
+    )
+    .bind(c.id)
+    .fetch_all(&state.db)
+    .await?;
+    let mut docs = docs;
+    docs.retain(|d| !drafts.iter().any(|x| x.doc_type == d.doc_type));
+    docs.extend(drafts);
     let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
     let pending = docs.iter().any(|d| d.status == "PENDING");
     let sent_at = docs.iter().filter(|d| d.status == "PENDING").map(|d| d.created_at).max();
@@ -825,13 +836,26 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
     let c = require_customer(&state, user.id).await?;
     let f = read_multipart(mp, back).await?;
     let no_amend = f.opt("no_akta_perubahan").is_some();
+    let draft = f.opt("draft").is_some();
+    let locked: bool = sqlx::query_scalar(
+        "SELECT customer_verification_level($1) = 'ADVANCED' OR EXISTS (SELECT 1 FROM legal_documents WHERE customer_id = $1 AND status = 'PENDING' AND doc_type::text IN ('AKTA','AKTA_PERUBAHAN','SK_KEMENKUMHAM','NIB'))",
+    )
+    .bind(c.id)
+    .fetch_one(&state.db)
+    .await?;
+    if draft && locked {
+        return Err(AppError::flash(back, "The documents are already under review or approved."));
+    }
+    // Berkas draf (jenis, path, nama, mime, ukuran) ikut terkirim bila tidak diunggah ulang.
+    let drafts: Vec<(String, String, String, String, i64)> =
+        sqlx::query_as("SELECT doc_type, storage_path, original_name, mime_type, file_size FROM verification_drafts WHERE customer_id = $1").bind(c.id).fetch_all(&state.db).await?;
     let mut files: Vec<(&str, &crate::storage::Upload)> = Vec::new();
     for (field, prefix) in [("AKTA", Some("akta_pendirian")), ("AKTA_PERUBAHAN", Some("akta_perubahan")), ("SK_KEMENKUMHAM", None), ("NIB", None)] {
         if field == "AKTA_PERUBAHAN" && no_amend {
             continue;
         }
         if let Some(file) = f.file(field) {
-            if let Some(p) = prefix {
+            if let Some(p) = prefix.filter(|_| !draft) {
                 if f.opt(&format!("{p}_no")).is_none() || f.date(&format!("{p}_date")).is_none() || f.opt(&format!("{p}_notary")).is_none() {
                     return Err(AppError::flash(back, "Fill in the deed number, date and notary for each deed you upload."));
                 }
@@ -840,7 +864,15 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
             files.push((field, file));
         }
     }
-    if files.is_empty() && !no_amend {
+    if !draft {
+        for (field, prefix) in [("AKTA", "akta_pendirian"), ("AKTA_PERUBAHAN", "akta_perubahan")] {
+            let from_draft = !(field == "AKTA_PERUBAHAN" && no_amend) && drafts.iter().any(|d| d.0 == field);
+            if from_draft && (f.opt(&format!("{prefix}_no")).is_none() || f.date(&format!("{prefix}_date")).is_none() || f.opt(&format!("{prefix}_notary")).is_none()) {
+                return Err(AppError::flash(back, "Fill in the deed number, date and notary for each deed you upload."));
+            }
+        }
+    }
+    if !draft && files.is_empty() && drafts.is_empty() && !no_amend {
         return Err(AppError::flash(back, "Choose at least one document."));
     }
     let mut saved = Vec::new();
@@ -870,8 +902,14 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
     .bind(f.opt("nib_number"))
     .execute(&mut *tx)
     .await?;
-    for (field, st, name) in &saved {
-        sqlx::query("INSERT INTO legal_documents (customer_id, doc_type, storage_path, original_name, mime_type, file_size) VALUES ($1, $2::legal_doc_type, $3, $4, $5, $6)")
+    let mut replaced = Vec::new();
+    if draft {
+        for (field, st, name) in &saved {
+            replaced.extend(drafts.iter().filter(|d| d.0 == *field).map(|d| d.1.clone()));
+            sqlx::query(
+                "INSERT INTO verification_drafts (customer_id, doc_type, storage_path, original_name, mime_type, file_size) VALUES ($1, $2, $3, $4, $5, $6)
+                 ON CONFLICT (customer_id, doc_type) DO UPDATE SET storage_path = $3, original_name = $4, mime_type = $5, file_size = $6, created_at = now()",
+            )
             .bind(c.id)
             .bind(*field)
             .bind(&st.path)
@@ -880,7 +918,34 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
             .bind(st.size)
             .execute(&mut *tx)
             .await?;
+        }
+        tx.commit().await?;
+        for path in replaced {
+            state.storage.remove(&path).await;
+        }
+        return Ok(redirect_ok(back, "Draft saved. It is not sent yet."));
     }
+    let mut sending: Vec<(String, String, String, String, i64)> =
+        saved.iter().map(|(field, st, name)| (field.to_string(), st.path.clone(), name.clone(), st.kind.mime().to_string(), st.size)).collect();
+    for d in &drafts {
+        if sending.iter().any(|x| x.0 == d.0) || (d.0 == "AKTA_PERUBAHAN" && no_amend) {
+            replaced.push(d.1.clone());
+        } else {
+            sending.push(d.clone());
+        }
+    }
+    for (field, path, name, mime, size) in &sending {
+        sqlx::query("INSERT INTO legal_documents (customer_id, doc_type, storage_path, original_name, mime_type, file_size) VALUES ($1, $2::legal_doc_type, $3, $4, $5, $6)")
+            .bind(c.id)
+            .bind(field)
+            .bind(path)
+            .bind(name)
+            .bind(mime)
+            .bind(size)
+            .execute(&mut *tx)
+            .await?;
+    }
+    sqlx::query("DELETE FROM verification_drafts WHERE customer_id = $1").bind(c.id).execute(&mut *tx).await?;
     sqlx::query(
         "INSERT INTO notifications (user_id, title, body, link)
          SELECT DISTINCT r.user_id, 'Advanced verification submitted', $1, '/backend/customers/' || $2::text
@@ -890,8 +955,11 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
     .bind(c.id)
     .execute(&mut *tx)
     .await?;
-    audit(&mut *tx, Some(user.id), Some(&user.email), "customer.advanced_verification", "customer", Some(c.id), Some(serde_json::json!({ "documents": saved.len() }))).await?;
+    audit(&mut *tx, Some(user.id), Some(&user.email), "customer.advanced_verification", "customer", Some(c.id), Some(serde_json::json!({ "documents": sending.len() }))).await?;
     tx.commit().await?;
+    for path in replaced {
+        state.storage.remove(&path).await;
+    }
     Ok(redirect_ok(back, "Documents sent. Our team will review them."))
 }
 
