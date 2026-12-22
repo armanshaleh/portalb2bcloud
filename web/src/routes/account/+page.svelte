@@ -159,7 +159,7 @@
 							<div class={advanced ? 'on' : 'off'}><Icon name={advanced ? 'circle-check' : 'lock'} class="wz-icon" />Wise Cloud</div>
 							<div class={advanced ? 'on' : 'off'}><Icon name={advanced ? 'circle-check' : 'lock'} class="wz-icon" />Wise Network</div>
 						</div>
-						{#if !advanced}<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--primary" href="/user/verification" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="shield-check" class="wz-icon" />{t('Complete Advanced Verification')}</a></div>{/if}
+						{#if !advanced}<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--primary" href="{base}/user/verification" style="color: var(--primary-ink)"><Icon name="shield-check" class="wz-icon" />{t('Complete Advanced Verification')}</a></div>{/if}
 					</section>
 					<section class="wz-card">
 						<CardHead title={t('Company Profile')} sub={t('Changes are verified by a Wise Zone admin')} />

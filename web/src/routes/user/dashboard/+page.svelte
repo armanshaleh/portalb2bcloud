@@ -200,7 +200,7 @@
 					{/each}
 				</ul>
 				{#if d.level === 'BASIC' && ent}
-					<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--outline wz-btn--sm" href="/user/verification">{t('Complete Advanced Verification')}</a></div>
+					<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--outline wz-btn--sm" href="{base}/user/verification">{t('Complete Advanced Verification')}</a></div>
 				{/if}
 			</section>
 			<section class="wz-card">

@@ -80,7 +80,7 @@
 			<WzBanner tone="warning" title={t('Ordering opens once your account is verified.')}><a href="{base}/user/dashboard" style="font-weight: 600">{t('Complete verification')}</a></WzBanner>
 		{:else if d && tab === 'catalog'}
 			{#if d.needs_advanced}
-				<WzBanner tone="warning" title={t('Wise Cloud & Wise Network are not available yet')}>{t('Your account is at Basic Verification, so it can only order Wise Managed. Complete Advanced Verification to order Wise Cloud and Wise Network.')} <a href="/user/verification" data-sveltekit-reload style="font-weight: 600">{t('Complete now')}</a></WzBanner>
+				<WzBanner tone="warning" title={t('Wise Cloud & Wise Network are not available yet')}>{t('Your account is at Basic Verification, so it can only order Wise Managed. Complete Advanced Verification to order Wise Cloud and Wise Network.')} <a href="{base}/user/verification" style="font-weight: 600">{t('Complete now')}</a></WzBanner>
 			{/if}
 			<div class="g gside">
 				<section class="wz-card">
@@ -112,7 +112,7 @@
 								<div class="off"><Icon name="lock" class="wz-icon" />Wise Cloud</div>
 								<div class="off"><Icon name="lock" class="wz-icon" />Wise Network</div>
 							</div>
-							<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--primary" href="/user/verification" data-sveltekit-reload style="color: var(--primary-ink)"><Icon name="shield-check" class="wz-icon" />{t('Complete Advanced Verification')}</a></div>
+							<div class="row-end" style="margin-top: 12px"><a class="wz-btn wz-btn--primary" href="{base}/user/verification" style="color: var(--primary-ink)"><Icon name="shield-check" class="wz-icon" />{t('Complete Advanced Verification')}</a></div>
 						</section>
 					{/if}
 					{#if d.orders.length || !d.needs_advanced}
