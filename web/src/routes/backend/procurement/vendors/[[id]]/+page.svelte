@@ -18,14 +18,14 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type V = { id: string; name: string; vendor_code: string; pic_name: string | null; email: string | null; phone: string | null; npwp: string | null; payment_terms_days: number; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null; address: string | null; is_pkp: boolean; notes: string | null; archived_at: string | null };
+	type V = { id: string; name: string; vendor_code: string; pic_name: string | null; email: string | null; phone: string | null; npwp: string | null; payment_terms_days: number; bank_name: string | null; bank_account_name: string | null; bank_account_no: string | null; address: string | null; is_pkp: boolean; notes: string | null; archived_at: string | null; doc_language: string };
 	type Data = { vendors: V[]; edit: V | null };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => (id ? `/backend/procurement/vendors/${id}` : '/backend/procurement/vendors'));
 	$effect(() => { void id; pd.load(); });
 	const d = $derived(pd.data);
 	$effect(() => setHead(t(d?.edit ? d.edit.name : 'Vendors'), t(d?.edit ? 'Vendor' : 'Procurement'), { back: d?.edit ? `${base}/backend/procurement/vendors` : '/backend/procurement' }));
-	const KEYS = ['name', 'pic_name', 'email', 'phone', 'npwp', 'payment_terms_days', 'bank_name', 'bank_account_name', 'bank_account_no', 'address', 'notes'] as const;
+	const KEYS = ['name', 'pic_name', 'email', 'phone', 'npwp', 'payment_terms_days', 'bank_name', 'bank_account_name', 'bank_account_no', 'address', 'notes', 'doc_language'] as const;
 	let f = $state<Record<string, string>>({});
 	let pkp = $state(true);
 	let init = '-';
@@ -33,7 +33,7 @@
 		if (!d || init === (d.edit?.id ?? '')) return;
 		init = d.edit?.id ?? '';
 		const e = d.edit as unknown as Record<string, unknown> | null;
-		f = Object.fromEntries(KEYS.map((k) => [k, e ? String(e[k] ?? '') : k === 'payment_terms_days' ? '30' : '']));
+		f = Object.fromEntries(KEYS.map((k) => [k, e ? String(e[k] ?? '') : k === 'payment_terms_days' ? '30' : k === 'doc_language' ? 'id' : '']));
 		pkp = d.edit ? d.edit.is_pkp : true;
 	});
 	let busy = $state(false);
@@ -86,6 +86,7 @@
 						{/each}
 					</div>
 					<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea class="wz-input" rows="2" maxlength="400" bind:value={f.address}></textarea></label>
+					<label class="wz-field"><span class="wz-label">{t('PDF Language')}</span><select class="wz-input" bind:value={f.doc_language}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
 					<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={pkp} /> {t('PKP (charges PPN)')}</label>
 					<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
 					<div class="row-end">{#if d.edit}<button class="wz-btn wz-btn--ghost" type="button" disabled={busy} onclick={archive}>{t(d.edit.archived_at ? 'Restore' : 'Archive')}</button>{/if}<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name={d.edit ? 'check' : 'plus'} class="wz-icon" />{t(d.edit ? 'Save' : 'Add Vendor')}</button></div>

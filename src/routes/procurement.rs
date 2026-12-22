@@ -45,10 +45,11 @@ pub struct Vendor {
     pub payment_terms_days: i16,
     pub notes: Option<String>,
     pub archived_at: Option<DateTime<Utc>>,
+    pub doc_language: String,
 }
 
 const VENDOR_SQL: &str = "SELECT id, vendor_code, name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no,
-        payment_terms_days, notes, archived_at FROM vendors";
+        payment_terms_days, notes, archived_at, doc_language FROM vendors";
 
 #[derive(Serialize, sqlx::FromRow, Clone)]
 pub struct Po {
@@ -175,6 +176,7 @@ pub struct VendorForm {
     bank_account_no: String,
     payment_terms_days: String,
     notes: String,
+    doc_language: String,
 }
 
 struct VendorInput {
@@ -190,6 +192,10 @@ struct VendorInput {
     bank_no: Option<String>,
     terms: i16,
     notes: Option<String>,
+}
+
+fn doc_lang(v: &str) -> &'static str {
+    if v == "en" { "en" } else { "id" }
 }
 
 fn vendor_input(f: &VendorForm, back: &str) -> AppResult<VendorInput> {
@@ -235,8 +241,8 @@ pub async fn vendor_create(State(state): State<AppState>, Staff(user): Staff, Fo
     let back = "/backend/procurement/vendors";
     let v = vendor_input(&f, back)?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO vendors (name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no, payment_terms_days, notes)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12) RETURNING id",
+        "INSERT INTO vendors (name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no, payment_terms_days, notes, doc_language)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id",
     )
     .bind(&v.name)
     .bind(&v.npwp)
@@ -250,6 +256,7 @@ pub async fn vendor_create(State(state): State<AppState>, Staff(user): Staff, Fo
     .bind(&v.bank_no)
     .bind(v.terms)
     .bind(&v.notes)
+    .bind(doc_lang(&f.doc_language))
     .fetch_one(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "vendor.created", "vendor", Some(id), Some(serde_json::json!({ "name": v.name }))).await?;
@@ -268,7 +275,7 @@ pub async fn vendor_update(State(state): State<AppState>, Staff(user): Staff, Pa
     let v = vendor_input(&f, &back)?;
     sqlx::query(
         "UPDATE vendors SET name=$2, npwp=$3, is_pkp=$4, address=$5, pic_name=$6, email=$7, phone=$8, bank_name=$9, bank_account_name=$10,
-                bank_account_no=$11, payment_terms_days=$12, notes=$13 WHERE id = $1",
+                bank_account_no=$11, payment_terms_days=$12, notes=$13, doc_language=$14 WHERE id = $1",
     )
     .bind(id)
     .bind(&v.name)
@@ -283,6 +290,7 @@ pub async fn vendor_update(State(state): State<AppState>, Staff(user): Staff, Pa
     .bind(&v.bank_no)
     .bind(v.terms)
     .bind(&v.notes)
+    .bind(doc_lang(&f.doc_language))
     .execute(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "vendor.updated", "vendor", Some(id), None).await?;
@@ -610,7 +618,7 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
     let number = po.po_number.clone().unwrap_or_default();
     let mut emailed = false;
     if let Some(to) = po.vendor_email.clone() {
-        let (pdf, file) = build_pdf(&state, &po, "id").await?;
+        let (pdf, file) = build_pdf(&state, &po).await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
         let subject = format!("Pesanan Pembelian / Purchase Order {number} · PT Arta Teletama Teknologi");
@@ -790,13 +798,14 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         return Err(AppError::NotFound);
     }
     let po = load(&state, id).await?;
-    let (bytes, name) = build_pdf(&state, &po, "id").await?;
+    let (bytes, name) = build_pdf(&state, &po).await?;
     Ok(pdf_response(bytes, &name))
 }
 
-async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>, String)> {
-    let t = |s: &str| i18n::tr_in(lang, s);
+async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
     let v: Vendor = sqlx::query_as(&format!("{VENDOR_SQL} WHERE id = $1")).bind(po.vendor_id).fetch_one(&state.db).await?;
+    let lang = v.doc_language.clone();
+    let t = |s: &str| i18n::tr_in(&lang, s);
     let items = items(state, po.id).await?;
     let dmy = |d: Option<NaiveDate>| d.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
     let sections = vec![
@@ -866,7 +875,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let fdoc = FormDoc {
-        title: if approved { "PESANAN PEMBELIAN".to_string() } else { "PESANAN PEMBELIAN (DRAFT)".to_string() },
+        title: if approved { t("PURCHASE ORDER") } else { t("PURCHASE ORDER (DRAFT)") },
         number: po.po_number.clone().unwrap_or_default(),
         // Vendor POs carry the Wise + tagline logo.
         line: None,
@@ -888,7 +897,7 @@ async fn build_pdf(state: &AppState, po: &Po, lang: &str) -> AppResult<(Vec<u8>,
         ],
         ..Default::default()
     };
-    let lang = lang.to_string();
+    let lang = lang.clone();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
     let name = super::billing_pdf::pdf_file_name(po.po_number.as_deref(), "po", &po.vendor_name);
     Ok((bytes, name))

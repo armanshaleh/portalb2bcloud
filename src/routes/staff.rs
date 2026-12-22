@@ -142,6 +142,22 @@ pub async fn customer_address(State(state): State<AppState>, Staff(user): Staff,
 }
 
 #[derive(Deserialize)]
+pub struct DocLangForm {
+    doc_language: String,
+}
+
+/// Bahasa PDF tagihan dan penawaran untuk pelanggan ini.
+pub async fn customer_doc_language(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<DocLangForm>) -> AppResult<Response> {
+    let lang = if f.doc_language == "en" { "en" } else { "id" };
+    let res = sqlx::query("UPDATE customers SET doc_language = $2 WHERE id = $1").bind(id).bind(lang).execute(&state.db).await?;
+    if res.rows_affected() != 1 {
+        return Err(AppError::NotFound);
+    }
+    audit(&state.db, Some(user.id), Some(&user.email), "customer.doc_language", "customer", Some(id), Some(serde_json::json!({ "lang": lang }))).await?;
+    Ok(redirect_ok(&format!("/backend/customers/{id}"), "Saved."))
+}
+
+#[derive(Deserialize)]
 pub struct MergeForm {
     merge: Option<String>,
 }
@@ -212,7 +228,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
     let title = format!("{} · {}", c.customer_code, c.company_name.clone().or(c.full_name.clone()).unwrap_or_default());
     // Verifikasi 2 level + data akta/SK (migrasi 0026/0027).
     let kyc: serde_json::Value = sqlx::query_scalar(
-        "SELECT json_build_object('level', customer_verification_level(id), 'website', website, 'business_type', business_type, 'city', city, 'province', province,
+        "SELECT json_build_object('level', customer_verification_level(id), 'doc_language', doc_language, 'website', website, 'business_type', business_type, 'city', city, 'province', province,
                 'postal_code', postal_code, 'director_position', director_position, 'director_phone', director_phone, 'director_email', director_email,
                 'akta_pendirian', concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary),
                 'akta_perubahan', CASE WHEN no_akta_perubahan THEN 'none' ELSE concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary) END,

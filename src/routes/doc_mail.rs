@@ -60,7 +60,7 @@ pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &st
     );
     let body = bilingual(&body, &en);
     let subject = format!("Faktur Tagihan / Invoice {number} · jatuh tempo / due {due_en}");
-    let (pdf, file) = build_pdf(state, doc, "id").await?;
+    let (pdf, file) = build_pdf(state, doc).await?;
     crate::mail::deliver(
         state,
         crate::mail::Outgoing {
@@ -110,7 +110,7 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
     );
     let body = bilingual(&body, &en);
     let subject = format!("Pembayaran diterima / Payment received · {number}");
-    let (pdf, file) = build_pdf(state, doc, "id").await?;
+    let (pdf, file) = build_pdf(state, doc).await?;
     let name = if file.starts_with("PAID-") { format!("{file}.pdf") } else { format!("PAID-{file}.pdf") };
     crate::mail::deliver(
         state,

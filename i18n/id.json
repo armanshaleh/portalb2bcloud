@@ -3041,5 +3041,10 @@
  "The documents are already under review or approved.": "Dokumen sedang diperiksa atau sudah disetujui.",
  "Subscription forms and agreements appear here once a quotation is accepted.": "Formulir berlangganan dan perjanjian muncul di sini setelah penawaran disetujui.",
  "Work orders are issued from a signed subscription form in Service Documents.": "SPK diterbitkan dari formulir berlangganan yang sudah ditandatangani di Dokumen Layanan.",
- "Issue the work order once the subscription form is signed.": "SPK diterbitkan setelah formulir berlangganan ditandatangani."
+ "Issue the work order once the subscription form is signed.": "SPK diterbitkan setelah formulir berlangganan ditandatangani.",
+ "Invoice & quotation PDF language": "Bahasa PDF tagihan & penawaran",
+ "One-time payment": "Sekali bayar",
+ "PDF Language": "Bahasa PDF",
+ "PURCHASE ORDER (DRAFT)": "PESANAN PEMBELIAN (DRAFT)",
+ "The terms below are given in Indonesian, the governing language of this quotation.": "Ketentuan di bawah ini berbahasa Indonesia, bahasa yang berlaku untuk penawaran ini."
 }

@@ -62,7 +62,7 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
             return Err(AppError::NotFound);
         }
     }
-    let (bytes, name) = build_pdf(&state, doc, "id").await?;
+    let (bytes, name) = build_pdf(&state, doc).await?;
     Ok(pdf_response(bytes, &name))
 }
 
@@ -80,7 +80,7 @@ pub fn pdf_response(bytes: Vec<u8>, name: &str) -> Response {
 
 /// Renders a document to PDF bytes (with its file name, without extension). The recipient block comes from the
 /// customer, or — for a quotation to a prospect — from the prospect (name, phone, email only).
-pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResult<(Vec<u8>, String)> {
+pub async fn build_pdf(state: &AppState, doc: BillingDoc) -> AppResult<(Vec<u8>, String)> {
     let id = doc.id;
     let items = doc_items(&state.db, id).await?;
     let bill_to = match (doc.customer_id, doc.prospect_id) {
@@ -107,18 +107,22 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
         }
         (None, None) => return Err(AppError::NotFound),
     };
-    let lang = lang.to_string();
+    // Bahasa dokumen mengikuti setelan pelanggan; penawaran ke prospek berbahasa Indonesia.
+    let lang: String = match doc.customer_id {
+        Some(cid) => sqlx::query_scalar("SELECT doc_language FROM customers WHERE id = $1").bind(cid).fetch_one(&state.db).await?,
+        None => "id".into(),
+    };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let name: String = doc_number_file(&doc);
     // S&K penawaran versi Indonesia: salinan di penawaran → template Pengaturan → isi bawaan.
-    let sk = if doc.doc_type == "QUO" && lang == "id" {
+    let sk = if doc.doc_type == "QUO" {
         let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
         let snapshot: Option<Vec<String>> = sqlx::query_scalar("SELECT terms_snapshot FROM billing_documents WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
         Some(sk_points_for(&state.db, snapshot, &sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?, doc.customer_id.is_none()).await?)
     } else {
         None
     };
-    let extra = bill_extra(state, &doc, &items).await?;
+    let extra = bill_extra(state, &doc, &items, &lang).await?;
     let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill_to, &lang, &head, sk, &extra))
         .await
         .map_err(|e| anyhow::anyhow!(e))?
@@ -128,7 +132,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, lang: &str) -> AppResu
 
 /// SKU / product description per line (catalogue product with the same name), service meta, signer, payment,
 /// location, period and references for the printed quotation or invoice.
-async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem]) -> AppResult<BillExtra> {
+async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], lang: &str) -> AppResult<BillExtra> {
     use chrono::Datelike;
     let rows_db: Vec<(Option<String>, Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT p.code, NULLIF(p.description, ''), s.service_code, s.service_line::text
@@ -192,7 +196,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem]) -
     let mut extra = BillExtra { rows, signer, contact_name, ..Default::default() };
     if doc.doc_type == "QUO" {
         let monthly = items.iter().any(|i| i.line_kind == "MRC");
-        extra.payment = Some(if monthly { "Bulanan".into() } else { "Sekali bayar".into() });
+        extra.payment = Some(i18n::tr_in(lang, if monthly { "Monthly" } else { "One-time payment" }));
         let site: Option<String> = sqlx::query_scalar(
             "SELECT NULLIF(concat_ws(E'\n', NULLIF(data->>'install_address', ''), NULLIF(data->>'site_coords', '')), '') FROM service_docs WHERE quotation_id = $1 AND doc_kind = 'FAB' ORDER BY created_at LIMIT 1",
         )
@@ -205,7 +209,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem]) -
         if doc.is_recurring {
             let first = doc.issue_date.with_day(1).unwrap_or(doc.issue_date);
             let last = (first + chrono::Months::new(1)).pred_opt().unwrap_or(first);
-            let mon = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"][last.month0() as usize];
+            let mon = i18n::tr_in(lang, MONTHS[last.month0() as usize]);
             extra.period = Some(format!("1 – {} {mon} {}", last.day(), last.year()));
         }
         let mut refs: Vec<String> = sqlx::query_scalar(
@@ -495,6 +499,32 @@ pub fn terbilang(n: i64) -> String {
     format!("{}{} rupiah", if n < 0 { "minus " } else { "" }, w)
 }
 
+fn in_words(lang: &str, n: i64) -> String {
+    if lang == "id" { terbilang(n) } else { words_en(n) }
+}
+
+fn words_en(n: i64) -> String {
+    const S: [&str; 20] = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"];
+    const T: [&str; 10] = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"];
+    fn words(n: u64) -> String {
+        match n {
+            0..=19 => S[n as usize].to_string(),
+            20..=99 if n % 10 == 0 => T[(n / 10) as usize].to_string(),
+            20..=99 => format!("{}-{}", T[(n / 10) as usize], S[(n % 10) as usize]),
+            100..=999 => format!("{} hundred {}", S[(n / 100) as usize], words(n % 100)),
+            1000..=999_999 => format!("{} thousand {}", words(n / 1000), words(n % 1000)),
+            1_000_000..=999_999_999 => format!("{} million {}", words(n / 1_000_000), words(n % 1_000_000)),
+            1_000_000_000..=999_999_999_999 => format!("{} billion {}", words(n / 1_000_000_000), words(n % 1_000_000_000)),
+            _ => format!("{} trillion {}", words(n / 1_000_000_000_000), words(n % 1_000_000_000_000)),
+        }
+    }
+    if n == 0 {
+        return "zero rupiah".into();
+    }
+    let w = words(n.unsigned_abs()).split_whitespace().collect::<Vec<_>>().join(" ");
+    format!("{}{} rupiah", if n < 0 { "minus " } else { "" }, w)
+}
+
 fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, head: &Letterhead, sk: Option<Vec<String>>, x: &BillExtra) -> Result<Vec<u8>, printpdf::Error> {
     let t = |s: &str| i18n::tr_in(lang, s);
     let fmt = |d: chrono::NaiveDate| {
@@ -694,7 +724,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     pen.right(&format_idr(doc.total), 7.8, right - 1.8, y, true);
     y -= 5.6;
     pen.color(MUTED);
-    let words = format!("{}: {}", t("In words"), terbilang(doc.total));
+    let words = format!("{}: {}", t("In words"), in_words(lang, doc.total));
     for l in wrap_mm(&words, 6.8, right - tl + 30.0) {
         pen.layer.use_text(ascii(&l), 6.8, Mm(right - width_mm(&l, 6.8, false) - 1.0), Mm(y), &italic);
         y -= 3.4;
@@ -706,7 +736,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.layer.set_outline_thickness(1.6);
         pen.layer.add_rect(Rect::new(Mm(sx), Mm(sy), Mm(sx + 42.0), Mm(sy + 13.0)).with_mode(PaintMode::Stroke));
         pen.color((0.38, 0.72, 0.55));
-        pen.text("LUNAS", 22.0, sx + 6.0, sy + 3.6, true);
+        pen.text(if lang == "id" { "LUNAS" } else { "PAID" }, 22.0, sx + 6.0, sy + 3.6, true);
     }
     y -= 3.0;
 
@@ -714,20 +744,36 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let terms: Vec<String> = if quo {
         let mut v = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
         match sk.clone().filter(|p| !p.is_empty()) {
-            Some(p) => v.extend(p),
+            Some(p) => {
+                if lang != "id" {
+                    v.push("The terms below are given in Indonesian, the governing language of this quotation.".into());
+                }
+                v.extend(p)
+            }
             None => v.push(t(if ent { "This quotation becomes binding once signed by both parties." } else { "This quotation becomes binding once you approve it in the Wise Zone portal." })),
         }
         v
     } else if !paid {
         let days = head.due_days(doc.service_line.as_deref());
-        vec![
-            format!("Pembayaran wajib dilakukan paling lambat {days} hari sejak faktur tagihan terbit, sesuai tanggal jatuh tempo yang tercantum, dan hanya ke rekening resmi perusahaan yang tercantum dalam faktur tagihan ini. Kami tidak bertanggung jawab atas pembayaran yang dilakukan ke rekening lain."),
-            format!("Pelanggan wajib mencantumkan nomor faktur tagihan serta nama pelanggan dan perusahaan pada berita transfer, slip transfer, atau cek. Bukti pembayaran dapat diunggah melalui portal atau dikirim ke {}.", head.finance_email()),
-            "Biaya transfer antarbank menjadi tanggungan pelanggan. Faktur tagihan dinyatakan lunas setelah seluruh total tagihan kami terima; pembayaran sebagian tidak melunasi faktur tagihan.".into(),
-            "Keterlambatan pembayaran atau ketidaksesuaian data pembayaran dapat mengakibatkan penangguhan layanan.".into(),
-            "Keberatan atas isi faktur tagihan diajukan paling lambat 7 (tujuh) hari sejak faktur tagihan diterima. Apabila tidak ada keberatan dalam jangka waktu tersebut, faktur tagihan dianggap telah disetujui.".into(),
-            "Kuitansi dan faktur pajak diterbitkan setelah pembayaran diterima, dikirim melalui email, dan tersedia di portal.".into(),
-        ]
+        if lang == "id" {
+            vec![
+                format!("Pembayaran wajib dilakukan paling lambat {days} hari sejak faktur tagihan terbit, sesuai tanggal jatuh tempo yang tercantum, dan hanya ke rekening resmi perusahaan yang tercantum dalam faktur tagihan ini. Kami tidak bertanggung jawab atas pembayaran yang dilakukan ke rekening lain."),
+                format!("Pelanggan wajib mencantumkan nomor faktur tagihan serta nama pelanggan dan perusahaan pada berita transfer, slip transfer, atau cek. Bukti pembayaran dapat diunggah melalui portal atau dikirim ke {}.", head.finance_email()),
+                "Biaya transfer antarbank menjadi tanggungan pelanggan. Faktur tagihan dinyatakan lunas setelah seluruh total tagihan kami terima; pembayaran sebagian tidak melunasi faktur tagihan.".into(),
+                "Keterlambatan pembayaran atau ketidaksesuaian data pembayaran dapat mengakibatkan penangguhan layanan.".into(),
+                "Keberatan atas isi faktur tagihan diajukan paling lambat 7 (tujuh) hari sejak faktur tagihan diterima. Apabila tidak ada keberatan dalam jangka waktu tersebut, faktur tagihan dianggap telah disetujui.".into(),
+                "Kuitansi dan faktur pajak diterbitkan setelah pembayaran diterima, dikirim melalui email, dan tersedia di portal.".into(),
+            ]
+        } else {
+            vec![
+                format!("Payment is due no later than {days} days after the invoice is issued, on the due date shown, and only to the company's official account stated on this invoice. We are not liable for payments made to any other account."),
+                format!("The customer must state the invoice number and the customer and company name in the transfer remarks, transfer slip or cheque. Proof of payment may be uploaded in the portal or sent to {}.", head.finance_email()),
+                "Interbank transfer fees are borne by the customer. An invoice is settled only once we have received the full amount due; partial payment does not settle the invoice.".into(),
+                "Late payment or mismatched payment data may result in suspension of the service.".into(),
+                "Objections to the contents of this invoice must be raised within 7 (seven) days of receiving it. If no objection is raised within that period, the invoice is deemed accepted.".into(),
+                "The receipt and tax invoice are issued after payment is received, sent by email and available in the portal.".into(),
+            ]
+        }
     } else {
         Vec::new()
     };
@@ -1196,7 +1242,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.color(INK);
                 pen.right(&money(*subtotal), 7.2, right, y, true);
                 pen.right(sub_label, 7.2, right - 30.0, y, true);
-                let words = format!("{}: {}", t("In words"), terbilang(*subtotal));
+                let words = format!("{}: {}", t("In words"), in_words(lang, *subtotal));
                 pen.color(MUTED);
                 pen.layer.use_text(ascii(&words), 6.2, Mm(right - width_mm(&ascii(&words), 6.2, false)), Mm(y - 3.8), &italic);
                 y -= 9.0;
@@ -1227,7 +1273,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     pen.color(INK);
                     pen.text(&t("Total"), 7.2, x + 3.0, ty - 0.6, true);
                     pen.right(&money(bx.total), 7.2, x + bw - 3.0, ty - 0.6, true);
-                    let words = format!("{}: {}", t("In words"), terbilang(bx.total));
+                    let words = format!("{}: {}", t("In words"), in_words(lang, bx.total));
                     pen.color(MUTED);
                     for (j, l) in wrap_mm(&words, 5.9, bw - 6.0).iter().take(2).enumerate() {
                         pen.layer.use_text(ascii(l), 5.9, Mm(x + bw - 3.0 - width_mm(l, 5.9, false)), Mm(ty - 4.4 - j as f32 * 2.8), &italic);

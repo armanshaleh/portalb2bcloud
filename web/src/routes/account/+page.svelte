@@ -29,7 +29,7 @@
 
 	type Contact = { contact_type: string; name: string; email: string | null; phone: string | null; position: string | null };
 	type Doc = { doc_type: string; original_name: string; file_size: number; status: string; review_note: string | null };
-	type Company = { company_name: string; customer_code: string; customer_type: string; status: string; npwp: string | null; address: string | null; city: string | null; province: string | null; postal_code: string | null; phone: string | null; level: string | null; contacts: Contact[]; documents: Doc[] };
+	type Company = { doc_language?: string; company_name: string; customer_code: string; customer_type: string; status: string; npwp: string | null; address: string | null; city: string | null; province: string | null; postal_code: string | null; phone: string | null; level: string | null; contacts: Contact[]; documents: Doc[] };
 	type Data = { setup: string | null; qr: string; uri: string; email_notifications: boolean; recovery_left: number; has_signature: boolean; totp_since: string | null; smtp: boolean; require_2fa: boolean; company: Company | null };
 	let setupMode = $state(false);
 	const pd = new PageData<Data>(() => (setupMode ? '/account?setup=1' : '/account'));
@@ -135,14 +135,15 @@
 	// Preferensi
 	let lang = $state('');
 	let notify = $state(false);
+	let docLang = $state('id');
 	$effect(() => {
-		if (d && !lang) { lang = currentLang(); notify = d.email_notifications; }
+		if (d && !lang) { lang = currentLang(); notify = d.email_notifications; docLang = d.company?.doc_language ?? 'id'; }
 	});
 	async function savePrefs(e: SubmitEvent) {
 		e.preventDefault();
 		busy = 'prefs';
 		const changed = lang !== currentLang();
-		const res = await postForm('/account/preferences', { language: lang, email_notifications: notify ? 'on' : undefined });
+		const res = await postForm('/account/preferences', { language: lang, email_notifications: notify ? 'on' : undefined, doc_language: d?.company ? docLang : undefined });
 		busy = '';
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok && changed) location.reload();
@@ -291,6 +292,7 @@
 					<CardHead title={t('Preferences')} />
 					<form class="stack" onsubmit={savePrefs}>
 						<label class="wz-field"><span class="wz-label">{t('Language')}</span><select class="wz-input" bind:value={lang}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
+						{#if co}<label class="wz-field"><span class="wz-label">{t('Invoice & quotation PDF language')}</span><select class="wz-input" bind:value={docLang}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>{/if}
 						<label class="check"><input type="checkbox" bind:checked={notify} disabled={!d.smtp} /><span>{t(co ? 'Send invoice & ticket notifications to my email' : 'Send notifications to my email')}</span></label>
 						{#if !d.smtp}<p class="wz-hint">{t('Email delivery is not configured on this server yet.')}</p>{/if}
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'prefs'}><Icon name="check" class="wz-icon" />{t('Save Preferences')}</button></div>

@@ -237,6 +237,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/customers/{id}/archive", post(staff::archive_customer))
         .route("/backend/customers/{id}/merge-invoices", post(staff::merge_invoices))
         .route("/backend/customers/{id}/address", post(staff::customer_address))
+        .route("/backend/customers/{id}/doc-language", post(staff::customer_doc_language))
         .route("/backend/users", get(staff::users))
         .route("/backend/users/staff", post(staff::create_staff))
         .route("/backend/users/{id}/password", post(staff::set_password))
