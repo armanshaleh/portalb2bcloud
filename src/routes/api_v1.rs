@@ -79,8 +79,9 @@ struct NavItem {
 fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
     // Menu order and groups follow the Wise Zone design canvas (CLAUDE.md, "Menu staf").
     if !user.is_staff {
-        let client: [(&str, &str, &str, &str); 7] = [
+        let client: [(&str, &str, &str, &str); 8] = [
             ("/app/user/dashboard", "Overview", "layout-dashboard", ""),
+            ("/app/user/services", "My Services", "server-2", "Services"),
             ("/app/user/orders", "Order Service", "shopping-cart", "Services"),
             ("/app/user/contracts", "Legal Contracts", "signature", "Services"),
             ("/app/user/billing", "Billing & Invoices", "receipt-2", "Finance"),

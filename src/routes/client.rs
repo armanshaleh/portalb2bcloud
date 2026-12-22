@@ -41,6 +41,8 @@ struct DocRow {
     file_size: i64,
     status: String,
     review_note: Option<String>,
+    #[sqlx(default)]
+    reviewed_at: Option<DateTime<Utc>>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -56,6 +58,8 @@ struct ServiceRow {
     u_position: Option<String>,
     ip_addresses: Option<String>,
     vlan: Option<String>,
+    #[sqlx(default)]
+    service_line: Option<String>,
 }
 
 pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client(user): Client) -> AppResult<Response> {
@@ -70,14 +74,14 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             .fetch_all(&state.db)
             .await?;
             let documents: Vec<DocRow> = sqlx::query_as(
-                "SELECT id, doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note FROM legal_documents WHERE customer_id = $1 ORDER BY created_at",
+                "SELECT id, doc_type::text AS doc_type, original_name, file_size, status::text AS status, review_note, reviewed_at FROM legal_documents WHERE customer_id = $1 ORDER BY created_at",
             )
             .bind(c.id)
             .fetch_all(&state.db)
             .await?;
             let services: Vec<ServiceRow> = sqlx::query_as(
                 "SELECT id, service_code, service_name, status::text AS status, billing_cycle::text AS billing_cycle, unit_price, activated_at,
-                        rack, u_position, ip_addresses, vlan
+                        rack, u_position, ip_addresses, vlan, service_line::text AS service_line
                  FROM user_services WHERE customer_id = $1 ORDER BY (status = 'TERMINATED'), created_at DESC",
             )
             .bind(c.id)

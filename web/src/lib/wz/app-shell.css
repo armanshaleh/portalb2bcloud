@@ -28,3 +28,21 @@
   .wz-app .wz-main { padding-bottom: 112px; }
 }
 dialog .wz-app-nav .wz-nav { min-height: 44px; }
+
+/* Dialog kanvas (board confirm-*): latar gelap, kartu di tengah maks 32rem; HP tombol kaki sama lebar. */
+dialog.wz-cf{border:0;padding:0;background:transparent;width:calc(100% - 32px);max-width:32rem;max-height:calc(100dvh - 32px);overflow:visible;color:var(--ink)}
+dialog.wz-cf--wide{max-width:40rem}
+dialog.wz-cf::backdrop{background:rgb(15 22 56/.45)}
+dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px);overflow:auto}
+.cf-dialog .wz-dialog__foot{flex-wrap:nowrap}
+@media (max-width:767px){.cf-dialog .wz-dialog__foot>.wz-btn{flex:1 1 0;justify-content:center}}
+.wz-cf__icon{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;flex-shrink:0;background:var(--primary-soft);color:var(--primary)}
+.wz-cf__icon--danger{background:color-mix(in srgb,var(--danger,#c0392b) 12%,transparent);color:var(--danger,#c0392b)}
+.wz-btn[disabled]{opacity:.45;cursor:not-allowed}
+.kv{align-content:start}
+/* Header detail: di HP judul umum (mis. "Detail Layanan"), lencana & subjudul hanya tablet/desktop. */
+.wz-app-mob-inline{display:none}
+@media (max-width:767px){.wz-app-desk-inline{display:none}.wz-app-mob-inline{display:inline}.wz-app-desk-block{display:none}}
+.wz-head__back{margin-left:-5px;margin-right:-2px}
+.wz-app-mob-block{display:none}
+@media (max-width:767px){.wz-app-mob-block{display:flex}}

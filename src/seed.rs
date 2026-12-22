@@ -527,7 +527,8 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                             _ => 14,
                         };
                         let paid = (!open).then(|| m + Duration::days(rng.range(1, due_days)));
-                        insert_invoice(state, customer_id, co.ent, line, &lines_inv, m, m + Duration::days(due_days), &format!("Tagihan bulanan {}.", m.format("%m/%Y")), paid, finance, None, true).await?;
+                        let inv = insert_invoice(state, customer_id, co.ent, line, &lines_inv, m, m + Duration::days(due_days), &format!("Tagihan bulanan {}.", m.format("%m/%Y")), paid, finance, None, true).await?;
+                        sqlx::query("UPDATE billing_items SET service_id = $2 WHERE document_id = $1").bind(inv).bind(sid).execute(&state.db).await?;
                         counts.3 += 1;
                         m = add_months(m, 1);
                     }

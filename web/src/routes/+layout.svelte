@@ -21,8 +21,12 @@
 	import Icon from '$lib/components/Icon.svelte';
 	import Dialog from '$lib/components/Dialog.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
+	import { head, setHead } from '$lib/head.svelte';
+	import { idr } from '$lib/format';
+	import { afterNavigate } from '$app/navigation';
 
 	let { children }: { children: Snippet } = $props();
+	afterNavigate(() => setHead(''));
 	let menuOpen = $state(false);
 
 	onMount(loadSession);
@@ -110,11 +114,21 @@
 
 	<div class="wz-col">
 		<header class="wz-head">
+			{#if head.back}<a class="wz-iconbtn wz-head__back" href={head.back} aria-label={t('Back')} data-sveltekit-reload={head.back.startsWith('/app') ? undefined : ''}><Icon name="arrow-left" class="wz-icon" /></a>{/if}
 			<div style="min-width: 0; flex: 1">
-				<h1 class="wz-head__title">{page.data.title ? t(page.data.title) : ''}</h1>
-				{#if page.data.subtitle}<p class="wz-head__sub">{t(page.data.subtitle)}</p>{/if}
+				{#if head.title}
+					<div class="wz-head__row">
+						<h1 class="wz-head__title"><span class="wz-app-desk-inline">{head.title}</span><span class="wz-app-mob-inline">{head.mobileTitle ? t(head.mobileTitle) : head.title}</span></h1>
+						{#each head.badges as b (b.text)}<span class="wz-badge wz-badge--{b.tone} wz-app-desk-inline">{t(b.text)}</span>{/each}
+					</div>
+					{#if head.sub || head.money}<p class="wz-head__sub wz-app-desk-block">{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ""}{/if}</p>{/if}
+				{:else}
+					<h1 class="wz-head__title">{page.data.title ? t(page.data.title) : ''}</h1>
+					{#if page.data.subtitle}<p class="wz-head__sub">{t(page.data.subtitle)}</p>{/if}
+				{/if}
 			</div>
 			<div class="wz-head__end">
+				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.href)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
 				<button class="wz-iconbtn" type="button" aria-label={t('Light / Dark')} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} class="wz-icon" /></button>
 				<span class="wz-app-desk" style="position: relative">
 					<a class="wz-iconbtn" href="/notifications" data-sveltekit-reload aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>
