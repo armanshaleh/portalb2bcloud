@@ -11,6 +11,7 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 - Kerjakan per grup kanvas (Utama, Penjualan, Pelanggan, Layanan, Keuangan, Operasional, Sistem, Portal pelanggan).
 
 ## Cara kerja
+- Skill **Ponytail** level **lite** aktif untuk project ini (`.claude/skills/ponytail/SKILL.md`): bangun yang diminta dengan perubahan sekecil mungkin yang tetap lengkap, sebut opsi yang lebih kecil dalam satu baris, akhiri balasan dengan apa yang tidak dicek/risikonya. Validasi, keamanan, aksesibilitas, dan aturan di file ini tetap berlaku.
 - Tanya dan konfirmasi dulu sebelum mengerjakan. Untuk pilihan UI, tunjukkan gambar tiap opsi sebelum minta dipilih.
 - Jangan merge ke `main` atau `rust` tanpa persetujuan. Push hanya ke `svelte`:
   `git -c push.negotiate=true push -q origin HEAD:svelte`
