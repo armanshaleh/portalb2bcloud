@@ -3,7 +3,7 @@
 //! move them ASSIGNED → ON_THE_WAY → ON_SITE → DONE and upload at least three photos before finishing. For vendor
 //! work NOC records the vendor, the photos and the report. Every step is audited and NOC/sales are notified on completion.
 
-use super::billing_pdf::{pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
+use super::billing_pdf::{bi, pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
 use super::shared::serve_file;
 use crate::auth::{CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
@@ -507,7 +507,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     }
     let (wo, _) = load_for(&state, &user, id).await?;
     let lang = "id".to_string();
-    let t = |s: &str| i18n::tr_in(&lang, s);
+    let t = |s: &str| bi(&i18n::tr_in("id", s), s);
     let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
     let when = wo.scheduled_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_else(|| "-".into());
     let executor = if wo.executor == "VENDOR" {
@@ -539,7 +539,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     let reference = [sof_no, quo_no, wo.ba_number.clone().filter(|_| false)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
     let mut rows = vec![
         (t("Reference"), reference),
-        (if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, executor.clone()),
+        (if wo.executor == "VENDOR" { t("Vendor") } else { bi("Teknisi", "Technician") }, executor.clone()),
         (t("Location"), wo.site_address.replace('\n', ", ")),
     ];
     if let Some(c) = coords.filter(|c| !c.is_empty()) {
@@ -577,6 +577,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     let executor_org = if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() };
     let executor_name = if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
     let fdoc = FormDoc {
+        bilingual: true,
         title: t("WORK ORDER"),
         number: wo.wo_number.clone().unwrap_or_default(),
         line: line.clone().or_else(|| Some("NETWORK".into())),
@@ -599,7 +600,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         terms_title: Some(t("Notes")),
         terms,
         signers: vec![
-            Signer { caption: if wo.executor == "VENDOR" { t("Vendor") } else { t("Teknisi") }, org: executor_org, name: executor_name, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Field technician") }, stamp: false, note: None, image: None },
+            Signer { caption: if wo.executor == "VENDOR" { t("Vendor") } else { bi("Teknisi", "Technician") }, org: executor_org, name: executor_name, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Field technician") }, stamp: false, note: None, image: None },
             Signer { caption: t("Site contact"), org: wo.customer_name.clone(), name: wo.site_pic.clone(), role: t("Site contact"), stamp: false, note: None, image: None },
         ],
         ..Default::default()

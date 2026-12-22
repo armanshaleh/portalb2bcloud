@@ -296,8 +296,56 @@ pub fn pdf_file_name(number: Option<&str>, fallback: &str, party: &str) -> Strin
 }
 
 /// Built-in PDF fonts only cover Latin-1; keep text printable.
+/// Teks dua bahasa: Indonesia + Inggris dalam satu String. Tetap utuh saat digabung dengan `format!`,
+/// lalu dipisah lagi saat digambar (`split_langs`).
+pub fn bi(id: &str, en: &str) -> String {
+    if id == en { id.to_string() } else { format!("\u{2}{id}\u{1}{en}\u{3}") }
+}
+
+/// (versi Indonesia, versi Inggris). Teks biasa sama di keduanya.
+fn split_langs(s: &str) -> (String, String) {
+    let (mut id, mut en, mut part) = (String::new(), String::new(), 0);
+    for c in s.chars() {
+        match c {
+            '\u{2}' => part = 1,
+            '\u{1}' => part = 2,
+            '\u{3}' => part = 0,
+            c => {
+                if part != 2 {
+                    id.push(c);
+                }
+                if part != 1 {
+                    en.push(c);
+                }
+            }
+        }
+    }
+    (id, en)
+}
+
+/// Satu baris: "Indonesia / English" untuk judul dan label pendek.
+fn inline(s: &str) -> String {
+    let (id, en) = split_langs(s);
+    if id == en { id } else { format!("{id} / {en}") }
+}
+
+/// Baris siap gambar, Indonesia dulu lalu Inggris (ditandai `true` = miring) di bawahnya.
+fn runs(s: &str, size: f32, max_mm: f32) -> Vec<(String, bool)> {
+    let (id, en) = split_langs(s);
+    let wrap = |t: &str, ital: bool| t.lines().flat_map(|l| wrap_mm(if l.is_empty() { "-" } else { l }, size, max_mm)).map(move |l| (l, ital)).collect::<Vec<_>>();
+    let mut out = wrap(&id, false);
+    if en != id {
+        out.extend(wrap(&en, true));
+    }
+    if out.is_empty() {
+        out.push((String::new(), false));
+    }
+    out
+}
+
 fn ascii(s: &str) -> String {
-    s.chars()
+    inline(s)
+        .chars()
         .map(|c| match c {
             // WinAnsi (built-in Helvetica) has these; anything else outside ASCII becomes '?'.
             '—' | '–' | '·' | '×' | '‘' | '’' | '“' | '”' => c,
@@ -328,6 +376,7 @@ const HELVETICA_BOLD: [u16; 95] = [
 
 /// Exact width of a text run in millimetres (non-ASCII falls back to an average glyph).
 fn width_mm(s: &str, size_pt: f32, bold: bool) -> f32 {
+    let s = inline(s);
     let table = if bold { &HELVETICA_BOLD } else { &HELVETICA };
     let units: u32 = s
         .chars()
@@ -369,6 +418,7 @@ struct Pen<'a> {
     layer: PdfLayerReference,
     regular: &'a IndirectFontRef,
     bold: &'a IndirectFontRef,
+    italic: &'a IndirectFontRef,
 }
 
 impl Pen<'_> {
@@ -381,6 +431,19 @@ impl Pen<'_> {
     fn right(&self, s: &str, size: f32, x_right: f32, y: f32, bold: bool) {
         let s = ascii(s);
         self.text(&s, size, x_right - width_mm(&s, size, bold), y, bold);
+    }
+    /// Gambar hasil `runs`: baris Inggris miring dan abu.
+    fn runs(&self, lines: &[(String, bool)], size: f32, x: f32, y: f32, step: f32, color: (f32, f32, f32), bold: bool) {
+        for (i, (l, ital)) in lines.iter().enumerate() {
+            let yy = y - i as f32 * step;
+            if *ital {
+                self.color(MUTED);
+                self.layer.use_text(ascii(l), size, Mm(x), Mm(yy), self.italic);
+            } else {
+                self.color(color);
+                self.text(l, size, x, yy, bold);
+            }
+        }
     }
     fn line(&self, x1: f32, y1: f32, x2: f32, y2: f32, gray: f32, thick: f32) {
         self.layer.set_outline_color(Color::Rgb(Rgb::new(gray, gray, gray, None)));
@@ -541,7 +604,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let italic = pdf.add_builtin_font(BuiltinFont::HelveticaOblique)?;
     let mut layers = vec![pdf.get_page(p1).get_layer(l1)];
-    let mut pen = Pen { layer: layers[0].clone(), regular: &regular, bold: &bold };
+    let mut pen = Pen { layer: layers[0].clone(), regular: &regular, bold: &bold, italic: &italic };
     let (left, right) = (18.0_f32, 191.0_f32);
     let bottom = 47.0_f32;
     let top = 246.0_f32;
@@ -556,7 +619,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
             let layer = pdf.get_page(p).get_layer(l);
             layers.push(layer.clone());
-            pen = Pen { layer, regular: &regular, bold: &bold };
+            pen = Pen { layer, regular: &regular, bold: &bold, italic: &italic };
             top
         }};
     }
@@ -875,7 +938,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let n = layers.len();
     let email = if paid { head.finance_email().to_string() } else { head.letterhead_email(&doc.doc_type).to_string() };
     for (i, layer) in layers.iter().enumerate() {
-        let p = Pen { layer: layer.clone(), regular: &regular, bold: &bold };
+        let p = Pen { layer: layer.clone(), regular: &regular, bold: &bold, italic: &italic };
         draw_letterhead(&p, head, doc.service_line.as_deref(), &email, right);
         p.color(NAVY);
         p.right(&label, 13.5, right, 263.0, true);
@@ -943,6 +1006,8 @@ fn draw_letterhead(pen: &Pen, head: &Letterhead, line: Option<&str>, email: &str
 /// A form-style document: key/value sections, an optional item table, terms and signature blocks.
 #[derive(Default)]
 pub struct FormDoc {
+    /// Dokumen kontrak: Indonesia + Inggris dalam satu file.
+    pub bilingual: bool,
     pub title: String,
     pub number: String,
     pub line: Option<String>,
@@ -1045,16 +1110,21 @@ pub struct Signer {
 }
 
 pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u8>, printpdf::Error> {
-    let t = |s: &str| i18n::tr_in(lang, s);
+    let two = doc.bilingual;
+    let t = |s: &str| if two { bi(&i18n::tr_in("id", s), s) } else { i18n::tr_in(lang, s) };
+    let words_of = |n: i64| if two { bi(&terbilang(n), &words_en(n)) } else { in_words(lang, n) };
+    // MSA: pasal dan paragraf kanan–kiri. Dokumen lain: Inggris di bawah Indonesia.
+    let columns = two && doc.paraf;
     let fmt = |d: chrono::NaiveDate| {
-        let m = i18n::tr_in(lang, MONTHS[chrono::Datelike::month0(&d) as usize]);
-        format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d))
+        let date = |m: String| format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d));
+        let en = MONTHS[chrono::Datelike::month0(&d) as usize];
+        if two { bi(&date(i18n::tr_in("id", en)), &date(en.to_string())) } else { date(i18n::tr_in(lang, en)) }
     };
     let (pdf, p1, l1) = PdfDocument::new(doc.number.clone(), Mm(210.0), Mm(297.0), "page");
     let regular = pdf.add_builtin_font(BuiltinFont::Helvetica)?;
     let bold = pdf.add_builtin_font(BuiltinFont::HelveticaBold)?;
     let italic = pdf.add_builtin_font(BuiltinFont::HelveticaOblique)?;
-    let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold };
+    let mut pen = Pen { layer: pdf.get_page(p1).get_layer(l1), regular: &regular, bold: &bold, italic: &italic };
     let mut pages = vec![(p1, l1)];
     let (left, right) = (18.0_f32, 191.0_f32);
     // Batas isi (kanvas): 28 px di atas footer.
@@ -1066,10 +1136,38 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             if y - $need < bottom {
                 let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
                 pages.push((p, l));
-                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold, italic: &italic };
                 y = 246.0;
             }
         };
+    }
+    // Paragraf selebar halaman; `columns` = Indonesia di kiri, Inggris di kanan.
+    macro_rules! para {
+        ($text:expr, $size:expr, $step:expr) => {{
+            let (size, step) = ($size, $step);
+            if columns {
+                let half = (right - left) / 2.0;
+                let (a, b) = split_langs($text);
+                let (a, b) = (wrap_mm(&a, size, half - 4.0), wrap_mm(&b, size, half - 4.0));
+                for i in 0..a.len().max(b.len()) {
+                    room!(step + 0.4);
+                    if let Some(l) = a.get(i) {
+                        pen.color(INK);
+                        pen.text(l, size, left, y, false);
+                    }
+                    if let Some(l) = b.get(i) {
+                        pen.runs(&[(l.clone(), true)], size, left + half + 4.0, y, step, INK, false);
+                    }
+                    y -= step;
+                }
+            } else {
+                for line in runs($text, size, right - left) {
+                    room!(step + 0.4);
+                    pen.runs(std::slice::from_ref(&line), size, left, y, step, INK, false);
+                    y -= step;
+                }
+            }
+        }};
     }
     // ── Kepada (kiri) + fakta dokumen (kanan)
     if let Some((name, lines)) = &doc.to {
@@ -1093,38 +1191,35 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y = by.min(fy + 5.5) - 4.0;
     }
     if let Some(intro) = &doc.intro {
-        for l in wrap_mm(intro, 7.6, right - left) {
-            room!(5.0);
-            pen.color(INK);
-            pen.text(&l, 7.6, left, y, false);
-            y -= 4.0;
-        }
+        para!(intro, 7.6, 4.0);
         y -= 3.0;
     }
 
     // ── Formulir Berlangganan (kanvas): Ringkasan Pesanan + blok bernomor.
     if let Some((cells, (rk, rv))) = &doc.summary {
-        let h = 21.0_f32;
+        let cw = (right - left) / cells.len().max(1) as f32;
+        let values: Vec<Vec<(String, bool)>> = cells.iter().map(|(_, v)| runs(v, 7.0, cw - 4.0)).collect();
+        let vn = values.iter().map(|v| v.len()).max().unwrap_or(1) as f32;
+        let refs = runs(rv, 7.0, right - left - 4.0);
+        let split = 9.6 + (vn - 1.0) * 3.2 + 2.0;
+        let h = split + 6.0 + refs.len() as f32 * 3.2 + 1.5;
         pen.frame(left, y - h + 2.0, right - left, h, 0.80);
         pen.color(MUTED);
         pen.text(&t("Order summary"), 6.4, left + 2.0, y - 1.6, false);
         pen.line(left, y - 2.6, right, y - 2.6, 0.86, 0.3);
-        let cw = (right - left) / cells.len().max(1) as f32;
-        for (i, (k, v)) in cells.iter().enumerate() {
+        for (i, ((k, _), v)) in cells.iter().zip(values.iter()).enumerate() {
             let x = left + i as f32 * cw;
             if i > 0 {
-                pen.line(x, y - 2.6, x, y - 11.6, 0.86, 0.3);
+                pen.line(x, y - 2.6, x, y - split, 0.86, 0.3);
             }
             pen.color(MUTED);
             pen.text(k, 6.2, x + 2.0, y - 5.6, false);
-            pen.color(INK);
-            pen.text(v, 7.0, x + 2.0, y - 9.6, false);
+            pen.runs(v, 7.0, x + 2.0, y - 9.6, 3.2, INK, false);
         }
-        pen.line(left, y - 11.6, right, y - 11.6, 0.86, 0.3);
+        pen.line(left, y - split, right, y - split, 0.86, 0.3);
         pen.color(MUTED);
-        pen.text(rk, 6.2, left + 2.0, y - 14.4, false);
-        pen.color(INK);
-        pen.text(rv, 7.0, left + 2.0, y - 17.6, false);
+        pen.text(rk, 6.2, left + 2.0, y - split - 2.8, false);
+        pen.runs(&refs, 7.0, left + 2.0, y - split - 6.0, 3.2, INK, false);
         y -= h + 3.0;
     }
     let money = |v: i64| format_idr(v);
@@ -1133,7 +1228,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             SofBlock::PageBreak => {
                 let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
                 pages.push((p, l));
-                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold };
+                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold, italic: &italic };
                 y = 246.0;
             }
             SofBlock::Bar(title, hint) => {
@@ -1141,21 +1236,44 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.fill(left, y - 2.0, right - left, 5.8, NAVY);
                 pen.color((1.0, 1.0, 1.0));
                 pen.text(title, 7.0, left + 2.0, y, true);
+                let mut below = None;
                 if let Some(h) = hint {
-                    pen.text(h, 6.4, left + 3.5 + width_mm(&ascii(title), 7.0, true), y, false);
+                    let x = left + 3.5 + width_mm(&ascii(title), 7.0, true);
+                    if x + width_mm(&ascii(h), 6.4, false) <= right {
+                        pen.text(h, 6.4, x, y, false);
+                    } else {
+                        below = Some(runs(h, 6.4, right - left));
+                    }
                 }
                 y -= 7.6;
+                if let Some(lines) = below {
+                    y += 2.2;
+                    pen.runs(&lines, 6.4, left, y, 3.0, MUTED, false);
+                    y -= lines.len() as f32 * 3.0 + 1.6;
+                }
             }
             SofBlock::Sub(title, hint) => {
                 room!(9.0);
                 y -= 1.0;
                 pen.color(NAVY);
                 pen.text(title, 7.2, left, y, true);
+                let mut below = None;
                 if let Some(h) = hint {
-                    pen.color(MUTED);
-                    pen.layer.use_text(ascii(&format!("· {h}")), 6.4, Mm(left + 1.5 + width_mm(&ascii(title), 7.2, true)), Mm(y), &italic);
+                    let x = left + 1.5 + width_mm(&ascii(title), 7.2, true);
+                    let text = format!("· {h}");
+                    if x + width_mm(&ascii(&text), 6.4, false) <= right {
+                        pen.color(MUTED);
+                        pen.layer.use_text(ascii(&text), 6.4, Mm(x), Mm(y), &italic);
+                    } else {
+                        below = Some(runs(h, 6.4, right - left));
+                    }
                 }
                 y -= 4.6;
+                if let Some(lines) = below {
+                    y += 1.0;
+                    pen.runs(&lines, 6.4, left, y, 3.0, MUTED, false);
+                    y -= lines.len() as f32 * 3.0 + 1.4;
+                }
             }
             SofBlock::Sub2(a, c) => {
                 room!(9.0);
@@ -1169,17 +1287,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 let half = (right - left) / 2.0;
                 let (label_w, value_w) = (28.0_f32, half - 31.0);
                 for pair in rows.chunks(2) {
-                    let wrapped: Vec<Vec<String>> = pair.iter().map(|(_, v)| v.lines().flat_map(|l| wrap_mm(if l.is_empty() { "-" } else { l }, 6.9, value_w)).collect()).collect();
-                    let h = wrapped.iter().map(|w| w.len().max(1)).max().unwrap_or(1) as f32 * 3.3 + 1.5;
+                    let wrapped: Vec<_> = pair.iter().map(|(k, v)| (runs(k, 6.6, label_w - 1.0), runs(v, 6.9, value_w))).collect();
+                    let h = wrapped.iter().map(|(k, v)| if k.iter().all(|l| l.0.is_empty()) { v.len() } else { k.len().max(v.len()) }).max().unwrap_or(1) as f32 * 3.3 + 1.5;
                     room!(h);
-                    for (col, ((k, _), lines)) in pair.iter().zip(wrapped.iter()).enumerate() {
+                    for (col, (k, v)) in wrapped.iter().enumerate() {
                         let x = left + col as f32 * half;
-                        pen.color(MUTED);
-                        pen.text(k, 6.6, x, y, false);
-                        pen.color(INK);
-                        for (i, l) in lines.iter().enumerate() {
-                            pen.text(l, 6.9, x + label_w, y - i as f32 * 3.3, false);
-                        }
+                        pen.runs(k, 6.6, x, y, 3.3, MUTED, false);
+                        pen.runs(v, 6.9, x + label_w, y, 3.3, INK, false);
                     }
                     y -= h;
                 }
@@ -1188,15 +1302,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             SofBlock::Wide(rows) => {
                 let label_w = 28.0_f32;
                 for (k, v) in rows {
-                    let lines: Vec<String> = v.lines().flat_map(|l| wrap_mm(if l.is_empty() { "-" } else { l }, 6.9, right - left - label_w)).collect();
-                    let h = lines.len().max(1) as f32 * 3.3 + 1.5;
+                    let (kl, vl) = (runs(k, 6.6, label_w - 1.0), runs(v, 6.9, right - left - label_w));
+                    let h = kl.len().max(vl.len()) as f32 * 3.3 + 1.5;
                     room!(h);
-                    pen.color(MUTED);
-                    pen.text(k, 6.6, left, y, false);
-                    pen.color(INK);
-                    for (i, l) in lines.iter().enumerate() {
-                        pen.text(l, 6.9, left + label_w, y - i as f32 * 3.3, false);
-                    }
+                    pen.runs(&kl, 6.6, left, y, 3.3, MUTED, false);
+                    pen.runs(&vl, 6.9, left + label_w, y, 3.3, INK, false);
                     y -= h;
                 }
                 y -= 1.5;
@@ -1224,7 +1334,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             }
             SofBlock::Fees(rows, sub_label, subtotal) => {
                 for (name, meta, desc, amount) in rows {
-                    let dl = if desc.is_empty() { Vec::new() } else { wrap_mm(desc, 6.4, right - left - 40.0) };
+                    let dl = if desc.is_empty() { Vec::new() } else { runs(desc, 6.4, right - left - 40.0) };
                     let h = 7.4 + dl.len() as f32 * 3.0 + 1.5;
                     room!(h);
                     pen.color(INK);
@@ -1232,8 +1342,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     pen.right(&money(*amount), 7.0, right, y, false);
                     pen.color(MUTED);
                     pen.text(meta, 6.2, left, y - 3.3, false);
-                    for (i, l) in dl.iter().enumerate() {
-                        pen.text(l, 6.4, left, y - 6.4 - i as f32 * 3.0, false);
+                    if !dl.is_empty() {
+                        pen.runs(&dl, 6.4, left, y - 6.4, 3.0, MUTED, false);
                     }
                     y -= h;
                     pen.line(left, y + 2.2, right, y + 2.2, 0.88, 0.3);
@@ -1242,40 +1352,45 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.color(INK);
                 pen.right(&money(*subtotal), 7.2, right, y, true);
                 pen.right(sub_label, 7.2, right - 30.0, y, true);
-                let words = format!("{}: {}", t("In words"), in_words(lang, *subtotal));
+                let words = format!("{}: {}", t("In words"), words_of(*subtotal));
+                let lines = runs(&words, 6.2, right - left);
                 pen.color(MUTED);
-                pen.layer.use_text(ascii(&words), 6.2, Mm(right - width_mm(&ascii(&words), 6.2, false)), Mm(y - 3.8), &italic);
-                y -= 9.0;
+                for (i, (l, _)) in lines.iter().enumerate() {
+                    pen.layer.use_text(ascii(l), 6.2, Mm(right - width_mm(&ascii(l), 6.2, false)), Mm(y - 3.8 - i as f32 * 3.0), &italic);
+                }
+                y -= 9.0 + (lines.len() as f32 - 1.0) * 3.0;
             }
             SofBlock::Boxes(boxes) => {
                 let gap = 5.0_f32;
                 let n = boxes.len().max(1) as f32;
                 let bw = (right - left - gap * (n - 1.0)) / n;
                 let rows_max = boxes.iter().map(|b| b.rows.len()).max().unwrap_or(0) as f32;
-                let h = 14.0 + rows_max * 4.0 + 8.5;
+                let heads: Vec<_> = boxes.iter().map(|b| (runs(&b.title, 7.2, bw - 6.0), runs(&b.hint, 6.2, bw - 6.0), runs(&format!("{}: {}", t("In words"), words_of(b.total)), 5.9, bw - 6.0))).collect();
+                let tn = heads.iter().map(|h| h.0.len()).max().unwrap_or(1) as f32;
+                let hn = heads.iter().map(|h| h.1.len()).max().unwrap_or(1) as f32;
+                let wn = heads.iter().map(|h| h.2.len()).max().unwrap_or(1) as f32;
+                let top_h = 2.4 + tn * 3.3 + 0.4 + hn * 2.8 + 2.4;
+                let h = top_h + rows_max * 4.0 + 6.0 + wn * 2.8;
                 room!(h + 2.0);
-                for (i, bx) in boxes.iter().enumerate() {
+                for (i, (bx, (title, hint, words))) in boxes.iter().zip(heads.iter()).enumerate() {
                     let x = left + i as f32 * (bw + gap);
                     pen.frame(x, y - h + 2.0, bw, h, 0.82);
-                    pen.color(NAVY);
-                    pen.text(&bx.title, 7.2, x + 3.0, y - 2.4, true);
-                    pen.color(MUTED);
-                    pen.text(&bx.hint, 6.2, x + 3.0, y - 6.0, false);
-                    let mut ry = y - 11.0;
+                    pen.runs(title, 7.2, x + 3.0, y - 2.4, 3.3, NAVY, true);
+                    pen.runs(hint, 6.2, x + 3.0, y - 2.8 - tn * 3.3, 2.8, MUTED, false);
+                    let mut ry = y - top_h - 0.6;
                     for (k, v) in &bx.rows {
                         pen.color(INK);
                         pen.text(k, 6.7, x + 3.0, ry, false);
                         pen.right(&money(*v), 6.7, x + bw - 3.0, ry, false);
                         ry -= 4.0;
                     }
-                    let ty = y - 11.0 - rows_max * 4.0;
+                    let ty = y - top_h - 0.6 - rows_max * 4.0;
                     pen.line(x + 3.0, ty + 2.6, x + bw - 3.0, ty + 2.6, 0.30, 0.4);
                     pen.color(INK);
                     pen.text(&t("Total"), 7.2, x + 3.0, ty - 0.6, true);
                     pen.right(&money(bx.total), 7.2, x + bw - 3.0, ty - 0.6, true);
-                    let words = format!("{}: {}", t("In words"), in_words(lang, bx.total));
                     pen.color(MUTED);
-                    for (j, l) in wrap_mm(&words, 5.9, bw - 6.0).iter().take(2).enumerate() {
+                    for (j, (l, _)) in words.iter().enumerate() {
                         pen.layer.use_text(ascii(l), 5.9, Mm(x + bw - 3.0 - width_mm(l, 5.9, false)), Mm(ty - 4.4 - j as f32 * 2.8), &italic);
                     }
                 }
@@ -1284,10 +1399,12 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             SofBlock::Steps(steps) => {
                 let n = steps.len().max(1) as f32;
                 let cw = (right - left) / n;
-                let bodies: Vec<Vec<String>> = steps.iter().map(|(_, b)| wrap_mm(b, 6.1, cw - 5.0)).collect();
-                let h = 12.0 + bodies.iter().map(|b| b.len()).max().unwrap_or(1) as f32 * 2.9;
+                let bodies: Vec<Vec<(String, bool)>> = steps.iter().map(|(_, b)| runs(b, 6.1, cw - 5.0)).collect();
+                let titles: Vec<Vec<(String, bool)>> = steps.iter().map(|(t, _)| runs(t, 6.7, cw - 4.0)).collect();
+                let tn = titles.iter().map(|t| t.len()).max().unwrap_or(1) as f32;
+                let h = 6.0 + tn * 3.0 + bodies.iter().map(|b| b.len()).max().unwrap_or(1) as f32 * 2.9;
                 room!(h);
-                for (i, ((title, _), body)) in steps.iter().zip(bodies.iter()).enumerate() {
+                for (i, (title, body)) in titles.iter().zip(bodies.iter()).enumerate() {
                     let x = left + i as f32 * cw;
                     // Lingkaran navy bernomor (kanvas).
                     pen.color(NAVY);
@@ -1303,49 +1420,39 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     if i + 1 < steps.len() {
                         pen.line(x + 5.4, y + 0.6, x + cw - 1.5, y + 0.6, 0.75, 0.4);
                     }
-                    pen.color(INK);
-                    for (j, l) in wrap_mm(title, 6.7, cw - 4.0).iter().take(2).enumerate() {
-                        pen.text(l, 6.7, x, y - 6.0 - j as f32 * 3.0, true);
-                    }
-                    pen.color(MUTED);
-                    let tl = wrap_mm(title, 6.7, cw - 4.0).len().min(2) as f32;
-                    for (j, l) in body.iter().enumerate() {
-                        pen.text(l, 6.1, x, y - 6.0 - tl * 3.0 - j as f32 * 2.9, false);
-                    }
+                    pen.runs(title, 6.7, x, y - 6.0, 3.0, INK, true);
+                    pen.runs(body, 6.1, x, y - 6.0 - title.len() as f32 * 3.0, 2.9, MUTED, false);
                 }
                 y -= h + 1.0;
             }
             SofBlock::Note(text, lead) => {
-                let lines = wrap_mm(text, 6.4, right - left);
-                for (i, l) in lines.iter().enumerate() {
-                    room!(3.4);
-                    if i == 0 && *lead {
-                        if let Some((a, rest)) = l.split_once(':') {
-                            pen.color(INK);
-                            pen.text(&format!("{a}:"), 6.4, left, y, true);
-                            pen.color(MUTED);
-                            pen.text(rest, 6.4, left + width_mm(&format!("{a}:"), 6.4, true), y, false);
-                            y -= 3.1;
-                            continue;
+                let (id, en) = split_langs(text);
+                let both = if id == en { vec![(id, false)] } else { vec![(id, false), (en, true)] };
+                for (part, ital) in both {
+                    for (i, l) in wrap_mm(&part, 6.4, right - left).iter().enumerate() {
+                        room!(3.4);
+                        match l.split_once(':').filter(|_| i == 0 && *lead) {
+                            Some((a, rest)) => {
+                                pen.color(INK);
+                                pen.text(&format!("{a}:"), 6.4, left, y, true);
+                                pen.runs(&[(rest.to_string(), ital)], 6.4, left + width_mm(&format!("{a}:"), 6.4, true), y, 3.1, MUTED, false);
+                            }
+                            None => pen.runs(&[(l.clone(), ital)], 6.4, left, y, 3.1, MUTED, false),
                         }
+                        y -= 3.1;
                     }
-                    pen.color(MUTED);
-                    pen.text(l, 6.4, left, y, false);
-                    y -= 3.1;
+                    y -= 0.6;
                 }
-                y -= 2.5;
+                y -= 1.9;
             }
             SofBlock::Numbered(points) => {
                 for (n, term) in points.iter().enumerate() {
-                    let lines = wrap_mm(term, 6.6, right - left - 6.0);
+                    let lines = runs(term, 6.6, right - left - 6.0);
                     room!(lines.len() as f32 * 3.2 + 1.0);
                     pen.color(INK);
                     pen.right(&format!("{}.", n + 1), 6.6, left + 4.2, y, false);
-                    for l in &lines {
-                        pen.text(l, 6.6, left + 6.0, y, false);
-                        y -= 3.2;
-                    }
-                    y -= 0.5;
+                    pen.runs(&lines, 6.6, left + 6.0, y, 3.2, INK, false);
+                    y -= lines.len() as f32 * 3.2 + 0.5;
                 }
                 y -= 2.0;
             }
@@ -1397,19 +1504,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             let half = (right - left) / 2.0;
             let (label_w, value_w) = (27.0_f32, half - 30.0);
             for pair in rows.chunks(2) {
-                let wrapped: Vec<Vec<String>> = pair.iter().map(|(_, v)| wrap_mm(if v.is_empty() { "-" } else { v }, 7.3, value_w)).collect();
-                let h = wrapped.iter().map(|w| w.len()).max().unwrap_or(1) as f32 * 3.5 + 1.4;
+                let wrapped: Vec<_> = pair.iter().map(|(k, v)| (runs(k, 7.0, label_w - 1.0), runs(v, 7.3, value_w))).collect();
+                let h = wrapped.iter().map(|(k, v)| k.len().max(v.len())).max().unwrap_or(1) as f32 * 3.5 + 1.4;
                 room!(h);
-                for (col, ((k, _), lines)) in pair.iter().zip(wrapped.iter()).enumerate() {
+                for (col, (k, v)) in wrapped.iter().enumerate() {
                     let x = left + 1.0 + col as f32 * half;
-                    pen.color(MUTED);
-                    for (i, l) in wrap_mm(k, 7.0, label_w - 1.0).iter().take(2).enumerate() {
-                        pen.text(l, 7.0, x, y - i as f32 * 3.2, false);
-                    }
-                    pen.color(INK);
-                    for (i, l) in lines.iter().enumerate() {
-                        pen.text(l, 7.3, x + label_w, y - i as f32 * 3.5, false);
-                    }
+                    pen.runs(k, 7.0, x, y, 3.3, MUTED, false);
+                    pen.runs(v, 7.3, x + label_w, y, 3.5, INK, false);
                 }
                 y -= h;
             }
@@ -1420,15 +1521,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             let _ = title;
             let label_w = 33.0_f32;
             for (k, v) in rows {
-                let lines = wrap_mm(if v.is_empty() { "-" } else { v }, 7.6, right - left - label_w);
-                let h = lines.len() as f32 * 3.8 + 1.4;
+                let (kl, lines) = (runs(k, 7.6, label_w - 1.0), runs(v, 7.6, right - left - label_w));
+                let h = kl.len().max(lines.len()) as f32 * 3.8 + 1.4;
                 room!(h);
-                pen.color(MUTED);
-                pen.text(k, 7.6, left, y, false);
-                pen.color(INK);
-                for (i, l) in lines.iter().enumerate() {
-                    pen.text(l, 7.6, left + label_w, y - i as f32 * 3.8, false);
-                }
+                pen.runs(&kl, 7.6, left, y, 3.8, MUTED, false);
+                pen.runs(&lines, 7.6, left + label_w, y, 3.8, INK, false);
                 y -= h;
             }
             y -= 3.0;
@@ -1449,29 +1546,40 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             xs.push((x, x + c.1));
             x += c.1;
         }
+        let head_extra = if two { 3.0 } else { 0.0 };
         let head_row = |pen: &Pen, y: f32| {
-            pen.fill(left, y - 2.6, right - left, 7.4, NAVY);
+            pen.fill(left, y - 2.6 - head_extra, right - left, 7.4 + head_extra, NAVY);
             pen.color((1.0, 1.0, 1.0));
             for (i, c) in tb.cols.iter().enumerate() {
                 let pad = if i > 0 { 4.0 } else { 1.8 };
-                if c.2 { pen.right(&c.0, 7.3, xs[i].1 - 1.8, y, true) } else { pen.text(&c.0, 7.3, xs[i].0 + pad, y, true) }
+                let (id, en) = split_langs(&c.0);
+                if c.2 { pen.right(&id, 7.3, xs[i].1 - 1.8, y, true) } else { pen.text(&id, 7.3, xs[i].0 + pad, y, true) }
+                if en != id {
+                    let x = if c.2 { xs[i].1 - 1.8 - width_mm(&en, 6.4, false) } else { xs[i].0 + pad };
+                    pen.layer.use_text(ascii(&en), 6.4, Mm(x), Mm(y - 3.1), pen.italic);
+                }
             }
         };
         head_row(&pen, y);
-        y -= 9.4;
+        y -= 9.4 + head_extra;
         for row in &tb.rows {
-            let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "—" } else { v }, 7.6, xs.get(i).map(|x| x.1 - x.0 - 5.0).unwrap_or(30.0))).collect();
+            let cells: Vec<Vec<(String, bool)>> = row.iter().enumerate().map(|(i, v)| runs(if v.is_empty() { "—" } else { v }, 7.6, xs.get(i).map(|x| x.1 - x.0 - 5.0).unwrap_or(30.0))).collect();
             let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
             room!(n * 3.8 + 4.0);
             for (i, lines) in cells.iter().enumerate() {
                 let Some(&(x0, x1)) = xs.get(i) else { continue };
                 let right_align = tb.cols.get(i).map(|c| c.2).unwrap_or(false);
                 // Kolom status "Lulus" hijau (kanvas SAC).
-                let pass = lines.first().map(|l| l == "Lulus" || l == "Pass").unwrap_or(false);
-                pen.color(if pass { (0.07, 0.50, 0.36) } else { INK });
-                for (j, l) in lines.iter().enumerate() {
-                    let pad = if i > 0 { 4.0 } else { 1.8 };
-                    if right_align { pen.right(l, 7.6, x1 - 1.8, y - j as f32 * 3.8, pass) } else { pen.text(l, 7.6, x0 + pad, y - j as f32 * 3.8, pass) }
+                let pass = lines.first().map(|l| l.0 == "Lulus" || l.0 == "Pass").unwrap_or(false);
+                let color = if pass { (0.07, 0.50, 0.36) } else { INK };
+                let pad = if i > 0 { 4.0 } else { 1.8 };
+                if right_align {
+                    pen.color(color);
+                    for (j, (l, _)) in lines.iter().enumerate() {
+                        pen.right(l, 7.6, x1 - 1.8, y - j as f32 * 3.8, pass);
+                    }
+                } else {
+                    pen.runs(lines, 7.6, x0 + pad, y, 3.8, color, pass);
                 }
             }
             let sep = y - (n - 1.0) * 3.8 - 2.6;
@@ -1487,16 +1595,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y -= 5.2;
         let half = (right - left) / 2.0;
         for pair in doc.checklist.chunks(2) {
-            let wrapped: Vec<Vec<String>> = pair.iter().map(|c| wrap_mm(c, 7.4, half - 9.0)).collect();
+            let wrapped: Vec<Vec<(String, bool)>> = pair.iter().map(|c| runs(c, 7.4, half - 9.0)).collect();
             let h = wrapped.iter().map(|w| w.len()).max().unwrap_or(1) as f32 * 3.7 + 1.4;
             room!(h);
             for (col, lines) in wrapped.iter().enumerate() {
                 let x = left + col as f32 * half;
                 pen.frame(x, y - 0.6, 2.8, 2.8, 0.3);
-                pen.color(INK);
-                for (j, l) in lines.iter().enumerate() {
-                    pen.text(l, 7.4, x + 4.6, y - j as f32 * 3.7, false);
-                }
+                pen.runs(lines, 7.4, x + 4.6, y, 3.7, INK, false);
             }
             y -= h;
         }
@@ -1507,9 +1612,10 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         for (i, label) in [t("Start time"), t("Finish time")].iter().enumerate() {
             pen.color(MUTED);
             pen.text(label, 7.6, left, y, false);
+            let vx = left + if two { 46.0 } else { 33.0 };
             pen.color(INK);
             let v = if i == 0 { doc.time_values.0.clone() } else { doc.time_values.1.clone() };
-            pen.text(&v.unwrap_or_else(|| "........ : ........ WIB".into()), 7.6, left + 33.0, y, false);
+            pen.text(&v.unwrap_or_else(|| "........ : ........ WIB".into()), 7.6, vx, y, false);
             y -= 5.2;
         }
         y -= 3.0;
@@ -1557,39 +1663,34 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pen.text(doc.terms_title.as_deref().unwrap_or(&t("Terms & conditions")), 7.8, left, y, true);
         y -= 4.8;
         for (n, term) in doc.terms.iter().enumerate() {
-            let lines = wrap_mm(term, 6.9, right - left - 6.0);
+            let lines = runs(term, 6.9, right - left - 6.0);
             room!(lines.len() as f32 * 3.4 + 1.0);
             pen.color(INK);
             pen.right(&format!("{}.", n + 1), 6.9, left + 4.2, y, false);
-            for l in &lines {
-                pen.text(l, 6.9, left + 6.0, y, false);
-                y -= 3.4;
-            }
-            y -= 0.5;
+            pen.runs(&lines, 6.9, left + 6.0, y, 3.4, INK, false);
+            y -= lines.len() as f32 * 3.4 + 0.5;
         }
         y -= 3.0;
     }
     for (title, body) in &doc.articles {
-        let lines = wrap_mm(body, 7.2, right - left);
-        room!(8.0 + 3.6 * lines.len().min(3) as f32);
-        pen.color(NAVY);
-        pen.text(title, 7.6, left, y, true);
-        y -= 4.2;
-        for l in &lines {
-            room!(3.8);
-            pen.color(INK);
-            pen.text(l, 7.2, left, y, false);
-            y -= 3.6;
+        let (a, c) = split_langs(title);
+        if columns {
+            room!(19.0);
+            let half = (right - left) / 2.0;
+            pen.color(NAVY);
+            pen.text(&a, 7.6, left, y, true);
+            pen.text(&c, 7.6, left + half + 4.0, y, true);
+        } else {
+            room!(8.0 + 3.6 * runs(body, 7.2, right - left).len().min(3) as f32);
+            pen.color(NAVY);
+            pen.text(title, 7.6, left, y, true);
         }
+        y -= 4.2;
+        para!(body, 7.2, 3.6);
         y -= 2.4;
     }
     if let Some(c) = &doc.closing {
-        for l in wrap_mm(c, 7.6, right - left) {
-            room!(5.0);
-            pen.color(INK);
-            pen.text(&l, 7.6, left, y, false);
-            y -= 4.0;
-        }
+        para!(c, 7.6, 4.0);
         y -= 2.0;
     }
     if !doc.signers.is_empty() {
@@ -1620,10 +1721,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
                 pen.color(MUTED);
                 if doc.blocks.is_empty() {
-                    pen.text(&t("Stamp duty"), 6.8, bx + 3.0, sy - 19.0, false);
-                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 3.0, sy - 22.5, false);
+                    pen.text(&t("Stamp duty"), if two { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
+                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 1.5, sy - 22.5, false);
                 } else {
-                    for (j, l) in ["Tempat meterai", "& cap perusahaan"].iter().enumerate() {
+                    let stamp: &[&str] = if two { &["Meterai & cap", "Stamp duty & seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
+                    for (j, l) in stamp.iter().enumerate() {
                         pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
                     }
                 }
@@ -1637,7 +1739,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             }
             match &s.note {
                 Some(note) => {
-                    let lines = wrap_mm(note, 6.6, 54.0);
+                    let lines = runs(note, 6.6, 54.0);
                     let bh = lines.len() as f32 * 3.2 + 4.0;
                     let bx = match align { 0 => anchor, 2 => anchor - 58.0, _ => anchor - 29.0 };
                     pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.38, 0.72, 0.55, None)));
@@ -1645,14 +1747,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     pen.layer.set_line_dash_pattern(printpdf::LineDashPattern { dash_1: Some(2), gap_1: Some(1), ..Default::default() });
                     pen.layer.add_rect(Rect::new(Mm(bx), Mm(sy - 10.0 - bh), Mm(bx + 58.0), Mm(sy - 10.0)).with_mode(PaintMode::Stroke));
                     pen.layer.set_line_dash_pattern(printpdf::LineDashPattern::default());
-                    pen.color((0.07, 0.50, 0.36));
-                    for (i, l) in lines.iter().enumerate() {
-                        pen.text(l, 6.6, bx + 2.0, sy - 13.6 - i as f32 * 3.2, false);
-                    }
+                    pen.runs(&lines, 6.6, bx + 2.0, sy - 13.6, 3.2, (0.07, 0.50, 0.36), false);
                     pen.line(bx, sy - 33.6, bx + 58.0, sy - 33.6, 0.25, 0.4);
                     pen.color(INK);
                     if !s.name.is_empty() {
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", s.role) };
+                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
                         pen.text(&s.name, 7.3, bx, sy - 37.6, true);
                         pen.text(&role, 7.3, bx + width_mm(&ascii(&s.name), 7.3, true), sy - 37.6, false);
                     }
@@ -1664,7 +1763,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     pen.color(INK);
                     if !s.name.is_empty() {
                         // "Nama · Jabatan": nama tebal (kanvas).
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", s.role) };
+                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
                         let w = width_mm(&ascii(&s.name), 7.3, true) + width_mm(&ascii(&role), 7.3, false);
                         let x0 = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
                         pen.text(&s.name, 7.3, x0, sy - 37.6, true);
@@ -1677,14 +1776,20 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     // Setiap halaman: kop, judul, "No.", "Tanggal · Halaman X dari Y", footer (kanvas).
     let n = pages.len();
     for (i, (p, l)) in pages.iter().enumerate() {
-        let pg = Pen { layer: pdf.get_page(*p).get_layer(*l), regular: &regular, bold: &bold };
+        let pg = Pen { layer: pdf.get_page(*p).get_layer(*l), regular: &regular, bold: &bold, italic: &italic };
         draw_letterhead(&pg, head, doc.line.as_deref(), doc.email.as_deref().unwrap_or(&head.email_billing), right);
+        let (title, title_en) = split_langs(&doc.title);
+        let shift = if title != title_en { 1.6 } else { 0.0 };
         pg.color(NAVY);
-        pg.right(&doc.title, 13.5, right, 263.0, true);
+        pg.right(&title, 13.5, right, 263.0 + shift, true);
         pg.color(MUTED);
-        pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2, false);
+        if title != title_en {
+            let en = ascii(&title_en);
+            pg.layer.use_text(en.clone(), 8.0, Mm(right - width_mm(&en, 8.0, false)), Mm(260.0), &italic);
+        }
+        pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
         let date = if n > 1 { format!("{} {} · {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
-        pg.right(&date, 6.9, right, 253.9, false);
+        pg.right(&date, 6.9, right, 253.9 - shift, false);
         draw_footer_opts(&pg, head, &doc.number, lang, doc.paraf);
     }
     pdf.save_to_bytes()
