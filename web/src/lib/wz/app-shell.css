@@ -60,7 +60,7 @@ dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px)
 .wz-sheets .wz-sheet-bd{position:fixed;inset:0;z-index:40;border:0;background:rgb(15 22 56/.28)}
 .wz-sheets .wz-sheet{position:fixed;left:12px;right:12px;bottom:84px;z-index:50;display:flex;flex-direction:column;max-height:calc(100dvh - 140px);border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:0 8px 32px rgba(15,23,42,.18);padding:4px 8px 8px;color:var(--ink)}
 @media (min-width:768px){.wz-sheets .wz-sheet{left:auto;right:12px;width:480px}}
-@media (min-width:1024px){.wz-sheets .wz-sheet{right:32px;top:84px;bottom:auto;width:400px;max-height:calc(100dvh - 120px)}.wz-sheets .wz-sheet--acc{width:280px}.wz-sheets .wz-sheet-bd{background:rgb(15 22 56/.22)}}
+@media (min-width:1024px){.wz-sheets .wz-sheet{right:var(--pop-right,12px);top:var(--pop-top,84px);bottom:auto;width:400px;max-height:calc(100dvh - var(--pop-top,84px) - 12px)}.wz-sheets .wz-sheet--acc{width:280px}.wz-sheets .wz-sheet-bd{background:rgb(15 22 56/.22)}}
 .wz-sheet__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px 10px 10px;border-bottom:1px solid var(--line)}
 .wz-sheet__who{min-width:0}
 .wz-sheet__who b{display:block;font-weight:650;font-size:14px}
@@ -169,3 +169,5 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 .wz-app .pg-docs .wz-tabs__track,.wz-app .pg-contracts .wz-tabs__track{gap:0}
 .wz-app .pg-docs .wz-tab,.wz-app .pg-contracts .wz-tab{gap:2px;padding:0 7px;font-size:12.5px}
 .wz-app .g.g3,.wz-app .g3{align-items:stretch}
+/* Mode gelap: latar digelapkan supaya popup tidak nyaru dengan kartu di belakangnya. */
+.wz-app.wz-sheets[data-theme="dark"] .wz-sheet-bd{background:rgb(2 5 16/.55)}

@@ -113,6 +113,18 @@
 	const quick = $derived((session.me?.nav ?? []).filter((i) => i.href in QUICK).slice(0, 3).map((i) => ({ ...i, label: t(QUICK[i.href]) })));
 	let collapsed = $state(false);
 	onMount(() => { try { collapsed = localStorage.getItem('wz-sb') === '1'; } catch { /* private mode */ } });
+	// Desktop: atas popup notif/akun sejajar dengan atas kartu pertama, kanannya rata dengan header.
+	function placePop(node: HTMLElement) {
+		const place = () => {
+			const h = document.querySelector('.wz-app.sb .wz-col > .wz-head')?.getBoundingClientRect();
+			if (!h) return;
+			node.style.setProperty('--pop-top', `${Math.round(h.bottom) + 12}px`);
+			node.style.setProperty('--pop-right', `${Math.round(document.documentElement.clientWidth - h.right)}px`);
+		};
+		place();
+		window.addEventListener('resize', place);
+		return { destroy: () => window.removeEventListener('resize', place) };
+	}
 	function toggleSidebar() {
 		collapsed = !collapsed;
 		try { localStorage.setItem('wz-sb', collapsed ? '1' : '0'); } catch { /* private mode */ }
@@ -254,7 +266,7 @@
 {#if session.me && (menuOpen || sheet)}
 	<div class="wz-app wz-sheets" data-theme={theme} transition:fade={{ duration: 150 }}>
 		<button class="wz-sheet-bd" type="button" aria-label={t('Close')} onclick={closeSheets}></button>
-		<div class="wz-sheet" class:wz-sheet--n={sheet === 'notif'} class:wz-sheet--acc={sheet === 'account'} role="dialog" aria-label={sheet === 'notif' ? t('Notifications') : t('Menu')}>
+		<div class="wz-sheet" use:placePop class:wz-sheet--n={sheet === 'notif'} class:wz-sheet--acc={sheet === 'account'} role="dialog" aria-label={sheet === 'notif' ? t('Notifications') : t('Menu')}>
 			<div class="wz-sheet__head">
 				{#if sheet === 'notif'}
 					<strong>{t('Notifications')}{#if session.me.unread}<span class="wz-sheet__cnt">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}</strong>
