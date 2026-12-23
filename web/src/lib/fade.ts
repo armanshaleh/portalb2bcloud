@@ -1,6 +1,6 @@
 /** Menandai area ber-scroll supaya tepi yang masih menyimpan isi diberi bayangan (app-shell.css). */
-const AREAS = '.wz-list, .wz-sheet__body, .wz-app-nav, .wz-dialog__body, .wz-tabs, .wz-table-wrap, dialog .overflow-y-auto, .wz-scroll';
-const SIZE = 30;
+const AREAS = '.wz-list, .wz-sheet__body, .wz-dialog__body, .wz-tabs, .wz-table-wrap, dialog .overflow-y-auto, .wz-scroll';
+const SIZE = 26;
 
 function paint(el: HTMLElement) {
 	const y = el.scrollHeight - el.clientHeight;
