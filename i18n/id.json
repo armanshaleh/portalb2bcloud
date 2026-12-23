@@ -1047,7 +1047,6 @@
  "On the way.": "Dalam perjalanan.",
  "One account per line, e.g. “BCA [NOMOR REKENING] a.n. PT Arta Teletama Teknologi”. Only superusers can see this page.": "Satu rekening per baris, mis. “BCA 1234567890 a.n. PT Arta Teletama Teknologi”. Halaman ini hanya bisa dilihat superuser.",
  "One per line: device — SN — warranty": "Satu per baris: perangkat — SN — garansi",
- "One portal for your enterprise connectivity.": "Satu portal untuk konektivitas enterprise Anda.",
  "One time": "Sekali bayar",
  "One-Time Fee": "Biaya Sekali",
  "One-Time Fee (Optional)": "Biaya Sekali (Opsional)",
@@ -3069,5 +3068,7 @@
  "Sender and letterhead of receipts and tax invoices.": "Pengirim dan kop tanda terima serta faktur pajak.",
  "Sender and letterhead of purchase orders to vendors.": "Pengirim dan kop pesanan pembelian ke vendor.",
  "Sender and letterhead of subscription forms, work orders, certificates and agreements.": "Pengirim dan kop formulir berlangganan, SPK, berita acara, dan perjanjian.",
- "Other documents": "Dokumen lain"
+ "Other documents": "Dokumen lain",
+ "One portal for your": "Satu portal untuk",
+ "enterprise connectivity.": "konektivitas enterprise Anda."
 }

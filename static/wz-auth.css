@@ -45,3 +45,17 @@ html, body { min-height: 100%; }
 .pw-meter__req i{flex:none;width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;font-style:normal;font-size:9px;line-height:9px;text-align:center}
 .pw-meter__req li.ok{color:var(--success)}
 .pw-meter__req li.ok i::before{content:'✓'}
+/* Panel kiri: aurora bergerak (hanya transform) + judul bergradasi. */
+.wz-auth-root .auth__brand{position:relative;overflow:hidden}
+.wz-auth-root .auth__brand>:not(.au-aurora){position:relative;z-index:1}
+.au-aurora{position:absolute;inset:0;pointer-events:none}
+.au-aurora i{position:absolute;width:100%;aspect-ratio:1;border-radius:50%}
+.au-aurora i:nth-child(1){left:-32%;top:-18%;background:radial-gradient(closest-side,rgb(56 189 248/.55),transparent);animation:au1 11s ease-in-out infinite}
+.au-aurora i:nth-child(2){right:-35%;top:4%;background:radial-gradient(closest-side,rgb(99 102 241/.55),transparent);animation:au2 13s ease-in-out infinite}
+.au-aurora i:nth-child(3){left:10%;bottom:-32%;background:radial-gradient(closest-side,rgb(45 212 191/.42),transparent);animation:au3 9s ease-in-out infinite}
+@keyframes au1{50%{transform:translate(48%,28%) scale(1.25)}}
+@keyframes au2{50%{transform:translate(-52%,20%) scale(.85)}}
+@keyframes au3{50%{transform:translate(26%,-26%) scale(1.3)}}
+.wz-auth-root .auth__brand h2 em{display:block;font-style:normal;background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8,#2dd4bf,#38bdf8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:au-text 8s linear infinite}
+@keyframes au-text{to{background-position:-300% 0}}
+@media (prefers-reduced-motion:reduce){.au-aurora i,.wz-auth-root .auth__brand h2 em{animation:none}}
