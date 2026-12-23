@@ -216,16 +216,27 @@
 
 				{:else if me}
 					<section class="wz-card">
-						<CardHead title={t('Profile')} sub={t('Email and level are changed by an Administrator in Staff Accounts')} />
-						<form class="stack" style="margin-bottom: 12px" onsubmit={saveName}>
-							<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" maxlength="100" required value={newName ?? me.name} oninput={(e) => (newName = e.currentTarget.value)} /></label>
-							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'name' || !newName?.trim() || newName.trim() === me.name}><Icon name="check" class="wz-icon" />{t('Save Name')}</button></div>
+						<CardHead title={t('Profile')} sub={t('Email and level are changed by an Administrator')}>
+							{#if newName === null}<button class="wz-iconbtn" type="button" aria-label={t('Edit name')} onclick={() => (newName = me.name)}><Icon name="pencil" class="wz-icon" /></button>{/if}
+						</CardHead>
+						<form class="stack" onsubmit={saveName}>
+							{#if newName !== null}
+								<!-- svelte-ignore a11y_autofocus -->
+								<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" maxlength="100" required autofocus bind:value={newName} /></label>
+							{/if}
+							<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr); margin: 0">
+								{#if newName === null}<dt>{t('Name')}</dt><dd>{me.name}</dd>{/if}
+								<dt>Email</dt><dd>{me.email}</dd>
+								{#if me.level}<dt>{t('Level')}</dt><dd>{t(me.level.charAt(0) + me.level.slice(1).toLowerCase())}</dd>{/if}
+								{#if me.divisions?.length}<dt>{t('Divisions')}</dt><dd>{me.divisions.map((x) => t(x)).join(', ')}</dd>{/if}
+							</dl>
+							{#if newName !== null}
+								<div class="row-end">
+									<button class="wz-btn wz-btn--outline" type="button" onclick={() => (newName = null)}>{t('Cancel')}</button>
+									<button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'name' || !newName.trim() || newName.trim() === me.name}><Icon name="check" class="wz-icon" />{t('Save')}</button>
+								</div>
+							{/if}
 						</form>
-						<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr)">
-							<dt>Email</dt><dd>{me.email}</dd>
-							{#if me.level}<dt>{t('Level')}</dt><dd>{t(me.level.charAt(0) + me.level.slice(1).toLowerCase())}</dd>{/if}
-							{#if me.divisions?.length}<dt>{t('Divisions')}</dt><dd>{me.divisions.map((x) => t(x)).join(', ')}</dd>{/if}
-						</dl>
 					</section>
 					<section class="wz-card">
 						<CardHead title={t('Signature Template')}><Badge tone={d.has_signature ? 'success' : 'neutral'} text={t(d.has_signature ? 'Saved' : 'Not Set')} /></CardHead>

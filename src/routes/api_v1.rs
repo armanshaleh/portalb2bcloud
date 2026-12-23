@@ -189,7 +189,7 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
 pub async fn i18n(headers: HeaderMap, user: CurrentUser) -> Response {
     let lang = crate::i18n::resolve(&headers, Some(user.language.as_str()));
     let body = if lang == "id" { include_str!("../../i18n/id.json") } else { "{}" };
-    ([(header::CONTENT_TYPE, "application/json; charset=utf-8"), (header::CACHE_CONTROL, "private, max-age=300")], body).into_response()
+    ([(header::CONTENT_TYPE, "application/json; charset=utf-8"), (header::CACHE_CONTROL, "private, no-cache")], body).into_response()
 }
 
 #[derive(Deserialize)]
