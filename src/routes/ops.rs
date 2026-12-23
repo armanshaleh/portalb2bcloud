@@ -62,6 +62,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
         })
         .collect();
     let total_shown = shown.len();
+    let all_count = docs.len();
     let (shown, pager) = pq.slice(shown, &[("tab", tab.as_str()), ("q", search.as_str())]);
     let labels: Vec<&str> = shown.iter().map(|d| doc_label(&d.doc_type)).collect();
     let proofs: Vec<i64> = shown.iter().map(|d| pending_proofs.get(&d.id).copied().unwrap_or(0)).collect();
@@ -71,7 +72,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(us
         &headers,
         Some(&user),
         "staff/billing.html",
-        context! { title => "Billing", subtitle => "Invoices, quotations & payment proofs", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, search, pager, total_shown },
+        context! { title => "Billing", subtitle => "Invoices, quotations & payment proofs", shown, labels, proofs, tab, pending_count, proofs_count, rejected_count, all_count, search, pager, total_shown },
     )
     .await
 }
@@ -969,7 +970,7 @@ pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(u
     let rows: Vec<MonitorRow> = sqlx::query_as(&format!("{MONITOR_SELECT} ORDER BY m.name")).fetch_all(&state.db).await?;
     let monitors = build_monitor_views(&state.db, rows).await?;
     let webhook_url = format!("{}/api/public/uptime/webhook", state.cfg.app_url);
-    let token = if user.is_superuser { state.cfg.kuma_webhook_secret.clone() } else { None };
+    let token = if user.is_superuser { crate::settings::kuma_token(&state).await } else { None };
     page(
         &state,
         &headers,
@@ -978,6 +979,32 @@ pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(u
         context! { title => "Network Monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token => token.clone(), kuma_key => token, refresh => 30 },
     )
     .await
+}
+
+#[derive(Deserialize)]
+pub struct KumaTokenForm {
+    token: Option<String>,
+}
+
+/// Simpan token webhook dari halaman Monitor. Kosong = buat otomatis. Hanya superuser.
+pub async fn save_kuma_token(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<KumaTokenForm>) -> AppResult<Response> {
+    let back = "/backend/monitors";
+    if !user.is_superuser {
+        return Err(AppError::Forbidden);
+    }
+    let token = match f.token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(s) if (16..=200).contains(&s.len()) && s.chars().all(|c| c.is_ascii_graphic()) => s.to_string(),
+        Some(_) => return Err(AppError::flash(back, "The token needs 16 to 200 characters without spaces.")),
+        None => format!("{}{}", uuid::Uuid::new_v4().simple(), uuid::Uuid::new_v4().simple()),
+    };
+    let value = serde_json::json!({ "token_enc": crate::settings::seal_secret(&state.cfg.app_secret, &token) });
+    sqlx::query("INSERT INTO app_settings (key, value, updated_by) VALUES ('uptime_kuma', $1, $2) ON CONFLICT (key) DO UPDATE SET value = $1, updated_by = $2, updated_at = now()")
+        .bind(value)
+        .bind(user.id)
+        .execute(&state.db)
+        .await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "monitor.token_changed", "setting", None, None).await?;
+    Ok(redirect_ok(back, "Saved."))
 }
 
 #[derive(Deserialize)]

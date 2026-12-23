@@ -35,6 +35,16 @@
 	}
 	const copy = (v: string) => { navigator.clipboard?.writeText(v); toast(t('Copied'), 'success'); };
 	let showKey = $state(false);
+	let newKey = $state('');
+	let editKey = $state(false);
+	const header = (v: string) => `{"Authorization": "Bearer ${v}"}`;
+	async function saveKey(token: string) {
+		busy = true;
+		const res = await postForm('/backend/monitors/token', { token });
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { newKey = ''; editKey = false; pd.load(true); }
+	}
 </script>
 
 <div class="pg-monitors" style="display: contents">
@@ -50,8 +60,17 @@
 					<p class="muted">{t('In Uptime Kuma, add a Webhook notification (application/json) with the URL below, then paste the Authorization header. Attach that notification to each monitor and enter its Kuma ID here.')}</p>
 					<div class="f2">
 						<label class="wz-field"><span class="wz-label">{t('Webhook URL')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type="text" value={d.webhook_url} readonly /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(d.webhook_url)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div></label>
-						<label class="wz-field"><span class="wz-label">{t('Token')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type={showKey || !d.kuma_key ? 'text' : 'password'} value={d.kuma_key ?? t('not configured — set UPTIME_KUMA_WEBHOOK_SECRET')} readonly />{#if d.kuma_key}<button class="wz-iconbtn" type="button" aria-label={t(showKey ? 'Hide' : 'Show')} onclick={() => (showKey = !showKey)}><Icon name={showKey ? 'eye-off' : 'eye'} class="wz-icon" /></button><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(d.kuma_key ?? '')}><Icon name="copy" class="wz-icon" />{t('Copy')}</button>{/if}</div></label>
+						<div class="wz-field"><span class="wz-label">{t('Token')}</span>
+							{#if d.kuma_key && !editKey}
+								<div class="row" style="flex-wrap: nowrap"><input class="wz-input" type={showKey ? 'text' : 'password'} value={d.kuma_key} aria-label={t('Token')} readonly /><button class="wz-iconbtn" type="button" aria-label={t(showKey ? 'Hide' : 'Show')} onclick={() => (showKey = !showKey)}><Icon name={showKey ? 'eye-off' : 'eye'} class="wz-icon" /></button><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(d.kuma_key ?? '')}><Icon name="copy" class="wz-icon" />{t('Copy')}</button><button class="wz-btn wz-btn--outline" type="button" onclick={() => (editKey = true)}>{t('Replace')}</button></div>
+							{:else}
+								<form class="row" onsubmit={(e) => { e.preventDefault(); saveKey(newKey); }}><input class="wz-input" style="flex: 1 1 220px" bind:value={newKey} placeholder={t('Type a token (at least 16 characters)')} aria-label={t('Token')} minlength="16" maxlength="200" autocomplete="off" required /><button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => saveKey('')}>{t('Generate Automatically')}</button><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}>{t('Save')}</button>{#if d.kuma_key}<button class="wz-btn wz-btn--ghost" type="button" onclick={() => (editKey = false)}>{t('Cancel')}</button>{/if}</form>
+							{/if}
+						</div>
 					</div>
+					{#if d.kuma_key && !editKey}
+						<div class="wz-field"><span class="wz-label">{t('Header for Uptime Kuma')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type="text" value={header(showKey ? d.kuma_key : '••••••••')} aria-label={t('Header for Uptime Kuma')} readonly /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(header(d.kuma_key ?? ''))}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div></div>
+					{/if}
 				</div>
 			</section>
 		{/if}

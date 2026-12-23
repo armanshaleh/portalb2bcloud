@@ -335,6 +335,16 @@ pub fn open_secret(secret: &str, sealed: &str) -> Option<String> {
     String::from_utf8(plain).ok()
 }
 
+/// Token webhook Uptime Kuma: yang disimpan dari portal (terenkripsi), kalau kosong pakai env.
+pub async fn kuma_token(state: &AppState) -> Option<String> {
+    let sealed: Option<String> = sqlx::query_scalar("SELECT value->>'token_enc' FROM app_settings WHERE key = 'uptime_kuma'")
+        .fetch_optional(&state.db)
+        .await
+        .ok()
+        .flatten();
+    sealed.and_then(|s| open_secret(&state.cfg.app_secret, &s)).or_else(|| state.cfg.kuma_webhook_secret.clone())
+}
+
 /// Env values use `;` between lines; the settings page stores one item per line.
 fn lines(s: &str) -> String {
     s.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")

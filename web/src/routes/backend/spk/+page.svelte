@@ -12,7 +12,6 @@
 	import { date, datetime } from '$lib/format';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
@@ -36,7 +35,6 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<CardHead title={t('Jobs')} sub="{d?.orders.length ?? 0} {t('jobs')}" />
 			<Tabs fit={360} bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'DONE', label: t('Done'), count: d?.counts.done }, { key: 'CANCELLED', label: t('Cancelled'), count: d?.counts.cancelled }, { key: 'ALL', label: t('All'), count: d?.counts.all }]} />
 			{#if pd.loading && !d}
 				<div class="wz-skel" style="height: 240px; border-radius: 16px"></div>

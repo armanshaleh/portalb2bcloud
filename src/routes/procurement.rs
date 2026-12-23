@@ -318,6 +318,8 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
         open => rows.iter().filter(open).count(),
         pending => rows.iter().filter(|p| p.status == "PENDING_APPROVAL").count(),
         unpaid => rows.iter().filter(|p| p.status == "BILLED").count(),
+        paid => rows.iter().filter(|p| p.status == "PAID").count(),
+        all => rows.len(),
     };
     let pos: Vec<&Po> = rows
         .iter()

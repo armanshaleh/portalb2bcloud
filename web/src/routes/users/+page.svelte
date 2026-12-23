@@ -199,7 +199,7 @@
 					{#if canCustomers && view !== 'archived'}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="send" class="wz-icon" />{t('Invite Client')}</button>{/if}
 				</LtTop>
 			{/if}
-			<div class="lt-bar"><input class="wz-input" type="search" bind:value={query} placeholder={tab === 'staff' ? t('Name or email') : t('Company name, ID or email')} aria-label={t('Search')} style="flex: 0 1 320px; min-width: 0; min-height: 36px; height: 36px; font-size: 13px" /><span class="cap" style="flex: none">{count} {tab === 'staff' ? t('accounts') : view === 'invites' ? t('invitations') : t('customers')}</span></div>
+			<div class="lt-bar"><input class="wz-input" type="search" bind:value={query} placeholder={tab === 'staff' ? t('Name or email') : t('Company name, ID or email')} aria-label={t('Search')} /><span class="cap" style="flex: none">{count} {tab === 'staff' ? t('accounts') : view === 'invites' ? t('invitations') : t('customers')}</span></div>
 			{#if loading}
 				<div class="wz-skel" style="height: 280px; border-radius: 16px"></div>
 			{:else if tab === 'staff'}

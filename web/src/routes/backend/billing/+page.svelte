@@ -18,7 +18,6 @@
 	import { docStatus } from '$lib/staff';
 	import type { PagerData } from '$lib/pager';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import LtTop from '$lib/wz/LtTop.svelte';
 	import Pager from '$lib/wz/Pager.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
@@ -27,7 +26,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Doc = { id: string; doc_number: string | null; doc_type: string; service_line: string | null; is_recurring: boolean; customer_name: string; customer_code: string | null; issue_date: string; status: string; revision_note: string | null; total: number };
-	type Data = { shown: Doc[]; labels: string[]; proofs: number[]; pending_count: number; proofs_count: number; rejected_count: number; pager: PagerData; total_shown: number };
+	type Data = { shown: Doc[]; labels: string[]; proofs: number[]; pending_count: number; all_count: number; proofs_count: number; rejected_count: number; pager: PagerData; total_shown: number };
 	const sp = page.url.searchParams;
 	let tab = $state(sp.get('tab') ?? 'all');
 	let q = $state(sp.get('q') ?? '');
@@ -58,8 +57,7 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<CardHead title={t('Billing Documents')} sub="{d?.total_shown ?? 0} {t('documents')}" />
-			<LtTop bind:value={tab} onchange={() => { pg = 1; reload(); }} items={[{ key: 'all', label: t('All') }, { key: 'pending', label: t('Pending Approval'), count: d?.pending_count }, { key: 'rejected', label: t('Needs Revision'), count: d?.rejected_count }, { key: 'proofs', label: t('Proofs to Verify'), count: d?.proofs_count }]}>
+			<LtTop bind:value={tab} onchange={() => { pg = 1; reload(); }} items={[{ key: 'all', label: t('All'), count: d?.all_count }, { key: 'pending', label: t('Pending Approval'), count: d?.pending_count }, { key: 'rejected', label: t('Needs Revision'), count: d?.rejected_count }, { key: 'proofs', label: t('Proofs to Verify'), count: d?.proofs_count }]}>
 				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Document')}</a>
 			</LtTop>
 			<div class="lt-bar">
@@ -68,7 +66,7 @@
 						<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" aria-label={t('Run Recurring Billing')} onclick={() => (recOpen = true)}><Icon name="refresh" class="wz-icon" /><span class="lbl">{t('Run Recurring Billing')}</span></button>
 						<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/billing/export/coretax.csv" aria-label={t('Export Coretax CSV')}><Icon name="download" class="wz-icon" /><span class="lbl">{t('Export Coretax CSV')}</span></a>
 					{/if}
-					<input class="wz-input" type="search" bind:value={q} oninput={() => { clearTimeout(timer); timer = setTimeout(() => { pg = 1; reload(); }, 300); }} placeholder={t('Number, customer…')} aria-label={t('Search')} style="width: 220px; min-height: 32px; height: 32px; font-size: 13px" />
+					<input class="wz-input" type="search" bind:value={q} oninput={() => { clearTimeout(timer); timer = setTimeout(() => { pg = 1; reload(); }, 300); }} placeholder={t('Number, customer…')} aria-label={t('Search')} />
 				</div>
 				{#if d}<Pager p={d.pager} perOnly onper={(n) => { per = n; pg = 1; reload(); }} />{/if}
 			</div>

@@ -14,7 +14,6 @@
 	import { PageData } from '$lib/page.svelte';
 	import { LINE, CYCLE, serviceBadge, trialDay } from '$lib/svc';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import Rp from '$lib/wz/Rp.svelte';
@@ -50,7 +49,6 @@
 		<section class="wz-card wz-skel" style="height: 280px"></section>
 	{:else if d}
 		<section class="wz-card">
-			<CardHead title={t('Services')} sub="{d.rows.length} {t('services')}" />
 			{#if d.rows.length}
 				<Tabs bind:value={line} fit={450} {items} />
 				<ul class="wz-list">

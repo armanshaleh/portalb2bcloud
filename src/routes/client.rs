@@ -474,6 +474,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(u
     let next_due = unpaid.iter().filter_map(|d| d.due_date).min();
     let paid_count = all.iter().filter(|d| d.doc_type == "INV" && d.status == "PAID").count();
     let quote_count = all.iter().filter(|d| d.doc_type == "QUO").count();
+    let all_count = all.len();
     let tab = match q.tab.as_deref() {
         Some(t @ ("unpaid" | "paid" | "quotes" | "all")) => t.to_string(),
         _ if unpaid_count > 0 => "unpaid".into(),
@@ -494,7 +495,7 @@ pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Client(u
         &headers,
         Some(&user),
         "client/billing.html",
-        context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding, unpaid_count, next_due, paid_count, quote_count, tab },
+        context! { title => "Billing", subtitle => "Invoices & documents", docs, labels, outstanding, unpaid_count, next_due, paid_count, quote_count, all_count, tab },
     )
     .await
 }

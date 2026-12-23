@@ -202,7 +202,7 @@
 					<p class="cap">{t('Passwords are stored encrypted and never shown again. Empty username = log in with the mailbox address.')}</p>
 					<div class="sec-h"><h3>{t('Email Queue')}</h3><span class="cap">{d.queued} {t('waiting')}</span></div>
 					<div class="lt-bar q-bar">
-						<div class="row" style="flex: 1 1 auto; min-width: 0"><input class="wz-input" type="search" placeholder={t('Search recipient or subject')} aria-label={t('Search recipient or subject')} style="max-width: 320px" bind:value={q} oninput={search} /></div>
+						<div class="row" style="flex: 1 1 auto; min-width: 0"><input class="wz-input" type="search" placeholder={t('Search recipient or subject')} aria-label={t('Search recipient or subject')} bind:value={q} oninput={search} /></div>
 						<Pager perOnly p={d.qpager} onper={(n) => { qPer = n; qPage = 1; pd.load(true); }} />
 					</div>
 					{#if d.queue.length}

@@ -12,14 +12,13 @@
 	import { idr, date, label } from '$lib/format';
 	import { PageData } from '$lib/page.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import LtTop from '$lib/wz/LtTop.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Po = { id: string; po_number: string | null; vendor_name: string; service_name: string | null; order_date: string; quotation_number: string | null; total: number; status: string };
-	type Data = { pos: Po[]; counts: { open: number; pending: number; unpaid: number } };
+	type Data = { pos: Po[]; counts: { open: number; pending: number; unpaid: number; paid: number; all: number } };
 	let status = $state(page.url.searchParams.get('status') ?? 'OPEN');
 	const pd = new PageData<Data>(() => `/backend/procurement?status=${status}`);
 	onMount(() => pd.load());
@@ -33,8 +32,7 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<CardHead title={t('Purchase Orders')} sub="{d?.pos.length ?? 0} PO" />
-			<LtTop bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid') }, { key: 'ALL', label: t('All') }]}>
+			<LtTop bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid'), count: d?.counts.paid }, { key: 'ALL', label: t('All'), count: d?.counts.all }]}>
 				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/procurement/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New PO')}</a>
 			</LtTop>
 			<div class="lt-bar lt-bar--text"><div class="row">

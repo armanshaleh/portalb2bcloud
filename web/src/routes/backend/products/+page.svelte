@@ -58,7 +58,7 @@
 	{:else if d}
 		<div class="g gmain">
 			<section class="wz-card">
-				<CardHead title={t('Catalogue')} sub="{d.products.length} {t('products')}"><a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Product')}</a></CardHead>
+				<div class="row-end"><a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Product')}</a></div>
 				{#if d.products.length}
 					<ul class="wz-list">
 						{#each d.products as p (p.id)}

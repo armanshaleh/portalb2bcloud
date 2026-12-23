@@ -15,7 +15,6 @@
 	import { PageData } from '$lib/page.svelte';
 	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
@@ -67,10 +66,10 @@
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 360px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
 	{:else if d}
 		<section class="wz-card">
-			<CardHead title={t('Other Documents')} sub="{d.rows.length} {t('documents')}">
+			<div class="wz-toolrow">
+				<Tabs fit={920} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?status=${k}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l), count: counts[COUNT[k]] })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
 				<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={() => (upOpen = true)}><Icon name="upload" class="wz-icon" />{t('Upload Document')}</button>
-			</CardHead>
-			<Tabs fit={750} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?status=${k}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l), count: counts[COUNT[k]] })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
+			</div>
 				{#if d.rows.length}
 					<ul class="wz-list">
 						{#each d.rows as c (c.id)}

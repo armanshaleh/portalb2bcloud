@@ -86,7 +86,6 @@
 		{/if}
 		<div class="g gmain">
 			<section class="wz-card">
-				<CardHead title={t('Services')} sub="{d.shown.length} {t('services')}" />
 				<Tabs fit={630} bind:value={status} onchange={reload} items={d.filters.map(([k, n]) => ({ key: k, label: t(LABELS[k] ?? k), count: n }))} />
 				<input class="wz-input" type="search" bind:value={q} oninput={() => { clearTimeout(timer); timer = setTimeout(reload, 300); }} placeholder={t('Code, customer, rack, IP, VLAN…')} aria-label={t('Search')} />
 				{#if d.shown.length}

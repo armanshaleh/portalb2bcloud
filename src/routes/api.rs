@@ -79,11 +79,11 @@ fn parse_kuma_time(t: Option<&str>) -> DateTime<Utc> {
 
 /// POST /api/public/uptime/webhook — Bearer `UPTIME_KUMA_WEBHOOK_SECRET` (or `?token=`).
 pub async fn uptime_webhook(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>, body: axum::body::Bytes) -> Response {
-    let Some(secret) = state.cfg.kuma_webhook_secret.as_deref() else {
+    let Some(secret) = crate::settings::kuma_token(&state).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "Webhook not configured").into_response();
     };
     let provided = bearer(&headers).or(q.token).unwrap_or_default();
-    if !ct_eq(&provided, secret) {
+    if !ct_eq(&provided, &secret) {
         return (StatusCode::UNAUTHORIZED, "Unauthorized").into_response();
     }
     let Ok(payload) = serde_json::from_slice::<KumaPayload>(&body) else {

@@ -34,7 +34,6 @@
 		<section class="wz-card wz-skel" style="height: 280px"></section>
 	{:else if d}
 		<section class="wz-card">
-			<CardHead title={t('Service Documents')} sub="{d.docs.length} {t('documents')}" />
 			{#if d.docs.length}
 				<ul class="wz-list">
 					{#each d.docs as x (x.id)}

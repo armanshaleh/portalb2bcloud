@@ -16,7 +16,6 @@
 	import { PageData } from '$lib/page.svelte';
 	import { billBadge, todayWib } from '$lib/billing';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import Rp from '$lib/wz/Rp.svelte';
@@ -24,7 +23,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Doc = { id: string; doc_type: string; doc_number: string; issue_date: string; due_date: string | null; total: number; status: string; accepted_at: string | null };
-	type Data = { docs: Doc[]; outstanding: number; unpaid_count: number; next_due: string | null; paid_count: number; quote_count: number };
+	type Data = { docs: Doc[]; outstanding: number; unpaid_count: number; next_due: string | null; paid_count: number; quote_count: number; all_count: number };
 	let tab = $state(['paid', 'quotes', 'all'].includes(page.url.searchParams.get('tab') ?? '') ? (page.url.searchParams.get('tab') as string) : 'unpaid');
 	const pd = new PageData<Data>(() => `/user/billing?tab=${tab}`);
 	onMount(() => pd.load());
@@ -38,7 +37,7 @@
 		{ key: 'unpaid', label: t('Unpaid'), count: d?.unpaid_count ?? 0 },
 		{ key: 'paid', label: t('Paid'), count: d?.paid_count ?? 0 },
 		{ key: 'quotes', label: t('Quotations'), count: d?.quote_count ?? 0 },
-		{ key: 'all', label: t('All') }
+		{ key: 'all', label: t('All'), count: d?.all_count ?? 0 }
 	]);
 	const kind = (x: Doc) => (x.doc_type === 'QUO' ? t('Quotation') : t('Invoice'));
 	const meta = (x: Doc) => [kind(x), `${t('issued')} ${date(x.issue_date)}`, x.due_date ? (x.doc_type === 'QUO' ? `${t('valid until')} ${date(x.due_date)}` : `${t('due')} ${date(x.due_date)}`) : ''].filter(Boolean).join(' · ');
@@ -61,7 +60,6 @@
 			</div>
 		</section>
 		<section class="wz-card">
-			<CardHead title={t('Invoices & Quotations')} sub="{d.unpaid_count} {t('unpaid')}" />
 			<Tabs bind:value={tab} fit={450} {items} onchange={onTab} />
 			{#if empty}
 				<WzEmpty icon="file-invoice" title={t('No invoices yet')} text={t('Your first invoice is issued once your service is active. We also send it by email.')}>

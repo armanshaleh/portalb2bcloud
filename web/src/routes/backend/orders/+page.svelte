@@ -17,7 +17,6 @@
 	import { session } from '$lib/session.svelte';
 	import { orderStatus, follow } from '$lib/staff';
 	import Icon from '$lib/components/Icon.svelte';
-	import CardHead from '$lib/wz/CardHead.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
@@ -66,7 +65,6 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<CardHead title={t('Incoming Requests')} sub={d ? (tab === 'INQUIRY' ? `${d.counts.inquiry} ${t('inquiries waiting')}` : `${d.counts.pending} ${t('orders waiting')}`) : ''} />
 			<Tabs fit={450} bind:value={tab} onchange={switchTab} items={[{ key: 'PENDING_APPROVAL', label: t('Orders'), count: d?.counts.pending }, { key: 'INQUIRY', label: t('Inquiries'), count: d?.counts.inquiry }, { key: 'APPROVED', label: t('Approved'), count: d?.counts.approved }, { key: 'REJECTED', label: t('Rejected'), count: d?.counts.rejected }]} />
 			{#if !caps.approve && tab === 'PENDING_APPROVAL'}<p class="cap">{t('Pre-orders are approved by C Level or the Administrator.')}</p>{/if}
 			{#if pd.loading && !d}

@@ -330,6 +330,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/tickets/{id}/reply", post(ops::ticket_reply))
         .route("/backend/tickets/{id}/priority", post(ops::ticket_priority))
         .route("/backend/monitors", get(ops::monitors).post(ops::save_monitor))
+        .route("/backend/monitors/token", post(ops::save_kuma_token))
         .route("/backend/monitors/{id}", get(ops::monitor_edit))
         .route("/backend/monitors/{id}/access", post(ops::monitor_access))
         .route("/backend/monitors/{id}/delete", post(ops::delete_monitor))
