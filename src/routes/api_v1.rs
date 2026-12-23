@@ -173,7 +173,20 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
     let lang = crate::i18n::resolve(&headers, Some(user.language.as_str()));
     crate::i18n::set_current(lang);
     let unread: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
+    // Sapaan Ringkasan: pelanggan disapa dengan nama direktur/perorangan, bukan nama perusahaan.
+    let (login, joined): (i32, bool) = sqlx::query_as("SELECT login_count, self_registered FROM users WHERE id = $1").bind(user.id).fetch_one(&state.db).await?;
+    let person: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT CASE WHEN customer_type::text = 'ENT' THEN director_name ELSE full_name END,
+                CASE WHEN customer_type::text = 'ENT' THEN COALESCE(NULLIF(director_position, ''), 'Director') END,
+                CASE WHEN status::text = 'VERIFIED' THEN customer_verification_level(id) END
+           FROM customers WHERE user_id = $1")
+        .bind(user.id)
+        .fetch_optional(&state.db)
+        .await?;
+    let (name, position, verification) = person.unwrap_or((None, None, None));
+    let kind = if login > 1 { "back" } else if joined { "join" } else { "first" };
     Ok(Json(json!({
+        "greeting": { "kind": kind, "login": login, "name": name, "position": position, "verification": verification },
         "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser, "is_staff": user.is_staff },
         "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/app/backend/spk" },
         "caps": user.caps,

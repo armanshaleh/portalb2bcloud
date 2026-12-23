@@ -10,6 +10,7 @@
 	import '$lib/pages/c-dash.css';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
+	import Hello from '$lib/wz/Hello.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { date, filesize, idr } from '$lib/format';
 	import { postForm } from '$lib/api.svelte';
@@ -90,6 +91,7 @@
 </script>
 
 <div class="pg-c-dash" style="display: contents">
+	<Hello />
 	{#if pd.failed}
 		<LoadError retry={() => pd.load()} />
 	{:else if pd.loading && !d}

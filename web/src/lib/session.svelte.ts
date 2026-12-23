@@ -11,6 +11,7 @@ export type Me = {
 	nav: NavItem[];
 	brand: string;
 	asset_v: string;
+	greeting: { kind: 'join' | 'first' | 'back'; login: number; name: string | null; position: string | null; verification: 'BASIC' | 'ADVANCED' | null };
 };
 
 export const session = $state<{ me: Me | null; error: string | null }>({ me: null, error: null });

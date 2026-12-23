@@ -573,7 +573,7 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
             return Err(AppError::flash(&back, "This invitation is no longer valid."));
         }
         let display = if ctype == "ENT" { f.text("company_name") } else { f.text("full_name") };
-        sqlx::query("INSERT INTO users (id, email, password_hash, full_name) VALUES ($1,$2,$3,$4)")
+        sqlx::query("INSERT INTO users (id, email, password_hash, full_name, self_registered) VALUES ($1,$2,$3,$4,true)")
             .bind(user_id)
             .bind(&inv.email)
             .bind(&hash)

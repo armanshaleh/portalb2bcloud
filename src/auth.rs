@@ -295,7 +295,7 @@ pub async fn create_session(db: &PgPool, user_id: Uuid, remember: bool, headers:
         .bind(ua)
         .execute(db)
         .await?;
-    sqlx::query("UPDATE users SET last_sign_in_at = now() WHERE id = $1").bind(user_id).execute(db).await?;
+    sqlx::query("UPDATE users SET last_sign_in_at = now(), login_count = login_count + 1 WHERE id = $1").bind(user_id).execute(db).await?;
     Ok(token)
 }
 

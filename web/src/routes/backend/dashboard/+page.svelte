@@ -7,6 +7,7 @@
 	 */
 	import '$lib/pages/dash.css';
 	import { onMount } from 'svelte';
+	import Hello from '$lib/wz/Hello.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, datetime } from '$lib/format';
 	import { PageData } from '$lib/page.svelte';
@@ -45,6 +46,7 @@
 </script>
 
 <div class="pg-dash" style="display: contents">
+	<Hello />
 	{#if pd.failed}
 		<LoadError retry={() => pd.load()} />
 	{:else if pd.loading && !d}
