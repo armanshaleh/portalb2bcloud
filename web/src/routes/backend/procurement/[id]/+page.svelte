@@ -12,7 +12,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, datetime } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';

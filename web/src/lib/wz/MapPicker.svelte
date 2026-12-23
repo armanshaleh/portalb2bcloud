@@ -63,6 +63,6 @@
 
 <div role="application" aria-label={t('Map: click to place the pin')} style="position: relative; height: {height}px; border-radius: 12px; overflow: hidden; background: #e8eef3; border: 1px solid var(--line)">
 	<div bind:this={el} style="position: absolute; inset: 0; z-index: 0"></div>
-	{#if !readonly}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" style="position: absolute; right: 8px; bottom: 8px; background: var(--surface); z-index: 500" onclick={locate}><Icon name="map-pin" class="wz-icon" />{t('My Location')}</button>{/if}
+	{#if !readonly}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" style="position: absolute; right: 8px; top: 8px; background: var(--surface); z-index: 500" onclick={locate}><Icon name="map-pin" class="wz-icon" />{t('My Location')}</button>{/if}
 </div>
 {#if hint}<p class="cap" style="margin: 6px 0 0; color: var(--danger)">{hint}</p>{/if}

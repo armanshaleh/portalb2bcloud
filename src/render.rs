@@ -170,6 +170,46 @@ pub fn action_label(s: &str) -> String {
     title_words(&words.join(" "))
 }
 
+/// Audit action as "object + what happened" in the reader's language ("doc.submitted" → "Dokumen diajukan").
+pub fn audit_label(action: &str, lang: &str) -> String {
+    const NOUNS: &[(&str, &str, &str)] = &[
+        ("account", "Account", "Akun"), ("announcement", "Announcement", "Pengumuman"), ("attachment", "Attachment", "Lampiran"), ("billing", "Billing", "Tagihan"),
+        ("category", "Category", "Kategori"), ("contacts", "Contacts", "Kontak"), ("contract", "Contract", "Kontrak"), ("customer", "Customer", "Pelanggan"),
+        ("demo", "Demo data", "Data demo"), ("doc", "Document", "Dokumen"), ("document", "Verification file", "Berkas verifikasi"), ("email", "Email", "Email"),
+        ("export", "Export", "Ekspor"), ("inquiry", "Service inquiry", "Permintaan layanan"), ("invitation", "Invitation", "Undangan"), ("lifecycle", "Payment reminder", "Pengingat tagihan"),
+        ("monitor", "Monitor", "Monitor"), ("noc", "NOC task", "Tugas NOC"), ("order", "Order", "Pesanan"), ("po", "Purchase order", "Pesanan pembelian"),
+        ("preorder", "Pre-order", "Pra-pesanan"), ("price", "Customer price", "Harga khusus"), ("product", "Product", "Produk"), ("prospect", "Prospect", "Prospek"),
+        ("quotation", "Quotation", "Penawaran"), ("sales", "Sales follow-up", "Tindak lanjut penjualan"), ("service", "Service", "Layanan"), ("settings", "Settings", "Pengaturan"),
+        ("spk", "Work order", "SPK"), ("ticket", "Ticket", "Tiket"), ("vendor", "Vendor", "Vendor"), ("password", "Password", "Kata sandi"),
+        ("staff", "Staff", "Staf"), ("superuser", "Administrator", "Administrator"),
+    ];
+    const VERBS: &[(&str, &str, &str)] = &[
+        ("created", "created", "dibuat"), ("create", "created", "dibuat"), ("insert", "created", "dibuat"), ("updated", "updated", "diperbarui"), ("update", "updated", "diperbarui"),
+        ("saved", "saved", "disimpan"), ("set", "set", "disetel"), ("deleted", "deleted", "dihapus"), ("delete", "deleted", "dihapus"), ("removed", "removed", "dihapus"),
+        ("submitted", "submitted", "diajukan"), ("approved", "approved", "disetujui"), ("approve", "approved", "disetujui"), ("rejected", "rejected", "ditolak"), ("reject", "rejected", "ditolak"),
+        ("returned", "returned", "dikembalikan"), ("signed", "signed", "ditandatangani"), ("cancelled", "cancelled", "dibatalkan"), ("cancel", "cancelled", "dibatalkan"),
+        ("sent", "sent", "dikirim"), ("send", "sent", "dikirim"), ("queued", "queued", "masuk antrean"), ("failed", "failed", "gagal"), ("retry", "retried", "dicoba ulang"),
+        ("verify", "verified", "diverifikasi"), ("verified", "verified", "diverifikasi"), ("registered", "registered", "terdaftar"), ("accepted", "accepted", "disetujui pelanggan"),
+        ("revoked", "revoked", "dicabut"), ("restored", "restored", "dipulihkan"), ("archived", "archived", "diarsipkan"), ("enabled", "enabled", "diaktifkan"), ("disabled", "disabled", "dinonaktifkan"),
+        ("changed", "changed", "diubah"), ("change", "changed", "diubah"), ("reset", "reset", "diatur ulang"), ("toggled", "switched on/off", "diaktifkan/nonaktifkan"),
+        ("uploaded", "uploaded", "diunggah"), ("upload", "file uploaded", "berkas diunggah"), ("report", "report added", "laporan ditambahkan"), ("revise", "revised", "direvisi"),
+        ("seeded", "added", "ditambahkan"), ("activate", "activated", "diaktifkan"), ("start", "started", "dimulai"), ("arrive", "arrived on site", "tiba di lokasi"), ("done", "completed", "selesai"),
+        ("paid", "marked paid", "ditandai lunas"), ("penalty", "penalty invoiced", "denda ditagihkan"), ("access", "access updated", "akses diperbarui"), ("reupload", "asked to upload again", "diminta unggah ulang"),
+    ];
+    let lower = action.to_lowercase();
+    let (head, tail) = lower.split_once(['.', '_']).unwrap_or((lower.as_str(), ""));
+    let id = lang != "en";
+    let pick = |t: &[(&str, &str, &str)], k: &str| t.iter().find(|x| x.0 == k).map(|x| if id { x.2 } else { x.1 }.to_string());
+    let Some(noun) = pick(NOUNS, head) else { return action_label(action) };
+    if head == "lifecycle" {
+        return format!("{noun} ({})", tail.replace('_', " "));
+    }
+    let last = tail.rsplit(['.', '_']).next().unwrap_or("");
+    let verb = pick(VERBS, last).unwrap_or_else(|| last.to_string());
+    let detail = tail.strip_suffix(last).unwrap_or("").trim_end_matches(['.', '_']).replace('_', " ");
+    if detail.is_empty() { format!("{noun} {verb}") } else { format!("{noun} {verb} ({detail})") }
+}
+
 /// Every status bubble reads in Title Case ("Pending approval", "recurring", "OPEN" → "Pending Approval", "Recurring",
 /// "Open"), whichever template drew it. Only plain-text bubbles are touched; codes such as "MSA" or "PKP" stay as they are.
 pub fn badge_case(html: &str) -> String {

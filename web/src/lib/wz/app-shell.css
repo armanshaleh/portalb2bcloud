@@ -32,11 +32,12 @@
 dialog .wz-app-nav .wz-nav { min-height: 44px; }
 
 /* Dialog kanvas (board confirm-*): latar gelap, kartu di tengah maks 32rem; HP tombol kaki sama lebar. */
-dialog.wz-cf{border:0;padding:0;background:transparent;width:calc(100% - 32px);max-width:32rem;max-height:calc(100dvh - 32px);overflow:visible;color:var(--ink)}
+dialog.wz-cf{margin:auto;border:0;padding:0;background:transparent;width:calc(100% - 32px);max-width:32rem;max-height:calc(100dvh - 32px);overflow:visible;color:var(--ink)}
 dialog.wz-cf--wide{max-width:40rem}
 dialog.wz-cf::backdrop{background:rgb(15 22 56/.45)}
 dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px);overflow:auto}
 .cf-dialog .wz-dialog__foot{flex-wrap:nowrap}
+@media (max-width:767px){dialog.wz-cf{margin:auto 0 0;width:100%;max-width:none}dialog.wz-cf>.cf-dialog{border-radius:24px 24px 0 0;padding-bottom:max(16px,env(safe-area-inset-bottom))}}
 @media (max-width:767px){.cf-dialog .wz-dialog__foot>.wz-btn{flex:1 1 0;justify-content:center}}
 .wz-cf__icon{display:grid;place-items:center;width:36px;height:36px;border-radius:999px;flex-shrink:0;background:var(--primary-soft);color:var(--primary)}
 .wz-cf__icon--danger{background:color-mix(in srgb,var(--danger,#c0392b) 12%,transparent);color:var(--danger,#c0392b)}
@@ -52,3 +53,32 @@ dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px)
 /* Kanvas memakai kelas "grow" sebagai penanda tombol lebar-penuh di HP; utilitas Tailwind .grow tidak boleh melebarkannya di tablet/desktop. */
 @media (min-width: 768px) { .row-end > .grow { flex-grow: 0; } }
 @media (max-width:767px){.wz-iconbtn.wz-app-mob-inline{display:inline-grid}}
+
+/* Header lengket: tutup celah di atasnya supaya isi tidak tembus. */
+@media (min-width:1024px){.wz-app.sb .wz-col>.wz-head::before{content:'';position:absolute;left:-2px;right:-2px;bottom:100%;height:22px;background:var(--canvas)}}
+/* Lembar menu / notifikasi / akun (kanvas). HP: di atas bottom bar; desktop: popup di bawah lonceng/avatar. */
+.wz-sheets .wz-sheet-bd{position:fixed;inset:0;z-index:40;border:0;background:rgb(15 22 56/.28)}
+.wz-sheets .wz-sheet{position:fixed;left:12px;right:12px;bottom:84px;z-index:50;display:flex;flex-direction:column;max-height:calc(100dvh - 140px);border:1px solid var(--line);border-radius:24px;background:var(--surface);box-shadow:0 8px 32px rgba(15,23,42,.18);padding:4px 8px 8px;color:var(--ink)}
+@media (min-width:768px){.wz-sheets .wz-sheet{left:auto;right:12px;width:480px}}
+@media (min-width:1024px){.wz-sheets .wz-sheet{right:32px;top:84px;bottom:auto;width:400px;max-height:calc(100dvh - 120px)}.wz-sheets .wz-sheet--acc{width:280px}.wz-sheets .wz-sheet-bd{background:rgb(15 22 56/.22)}}
+.wz-sheet__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 4px 10px 10px;border-bottom:1px solid var(--line)}
+.wz-sheet__who{min-width:0}
+.wz-sheet__who b{display:block;font-weight:650;font-size:14px}
+.wz-sheet__who span{display:block;font-size:12.5px;color:var(--ink-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wz-sheet__body{overflow:auto;padding:4px 0 2px}
+.wz-sheet .wz-sheet__sec{margin:12px 0 4px!important;padding:0 10px;font-size:11.5px;font-weight:600;color:var(--ink-3)}
+.wz-sheet__item{display:flex;align-items:center;gap:12px;min-height:44px;padding:0 10px;border-radius:12px;font-size:14px;color:var(--ink);text-decoration:none;width:100%;background:none;border:0;font-family:inherit;text-align:left;cursor:pointer}
+.wz-sheet__item svg{width:20px;height:20px;color:var(--ink-2);flex:none}
+.wz-sheet__item[aria-current]{background:var(--primary-soft);color:var(--primary-text);font-weight:650}
+.wz-sheet--n .wz-sheet__head{border-bottom:0;padding-bottom:2px}
+.wz-sheet__bar{display:flex;justify-content:flex-end;padding:0 2px 2px}
+.wz-sheet__bar .nt-mark{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 4px;font:inherit;font-size:13px;font-weight:600;color:var(--primary-text);white-space:nowrap;cursor:pointer}
+.wz-sheet__bar .nt-mark svg{width:16px;height:16px}
+.wz-sheet__head strong{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:650;padding-left:2px}
+.wz-sheet__cnt{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--danger,#d92d20);color:#fff;font-size:11.5px;font-weight:700}
+.wz-sheet .wz-notif{border-radius:12px}
+.wz-sheet__foot{display:flex;justify-content:center;margin-top:6px}
+.wz-sheet__foot .wz-btn{width:100%;justify-content:center}
+button.wz-userchip{border:0;background:none;cursor:pointer;padding:0}
+.wz-app.wz-sheets{min-height:0;background:none}
+a.wz-btn--primary{color:var(--primary-ink)}

@@ -24,3 +24,15 @@ html, body { min-height: 100%; }
 .wz-auth-root .check{display:flex;gap:8px;align-items:flex-start;font-size:13px}.wz-auth-root .check input{margin-top:3px}
 .wz-auth-root .wz-banner > svg{flex-shrink:0}
 .wz-auth-root [hidden] { display: none !important; }
+/* Panel merek tetap navy di mode terang maupun gelap (logo putih tetap terbaca). */
+.wz-auth-root .auth__brand{background:#0f1638;color:#fff}
+.wz-auth-root .auth__brand p,.wz-auth-root .auth__brand .cap{color:rgb(255 255 255/.72)!important}
+.wz-auth-root a.wz-btn--primary{color:var(--primary-ink)}
+/* Halaman SPH publik (/q/…). */
+.q-row{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;font-size:13px}
+.q-row>*:last-child{white-space:nowrap}
+.q-row>div{min-width:0;overflow-wrap:anywhere}
+.q-desc{margin:0;font-weight:600}
+.q-row .cap{margin:2px 0 0}
+.q-line{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
+.q-total{font-size:16px;font-weight:800}

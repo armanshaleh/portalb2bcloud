@@ -12,7 +12,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, datetime, filesize, label } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -131,7 +131,6 @@
 					{#if more && d.kyc.city}<dt>{t('City')}</dt><dd>{d.kyc.city}, {d.kyc.province} {d.kyc.postal_code}</dd>{/if}
 					{#if more && d.kyc.billing_address}<dt>{t('Billing Address')}</dt><dd style="white-space: pre-line">{d.kyc.billing_address}</dd>{/if}
 					<dt>{t('Phone')}</dt><dd>{c.phone || '—'}</dd>
-					<dt>{t('PDF Language')}</dt><dd><select class="wz-input" style="width: auto; min-height: 32px; height: 32px; font-size: 13px" value={d.kyc.doc_language} disabled={busy} aria-label={t('PDF Language')} onchange={(e) => post(`/backend/customers/${c.id}/doc-language`, { doc_language: e.currentTarget.value })}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></dd>
 					{#if more}<dt>{t('Registered')}</dt><dd>{datetime(c.created_at)}</dd>
 					{#if c.verified_at}<dt>{t('Verified')}</dt><dd>{datetime(c.verified_at)}</dd>{/if}{/if}
 					{#if c.status === 'REJECTED' && c.rejection_reason}<dt>{t('Rejection Reason')}</dt><dd style="color: var(--danger)">{c.rejection_reason}</dd>{/if}

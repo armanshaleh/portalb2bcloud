@@ -13,7 +13,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date, datetime, idr } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -35,7 +35,7 @@
 	async function load(silent = false) {
 		await pd.load(silent);
 		if (pd.data) {
-			const keys = ['install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_ip_mode', 'tech_ipv6', 'tech_jumbo', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix'];
+			const keys = ['device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_ip_mode', 'tech_ipv6', 'tech_jumbo', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix'];
 			const base: Record<string, string> = Object.fromEntries(keys.map((k) => [k, '']));
 			f = { ...base, otc_terms: 'FULL', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', ...pd.data.doc.data };
 		}
@@ -47,7 +47,7 @@
 		setHead(x.doc_number ?? t('Document'), [t(DOC_KIND[x.doc_kind] ?? x.doc_kind), x.quotation_number].filter(Boolean).join(' · '), {
 			back: `${base}/user/contracts`, mobileTitle: 'Document Details',
 			badges: docBadges(x).slice(0, 1).map(([tone, text]) => ({ tone, text })),
-			acts: x.doc_number ? [{ href: `/files/docs/${x.id}/pdf`, icon: 'download', label: t('Download PDF') }] : []
+			acts: x.doc_number && ['APPROVED', 'SIGNED'].includes(x.status) ? [{ href: `/files/docs/${x.id}/pdf`, icon: 'download', label: t('Download PDF') }] : []
 		});
 	});
 	const d = $derived(pd.data);
@@ -62,6 +62,7 @@
 		switch (doc.doc_kind) {
 			case 'FAB': {
 				const out: [string, string][] = [[t('Installation Address'), v('install_address').replace(/\n/g, ', ') || '—'], [t('Coordinates'), v('site_coords') || '—'], [t('Site Contact'), [v('site_pic'), v('site_phone')].filter(Boolean).join(' · ') || '—'], [doc.service_line === 'CLOUD' ? t('Activation Schedule') : t('Installation Schedule'), sched(v('install_date'), v('install_time'))]];
+				if (doc.service_line === 'CLOUD') out.splice(0, 2, [t('Data Center Location'), 'Data Center Wise Cloud'], ...(v('device_list') ? [[t('Device List'), v('device_list').replace(/\n/g, ' · ')] as [string, string]] : []));
 				if (otc > 0 && doc.service_line === 'NETWORK') out.push([t('OTC Payment'), v('otc_terms') === 'STAGED' ? t('Instalments 50% · 30% · 20%') : t('Paid in full')]);
 				return out;
 			}
@@ -125,7 +126,7 @@
 			</div>
 			<div class="stack">
 				{#if editing}
-					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} />
+					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} colo={(d.items ?? []).some((i) => /colocation/i.test(i.description))} />
 					<div class="row-end">
 						<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
 						<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Send')}</button>

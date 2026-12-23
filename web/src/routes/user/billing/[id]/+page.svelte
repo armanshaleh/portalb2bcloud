@@ -14,7 +14,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date, datetime, filesize } from '$lib/format';
-	import { postMultipart } from '$lib/api';
+	import { postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -219,7 +219,7 @@
 										<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{proofName || t('No file yet')}</span>
 									</div>
 									<input bind:this={proof} name="file" type="file" accept=".jpg,.jpeg,.png,.pdf" hidden onchange={() => (proofName = proof?.files?.[0]?.name ?? '')} />
-									<p class="wz-hint">{t('Photo max 3 MB · PDF max 10 MB')}</p>
+									<p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p>
 								</label>
 								<button class="wz-btn wz-btn--primary" type="submit" disabled={uploading}><Icon name="upload" class="wz-icon" />{t('Upload Proof')}</button>
 							</form>

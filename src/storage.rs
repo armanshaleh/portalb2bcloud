@@ -6,8 +6,8 @@ use std::path::{Component, Path, PathBuf};
 use uuid::Uuid;
 
 pub const MAX_UPLOAD_BYTES: usize = 10 * 1024 * 1024;
-/// Photos are compressed in the browser first; the server still refuses anything larger.
-pub const MAX_IMAGE_BYTES: usize = 3 * 1024 * 1024;
+/// Larger photos are refused (not shrunk for the sender); accepted ones are still recompressed.
+pub const MAX_IMAGE_BYTES: usize = 2 * 1024 * 1024;
 
 #[derive(Debug, Clone)]
 pub struct Upload {
@@ -41,7 +41,7 @@ impl Kind {
     }
 }
 
-/// Accepts only JPG/PNG/PDF whose extension and content signature agree: PDF up to 10 MB, images up to 3 MB.
+/// Accepts only JPG/PNG/PDF whose extension and content signature agree: PDF up to 10 MB, images up to 2 MB.
 pub fn validate(file_name: &str, bytes: &[u8]) -> Result<Kind, String> {
     if bytes.is_empty() || bytes.len() > MAX_UPLOAD_BYTES {
         return Err("Invalid file size; maximum is 10 MB.".into());
@@ -54,9 +54,19 @@ pub fn validate(file_name: &str, bytes: &[u8]) -> Result<Kind, String> {
         _ => return Err("File content does not match an allowed JPG, PNG or PDF.".into()),
     };
     if kind != Kind::Pdf && bytes.len() > MAX_IMAGE_BYTES {
-        return Err("Images must be at most 3 MB.".into());
+        return Err("Images must be at most 2 MB.".into());
     }
     Ok(kind)
+}
+
+/// Identity documents are photos; company documents are PDF only.
+pub fn check_doc_kind(doc_type: &str, kind: Kind) -> Result<(), String> {
+    let photo = matches!(doc_type, "KTP" | "KTP_DIRECTOR" | "NPWP");
+    match (photo, kind) {
+        (true, Kind::Pdf) => Err("KTP and NPWP must be PNG or JPG photos.".into()),
+        (false, Kind::Png | Kind::Jpeg) => Err("Deeds, SK Kemenkumham and NIB must be PDF files.".into()),
+        _ => Ok(()),
+    }
 }
 
 /// A PDF carrying a digital signature or e-Meterai: rewriting it would break the signature.
@@ -98,6 +108,36 @@ pub async fn compress_pdf(bytes: &[u8]) -> Vec<u8> {
     result
 }
 
+/// Recompresses a photo (long side at most 2400 px so ID cards and deeds stay readable). Keeps the original when
+/// the result is not smaller, the image cannot be decoded, or it is absurdly large.
+pub fn compress_image(bytes: &[u8], kind: Kind) -> Vec<u8> {
+    use image::{codecs::jpeg::JpegEncoder, codecs::png, ImageDecoder, ImageReader};
+    let run = || -> Option<Vec<u8>> {
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(12_000);
+        limits.max_image_height = Some(12_000);
+        let mut reader = ImageReader::new(std::io::Cursor::new(bytes)).with_guessed_format().ok()?;
+        reader.limits(limits);
+        let mut decoder = reader.into_decoder().ok()?;
+        let orientation = decoder.orientation().ok()?;
+        let mut img = image::DynamicImage::from_decoder(decoder).ok()?;
+        img.apply_orientation(orientation);
+        if img.width().max(img.height()) > 2400 {
+            img = img.resize(2400, 2400, image::imageops::FilterType::Lanczos3);
+        }
+        let mut out = Vec::new();
+        match kind {
+            Kind::Jpeg => JpegEncoder::new_with_quality(&mut out, 82).encode_image(&img.to_rgb8()).ok()?,
+            _ => img.write_with_encoder(png::PngEncoder::new_with_quality(&mut out, png::CompressionType::Best, png::FilterType::Adaptive)).ok()?,
+        }
+        Some(out)
+    };
+    match run() {
+        Some(out) if out.len() < bytes.len() => out,
+        _ => bytes.to_vec(),
+    }
+}
+
 pub fn clean_name(name: &str) -> String {
     let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
     let cleaned: String = base.chars().filter(|c| !c.is_control()).take(200).collect();
@@ -137,7 +177,13 @@ impl Storage {
             tokio::fs::create_dir_all(dir).await.map_err(|_| "Upload failed.".to_string())?;
         }
         // Only the smaller version is kept (signed PDFs stay untouched).
-        let data = if kind == Kind::Pdf { compress_pdf(&upload.bytes).await } else { upload.bytes.clone() };
+        let data = match kind {
+            Kind::Pdf => compress_pdf(&upload.bytes).await,
+            _ => {
+                let bytes = upload.bytes.clone();
+                tokio::task::spawn_blocking(move || compress_image(&bytes, kind)).await.map_err(|_| "Upload failed.".to_string())?
+            }
+        };
         tokio::fs::write(&full, &data).await.map_err(|_| "Upload failed.".to_string())?;
         Ok(Stored { path: rel, size: data.len() as i64, kind })
     }
@@ -177,7 +223,7 @@ mod tests {
         assert!(validate("test.pdf", b"notapdf!").is_err());
     }
     #[test]
-    fn images_limited_to_3mb() {
+    fn images_limited_to_2mb() {
         let mut png = vec![137, 80, 78, 71, 13, 10, 26, 10];
         png.resize(MAX_IMAGE_BYTES + 1, 0);
         assert!(validate("a.png", &png).is_err());

@@ -27,16 +27,49 @@ document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEven
   }
   function summary() {
     var docs = [].slice.call(f.querySelectorAll("input[type=file]")).filter(function (x) { return x.files.length; }).length;
-    var rows = [[steps[1].dataset.name, v("director_name") + " · " + v("director_position")], [steps[2].dataset.name, v("company_name") + " · NPWP " + v("npwp_number") + " · " + v("city")], [steps[3].dataset.name, v("billing_name") + " · " + v("billing_email")], [steps[4].dataset.name, docs + " " + L.files]];
+    var rows = [[steps[1].dataset.name, v("director_name") + " · " + v("director_position")], [steps[2].dataset.name, v("company_name") + " · NPWP " + v("npwp_number") + " · " + v("city")], [steps[3].dataset.name, v(f.elements.billing_same.checked ? "director_name" : "billing_name") + " · " + v(f.elements.billing_same.checked ? "director_email" : "billing_email")], [steps[4].dataset.name, docs + " " + L.files]];
     var box = f.querySelector("[data-summary]"); box.innerHTML = "";
     rows.forEach(function (r, k) { var d = document.createElement("div"); d.className = "rg-sum"; var h = document.createElement("div"); h.className = "h"; h.textContent = r[0]; var a = document.createElement("a"); a.href = "#"; a.textContent = L.change; a.onclick = function (e) { e.preventDefault(); show(k + 1); }; h.appendChild(a); var p = document.createElement("p"); p.textContent = r[1]; d.appendChild(h); d.appendChild(p); box.appendChild(d); });
   }
   next.addEventListener("click", function () { if (valid(n)) show(n + 1); });
   prev.addEventListener("click", function () { if (n) show(n - 1); });
-  f.addEventListener("submit", function (e) { if (!valid(5)) e.preventDefault(); });
   var amend = f.querySelector("[data-amend]");
   f.querySelector("[data-no-amend]").addEventListener("change", function () { var on = this.checked; amend.hidden = on; amend.querySelectorAll("input").forEach(function (x) { x.disabled = on; }); });
-  f.querySelector("[data-same-pic]").addEventListener("change", function () { if (!this.checked) return; f.elements.billing_name.value = v("director_name"); f.elements.billing_position.value = v("director_position"); f.elements.billing_phone.value = v("director_phone"); f.elements.billing_email.value = v("director_email"); });
+  var sec = f.querySelector('[data-step="4"]');
+  function contacts() {
+    sec.querySelectorAll("[data-same]").forEach(function (c) {
+      var p = c.dataset.same, box = sec.querySelector('[data-contact="' + p + '"]'), note = sec.querySelector('[data-same-cap="' + p + '"]');
+      box.hidden = c.checked; note.hidden = !c.checked;
+      box.querySelectorAll("input").forEach(function (x) { x.disabled = c.checked; });
+      var ph = v("director_phone");
+      note.textContent = sec.dataset.uses + " " + [v("director_name"), v("director_position"), ph && "+62 " + ph, v("director_email")].filter(Boolean).join(" · ");
+    });
+  }
+  sec.querySelectorAll("[data-same]").forEach(function (c) { c.addEventListener("change", contacts); });
+  next.addEventListener("click", contacts);
   f.querySelector("[data-same-addr]").addEventListener("change", function () { if (!this.checked) return; f.elements.billing_address.value = [v("address"), v("city"), v("province"), v("postal_code")].filter(Boolean).join(", "); });
   show(0);
 })();
+(function () {
+  var f = document.querySelector('form[action^="/register"]'); if (!f) return;
+  var busy = false;
+  function fail(msg) {
+    document.querySelectorAll(".wz-auth-toast").forEach(function (x) { x.remove(); });
+    var d = document.createElement("div"); d.className = "wz-toast wz-auth-toast error"; d.setAttribute("role", "alert"); d.textContent = msg;
+    document.body.appendChild(d); setTimeout(function () { d.remove(); }, 7000);
+    var i = document.getElementById("captcha-img"); if (i) i.src = "/captcha.svg?" + Date.now();
+    var c = document.getElementById("captcha"); if (c) { c.value = ""; c.focus(); }
+  }
+  f.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var bad = [].filter.call(f.querySelectorAll("input,select,textarea"), function (x) { return !x.disabled && !x.checkValidity(); })[0];
+    if (bad) { bad.reportValidity(); return; }
+    if (busy) return; busy = true;
+    fetch(f.action, { method: "POST", body: new FormData(f), headers: { "x-wz-app": "1" }, credentials: "same-origin" }).then(function (r) {
+      if ((r.headers.get("content-type") || "").indexOf("json") >= 0) return r.json().then(function (j) { busy = false; fail(j.message || "Error " + r.status); });
+      return r.text().then(function (html) { if (!r.ok) { busy = false; fail("Error " + r.status); return; } document.open(); document.write(html); document.close(); });
+    }).catch(function () { busy = false; fail(document.documentElement.lang === "id" ? "Tidak ada koneksi. Coba lagi." : "No connection. Try again."); });
+  });
+})();
+// Toast hilang sendiri.
+document.querySelectorAll(".wz-auth-toast").forEach(function (x) { setTimeout(function () { x.remove(); }, 7000); });

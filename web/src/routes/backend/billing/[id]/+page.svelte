@@ -12,7 +12,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, datetime, filesize } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -234,7 +234,7 @@
 </div>
 
 {#if dlg === 'cancel'}
-	<WzDialog bind:open onclose={() => (dlg = '')} danger title={cancelCode ? `${t('Cancel quotation')} ${doc?.doc_number}?` : t('Cancel this document? This cannot be undone.')} desc={cancelCode ? t('Cancel this document? This cannot be undone.') : ''} code={cancelCode} yes={t(cancelCode ? 'Cancel Quotation' : 'Cancel Document')} busy={busy} onconfirm={() => transition('cancel')} />
+	<WzDialog bind:open onclose={() => (dlg = '')} danger title={cancelCode ? `${t('Cancel quotation')} ${doc?.doc_number}?` : t('Cancel this document? This cannot be undone.')} desc={cancelCode ? t('Cancel this document? This cannot be undone.') : ''} code={cancelCode} yes={t(cancelCode ? 'Cancel Quotation' : 'Cancel Document')} busy={busy} onconfirm={(typed) => transition('cancel', { confirm: typed })} />
 {:else if dlg === 'revise'}
 	<WzDialog bind:open onclose={() => (dlg = '')} title={t('Request Revision')} yes={t('Send')} busy={busy} onconfirm={() => transition('reject', { note: revNote })}>
 		<label class="wz-field"><span class="wz-label">{t('What needs to change?')}</span><textarea class="wz-input" rows="2" bind:value={revNote} placeholder={t('Sent to the creator with the document')} maxlength="1000" required></textarea></label>

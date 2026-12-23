@@ -1,4 +1,4 @@
-import { getJson } from './api';
+import { getJson } from './api.svelte';
 import { loadI18n } from './i18n.svelte';
 
 export type NavItem = { href: string; label: string; icon: string; section: string };

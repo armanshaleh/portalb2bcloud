@@ -20,15 +20,47 @@
 	import { session, loadSession } from '$lib/session.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import Icon from '$lib/components/Icon.svelte';
-	import Dialog from '$lib/components/Dialog.svelte';
+	import LoginGate from '$lib/wz/LoginGate.svelte';
+	import { getJson, postForm } from '$lib/api.svelte';
+	import { reloadPage } from '$lib/page.svelte';
+	import { dateTime } from '$lib/i18n.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import { head, setHead } from '$lib/head.svelte';
 	import { idr } from '$lib/format';
 	import { beforeNavigate } from '$app/navigation';
 
 	let { children }: { children: Snippet } = $props();
-	beforeNavigate(() => setHead(''));
+	// Hanya saat pindah halaman; ganti tab (query) tidak boleh mengosongkan header (kedip).
+	beforeNavigate(({ from, to }) => { menuOpen = false; sheet = ''; if (from?.url.pathname !== to?.url.pathname) setHead(''); });
 	let menuOpen = $state(false);
+	let sheet = $state<'' | 'notif' | 'account'>('');
+	type N = { id: string; title_text: string; body_text: string | null; read_at: string | null; created_at: string };
+	let notifs = $state<N[] | null>(null);
+	async function openNotifs() {
+		menuOpen = false;
+		if (sheet === 'notif') { sheet = ''; return; }
+		sheet = 'notif';
+		try {
+			const res = await getJson<{ page: { all: N[] }; unread: number }>('/notifications');
+			notifs = res.page.all.slice(0, 5);
+			if (session.me) session.me.unread = res.unread;
+		} catch { notifs = []; }
+	}
+	async function readAll() {
+		await postForm('/notifications/read-all', {});
+		if (session.me) session.me.unread = 0;
+		notifs = (notifs ?? []).map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() }));
+		reloadPage();
+	}
+	function toggle(what: 'menu' | 'account') {
+		if (what === 'menu') { sheet = ''; menuOpen = !menuOpen; } else sheet = sheet === 'account' ? '' : 'account';
+	}
+	function closeSheets() { menuOpen = false; sheet = ''; }
+	async function logout() {
+		await postForm('/logout', {});
+		location.href = '/auth';
+	}
+	const otherLang = $derived(session.me?.lang === 'id' ? { code: 'en', name: 'English' } : { code: 'id', name: 'Bahasa Indonesia' });
 
 	onMount(loadSession);
 
@@ -60,8 +92,6 @@
 		const parts = n.split(/[\s@.]+/).filter(Boolean);
 		return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 	});
-	// The same page in the current version (for the "back" link).
-	const oldHref = $derived(page.url.pathname.replace(/^\/app\/users/, '/backend/users').replace(/^\/app\/user\//, '/user/') + page.url.search);
 	const isActive = (href: string) => {
 		if (!href.startsWith('/app')) return false;
 		const [path, query] = href.split('?');
@@ -85,6 +115,11 @@
 
 <Toaster />
 
+{#if !session.me}
+	<div class="wz-root wz-app" data-theme={theme} style="display: grid; place-items: center; min-height: 100dvh">
+		{#if session.error}<p class="cap">{t('The server could not be reached. Try again in a moment.')}</p>{/if}
+	</div>
+{:else}
 <div class="wz-root has-shell sb wz-app" data-theme={theme}>
 	<input class="sb-toggle" type="checkbox" id="sbToggle" aria-label={t('Collapse')} checked={collapsed} onchange={toggleSidebar} />
 	<!-- Desktop: sidebar kartu (kanvas). -->
@@ -138,10 +173,10 @@
 				{#if head.acts.length}<span class="wz-head__acts">{#each head.acts as a (a.icon)}<a class="wz-iconbtn" href={a.href} aria-label={a.label} title={a.label} target="_blank" rel="noopener"><Icon name={a.icon} class="wz-icon" /></a>{/each}</span>{/if}
 				<button class="wz-iconbtn" type="button" aria-label={t('Light / Dark')} onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} class="wz-icon" /></button>
 				<span class="wz-app-desk" style="position: relative">
-					<a class="wz-iconbtn" href="{base}/notifications" aria-label={t('Notifications')}><Icon name="bell" class="wz-icon" /></a>
+					<button class="wz-iconbtn" type="button" aria-label={t('Notifications')} aria-expanded={sheet === 'notif'} onclick={openNotifs}><Icon name="bell" class="wz-icon" /></button>
 					{#if session.me?.unread}<span class="wz-count" style="position: absolute; top: 2px; right: 2px">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}
 				</span>
-				<a class="wz-userchip wz-app-desk" href="{base}/account" aria-label={t('My Account')}><span class="wz-avatar">{initials}</span></a>
+				<button class="wz-userchip wz-app-desk" type="button" aria-label={t('My Account')} aria-expanded={sheet === 'account'} onclick={() => toggle('account')}><span class="wz-avatar">{initials}</span></button>
 			</div>
 		</header>
 		<main class="wz-main wz-wrap">
@@ -167,22 +202,60 @@
 		{#each quick as q (q.href)}
 			<a class="wz-tabbtn" href={q.href} data-sveltekit-reload={q.href.startsWith('/app') ? undefined : ''} aria-current={isActive(q.href) ? 'page' : undefined}><Icon name={q.icon} class="wz-icon" />{q.label}</a>
 		{/each}
-		<a class="wz-tabbtn" href="{base}/notifications" aria-current={page.url.pathname.startsWith(`${base}/notifications`) ? 'page' : undefined}><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</a>
-		<button class="wz-tabbtn" type="button" onclick={() => (menuOpen = true)}><Icon name="menu-2" class="wz-icon" />{t('Menu')}</button>
+		<button class="wz-tabbtn" type="button" onclick={openNotifs} aria-current={sheet === 'notif' || page.url.pathname.startsWith(`${base}/notifications`) ? 'page' : undefined}><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</button>
+		<button class="wz-tabbtn" type="button" onclick={() => toggle('menu')}><Icon name="menu-2" class="wz-icon" />{t('Menu')}</button>
 	</nav>
 </div>
 
-<!-- Menu HP & tablet. -->
-<Dialog bind:open={menuOpen} title={session.me?.user.name || session.me?.brand || 'Wise Zone'} description={session.me?.user.email}>
-	<nav class="wz-app-nav">
-		{#each sections as sec, si (sec.name || si)}
-			{#if sec.name}<p class="wz-side__section">{sec.name}</p>{/if}
-			{#each sec.items as item (item.href)}
-				<a class="wz-nav" href={item.href} data-sveltekit-reload={item.href.startsWith('/app') ? undefined : ''} aria-current={isActive(item.href) ? 'page' : undefined}><Icon name={item.icon} class="wz-icon" /><span class="lbl">{item.label}</span></a>
-			{/each}
-		{/each}
-		<p class="wz-side__section">{t('Account')}</p>
-		<a class="wz-nav" href="{base}/account"><Icon name="user-circle" class="wz-icon" /><span class="lbl">{t('My Account')}</span></a>
-		<a class="wz-nav" href={oldHref} data-sveltekit-reload><Icon name="history" class="wz-icon" /><span class="lbl">{t('Back to the current version')}</span></a>
-	</nav>
-</Dialog>
+{/if}
+
+<!-- Lembar menu (HP & tablet), notifikasi (semua ukuran), dan akun — kanvas c-menu-* / c-notifsheet-*. -->
+{#snippet accountItems()}
+	<a class="wz-sheet__item" href="{base}/account" onclick={closeSheets}><Icon name="user-circle" />{t('My Account')}</a>
+	<a class="wz-sheet__item" href="/lang/{otherLang.code}" data-sveltekit-reload><Icon name="language" />{otherLang.name}</a>
+	<button class="wz-sheet__item" type="button" onclick={toggleTheme}><Icon name={theme === 'dark' ? 'sun' : 'moon'} />{theme === 'dark' ? t('Light Mode') : t('Dark Mode')}</button>
+	<button class="wz-sheet__item" type="button" onclick={logout}><Icon name="logout" />{t('Sign Out')}</button>
+{/snippet}
+{#if session.me && (menuOpen || sheet)}
+	<div class="wz-app wz-sheets" data-theme={theme}>
+		<button class="wz-sheet-bd" type="button" aria-label={t('Close')} onclick={closeSheets}></button>
+		<div class="wz-sheet" class:wz-sheet--n={sheet === 'notif'} class:wz-sheet--acc={sheet === 'account'} role="dialog" aria-label={sheet === 'notif' ? t('Notifications') : t('Menu')}>
+			<div class="wz-sheet__head">
+				{#if sheet === 'notif'}
+					<strong>{t('Notifications')}{#if session.me.unread}<span class="wz-sheet__cnt">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}</strong>
+				{:else}
+					<div class="wz-sheet__who"><b>{session.me.user.name || session.me.brand}</b><span>{session.me.user.email}</span></div>
+				{/if}
+				<button class="wz-iconbtn" type="button" aria-label={t('Close')} onclick={closeSheets}><Icon name="x" /></button>
+			</div>
+			{#if sheet === 'notif'}
+				{#if session.me.unread}<div class="wz-sheet__bar"><button class="nt-mark" type="button" onclick={readAll}><Icon name="check" />{t('Mark All Read')}</button></div>{/if}
+				<div class="wz-sheet__body">
+					{#each notifs ?? [] as n (n.id)}
+						<a class="wz-notif" class:wz-notif--unread={!n.read_at} href="/notifications/{n.id}" onclick={closeSheets}><span class="wz-notif__dot"></span><div style="min-width: 0"><p class="wz-notif__t">{n.title_text}</p>{#if n.body_text}<p class="wz-notif__b">{n.body_text}</p>{/if}</div><span class="wz-notif__time">{dateTime(n.created_at).slice(0, 6)}</span></a>
+					{:else}
+						<p class="cap" style="padding: 16px 10px; text-align: center">{notifs ? t('No notifications yet') : '…'}</p>
+					{/each}
+				</div>
+				<div class="wz-sheet__foot"><a class="wz-btn wz-btn--outline" href="{base}/notifications" onclick={closeSheets}>{t('View All')}</a></div>
+			{:else}
+				<nav class="wz-sheet__body">
+					{#if sheet === 'account'}
+						{@render accountItems()}
+					{:else}
+						{#each sections as sec, si (sec.name || si)}
+							{#if sec.name}<p class="wz-sheet__sec">{sec.name}</p>{/if}
+							{#each sec.items as item (item.href)}
+								<a class="wz-sheet__item" href={item.href} data-sveltekit-reload={item.href.startsWith('/app') ? undefined : ''} aria-current={isActive(item.href) ? 'page' : undefined} onclick={closeSheets}><Icon name={item.icon} />{item.label}</a>
+							{/each}
+						{/each}
+						<p class="wz-sheet__sec">{t('Account')}</p>
+						{@render accountItems()}
+					{/if}
+				</nav>
+			{/if}
+		</div>
+	</div>
+{/if}
+
+<div class="wz-root" style="min-height: 0; background: none" data-theme={theme}><LoginGate /></div>

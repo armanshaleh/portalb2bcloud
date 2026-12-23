@@ -16,7 +16,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { getJson, postForm } from '$lib/api';
+	import { getJson, postForm } from '$lib/api.svelte';
 	import { t, dateTime } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
 	import { toast } from '$lib/toast.svelte';
@@ -304,7 +304,7 @@
 	{#if formError}<p class="wz-error" role="alert">{formError}</p>{/if}
 </WzDialog>
 
-<WzDialog bind:open={inviteOpen} wide title={t('Invite Client')} desc={t('The client sets a password and completes KYC from a one-time link (valid 14 days).')} yes={inviteLink ? t('Done') : t('Create Invitation Link')} busy={busy === 'invite'} onconfirm={inviteLink ? () => (inviteOpen = false) : () => submitInvite()}>
+<WzDialog bind:open={inviteOpen} wide title={t('Invite Client')} desc={t('The client sets a password and completes KYC from a one-time link (valid 14 days).')} yes={inviteLink ? t('Done') : t('Create Invitation Link')} busy={busy === 'invite'} onconfirm={inviteLink ? undefined : () => submitInvite()}>
 	{#if inviteLink}
 		<p class="wz-banner wz-banner--success" style="margin: 0">{t('Invitation created. The link is shown only once.')}</p>
 		<div class="row" style="flex-wrap: nowrap"><input class="wz-input" readonly value={inviteLink} style="font-family: ui-monospace, monospace; font-size: 12.5px" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(inviteLink ?? '')}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div>

@@ -14,7 +14,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date, datetime } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -49,14 +49,15 @@
 	const later = $derived(['BAA', 'BAST', 'PKS'].includes(doc?.doc_kind ?? ''));
 	const draft = $derived(doc?.status === 'DRAFT');
 	const otc = $derived((d?.items ?? []).filter((i) => i.line_kind !== 'MRC').reduce((a, i) => a + i.amount, 0));
-	const kindName = $derived(isChange ? t('Service change (BA ke-2)') : t(DOC_KIND[doc?.doc_kind ?? ''] ?? doc?.doc_kind ?? ''));
+	const isOrder = $derived(isBa && v('auto') === '1');
+	const kindName = $derived(isOrder ? t('Order') : isChange ? t('Service change (BA ke-2)') : t(DOC_KIND[doc?.doc_kind ?? ''] ?? doc?.doc_kind ?? ''));
 
 	let f = $state<Record<string, string>>({});
 	let initFor = '';
 	$effect(() => {
 		if (!doc || initFor === `${doc.id}:${doc.status}`) return;
 		initFor = `${doc.id}:${doc.status}`;
-		const keys = ['install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
+		const keys = ['device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
 		f = { ...Object.fromEntries(keys.map((k) => [k, ''])), otc_terms: doc.doc_kind === 'FAB' ? 'FULL' : '', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', otc_interval: '30', with_install: '1', ...doc.data };
 		if (!f.otc_terms && doc.doc_kind !== 'FAB') f.otc_terms = 'FULL';
 		wo = { ...wo, scheduled_date: doc.data.install_date ?? '', scheduled_time: doc.data.install_time ?? '', site_coords: doc.data.site_coords ?? '' };
@@ -65,7 +66,7 @@
 	$effect(() => {
 		if (!doc) return;
 		const b = docStatus(doc.status);
-		const acts = [{ href: `/files/docs/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }];
+		const acts = isOrder ? [] : [{ href: `/files/docs/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }];
 		if (doc.signed_original_name) acts.push({ href: `/files/docs/${doc.id}/signed`, icon: 'paperclip', label: t('Signed Copy') });
 		const LN: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
 		const badges = [{ tone: b[0], text: t(b[1]) }];
@@ -278,23 +279,24 @@
 						</section>
 					{/if}
 					<section class="wz-card">
-						<CardHead title={t('Installation Site')} />
+						<CardHead title={t(doc.service_line === 'CLOUD' ? 'Service Location' : 'Installation Site')} />
 						<dl class="kv">
+							{#if doc.service_line === 'CLOUD'}<dt>{t('Data Center Location')}</dt><dd>Data Center Wise Cloud</dd>{#if v('device_list')}<dt>{t('Device List')}</dt><dd style="white-space: pre-line">{v('device_list')}</dd>{/if}{:else}
 							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '—'}</dd>
-							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}
+							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}{/if}
 							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '—'}</dd>
 							{#if v('site_phone')}<dt>{t('Phone')}</dt><dd>{v('site_phone')}</dd>{/if}
 						</dl>
 					</section>
 				{:else if draft}
-					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} />
+					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} colo={(d.items ?? []).some((i) => /colocation/i.test(i.description))} />
 					<div class="row-end">
 						<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
 						<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button>
 					</div>
 				{:else}
 					<section class="wz-card">
-						<CardHead title={t('Installation Site')} />
+						<CardHead title={t(doc.service_line === 'CLOUD' ? 'Service Location' : 'Installation Site')} />
 						<dl class="kv">
 							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '—'}</dd>
 							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}

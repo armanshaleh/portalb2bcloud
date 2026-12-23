@@ -276,7 +276,7 @@ pub async fn issue_reset(state: &AppState, email: &str) -> AppResult<bool> {
         crate::mail::one_line(email)
     );
     let body = crate::mail::bilingual(&body, &en);
-    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: "[Wise Zone] Atur kata sandi baru / Set a new password", body, reply_to: None, attachment: None, actor: None, priority: 1 };
+    let out = crate::mail::Outgoing { mailbox: None, to: email, subject: &crate::mail::bilingual("[Wise Zone] Atur kata sandi baru", "[Wise Zone] Set a new password"), body, reply_to: None, attachment: None, actor: None, priority: 1 };
     match crate::mail::deliver(state, out).await {
         Ok(sent) => {
             if !sent {
@@ -398,8 +398,20 @@ async fn find_invite(state: &AppState, token: &str) -> AppResult<Result<Invite, 
     })
 }
 
+/// Invitees have no account yet: the invitation pages are Indonesian unless they picked a language.
+fn invitee_headers(mut headers: HeaderMap) -> HeaderMap {
+    if crate::auth::cookie(&headers, crate::i18n::LANG_COOKIE).is_none() {
+        let old = headers.get(axum::http::header::COOKIE).and_then(|v| v.to_str().ok()).map(|v| format!("{v}; ")).unwrap_or_default();
+        if let Ok(v) = format!("{old}{}=id", crate::i18n::LANG_COOKIE).parse() {
+            headers.insert(axum::http::header::COOKIE, v);
+        }
+    }
+    headers
+}
+
 pub async fn register_page(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>) -> AppResult<Response> {
     let token = q.token.unwrap_or_default();
+    let headers = invitee_headers(headers);
     match find_invite(&state, &token).await? {
         Err(error) => page(&state, &headers, None, "auth/invite_invalid.html", context! { error }).await,
         Ok(inv) => {
@@ -438,7 +450,7 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
     if ctype == "ENT" {
         checks.extend([
             ("company_name", 200, "Company name is required."),
-            ("npwp_number", 32, "NPWP is required."),
+            ("npwp_number", 20, "NPWP is required."),
             ("address", 300, "Company address is required."),
             ("city", 80, "City is required."),
             ("province", 80, "Province is required."),
@@ -447,20 +459,26 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             ("website", 200, "Website is required."),
             ("org_level", 40, "Organisation level is required."),
             ("director_name", 160, "Director name is required."),
-            ("director_ktp_number", 32, "Director KTP number is required."),
+            ("director_ktp_number", 16, "Director KTP number is required."),
             ("director_birth_place", 80, "Place of birth is required."),
             ("director_ktp_address", 300, "KTP address is required."),
             ("director_position", 80, "Position is required."),
-            ("billing_name", 120, "Billing contact name is required."),
-            ("billing_address", 300, "Billing address is required."),
+                        ("billing_address", 300, "Billing address is required."),
         ]);
-        for k in ["billing_email", "director_email"] {
-            if !valid_email(&f.text(k)) {
-                return Err("Enter valid email addresses for the person in charge and the contact.".into());
-            }
+        if !valid_email(&f.text("director_email")) || !crate::util::valid_phone(&f.text("director_phone")) {
+            return Err("Enter a valid phone number and email for the person in charge.".into());
         }
-        if !crate::util::valid_phone(&f.text("director_phone")) || !crate::util::valid_phone(&f.text("billing_phone")) {
-            return Err("Enter a valid phone number.".into());
+        if crate::util::clean_npwp(&f.text("npwp_number")).is_none() {
+            return Err("NPWP must be 15 or 16 digits.".into());
+        }
+        for p in ["billing", "admin", "legal", "tech"] {
+            if f.opt(&format!("{p}_same")).is_some() {
+                continue;
+            }
+            let name = f.text(&format!("{p}_name"));
+            if name.is_empty() || name.chars().count() > 120 || !valid_email(&f.text(&format!("{p}_email"))) || !crate::util::valid_phone(&f.text(&format!("{p}_phone"))) {
+                return Err("Fill in the name, mobile number and email of every contact.".into());
+            }
         }
         if f.date("director_birth_date").is_none() {
             return Err("Date of birth is required.".into());
@@ -482,7 +500,7 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             }
         }
     } else {
-        checks.extend([("full_name", 160, "Full name is required."), ("ktp_number", 32, "KTP number is required.")]);
+        checks.extend([("full_name", 160, "Full name is required."), ("ktp_number", 16, "KTP number is required.")]);
         if f.file("KTP").is_none() {
             return Err("Upload your KTP.".into());
         }
@@ -498,12 +516,13 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
         if !allowed.contains(&file.field.as_str()) {
             return Err("Unexpected document field.".into());
         }
-        crate::storage::validate(&file.file_name, &file.bytes)?;
+        crate::storage::validate(&file.file_name, &file.bytes).and_then(|k| crate::storage::check_doc_kind(&file.field, k))?;
     }
     Ok(())
 }
 
 pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>, mp: Multipart) -> AppResult<Response> {
+    let headers = invitee_headers(headers);
     let token = q.token.unwrap_or_default();
     let back = format!("/register?token={token}");
     if !security::rate_limit(&state.db, &format!("register-ip:{}", auth::client_ip(&headers)), 10, 3600).await {
@@ -580,7 +599,7 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(user_id)
         .bind(&ctype)
         .bind(pick("company_name"))
-        .bind(pick("npwp_number"))
+        .bind(pick("npwp_number").and_then(|n| crate::util::clean_npwp(&n)))
         .bind(pick("nib_number"))
         .bind(pick("kemenkumham_sk"))
         .bind(pick("director_name"))
@@ -602,7 +621,7 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(d("director_birth_date"))
         .bind(pick("director_ktp_address"))
         .bind(pick("director_position"))
-        .bind(pick("director_phone"))
+        .bind(pick("director_phone").map(|p| crate::util::intl_phone(&p)))
         .bind(pick("director_email").map(|e| e.to_lowercase()))
         .bind(pick("akta_pendirian_no"))
         .bind(d("akta_pendirian_date"))
@@ -628,11 +647,15 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
             .await?;
         }
         let contacts: Vec<(&str, Contact)> = if ent {
-            vec![
-                ("BILLING", Contact { name: f.text("billing_name"), email: f.text("billing_email").to_lowercase(), phone: f.opt("billing_phone"), position: f.opt("billing_position") }),
-                // Kanvas: satu Kontak Pelanggan; kontak teknis awal = penanggung jawab.
-                ("TECHNICAL", Contact { name: f.text("director_name"), email: f.text("director_email").to_lowercase(), phone: f.opt("director_phone"), position: f.opt("director_position") }),
-            ]
+            [("BILLING", "billing"), ("ADMIN", "admin"), ("LEGAL", "legal"), ("TECHNICAL", "tech")]
+                .into_iter()
+                .map(|(kind, p)| {
+                    // "Sama dengan penanggung jawab" menyalin data penanggung jawab.
+                    let from = if f.opt(&format!("{p}_same")).is_some() { "director" } else { p };
+                    let k = |x: &str| format!("{from}_{x}");
+                    (kind, Contact { name: f.text(&k("name")), email: f.text(&k("email")).to_lowercase(), phone: f.opt(&k("phone")).map(|v| crate::util::intl_phone(&v)), position: f.opt(&k("position")) })
+                })
+                .collect()
         } else {
             vec![("BILLING", Contact { name: f.text("full_name"), email: inv.email.clone(), phone: f.opt("phone"), position: Some("Owner".into()) })]
         };

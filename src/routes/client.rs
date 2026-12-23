@@ -206,6 +206,7 @@ pub async fn reupload_document(State(state): State<AppState>, Client(user): Clie
     }
     let f = read_multipart(mp, back).await?;
     let Some(file) = f.file("file") else { return Err(AppError::flash(back, "Choose a file (JPG, PNG or PDF, max 10 MB).")) };
+    crate::storage::validate(&file.file_name, &file.bytes).and_then(|k| crate::storage::check_doc_kind(&doc_type, k)).map_err(|m| AppError::flash(back, m))?;
     let stored = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
     let result: AppResult<()> = async {
         let mut tx = state.db.begin().await?;
@@ -401,7 +402,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
             state.cfg.app_url
         );
         let body = crate::mail::bilingual(&body, &en);
-        let subject = format!("[Wise Zone] Permintaan Layanan baru / New service inquiry · {}", crate::mail::one_line(&name));
+        let subject = crate::mail::bilingual(&format!("[Wise Zone] Permintaan Layanan baru · {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New service inquiry · {}", crate::mail::one_line(&name)));
         let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: &subject, body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
     }
     audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;
@@ -872,7 +873,7 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
                     return Err(AppError::flash(back, "Fill in the deed number, date and notary for each deed you upload."));
                 }
             }
-            crate::storage::validate(&file.file_name, &file.bytes).map_err(|m| AppError::flash(back, m))?;
+            crate::storage::validate(&file.file_name, &file.bytes).and_then(|k| crate::storage::check_doc_kind(field, k)).map_err(|m| AppError::flash(back, m))?;
             files.push((field, file));
         }
     }
@@ -1063,7 +1064,7 @@ pub async fn service_view(State(state): State<AppState>, headers: HeaderMap, Cli
            FROM billing_documents d WHERE d.id = $1 AND d.doc_number IS NOT NULL
          UNION ALL
          SELECT '/user/docs/' || x.id, x.doc_number, x.doc_kind::text, x.created_at
-           FROM service_docs x WHERE x.customer_id = $2 AND x.status NOT IN ('CANCELLED','DRAFT','PENDING_APPROVAL')
+           FROM service_docs x WHERE x.customer_id = $2 AND x.status NOT IN ('CANCELLED','DRAFT','PENDING_APPROVAL') AND NOT (x.doc_kind = 'BA' AND COALESCE(x.data->>'auto', '') = '1')
             AND x.doc_number IS NOT NULL AND (x.quotation_id = $1 OR x.doc_kind = 'PKS')
          ORDER BY 4",
     )

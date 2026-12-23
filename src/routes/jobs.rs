@@ -111,7 +111,7 @@ pub async fn send_pending_emails(state: &AppState) -> AppResult<u32> {
         }
         let body = crate::mail::bilingual(&parts[0], &parts[1]);
         let (id_title, en_title) = (i18n::tr_in("id", &n.title), i18n::tr_in("en", &n.title));
-        let subject = if id_title == en_title { format!("[Wise Zone] {en_title}") } else { format!("[Wise Zone] {id_title} / {en_title}") };
+        let subject = crate::mail::bilingual(&format!("[Wise Zone] {id_title}"), &format!("[Wise Zone] {en_title}"));
         let mut ok = true;
         for rcpt in &to {
             let out = crate::mail::Outgoing { mailbox, to: rcpt, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: None, priority: 9 };

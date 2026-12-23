@@ -269,3 +269,6 @@
 /* manual: kolom terurut (tombol di dalam th) */
 .pg-audit th[aria-sort] .wz-sort{color:var(--ink)}
 .pg-audit th[aria-sort] .wz-sort .wz-icon{opacity:1;color:var(--primary)}
+/* Jarak antara tab, baris filter, dan "Per Halaman". */
+.pg-audit .lt-top{margin-bottom:12px}
+.pg-audit .au-row{margin-bottom:12px}

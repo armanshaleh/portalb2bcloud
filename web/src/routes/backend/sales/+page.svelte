@@ -10,7 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { docStatus, prospectStatus, follow } from '$lib/staff';
@@ -73,7 +73,7 @@
 		<div class="g gmain">
 			<section class="wz-card">
 				<CardHead title={t('Prospects')} sub="{d.counts.open} {t('active')}" />
-				<Tabs fit={470} bind:value={tab} onchange={reload} items={[{ key: 'OPEN', label: t('Active'), count: d.counts.open }, { key: 'INVITED', label: t('Invited'), count: d.counts.invited }, { key: 'CONVERTED', label: t('Converted'), count: d.counts.converted }, { key: 'LOST', label: t('Lost'), count: d.counts.lost }, { key: 'ALL', label: t('All') }]} />
+				<Tabs fit={470} bind:value={tab} onchange={reload} items={[{ key: 'OPEN', label: t('Active'), count: d.counts.open }, { key: 'INVITED', label: t('Invited'), count: d.counts.invited }, { key: 'CONVERTED', label: t('Onboarded'), count: d.counts.converted }, { key: 'LOST', label: t('Lost'), count: d.counts.lost }, { key: 'ALL', label: t('All') }]} />
 				<input class="wz-input" type="search" bind:value={q} oninput={search} placeholder={t('Search name, email or phone')} aria-label={t('Search')} />
 				{#if d.prospects.length}
 					<ul class="wz-list">

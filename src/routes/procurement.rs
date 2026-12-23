@@ -621,7 +621,7 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let (pdf, file) = build_pdf(&state, &po).await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
-        let subject = format!("Pesanan Pembelian / Purchase Order {number} · PT Arta Teletama Teknologi");
+        let subject = crate::mail::bilingual(&format!("Pesanan Pembelian {number} · PT Arta Teletama Teknologi"), &format!("Purchase Order {number} · PT Arta Teletama Teknologi"));
         // Kanvas e-po: ringkasan Nomor PO, Item, Grand Total, Tanggal Diperlukan.
         let item_names: Vec<String> = sqlx::query_scalar("SELECT description FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(po.id).fetch_all(&state.db).await.unwrap_or_default();
         let line = crate::mail::line_badge(po.service_line.as_deref());

@@ -10,7 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -56,9 +56,9 @@
 		if (res.ok) pd.load(true);
 	}
 	let delOpen = $state(false);
-	async function del() {
+	async function del(typed: string) {
 		busy = true;
-		const res = await postForm(`/backend/monitors/${id}/delete`, {});
+		const res = await postForm(`/backend/monitors/${id}/delete`, { confirm: typed });
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) goto(`${base}/backend/monitors`);

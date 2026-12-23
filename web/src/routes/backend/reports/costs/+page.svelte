@@ -42,55 +42,55 @@
 			<div class="group year-pick"><label for="yr">{t('Year')}</label><select class="wz-input" id="yr" style="width: auto" value={String(d.year)} onchange={pickYear}>{#each d.years as y (y)}<option value={String(y)}>{y}</option>{/each}</select></div>
 		</div>
 		<div class="wz-stats">
-			<div class="wz-stat"><p class="wz-stat__k">CAPEX</p><p class="wz-stat__v"><Rp v={d.totals.capex} /></p></div>
-			<div class="wz-stat"><p class="wz-stat__k">OPEX</p><p class="wz-stat__v"><Rp v={d.totals.opex} /></p></div>
-			<div class="wz-stat"><p class="wz-stat__k">HPP</p><p class="wz-stat__v"><Rp v={d.totals.hpp} /></p></div>
-			<div class="wz-stat"><p class="wz-stat__k">{t('Total')} {d.year}</p><p class="wz-stat__v"><Rp v={d.totals.total} /></p></div>
+			<div class="wz-stat"><p class="wz-stat__k">CAPEX</p><p class="wz-stat__v"><Rp v={d.totals.capex} /></p><p class="wz-stat__h">{t('Own equipment')}</p></div>
+			<div class="wz-stat"><p class="wz-stat__k">OPEX</p><p class="wz-stat__v"><Rp v={d.totals.opex} /></p><p class="wz-stat__h">{t('Commitment')} <Rp v={d.commitment} /> / {t('month')}</p></div>
+			<div class="wz-stat"><p class="wz-stat__k">HPP</p><p class="wz-stat__v"><Rp v={d.totals.hpp} /></p><p class="wz-stat__h">{t('Goods resold')}</p></div>
+			<div class="wz-stat"><p class="wz-stat__k">{t('Total')} {d.year}</p><p class="wz-stat__v"><Rp v={d.totals.total} /></p><p class="wz-stat__h">{t('12-month projection')} <Rp v={d.commitment * 12} /></p></div>
 		</div>
-		<div class="wz-card commit-card">
-			<div><div class="k">{t('Monthly OPEX Commitment')}</div><div class="v">{idr(d.commitment)}</div></div>
-			<div class="cap">{t('12-month projection')}: <b>{idr(d.commitment * 12)}</b></div>
+		<div class="g g2 cr-g">
+			<div class="wz-card">
+				<h2 class="wz-card__title">{t('Per Month')}</h2>
+				<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
+					<thead><tr><th>{t('Month')}</th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th><th class="num">{t('Total')}</th></tr></thead>
+					<tbody>{#each d.month_rows as m (m.month)}<tr><td data-label={t('Month')}>{t(MONTHS[m.month - 1])} {d.year}</td><td data-label="CAPEX" class="num">{idr(m.capex)}</td><td data-label="OPEX" class="num">{idr(m.opex)}</td><td data-label="HPP" class="num">{idr(m.hpp)}</td><td data-label={t('Total')} class="num"><b>{idr(m.total)}</b></td></tr>{/each}</tbody>
+				</table></div>
+			</div>
+			<div class="wz-card">
+				<h2 class="wz-card__title">{t('Project Margin (HPP)')}</h2>
+				{#each d.project_rows as r (r.id)}
+					<div class="mp">
+						<div style="min-width: 0"><p class="code" style="margin: 0; overflow-wrap: anywhere"><a href="/app/backend/billing/{r.id}">{r.number}</a></p><p class="cap" style="margin: 2px 0 0">{r.customer}</p></div>
+						<div class="mp-g">
+							<div><span>{t('Revenue')}</span><b>{idr(r.revenue)}</b></div>
+							<div><span>HPP</span><b>{idr(r.hpp)}</b></div>
+							<div><span>{t('Margin')}</span><b>{idr(r.margin)} <span class="wz-badge {r.margin >= 0 ? 'wz-badge--success' : 'wz-badge--danger'}">{r.pct}%</span></b></div>
+						</div>
+					</div>
+				{:else}<p class="cap">{t('Link a purchase order to a customer quotation to see its margin.')}</p>{/each}
+			</div>
 		</div>
-		<div class="wz-card">
-			<h2 class="wz-card__title">{t('Per Month')}</h2>
-			<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
-				<thead><tr><th>{t('Month')}</th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th><th class="num">{t('Total')}</th></tr></thead>
-				<tbody>{#each d.month_rows as m (m.month)}<tr><td data-label={t('Month')}>{t(MONTHS[m.month - 1])} {d.year}</td><td data-label="CAPEX" class="num">{idr(m.capex)}</td><td data-label="OPEX" class="num">{idr(m.opex)}</td><td data-label="HPP" class="num">{idr(m.hpp)}</td><td data-label={t('Total')} class="num"><b>{idr(m.total)}</b></td></tr>{/each}</tbody>
-			</table></div>
-		</div>
+		<!-- Rincian tambahan: hanya tampil kalau ada datanya. -->
 		<div class="g g2">
 			{#each [['Per Vendor', d.vendor_rows], ['Per Service Line', d.line_rows]] as [title, rows] (title)}
-				<div class="wz-card">
-					<h2 class="wz-card__title">{t(title as string)}</h2>
-					{#if (rows as R[]).length}
+				{#if (rows as R[]).length}
+					<div class="wz-card">
+						<h2 class="wz-card__title">{t(title as string)}</h2>
 						<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 							<thead><tr><th></th><th class="num">CAPEX</th><th class="num">OPEX</th><th class="num">HPP</th></tr></thead>
 							<tbody>{#each rows as R[] as r (r.name)}<tr><td>{LINE[r.name] ?? r.name}</td><td data-label="CAPEX" class="num">{idr(r.capex)}</td><td data-label="OPEX" class="num">{idr(r.opex)}</td><td data-label="HPP" class="num">{idr(r.hpp)}</td></tr>{/each}</tbody>
 						</table></div>
-					{:else}<p class="cap">{t('No approved purchase orders in this year.')}</p>{/if}
-				</div>
+					</div>
+				{/if}
 			{/each}
-		</div>
-		<div class="g g2">
-			<div class="wz-card">
-				<h2 class="wz-card__title">{t('Project Margin (HPP)')}</h2>
-				{#if d.project_rows.length}
-					<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
-						<thead><tr><th>{t('Quotation')}</th><th class="num">{t('Revenue')}</th><th class="num">HPP</th><th class="num">{t('Margin')}</th></tr></thead>
-						<tbody>{#each d.project_rows as r (r.id)}<tr><td><a class="code" href="/app/backend/billing/{r.id}">{r.number}</a><div class="cap">{r.customer}</div></td><td data-label={t('Revenue')} class="num">{idr(r.revenue)}</td><td data-label="HPP" class="num">{idr(r.hpp)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b> <span class="cap">({r.pct}%)</span></td></tr>{/each}</tbody>
-					</table></div>
-				{:else}<p class="cap">{t('Link a purchase order to a customer quotation to see its margin.')}</p>{/if}
-			</div>
-			<div class="wz-card">
-				<h2 class="wz-card__title">{t('Service Margin (Monthly)')}</h2>
-				{#if d.service_rows.length}
+			{#if d.service_rows.length}
+				<div class="wz-card">
+					<h2 class="wz-card__title">{t('Service Margin (Monthly)')}</h2>
 					<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 						<thead><tr><th>{t('Service')}</th><th class="num">MRC</th><th class="num">OPEX</th><th class="num">{t('Margin')}</th></tr></thead>
 						<tbody>{#each d.service_rows as r (r.id)}<tr><td><a href="/app/backend/services/{r.id}">{r.code}</a><div class="cap">{r.name}</div></td><td data-label="MRC" class="num">{idr(r.mrc)}</td><td data-label="OPEX" class="num">{idr(r.opex)}</td><td data-label={t('Margin')} class="num"><b>{idr(r.margin)}</b></td></tr>{/each}</tbody>
 					</table></div>
-				{:else}<p class="cap">{t('Link a monthly purchase order to a customer service to see its margin.')}</p>{/if}
-			</div>
+				</div>
+			{/if}
 		</div>
-		<p class="cap">{t('Amounts before VAT, from approved purchase orders by order date. A fixed-asset register (serial number, location, depreciation) comes later.')}</p>
 	{/if}
 </div>

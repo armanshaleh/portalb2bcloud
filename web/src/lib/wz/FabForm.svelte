@@ -5,7 +5,7 @@
 	import { idr } from '$lib/format';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import MapPicker from '$lib/wz/MapPicker.svelte';
-	let { f = $bindable(), variant, serviceLine, otc }: { f: Record<string, string>; variant: string; serviceLine: string | null; otc: number } = $props();
+	let { f = $bindable(), variant, serviceLine, otc, colo = false }: { f: Record<string, string>; variant: string; serviceLine: string | null; otc: number; colo?: boolean } = $props();
 	const network = $derived(variant === 'NETWORK' || variant === 'TRANSIT');
 	const d = $derived({ variant });
 	const doc = $derived({ service_line: serviceLine });
@@ -15,18 +15,23 @@
 <section class="wz-card">
 	<CardHead title={t('Fill In the Form')} sub={t('Used for the work order schedule and the installation invoice')} />
 	<div class="stack">
-		<label class="wz-field"><span class="wz-label">{t('Installation Address')}</span><textarea class="wz-input" rows="3" maxlength="400" bind:value={f.install_address}></textarea></label>
-		<div class="wz-field">
-			<span class="wz-label">{t('Coordinates')}</span>
-			<MapPicker bind:value={f.site_coords} />
-			<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.site_coords || '—'}</span></p>
+		{#if doc.service_line === 'CLOUD'}
+			<dl class="kv"><dt>{t('Data Center Location')}</dt><dd>Data Center Wise Cloud</dd></dl>
+			{#if colo}<label class="wz-field"><span class="wz-label">{t('Device List')}</span><textarea class="wz-input" rows="3" maxlength="1000" bind:value={f.device_list} placeholder="Dell R740, SN ABC123, 2U"></textarea><p class="wz-hint">{t('One device per line: brand/model, serial number, U size.')}</p></label>{/if}
+		{:else}
+			<label class="wz-field"><span class="wz-label">{t('Installation Address')}</span><textarea class="wz-input" rows="3" maxlength="400" bind:value={f.install_address}></textarea></label>
+			<div class="wz-field">
+				<span class="wz-label">{t('Coordinates')}</span>
+				<MapPicker bind:value={f.site_coords} />
+				<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.site_coords || '—'}</span></p>
+			</div>
+		{/if}
+		<div class="f2">
+			<label class="wz-field"><span class="wz-label">{t(doc.service_line !== 'CLOUD' ? 'Site Contact (Name)' : colo ? 'Person Bringing the Device (Name)' : 'Technical Contact (Name)')}</span><input class="wz-input" maxlength="120" bind:value={f.site_pic} /></label>
+			<label class="wz-field"><span class="wz-label">{t(doc.service_line !== 'CLOUD' ? 'Site Contact Phone' : 'Phone')}</span><input class="wz-input" type="tel" maxlength="32" bind:value={f.site_phone} /></label>
 		</div>
 		<div class="f2">
-			<label class="wz-field"><span class="wz-label">{t('Site Contact (Name)')}</span><input class="wz-input" maxlength="120" bind:value={f.site_pic} /></label>
-			<label class="wz-field"><span class="wz-label">{t('Site Contact Phone')}</span><input class="wz-input" type="tel" maxlength="32" bind:value={f.site_phone} /></label>
-		</div>
-		<div class="f2">
-			<label class="wz-field"><span class="wz-label">{doc.service_line === 'CLOUD' ? t('Preferred Activation Date') : t('Requested Installation Date')}</span><input class="wz-input" type="date" bind:value={f.install_date} /></label>
+			<label class="wz-field"><span class="wz-label">{doc.service_line !== 'CLOUD' ? t('Requested Installation Date') : colo ? t('Device Drop-off Date') : t('Preferred Activation Date')}</span><input class="wz-input" type="date" bind:value={f.install_date} /></label>
 			<label class="wz-field"><span class="wz-label">{t('Time')} ({t('Optional')})</span><input class="wz-input" type="time" bind:value={f.install_time} /></label>
 		</div>
 		{#if otc > 0 && doc.service_line === 'NETWORK'}

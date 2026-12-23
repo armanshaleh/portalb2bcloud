@@ -59,7 +59,7 @@ pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &st
         state.cfg.app_url,
     );
     let body = bilingual(&body, &en);
-    let subject = format!("Faktur Tagihan / Invoice {number} · jatuh tempo / due {due_en}");
+    let subject = bilingual(&format!("Faktur Tagihan {number} · jatuh tempo {due}"), &format!("Invoice {number} · due {due_en}"));
     let (pdf, file) = build_pdf(state, doc).await?;
     crate::mail::deliver(
         state,
@@ -109,7 +109,7 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
         state.cfg.app_url,
     );
     let body = bilingual(&body, &en);
-    let subject = format!("Pembayaran diterima / Payment received · {number}");
+    let subject = bilingual(&format!("Pembayaran diterima · {number}"), &format!("Payment received · {number}"));
     let (pdf, file) = build_pdf(state, doc).await?;
     let name = if file.starts_with("PAID-") { format!("{file}.pdf") } else { format!("PAID-{file}.pdf") };
     crate::mail::deliver(
@@ -145,7 +145,7 @@ pub async fn tax_invoice(state: &AppState, id: Uuid, nsfp: &str, pdf: Vec<u8>, a
         format_idr(doc.vat),
     );
     let body = bilingual(&body, &en);
-    let subject = format!("Faktur Pajak PPN / VAT Tax Invoice · {number}");
+    let subject = bilingual(&format!("Faktur Pajak PPN · {number}"), &format!("VAT Tax Invoice · {number}"));
     let name = format!("Faktur-Pajak-{}.pdf", number.replace(['/', ' '], "-"));
     crate::mail::deliver(
         state,

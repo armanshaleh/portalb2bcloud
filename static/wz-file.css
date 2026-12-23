@@ -1,0 +1,8 @@
+.wz-file__input{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;opacity:0;padding:0!important;border:0!important;pointer-events:none}
+.wz-file{display:flex;align-items:center;gap:10px;border:1px dashed var(--line-strong);border-radius:12px;padding:8px 10px;background:var(--surface-2);min-width:0;cursor:pointer;width:100%}
+.wz-file>svg{width:20px;height:20px;flex:none;color:var(--ink-2)}
+.wz-file__txt{display:flex;flex-direction:column;flex:1;min-width:0}
+.wz-file__name{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wz-file__st{font-size:12px;color:var(--success);overflow-wrap:anywhere}
+.wz-file__st.is-error{color:var(--danger)}
+.wz-file__btn{flex:none}

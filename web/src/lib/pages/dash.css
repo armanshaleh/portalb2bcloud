@@ -838,3 +838,7 @@
 @media (max-width: 767px){@container (max-width:440px){.pg-dash .wz-lrow__end{grid-column:1/-1 !important;justify-self:end}}}
 @media (min-width: 1024px){@container (max-width:440px){.pg-dash .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child){grid-template-columns:minmax(0,1fr) auto !important}}}
 @media (min-width: 1024px){@container (max-width:440px){.pg-dash .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child)>.wz-lrow__end{grid-column:2 !important;grid-row:1 !important;align-self:center}}}
+/* Daftar di kartu setinggi tetangganya menggulung di dalam kotak. */
+@media (min-width: 1024px){.pg-dash .eqrow>.wz-card>.wz-list{flex:1 1 0;min-height:0;overflow-y:auto;overscroll-behavior:contain}}
+.pg-dash .wz-card>.wz-list{max-height:460px;overflow-y:auto}
+@media (min-width: 1024px){.pg-dash .eqrow>.wz-card:first-child>.wz-list{max-height:none}}

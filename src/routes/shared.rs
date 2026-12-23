@@ -726,7 +726,7 @@ pub async fn account_page(State(state): State<AppState>, headers: HeaderMap, use
             "SELECT json_build_object(
                 'company_name', COALESCE(c.company_name, c.full_name), 'customer_code', c.customer_code, 'customer_type', c.customer_type::text,
                 'status', c.status::text, 'npwp', c.npwp_number, 'address', c.address, 'city', c.city, 'province', c.province, 'postal_code', c.postal_code,
-                'phone', c.phone, 'level', customer_verification_level(c.id), 'doc_language', c.doc_language,
+                'phone', c.phone, 'level', customer_verification_level(c.id),
                 'contacts', COALESCE((SELECT json_agg(json_build_object('contact_type', k.contact_type::text, 'name', k.name, 'email', k.email, 'phone', k.phone, 'position', k.position) ORDER BY k.contact_type)
                     FROM customer_contacts k WHERE k.customer_id = c.id), '[]'::json),
                 'documents', COALESCE((SELECT json_agg(json_build_object('doc_type', d.doc_type::text, 'original_name', d.original_name, 'file_size', d.file_size, 'status', d.status::text, 'review_note', d.review_note) ORDER BY d.created_at)
@@ -825,16 +825,12 @@ pub async fn twofa_recovery(State(state): State<AppState>, headers: HeaderMap, u
 pub struct PrefsForm {
     email_notifications: Option<String>,
     language: String,
-    doc_language: Option<String>,
 }
 
 pub async fn account_prefs(State(state): State<AppState>, user: CurrentUser, Form(f): Form<PrefsForm>) -> AppResult<Response> {
     let lang = if f.language == "en" { "en" } else { "id" };
     sqlx::query("UPDATE users SET email_notifications = $2, language = $3 WHERE id = $1").bind(user.id).bind(f.email_notifications.is_some()).bind(lang).execute(&state.db).await?;
     // Bahasa PDF tagihan/penawaran (hanya pelanggan).
-    if let Some(d) = f.doc_language.as_deref() {
-        sqlx::query("UPDATE customers SET doc_language = $2 WHERE user_id = $1").bind(user.id).bind(if d == "en" { "en" } else { "id" }).execute(&state.db).await?;
-    }
     let mut res = redirect_ok("/account", "Preferences saved.");
     res.headers_mut().append(header::SET_COOKIE, header::HeaderValue::from_str(&crate::i18n::lang_cookie(lang)).unwrap());
     Ok(res)

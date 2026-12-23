@@ -142,22 +142,6 @@ pub async fn customer_address(State(state): State<AppState>, Staff(user): Staff,
 }
 
 #[derive(Deserialize)]
-pub struct DocLangForm {
-    doc_language: String,
-}
-
-/// Bahasa PDF tagihan dan penawaran untuk pelanggan ini.
-pub async fn customer_doc_language(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<DocLangForm>) -> AppResult<Response> {
-    let lang = if f.doc_language == "en" { "en" } else { "id" };
-    let res = sqlx::query("UPDATE customers SET doc_language = $2 WHERE id = $1").bind(id).bind(lang).execute(&state.db).await?;
-    if res.rows_affected() != 1 {
-        return Err(AppError::NotFound);
-    }
-    audit(&state.db, Some(user.id), Some(&user.email), "customer.doc_language", "customer", Some(id), Some(serde_json::json!({ "lang": lang }))).await?;
-    Ok(redirect_ok(&format!("/backend/customers/{id}"), "Saved."))
-}
-
-#[derive(Deserialize)]
 pub struct MergeForm {
     merge: Option<String>,
 }
@@ -228,7 +212,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
     let title = format!("{} · {}", c.customer_code, c.company_name.clone().or(c.full_name.clone()).unwrap_or_default());
     // Verifikasi 2 level + data akta/SK (migrasi 0026/0027).
     let kyc: serde_json::Value = sqlx::query_scalar(
-        "SELECT json_build_object('level', customer_verification_level(id), 'doc_language', doc_language, 'website', website, 'business_type', business_type, 'city', city, 'province', province,
+        "SELECT json_build_object('level', customer_verification_level(id), 'website', website, 'business_type', business_type, 'city', city, 'province', province,
                 'postal_code', postal_code, 'director_position', director_position, 'director_phone', director_phone, 'director_email', director_email,
                 'akta_pendirian', concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary),
                 'akta_perubahan', CASE WHEN no_akta_perubahan THEN 'none' ELSE concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary) END,
@@ -827,7 +811,7 @@ pub async fn issue_invitation(
              ~ The link is valid for 14 days and can be used once. If you did not expect this, ignore this email."
         );
         let body = crate::mail::bilingual(&body, &en);
-        let subject = format!("[Wise Zone] Aktivasi akun / Account activation · {who}");
+        let subject = crate::mail::bilingual(&format!("[Wise Zone] Aktivasi akun · {who}"), &format!("[Wise Zone] Account activation · {who}"));
         let out = crate::mail::Outgoing {
             mailbox: None,
             to: email,
@@ -1671,6 +1655,9 @@ struct LogRow {
     entity_id: Option<Uuid>,
     details: Option<serde_json::Value>,
     created_at: DateTime<Utc>,
+    /// Nomor atau nama yang bisa dibaca untuk targetnya.
+    reference: Option<String>,
+    doc_type: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1780,7 +1767,27 @@ pub async fn audit_logs(
     let filters = [("from", from_s.as_str()), ("to", to_s.as_str()), ("type", kind.as_deref().unwrap_or("")), ("q", search.as_str())];
     let (limit, offset, pager) = pq.pager(total, &order, &filters, "");
     let rows: Vec<LogRow> = sqlx::query_as(&format!(
-        "SELECT id, actor_id, actor_email, action, entity_type, entity_id, details, created_at FROM audit_logs {WHERE} ORDER BY {} LIMIT $5 OFFSET $6",
+        "SELECT id, actor_id, actor_email, action, entity_type, entity_id, details, created_at,
+           CASE entity_type
+             WHEN 'billing_document' THEN (SELECT doc_number FROM billing_documents x WHERE x.id = entity_id)
+             WHEN 'service_doc' THEN (SELECT doc_number FROM service_docs x WHERE x.id = entity_id)
+             WHEN 'ticket' THEN (SELECT ticket_no FROM tickets x WHERE x.id = entity_id)
+             WHEN 'purchase_order' THEN (SELECT po_number FROM purchase_orders x WHERE x.id = entity_id)
+             WHEN 'work_order' THEN (SELECT wo_number FROM work_orders x WHERE x.id = entity_id)
+             WHEN 'customer' THEN (SELECT customer_code FROM customers x WHERE x.id = entity_id)
+             WHEN 'user' THEN (SELECT email FROM users x WHERE x.id = entity_id)
+             WHEN 'prospect' THEN (SELECT name FROM prospects x WHERE x.id = entity_id)
+             WHEN 'product' THEN (SELECT code FROM products x WHERE x.id = entity_id)
+             WHEN 'invitation' THEN (SELECT email FROM client_invitations x WHERE x.id = entity_id)
+             WHEN 'service' THEN (SELECT service_code FROM user_services x WHERE x.id = entity_id)
+             WHEN 'vendor' THEN (SELECT name FROM vendors x WHERE x.id = entity_id)
+             WHEN 'announcement' THEN (SELECT title FROM announcements x WHERE x.id = entity_id)
+             WHEN 'network_monitor' THEN (SELECT name FROM network_monitors x WHERE x.id = entity_id)
+             WHEN 'product_category' THEN (SELECT name FROM product_categories x WHERE x.id = entity_id)
+             WHEN 'email' THEN details->>'to'
+           END AS reference,
+           (SELECT doc_type::text FROM billing_documents x WHERE x.id = entity_id) AS doc_type
+         FROM audit_logs {WHERE} ORDER BY {} LIMIT $5 OFFSET $6",
         order.clause("id DESC")
     ))
     .bind(start)
@@ -1797,7 +1804,7 @@ pub async fn audit_logs(
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), actions => rows.iter().map(|r| crate::render::action_label(&r.action)).collect::<Vec<_>>(), rows, types, from => from_s, to => to_s, kind, search, pager },
+        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), actions => rows.iter().map(|r| crate::render::audit_label(&r.action, crate::i18n::resolve(&headers, Some(user.language.as_str())))).collect::<Vec<_>>(), rows, types, from => from_s, to => to_s, kind, search, pager },
     )
     .await
 }

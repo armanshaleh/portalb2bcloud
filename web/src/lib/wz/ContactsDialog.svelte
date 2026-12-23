@@ -1,7 +1,7 @@
 <script lang="ts">
 	/** Dialog ubah PIC pelanggan (Tagihan, Teknis, Administrasi, Legal) → POST /user/contacts. Dipakai Ringkasan & Akun Saya. */
 	import { t } from '$lib/i18n.svelte';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import WzDialog from './WzDialog.svelte';
 

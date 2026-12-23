@@ -8,7 +8,7 @@
 	import { page } from '$app/state';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -82,7 +82,7 @@
 					<label class="wz-field"><span class="wz-label">{t('Vendor Name')}</span><input class="wz-input" bind:value={f.name} maxlength="160" required placeholder="PT Contoh Vendor" /></label>
 					<div class="f2">
 						{#each fields as [lbl, k, type, max] (k)}
-							<label class="wz-field"><span class="wz-label">{t(lbl)}</span>{#if type === 'number'}<input class="wz-input" type="number" min="0" max="180" bind:value={f[k]} />{:else}<input class="wz-input" {type} maxlength={max} bind:value={f[k]} />{/if}</label>
+							<label class="wz-field"><span class="wz-label">{t(lbl)}</span>{#if type === 'number'}<input class="wz-input" type="number" min="0" max="180" bind:value={f[k]} />{:else}<input class="wz-input" {type} maxlength={max} data-kind={k} bind:value={f[k]} />{/if}</label>
 						{/each}
 					</div>
 					<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea class="wz-input" rows="2" maxlength="400" bind:value={f.address}></textarea></label>

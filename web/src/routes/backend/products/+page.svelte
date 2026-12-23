@@ -8,7 +8,7 @@
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n.svelte';
 	import { idr } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import Icon from '$lib/components/Icon.svelte';

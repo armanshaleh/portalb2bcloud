@@ -11,7 +11,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date, datetime, label } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -62,8 +62,6 @@
 	let dlg = $state('');
 	let open = $state(false);
 	$effect(() => { open = !!dlg; });
-	let ch = $state({ new_name: '', new_price: '', otc_amount: '', otc_desc: '' });
-	let chOpen = $state(false);
 	const caps = $derived(session.me?.caps ?? {});
 </script>
 
@@ -107,20 +105,9 @@
 						<CardHead title={t('Service Change')} />
 						{#if d.pending}<WzBanner tone="info" icon="info-circle">{t('Scheduled change')}: <b style="display: inline">{d.pending.name}</b> · {idr(d.pending.price)} {t('from')} {date(d.pending.from)}</WzBanner>{/if}
 						{#if d.changes.length}<ul class="wz-list">{#each d.changes as c (c.id)}{@const b = docStatus(c.status)}<li><a class="wz-lrow" href="/app/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.number}</p><p class="wz-lrow__meta">→ {c.new_name} · {t('effective')} {date(c.effective)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>{/if}
-						{#if s.status === 'ACTIVE' && (caps.noc || caps.sales)}
-							{#if !chOpen && d.changes.length}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" style="width: max-content" onclick={() => (chOpen = true)}><Icon name="plus" class="wz-icon" />{t('Upgrade / Downgrade')}</button>
-							{:else}
-								<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/services/${s.id}/change`, ch, () => { ch = { new_name: '', new_price: '', otc_amount: '', otc_desc: '' }; chOpen = false; }); }}>
-									<p class="cap">{t('Now')}: {s.service_name} · {idr(s.unit_price)} / {t('month')}. {t('An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.')}</p>
-									<div class="f2">
-										<label class="wz-field"><span class="wz-label">{t('New Service')}</span><input class="wz-input" bind:value={ch.new_name} maxlength="200" required /></label>
-										<label class="wz-field"><span class="wz-label">{t('New Monthly Price')}</span><MoneyInput bind:value={ch.new_price} required /></label>
-										<label class="wz-field"><span class="wz-label">{t('One-Time Fee (Optional)')}</span><MoneyInput bind:value={ch.otc_amount} /></label>
-										<label class="wz-field"><span class="wz-label">{t('One-Time Fee Description')}</span><input class="wz-input" bind:value={ch.otc_desc} maxlength="200" /></label>
-									</div>
-									<div class="row-end"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}>{t('Create Change')}</button></div>
-								</form>
-							{/if}
+						{#if s.status === 'ACTIVE' && (caps.sales || caps.finance)}
+							<p class="cap">{t('Now')}: {s.service_name} · {idr(s.unit_price)} / {t('month')}. {t('An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.')}</p>
+							<a class="wz-btn wz-btn--outline wz-btn--sm" style="width: max-content" href="{base}/backend/billing/new?change={s.id}"><Icon name="plus" class="wz-icon" />{t('Create Change Quotation')}</a>
 						{/if}
 					</section>
 				{/if}
@@ -167,5 +154,5 @@
 {#if dlg === 'suspend'}
 	<WzDialog bind:open onclose={() => (dlg = '')} danger title="{t('Suspend service')} {s?.service_code}?" desc={t('The customer is notified. It can be activated again.')} yes={t('Suspend')} busy={busy} onconfirm={() => s && post(`/backend/services/${s.id}/status`, { action: 'suspend' })} />
 {:else if dlg === 'terminate'}
-	<WzDialog bind:open onclose={() => (dlg = '')} danger title="{t('Terminate service')} {s?.service_code}?" desc={t('The service stops for good and billing ends. This cannot be undone.')} code={s?.service_code ?? ''} yes={t('Terminate')} busy={busy} onconfirm={() => s && post(`/backend/services/${s.id}/status`, { action: 'terminate' })} />
+	<WzDialog bind:open onclose={() => (dlg = '')} danger title="{t('Terminate service')} {s?.service_code}?" desc={t('The service stops for good and billing ends. This cannot be undone.')} code={s?.service_code ?? ''} yes={t('Terminate')} busy={busy} onconfirm={(typed) => s && post(`/backend/services/${s.id}/status`, { action: 'terminate', confirm: typed })} />
 {/if}

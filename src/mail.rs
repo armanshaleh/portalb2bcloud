@@ -94,7 +94,10 @@ pub struct Outgoing<'a> {
 
 /// Queues an email. The background sender delivers it through the mailbox's own SMTP account (else no-reply),
 /// at most one per account every N seconds, and records the result in the audit log. Returns `Ok(true)` once queued.
-pub async fn deliver(state: &crate::state::AppState, m: Outgoing<'_>) -> anyhow::Result<bool> {
+pub async fn deliver(state: &crate::state::AppState, mut m: Outgoing<'_>) -> anyhow::Result<bool> {
+    let lang = recipient_lang(&state.db, m.to).await?;
+    m.subject = pick(m.subject, &lang);
+    m.body = pick(&m.body, &lang).to_string();
     let (name, bytes, mime) = match m.attachment {
         Some((n, b, t)) => (Some(n), Some(b), Some(t.to_string())),
         None => (None, None, None),
@@ -126,6 +129,8 @@ pub async fn deliver(state: &crate::state::AppState, m: Outgoing<'_>) -> anyhow:
 /// Sends immediately (test buttons), bypassing the queue, and audits the result.
 pub async fn send_now(state: &crate::state::AppState, smtp: Option<&SmtpConfig>, via: &str, to: &str, subject: &str, body: String, actor: (uuid::Uuid, &str)) -> anyhow::Result<bool> {
     let company = CompanySettings::load(&state.db, &state.cfg).await.map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let lang = recipient_lang(&state.db, to).await?;
+    let (subject, body) = (pick(subject, &lang), pick(&body, &lang).to_string());
     let result = send_with(smtp, to, subject, body, None, None, &company).await;
     let (action, error) = match &result {
         Ok(true) => ("email.sent", None),
@@ -235,7 +240,31 @@ pub fn date_en(d: chrono::NaiveDate) -> String {
 
 /// One email in two languages: Indonesian on top, a divider, then English.
 pub fn bilingual(id: &str, en: &str) -> String {
-    format!("{id}\n\n---\n\n{en}")
+    format!("{id}{SPLIT}{en}")
+}
+
+/// Separates the Indonesian and English version until the recipient's language is known.
+const SPLIT: char = '\u{1e}';
+
+/// The one version of a `bilingual` text that the recipient gets.
+pub fn pick<'a>(text: &'a str, lang: &str) -> &'a str {
+    match text.split_once(SPLIT) {
+        Some((id, en)) => if lang == "en" { en.trim() } else { id.trim() },
+        None => text,
+    }
+}
+
+/// Language of the account behind an address (a user, or a customer contact); without an account: Indonesian.
+pub async fn recipient_lang(db: &sqlx::PgPool, to: &str) -> anyhow::Result<String> {
+    Ok(sqlx::query_scalar(
+        "SELECT COALESCE(
+           (SELECT language FROM users WHERE email = lower($1)),
+           (SELECT u.language FROM customer_contacts cc JOIN customers c ON c.id = cc.customer_id JOIN users u ON u.id = c.user_id WHERE lower(cc.email) = lower($1) LIMIT 1),
+           'id')",
+    )
+    .bind(to.rsplit('<').next().unwrap_or(to).trim_end_matches('>').trim())
+    .fetch_one(db)
+    .await?)
 }
 
 /// Removes characters that would break the line-based email markup.

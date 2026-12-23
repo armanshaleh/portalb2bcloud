@@ -4,6 +4,7 @@ let lang = $state('en');
 
 export async function loadI18n(language: string) {
 	lang = language;
+	document.documentElement.lang = language;
 	if (language !== 'id') { table = {}; return; }
 	try {
 		const res = await fetch('/api/v1/i18n', { credentials: 'same-origin' });

@@ -10,7 +10,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { session } from '$lib/session.svelte';
@@ -82,7 +82,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Start')}</span><input class="wz-input" type="date" name="start_date" /></label>
 						<label class="wz-field"><span class="wz-label">{t('End')}</span><input class="wz-input" type="date" name="end_date" /></label>
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('File')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 3 MB · PDF max 10 MB')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('File')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></label>
 					<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="upload" class="wz-icon" />{t('Upload')}</button></div>
 				</form>
 			</section>

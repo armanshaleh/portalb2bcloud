@@ -8,7 +8,7 @@
 	 */
 	import { t } from '$lib/i18n.svelte';
 	import { datetime } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import WzBanner from '$lib/wz/WzBanner.svelte';

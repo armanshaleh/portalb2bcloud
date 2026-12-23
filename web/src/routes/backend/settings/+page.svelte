@@ -16,7 +16,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n.svelte';
 	import { datetime } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -116,7 +116,7 @@
 							<div style="display: flex; flex-direction: column; gap: 8px">
 								<div class="tel-g">
 									{#each phones as _, i (i)}
-										<div style="display: flex; gap: 8px"><input style="flex: 1 1 auto; min-width: 0" class="wz-input" maxlength="30" inputmode="tel" required={i === 0} aria-label="{t('Phone')} {i + 1}" bind:value={phones[i]} />
+										<div style="display: flex; gap: 8px"><input style="flex: 1 1 auto; min-width: 0" class="wz-input" type="tel" maxlength="30" required={i === 0} aria-label="{t('Phone')} {i + 1}" bind:value={phones[i]} />
 											<button class="wz-iconbtn" type="button" aria-label={t('Remove number')} disabled={phones.length === 1} onclick={() => (phones = phones.filter((_, j) => j !== i))}><Icon name="x" class="wz-icon" /></button></div>
 									{/each}
 								</div>
@@ -126,7 +126,7 @@
 						</div>
 						<div class="set-col">
 							<label class="set-f"><span class="wz-label">{t('Website')}</span><input class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
-							<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" maxlength="30" inputmode="numeric" placeholder="00.000.000.0-000.000" bind:value={f.npwp} /><p class="cap">{t('Shown under the payment accounts on enterprise invoices.')}</p></label>
+							<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Shown under the payment accounts on enterprise invoices.')}</p></label>
 						</div>
 						{#each [['email_sales', 'Sales Email', 'Sender and letterhead of quotations; customer replies arrive here.'], ['email_billing', 'Billing Email', 'Sender and letterhead of invoices and due-date reminders.'], ['email_finance', 'Finance Email', 'Sender and letterhead of receipts and tax invoices.'], ['email_procurement', 'Procurement Email', 'Sender and letterhead of purchase orders to vendors.'], ['email_legal', 'Legal Email', 'Sender and letterhead of subscription forms, work orders, certificates and agreements.']] as [k, l, h] (k)}
 							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? '' : f.email_billing} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>

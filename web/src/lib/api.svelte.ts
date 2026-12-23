@@ -6,20 +6,34 @@ export type ActionResult = { ok: boolean; message?: string; redirect?: string; a
 
 const APP_HEADER = { 'x-wz-app': '1' };
 
-function toSignIn() {
-	location.href = '/auth?next=' + encodeURIComponent(location.pathname + location.search);
+/** The session is missing or has ended: the app shows the sign-in popup and waits (typed data stays on screen). */
+export const gate = $state<{ open: boolean }>({ open: false });
+let waiting: (() => void)[] = [];
+export function signIn(): Promise<void> {
+	gate.open = true;
+	return new Promise((done) => waiting.push(done));
 }
+export function signedIn() {
+	gate.open = false;
+	const w = waiting;
+	waiting = [];
+	w.forEach((done) => done());
+}
+const needsSignIn = (x: { auth?: boolean; ok?: boolean; redirect?: string } | null) =>
+	!!x && x.ok === false && (x.auth === true || !!x.redirect?.startsWith('/session-expired'));
 
-/** GET JSON; a missing session or a page that is not JSON sends the user to the sign-in page. */
+/** GET JSON; without a session the sign-in popup opens and the request is repeated afterwards. */
 export async function getJson<T>(url: string): Promise<T> {
 	const res = await fetch(url, { headers: { ...APP_HEADER, accept: 'application/json' }, credentials: 'same-origin' });
 	const type = res.headers.get('content-type') || '';
-	if (res.redirected || !type.includes('application/json')) {
-		if (res.url.includes('/auth') || res.status === 401) toSignIn();
-		throw new Error(res.status === 404 ? 'not-found' : 'unavailable');
+	const data = type.includes('application/json') ? await res.json() : null;
+	if (res.status === 401 || needsSignIn(data) || (res.redirected && res.url.includes('/auth'))) {
+		await signIn();
+		return getJson<T>(url);
 	}
+	if (!data) throw new Error(res.status === 404 ? 'not-found' : 'unavailable');
 	if (!res.ok) throw new Error('unavailable');
-	return res.json() as Promise<T>;
+	return data as T;
 }
 
 /** POST a form to an existing route; the backend answers `{ok, message}` instead of redirecting. */
@@ -40,7 +54,10 @@ export async function postForm(url: string, data: Record<string, string | string
 		const type = res.headers.get('content-type') || '';
 		if (!type.includes('application/json')) return { ok: false, message: res.status === 403 ? 'Not allowed.' : 'Something went wrong. Try again.' };
 		const out = (await res.json()) as ActionResult;
-		if (out.auth) toSignIn();
+		if (needsSignIn(out) && url !== '/auth' && url !== '/auth/2fa') {
+			await signIn();
+			return postForm(url, data);
+		}
 		if (out.ok && out.undo && out.message) offerUndo(out.message, out.undo);
 		return out;
 	} catch {
@@ -54,7 +71,12 @@ export async function postMultipart(url: string, body: FormData): Promise<Action
 		const res = await fetch(url, { method: 'POST', headers: { ...APP_HEADER, accept: 'application/json' }, body, credentials: 'same-origin' });
 		const type = res.headers.get('content-type') || '';
 		if (!type.includes('application/json')) return { ok: false, message: res.status === 413 ? 'The file is too large.' : 'Something went wrong. Try again.' };
-		return (await res.json()) as ActionResult;
+		const out = (await res.json()) as ActionResult;
+		if (needsSignIn(out)) {
+			await signIn();
+			return postMultipart(url, body);
+		}
+		return out;
 	} catch {
 		return { ok: false, message: 'The server could not be reached. Try again in a moment.' };
 	}

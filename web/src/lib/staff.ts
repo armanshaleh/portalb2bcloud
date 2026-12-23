@@ -10,7 +10,7 @@ export function docStatus(s: string): B {
 	return [ok.includes(s) ? 'success' : warn.includes(s) ? 'warning' : bad.includes(s) ? 'danger' : 'neutral', label(s)];
 }
 export function prospectStatus(s: string): B {
-	return [s === 'CONVERTED' ? 'success' : s === 'INVITED' ? 'info' : s === 'LOST' ? 'neutral' : 'warning', ({ OPEN: 'Active', INVITED: 'Invited', CONVERTED: 'Converted', LOST: 'Lost' } as Record<string, string>)[s] ?? s];
+	return [s === 'CONVERTED' ? 'success' : s === 'INVITED' ? 'info' : s === 'LOST' ? 'neutral' : 'warning', ({ OPEN: 'Active', INVITED: 'Invited', CONVERTED: 'Onboarded', LOST: 'Lost' } as Record<string, string>)[s] ?? s];
 }
 export function poStatus(s: string): B {
 	const l: Record<string, string> = { DRAFT: 'Draft', PENDING_APPROVAL: 'Pending approval', APPROVED: 'Approved', SENT: 'Sent to vendor', CONFIRMED: 'Confirmed by vendor', RECEIVED: 'Received', BILLED: 'Invoiced by vendor', PAID: 'Paid', CANCELLED: 'Cancelled' };

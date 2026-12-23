@@ -293,7 +293,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         let body = crate::mail::bilingual(&body, &en);
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc).await?;
-        let subject = if line.is_empty() { format!("Penawaran Harga / Quotation {number}") } else { format!("Penawaran Harga / Quotation {number} · {line}") };
+        let subject = { let tail = if line.is_empty() { number.to_string() } else { format!("{number} · {line}") }; crate::mail::bilingual(&format!("Penawaran Harga {tail}"), &format!("Quotation {tail}")) };
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Sales),
             to: &to,

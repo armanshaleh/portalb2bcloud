@@ -21,7 +21,7 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type L = { id: number; actor_email: string | null; action: string; entity_type: string; entity_id: string | null; details: Record<string, unknown> | null; created_at: string };
+	type L = { id: number; actor_email: string | null; action: string; entity_type: string; entity_id: string | null; details: Record<string, unknown> | null; created_at: string; reference: string | null; doc_type: string | null };
 	type Data = { rows: L[]; actions: string[]; from: string; to: string; kind: string | null; search: string; subtitle: string; pager: PagerData & { sort: string; dir: string } };
 	const sp = page.url.searchParams;
 	let kind = $state(sp.get('type') ?? 'ALL');
@@ -40,10 +40,8 @@
 	$effect(() => { if (d) { setHead(t('Audit Logs'), d.subtitle); if (!init) { init = true; from = d.from; to = d.to; } } });
 	function reload() { goto(`?${qs()}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
 	function sortBy(key: string) { dir = d?.pager.sort === key && d.pager.dir === 'desc' ? 'asc' : 'desc'; sort = key; pg = 1; reload(); }
-	const target = (l: L) => {
-		const to = l.entity_type === 'email' && l.details && typeof l.details.to === 'string' ? l.details.to : l.entity_id ? l.entity_id.slice(0, 8) : '';
-		return { kind: label(l.entity_type), id: to };
-	};
+	const KINDS: Record<string, string> = { billing_document: 'Invoice', service_doc: 'Document', ticket: 'Ticket', purchase_order: 'Purchase Order', work_order: 'Work Order', customer: 'Customer', user: 'User', prospect: 'Prospect', product: 'Product', invitation: 'Invitation', service: 'Service', vendor: 'Vendor', announcement: 'Announcement', network_monitor: 'Monitor', product_category: 'Category', email: 'Email', settings: 'Settings', system: 'System' };
+	const target = (l: L) => ({ kind: l.doc_type === 'QUO' ? 'Quotation' : (KINDS[l.entity_type] ?? label(l.entity_type)), id: l.reference ?? '' });
 	const COLS: [string, string][] = [['Time', 'time'], ['Actor', 'actor'], ['Action', 'action'], ['Target', 'target']];
 	let open = $state<number | null>(null);
 </script>
@@ -76,7 +74,7 @@
 							<tr><td data-label={t('Time')}>{datetime(l.created_at)}</td>
 								<td data-label={t('Actor')}>{l.actor_email ?? t('System')}</td>
 								<td data-label={t('Action')}><span class="au-chip">{d.actions[i]}</span></td>
-								<td data-label={t('Target')}><span>{t(tg.kind)}{#if tg.id} · <b class="code">{tg.id}</b>{/if}</span></td>
+								<td data-label={t('Target')}><span>{t(tg.kind)}{#if tg.id}{' · '}<b class="code">{tg.id}</b>{/if}</span></td>
 								<td data-label={t('Details')}>{#if l.details}<details class="det-pop" open={open === l.id} ontoggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) open = l.id; }}><summary class="au-det"><Icon name="chevron-right" class="wz-icon" />{t('Details')}</summary><div class="det-box"><pre class="au-raw">{JSON.stringify(l.details, null, 2)}</pre></div></details>{:else}<span class="cap">—</span>{/if}</td></tr>
 						{:else}
 							<tr><td colspan="5"><WzEmpty icon="history" title={t('No activity in this period.')} /></td></tr>

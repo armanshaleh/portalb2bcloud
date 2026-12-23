@@ -1,6 +1,6 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("By invitation only") }}{% endblock %}
 {% block content %}
-<div class="stack-s"><h1>{{ t("By Invitation Only") }}</h1><p class="muted">{{ error }} {{ t("New accounts are issued by") }} {{ brand_legal }}{{ t(". Contact our team to receive an official invitation link.") }}</p></div>
+<div class="stack-s"><h1>{{ t("By Invitation Only") }}</h1><p class="muted">{{ t(error) }} {{ t("New accounts are issued by") }} {{ brand_legal }}{{ t(". Contact our team to receive an official invitation link.") }}</p></div>
 <a class="wz-btn wz-btn--primary grow" href="/auth">{{ t("Go to Sign In") }}</a>
 {% endblock %}

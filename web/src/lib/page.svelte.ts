@@ -1,4 +1,4 @@
-import { getJson } from './api';
+import { getJson } from './api.svelte';
 import { session } from './session.svelte';
 
 /** The page data on screen, so an action from outside the page (Urungkan) can refresh it. */

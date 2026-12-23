@@ -118,6 +118,25 @@ pub fn valid_phone(s: &str) -> bool {
     (6..=32).contains(&s.chars().count()) && digits >= 6 && s.chars().all(|c| c.is_ascii_digit() || " +-./()".contains(c))
 }
 
+/// Stored form of a phone number: "+62 812-7777-4860". Numbers already written with "+" are kept.
+pub fn intl_phone(s: &str) -> String {
+    let s = s.trim();
+    if s.is_empty() || s.starts_with('+') {
+        return s.to_string();
+    }
+    format!("+62 {}", s.trim_start_matches('0'))
+}
+
+/// NPWP as stored: digits only; the old 15-digit format gets its leading zero.
+pub fn clean_npwp(s: &str) -> Option<String> {
+    let d: String = s.chars().filter(char::is_ascii_digit).collect();
+    match d.len() {
+        15 => Some(format!("0{d}")),
+        16 => Some(d),
+        _ => None,
+    }
+}
+
 /// Address as typed: lines trimmed and collapsed, blank lines dropped; 1–4 lines, 10–300 chars.
 pub fn clean_address(s: &str) -> Option<String> {
     let rows: Vec<String> = s.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect();

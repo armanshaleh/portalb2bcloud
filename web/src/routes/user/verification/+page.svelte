@@ -12,7 +12,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { filesize, datetime } from '$lib/format';
-	import { postMultipart } from '$lib/api';
+	import { postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -63,13 +63,13 @@
 	<div class="wz-field"><span class="wz-label">{t(label)}</span>
 		{#if x && !picked[key]}
 			<div class="rg-file"><Icon name="file-text" class="wz-icon" /><span class="n">{x.original_name} · {filesize(x.file_size)}</span><span class="rg-ok"><Icon name="circle-check" class="wz-icon" /> {t('Uploaded')}</span>
-				{#if !ro}<label class="wz-btn wz-btn--ghost wz-btn--sm">{t('Replace')}<input type="file" name={key} accept=".pdf,.jpg,.jpeg,.png" hidden onchange={(e) => (picked[key] = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} /></label>{/if}
+				{#if !ro}<label class="wz-btn wz-btn--ghost wz-btn--sm">{t('Replace')}<input type="file" name={key} accept={['KTP', 'KTP_DIRECTOR', 'NPWP'].includes(key) ? '.png,.jpg,.jpeg' : '.pdf'} hidden onchange={(e) => (picked[key] = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} /></label>{/if}
 			</div>
 		{:else if !ro}
 			<label class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap; cursor: pointer">
 				<span class="wz-btn wz-btn--outline wz-btn--sm"><Icon name="upload" class="wz-icon" />{t('Choose File')}</span>
 				<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{picked[key] || t('No file yet')}</span>
-				<input type="file" name={key} accept=".pdf,.jpg,.jpeg,.png" hidden onchange={(e) => (picked[key] = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} />
+				<input type="file" name={key} accept={['KTP', 'KTP_DIRECTOR', 'NPWP'].includes(key) ? '.png,.jpg,.jpeg' : '.pdf'} hidden onchange={(e) => (picked[key] = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} />
 			</label>
 			<p class="wz-hint">{t('PDF/JPG/PNG, max 10 MB')}</p>
 		{:else}

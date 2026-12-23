@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { toasts, dismiss, toast, type Toast } from '$lib/toast.svelte';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { reloadPage } from '$lib/page.svelte';
 	import { t } from '$lib/i18n.svelte';
 	import Icon from './Icon.svelte';
@@ -14,8 +14,8 @@
 	}
 </script>
 
-<!-- Top centre on every device, above the header and dialogs' backdrop. -->
-<div class="pointer-events-none fixed inset-x-0 top-3 z-50 flex flex-col items-center gap-2 px-4" aria-live="polite" role="status">
+<!-- Kanan bawah di desktop; di HP & tablet di atas bottom bar. Tidak menutupi judul. -->
+<div class="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex flex-col items-center gap-2 px-4 lg:bottom-5 lg:items-end lg:pr-5" aria-live="polite" role="status">
 	{#each toasts as tst (tst.id)}
 		<div class="pointer-events-auto flex min-h-12 w-full max-w-md items-center gap-3 rounded-2xl border border-line bg-surface py-2 pr-2 pl-4 shadow-xl">
 			<Icon name={tst.kind === 'error' ? 'alert-triangle' : 'circle-check'} class="size-5 shrink-0 {tst.kind === 'error' ? 'text-danger' : 'text-success'}" />

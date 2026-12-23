@@ -82,6 +82,8 @@ pub struct NewDocQuery {
     /// Service Inquiry yang dibuatkan SPH.
     inquiry: Option<Uuid>,
     prospect: Option<Uuid>,
+    /// Layanan aktif yang diubah lewat SPH (upgrade / downgrade).
+    change: Option<Uuid>,
     #[serde(rename = "type")]
     doc_type: Option<String>,
 }
@@ -126,12 +128,16 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     .fetch_all(&state.db)
     .await?;
     let change_services: Vec<_> = change_services.into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect();
-    let selected = match (q.customer, q.prospect) {
+    let change_customer: Option<Uuid> = match q.change {
+        Some(s) => sqlx::query_scalar("SELECT customer_id FROM user_services WHERE id = $1 AND status = 'ACTIVE'").bind(s).fetch_optional(&state.db).await?,
+        None => None,
+    };
+    let selected = match (q.customer.or(change_customer), q.prospect) {
         (Some(c), _) => format!("c:{c}"),
         (None, Some(p)) => format!("p:{p}"),
         _ => String::new(),
     };
-    let doc_type = if q.doc_type.as_deref() == Some("QUO") || q.prospect.is_some() || q.inquiry.is_some() || !user.caps.finance { "QUO" } else { "INV" };
+    let doc_type = if q.doc_type.as_deref() == Some("QUO") || change_customer.is_some() || q.prospect.is_some() || q.inquiry.is_some() || !user.caps.finance { "QUO" } else { "INV" };
     let inquiry_info: Option<(String, String)> = match q.inquiry {
         Some(i) => sqlx::query_as("SELECT service_line::text, need FROM service_inquiries WHERE id = $1 AND status = 'OPEN'").bind(i).fetch_optional(&state.db).await?,
         None => None,
@@ -142,7 +148,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New Document", subtitle => "Invoice or price quotation", recipients, catalog, selected, doc_type, can_invoice, change_services, inquiry => q.inquiry, inquiry_info },
+        context! { title => "New Document", subtitle => "Invoice or price quotation", recipients, catalog, selected, doc_type, can_invoice, change_services, change_service_id => change_customer.and(q.change), inquiry => q.inquiry, inquiry_info },
     )
     .await
 }

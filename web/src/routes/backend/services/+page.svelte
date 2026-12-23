@@ -11,7 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { t } from '$lib/i18n.svelte';
 	import { idr, date } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { follow } from '$lib/staff';

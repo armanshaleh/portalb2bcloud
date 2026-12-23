@@ -11,7 +11,7 @@
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
-	import { postMultipart } from '$lib/api';
+	import { postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { CATEGORY } from '$lib/tickets';
@@ -69,7 +69,7 @@
 								{/each}
 							</div>
 							{#if category === 'GOODS_OUT'}
-								<label class="wz-field" style="margin-top: 16px"><span class="wz-label">{t('Authorization Letter')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 3 MB · PDF max 10 MB')}</p></label>
+								<label class="wz-field" style="margin-top: 16px"><span class="wz-label">{t('Authorization Letter')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></label>
 							{/if}
 						</fieldset>
 					{/if}

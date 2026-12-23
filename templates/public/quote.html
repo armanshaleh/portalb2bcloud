@@ -1,44 +1,38 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("Quotation") }}{% endblock %}
+{% block cardcls %} rg-card{% endblock %}
 {% block content %}
 {% if invalid %}
-  <h1 style="font-size:24px">{{ t("Link Not Valid") }}</h1>
-  <p class="muted">{{ t("This quotation link is not valid or has been replaced by a newer email. Contact our team for a new link.") }}</p>
+  <div class="stack-s"><h1>{{ t("Link Not Valid") }}</h1><p class="muted">{{ t("This quotation link is not valid or has been replaced by a newer email. Contact our team for a new link.") }}</p></div>
 {% else %}
-  <h1 style="font-size:22px;margin-bottom:2px">{{ t("Quotation") }} <span class="mono" style="font-size:15px">{{ doc.doc_number }}</span></h1>
-  <p class="muted" style="margin-top:0">{{ t("For") }} <b>{{ doc.customer_name }}</b> · {{ t("valid until") }} {{ until|date }}</p>
-  <div class="doc" style="padding:14px 16px">
-    {% for i in items %}
-      <div class="row-item" style="padding:8px 0;border:0;background:none"><div><div>{{ i.description }}</div><div class="meta">{{ i.quantity|num }} × {{ i.unit_price|idr }}</div></div><span class="end strong">{{ i.amount|idr }}</span></div>
-    {% endfor %}
-    <dl style="margin:8px 0 0;max-width:none">
-      <div><dt>{{ t("Subtotal") }}</dt><dd>{{ doc.subtotal|idr }}</dd></div>
-      {% if doc.customer_type == "ENT" %}<div><dt>{{ t("PPN 12%") }}</dt><dd>{{ doc.vat|idr }}</dd></div>{% endif %}
-      <div class="total"><dt>{{ t("Total") }}</dt><dd>{{ doc.total|idr }}</dd></div>
-    </dl>
+  <div class="stack-s"><h1>{{ t("Quotation") }}</h1><p class="muted"><span class="code">{{ doc.doc_number }}</span><br>{{ t("For") }} <b>{{ doc.customer_name }}</b> · {{ t("valid until") }} {{ until|date }}</p></div>
+  <div class="rg-sum">
+    {% for i in items %}<div class="q-row"><div><p class="q-desc">{{ i.description }}</p><p class="cap">{{ i.quantity|num }} × {{ i.unit_price|idr }}</p></div><b>{{ i.amount|idr }}</b></div>{% endfor %}
+    <div class="q-row q-line"><span class="muted">{{ t("Subtotal") }}</span><span>{{ doc.subtotal|idr }}</span></div>
+    {% if doc.customer_type == "ENT" %}<div class="q-row"><span class="muted">{{ t("PPN 12%") }}</span><span>{{ doc.vat|idr }}</span></div>{% endif %}
+    <div class="q-row q-total"><span>{{ t("Total") }}</span><span>{{ doc.total|idr }}</span></div>
   </div>
-  <p><a class="btn outline block" href="/q/{{ token }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}{{ t("Download PDF") }}</a></p>
+  <a class="wz-btn wz-btn--outline" href="/q/{{ token }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}{{ t("Download PDF") }}</a>
   {% if doc.accepted_at %}
-    <div class="banner success"><span class="title">{{ t("Accepted") }}</span> {{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %}. {{ t("Thank you — our team will contact you for the next step.") }}</div>
+    <div class="wz-banner wz-banner--success">{{ icon("circle-check") }}<div><b>{{ t("Accepted") }}</b><span class="wz-banner__text">{{ doc.accepted_at|datetime }}{% if doc.accepted_name %} · {{ doc.accepted_name }}{% endif %}. {{ t("Thank you — our team will contact you for the next step.") }}</span></div></div>
   {% elif doc.status == "CANCELLED" %}
-    <div class="banner danger">{{ t("This quotation has been cancelled.") }}</div>
+    <div class="wz-banner wz-banner--danger">{{ icon("info-circle") }}<div>{{ t("This quotation has been cancelled.") }}</div></div>
   {% elif expired %}
-    <div class="banner danger">{{ t("This quotation has expired. Contact our team for an updated quotation.") }}</div>
+    <div class="wz-banner wz-banner--danger">{{ icon("info-circle") }}<div>{{ t("This quotation has expired. Contact our team for an updated quotation.") }}</div></div>
   {% elif open %}
-    <form method="post" action="/q/{{ token }}/accept" enctype="multipart/form-data">
-      {% if doc.service_line == "MANAGED" %}<div class="field"><label for="q-terms">{{ t("Payment Method") }}</label><select id="q-terms" name="payment_terms" required><option value="FULL">{{ t("Full payment up front") }}</option>{% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}{% if ns_p.project %}<option value="STAGED">{{ t("Project instalments 50% · 30% · 20%") }}</option>{% endif %}{% if doc.dp70_allowed %}<option value="DP70">{{ t("Down payment 70% + 30% on delivery (our courier)") }}</option>{% endif %}</select><p class="hint">{{ t("Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.") }}</p></div>{% endif %}
-      <div class="field"><label for="a-name">{{ t("Name of the Person Approving") }}</label><input id="a-name" name="name" minlength="2" maxlength="120" autocomplete="name" required></div>
+    <form method="post" action="/q/{{ token }}/accept" enctype="multipart/form-data" class="stack">
+      {% if doc.service_line == "MANAGED" %}<label class="wz-field"><span class="wz-label">{{ t("Payment Method") }}</span><select class="wz-input" id="q-terms" name="payment_terms" required><option value="FULL">{{ t("Full payment up front") }}</option>{% set ns_p = namespace(project=false) %}{% for i in items %}{% if i.line_kind in ["JASA", "OTC"] %}{% set ns_p.project = true %}{% endif %}{% endfor %}{% if ns_p.project %}<option value="STAGED">{{ t("Project instalments 50% · 30% · 20%") }}</option>{% endif %}{% if doc.dp70_allowed %}<option value="DP70">{{ t("Down payment 70% + 30% on delivery (our courier)") }}</option>{% endif %}</select><p class="wz-hint">{{ t("Goods are paid in full up front. DP 70% + 30% on delivery applies only when delivered by our courier. Deliveries outside Jabodetabek and Jawa Barat must be paid in full up front.") }}</p></label>{% endif %}
+      <label class="wz-field"><span class="wz-label">{{ t("Name of the Person Approving") }}</span><input class="wz-input" name="name" minlength="2" maxlength="120" autocomplete="name" required></label>
       {% if doc.customer_type == "ENT" %}
-        <div class="field"><label for="a-file">{{ t("Signed & Stamped Quotation (Photo Max 3 MB · PDF Max 10 MB)") }}</label><input id="a-file" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
-          <p class="hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p></div>
-        <div class="actions-end"><button class="btn" type="submit">{{ icon("upload") }}{{ t("Upload & Accept") }}</button></div>
+        <label class="wz-field"><span class="wz-label">{{ t("Signed & Stamped Quotation (Photo Max 2 MB · PDF Max 10 MB)") }}</span><div><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required></div><p class="wz-hint">{{ t("Download the PDF, sign it, stamp it with the company seal, then upload the scan.") }}</p></label>
+        <button class="wz-btn wz-btn--primary" type="submit">{{ icon("upload") }}{{ t("Upload & Accept") }}</button>
       {% else %}
-        <label class="check"><input type="checkbox" name="agree" value="1" required> {{ t("I agree to this quotation and its terms.") }}</label>
-        <div class="actions-end"><button class="btn" type="submit">{{ icon("check") }}{{ t("Agree") }}</button></div>
+        <label class="check"><input type="checkbox" name="agree" value="1" required><span>{{ t("I agree to this quotation and its terms.") }}</span></label>
+        <button class="wz-btn wz-btn--primary" type="submit">{{ icon("check") }}{{ t("Agree") }}</button>
       {% endif %}
     </form>
   {% else %}
-    <div class="banner info">{{ t("This quotation is not open for approval.") }}</div>
+    <div class="wz-banner wz-banner--info">{{ icon("info-circle") }}<div>{{ t("This quotation is not open for approval.") }}</div></div>
   {% endif %}
 {% endif %}
 {% endblock %}

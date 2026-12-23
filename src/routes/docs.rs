@@ -84,7 +84,7 @@ pub fn kind_label(kind: &str) -> &'static str {
 
 /// The customer sees a BA only once it has been approved for signature.
 fn customer_visible(doc: &ServiceDoc) -> bool {
-    doc.status != "CANCELLED" && (doc.doc_kind == "FAB" || !matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL"))
+    doc.status != "CANCELLED" && !is_order_record(doc) && (doc.doc_kind == "FAB" || !matches!(doc.status.as_str(), "DRAFT" | "PENDING_APPROVAL"))
 }
 
 async fn load(state: &AppState, id: Uuid) -> AppResult<ServiceDoc> {
@@ -126,7 +126,7 @@ pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uui
     .flatten();
     let change: Option<Uuid> = sqlx::query_scalar("SELECT change_service_id FROM billing_documents WHERE id = $1").bind(quotation_id).fetch_optional(&state.db).await?.flatten();
     if let (Some(service_id), Some(_)) = (change, line.as_deref()) {
-        return change_ba_from_quote(state, quotation_id, service_id, actor).await;
+        return change_from_quote(state, quotation_id, service_id, actor).await;
     }
     match line.as_deref() {
         Some("NETWORK") => ensure_line_fab(state, quotation_id, "NETWORK", actor).await,
@@ -179,7 +179,8 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
     .fetch_optional(&state.db)
     .await?;
     let Some((id, number)) = inserted else { return Ok(None) };
-    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "BA", "number": number, "line": "MANAGED", "auto": true }))).await?;
+    let number = use_quote_number(state, id, quotation_id).await?.unwrap_or(number);
+    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "ORDER", "number": number, "line": "MANAGED", "auto": true }))).await?;
     let ba = load(state, id).await?;
     create_otc_invoices_by(state, &ba, "BA", actor).await?;
     // Barang saja (tanpa jasa): setelah dikirim dicatat dalam Berita Acara Serah Terima.
@@ -189,6 +190,20 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
     }
     let _ = name;
     Ok(Some(id))
+}
+
+/// The internal order record (not a document anybody signs) carries the quotation number.
+async fn use_quote_number(state: &AppState, doc_id: Uuid, quotation_id: Uuid) -> AppResult<Option<String>> {
+    Ok(sqlx::query_scalar("UPDATE service_docs s SET doc_number = q.doc_number FROM billing_documents q WHERE s.id = $1 AND q.id = $2 AND q.doc_number IS NOT NULL RETURNING s.doc_number")
+        .bind(doc_id)
+        .bind(quotation_id)
+        .fetch_optional(&state.db)
+        .await?)
+}
+
+/// An internal order record: kept for invoicing and work orders, never shown to the customer.
+fn is_order_record(doc: &ServiceDoc) -> bool {
+    doc.doc_kind == "BA" && doc.field("auto") == "1"
 }
 
 /// Wise Cloud: an accepted quotation becomes an order — one service per monthly line, awaiting approval (activation)
@@ -298,6 +313,7 @@ pub async fn ensure_fabs_for_customer(state: &AppState, customer_id: Uuid, actor
 #[derive(Deserialize, Default)]
 #[serde(default)]
 pub struct DocForm {
+    device_list: String,
     #[serde(default)]
     site_coords: String,
     install_address: String,
@@ -822,9 +838,14 @@ pub fn earliest_effective(today: NaiveDate, upgrade: bool) -> NaiveDate {
     if upgrade { today } else { first_of_next_month(today) }
 }
 
-/// Creates the change BA (DRAFT) for a service: old → new, price, effective date and an optional one-time fee.
-#[allow(clippy::too_many_arguments)]
-async fn create_change_ba(state: &AppState, service_id: Uuid, new_name: &str, new_price: i64, otc_amount: i64, otc_desc: &str, quotation_id: Option<Uuid>, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+/// An accepted quotation marked as a change applies to the service without any further document: the first monthly
+/// line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are invoiced
+/// as one-time fees.
+async fn change_from_quote(state: &AppState, quotation_id: Uuid, service_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
+    let items = doc_items(&state.db, quotation_id).await?;
+    let Some(mrc) = items.iter().find(|i| i.line_kind == "MRC") else { return Ok(None) };
+    let otc: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
+    let otc_desc = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.description.clone()).collect::<Vec<_>>().join(", ");
     let svc: Option<(Uuid, String, String, i64, String)> = sqlx::query_as(
         "SELECT customer_id, service_code, service_name, unit_price, service_line::text FROM user_services WHERE id = $1 AND status = 'ACTIVE'",
     )
@@ -832,17 +853,17 @@ async fn create_change_ba(state: &AppState, service_id: Uuid, new_name: &str, ne
     .fetch_optional(&state.db)
     .await?;
     let Some((customer_id, code, old_name, old_price, line)) = svc else { return Ok(None) };
-    let today = super::staff::local_today(state);
-    let upgrade = new_price >= old_price;
+    let effective = earliest_effective(super::staff::local_today(state), mrc.amount >= old_price);
     let data = serde_json::json!({
-        "change": "1", "service_id": service_id, "service_code": code, "old_name": old_name, "old_price": old_price.to_string(),
-        "new_name": new_name, "new_price": new_price.to_string(), "effective_date": earliest_effective(today, upgrade).format("%Y-%m-%d").to_string(),
-        "otc_amount": otc_amount.to_string(), "otc_desc": otc_desc, "otc_terms": "FULL", "otc_custom": "", "otc_interval": "30", "otc_due_date": "", "notes": "",
-        "install_address": "", "site_pic": "", "site_phone": ""
+        "auto": "1", "change": "1", "service_id": service_id, "service_code": code, "old_name": old_name, "old_price": old_price.to_string(),
+        "new_name": mrc.description, "new_price": mrc.amount.to_string(), "effective_date": effective.format("%Y-%m-%d").to_string(),
+        "otc_amount": otc.to_string(), "otc_desc": otc_desc, "otc_terms": "FULL", "otc_custom": "", "otc_interval": "30", "otc_due_date": "", "notes": ""
     });
-    let inserted: Option<(Uuid, String)> = sqlx::query_as(
-        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by)
-         VALUES ('BA', $1, $2, $3::service_line, $4, $5) ON CONFLICT DO NOTHING RETURNING id, doc_number",
+    let inserted: Option<Uuid> = sqlx::query_scalar(
+        "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by, status)
+         SELECT 'BA', $1, $2, $3::service_line, $4, $5, 'SIGNED'
+         WHERE NOT EXISTS (SELECT 1 FROM service_docs WHERE quotation_id = $2 AND doc_kind = 'BA' AND status <> 'CANCELLED')
+         ON CONFLICT DO NOTHING RETURNING id",
     )
     .bind(customer_id)
     .bind(quotation_id)
@@ -851,57 +872,13 @@ async fn create_change_ba(state: &AppState, service_id: Uuid, new_name: &str, ne
     .bind(actor.map(|a| a.0))
     .fetch_optional(&state.db)
     .await?;
-    let Some((id, number)) = inserted else { return Ok(None) };
-    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "BA", "change": true, "number": number, "service": code }))).await?;
-    notify_roles(state, &["direktur", "cto", "manager"], "Service change (BA) to complete", &format!("{number} · {code}"), &format!("/backend/docs/{id}")).await?;
+    let Some(id) = inserted else { return Ok(None) };
+    use_quote_number(state, id, quotation_id).await?;
+    audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "service.change", "service_doc", Some(id), Some(serde_json::json!({ "service": code, "effective": effective.to_string() }))).await?;
+    let doc = load(state, id).await?;
+    create_otc_invoices_by(state, &doc, "BA", actor).await?;
+    apply_or_schedule_change(state, &doc, actor).await?;
     Ok(Some(id))
-}
-
-/// An accepted quotation marked as a change: the first monthly line is the new service, other lines one-time fees.
-async fn change_ba_from_quote(state: &AppState, quotation_id: Uuid, service_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
-    let items = doc_items(&state.db, quotation_id).await?;
-    let Some(mrc) = items.iter().find(|i| i.line_kind == "MRC") else { return Ok(None) };
-    let otc: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
-    let otc_desc = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.description.clone()).collect::<Vec<_>>().join(", ");
-    create_change_ba(state, service_id, &mrc.description, mrc.amount, otc, &otc_desc, Some(quotation_id), actor).await
-}
-
-#[derive(Deserialize)]
-pub struct ChangeForm {
-    new_name: String,
-    new_price: String,
-    #[serde(default)]
-    otc_amount: String,
-    #[serde(default)]
-    otc_desc: String,
-}
-
-/// From an active service: staff start BA ke-2 directly (no quotation).
-pub async fn change_from_service(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ChangeForm>) -> AppResult<Response> {
-    let back = format!("/backend/services/{id}");
-    if !(user.caps.noc || user.caps.sales) {
-        return Err(AppError::flash(back, "Service changes are prepared by NOC or sales."));
-    }
-    let open: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM service_docs WHERE doc_kind = 'BA' AND data->>'change' = '1' AND data->>'service_id' = $1::text AND status NOT IN ('SIGNED', 'CANCELLED'))")
-        .bind(id)
-        .fetch_one(&state.db)
-        .await?;
-    if open {
-        return Err(AppError::flash(back, "A service change for this service is already in progress."));
-    }
-    let name = f.new_name.split_whitespace().collect::<Vec<_>>().join(" ");
-    let price = crate::util::parse_money(&f.new_price);
-    let otc = if f.otc_amount.trim().is_empty() { Some(0) } else { crate::util::parse_money(&f.otc_amount) };
-    let (Some(price), Some(otc)) = (price, otc) else { return Err(AppError::flash(back, "Check the new monthly price and the one-time fee.")) };
-    if !len_between(&name, 2, 200) || price <= 0 {
-        return Err(AppError::flash(back, "Enter the new service name and monthly price."));
-    }
-    let otc_desc: String = f.otc_desc.trim().chars().take(200).collect();
-    let doc = create_change_ba(&state, id, &name, price, otc, &otc_desc, None, Some((user.id, &user.email))).await?;
-    match doc {
-        Some(d) => Ok(redirect_ok(&format!("/backend/docs/{d}"), "Service change (BA ke-2) created. Check the effective date and submit it.")),
-        None => Err(AppError::flash(back, "Only an active service can be changed.")),
-    }
 }
 
 async fn save_change_ba(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &CurrentUser, back: &str) -> AppResult<bool> {
@@ -1307,15 +1284,29 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     let pic = f.site_pic.split_whitespace().collect::<Vec<_>>().join(" ");
     let phone = f.site_phone.trim().to_string();
     let submit = f.submit.is_some();
-    if submit && (!len_between(&address, 10, 400) || !len_between(&pic, 2, 120) || !valid_phone(&phone)) {
+    // Wise Cloud (colocation / dedicated server) berada di data center kami: tanpa alamat, peta, atau tikor.
+    let cloud = doc.service_line.as_deref() == Some("CLOUD");
+    let colo = match doc.quotation_id {
+        Some(q) if cloud => sqlx::query_scalar::<_, bool>("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND description ILIKE '%colocation%')").bind(q).fetch_one(&state.db).await?,
+        _ => false,
+    };
+    let address = if cloud { String::new() } else { address };
+    let devices = if colo { f.device_list.lines().map(squash).filter(|l| !l.is_empty()).take(20).collect::<Vec<_>>().join("\n").chars().take(1000).collect::<String>() } else { String::new() };
+    if submit && cloud && (!len_between(&pic, 2, 120) || !valid_phone(&phone)) {
+        return Err(AppError::flash(back, "Fill in the contact name and a valid phone number."));
+    }
+    if submit && colo && devices.is_empty() {
+        return Err(AppError::flash(back, "List the devices that will be brought to the data center."));
+    }
+    if submit && !cloud && (!len_between(&address, 10, 400) || !len_between(&pic, 2, 120) || !valid_phone(&phone)) {
         return Err(AppError::flash(back, "Fill in the installation address, the site contact and a valid phone number."));
     }
     if address.chars().count() > 400 || pic.chars().count() > 120 || phone.chars().count() > 32 {
         return Err(AppError::flash(back, "Some fields are too long."));
     }
-    let coords = match parse_coords(&f.site_coords) {
+    let coords = match parse_coords(if cloud { "" } else { &f.site_coords }) {
         Some((lat, lng)) => format!("{lat:.6}, {lng:.6}"),
-        None if f.site_coords.trim().is_empty() => String::new(),
+        None if cloud || f.site_coords.trim().is_empty() => String::new(),
         None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
     };
     // Alur baru (tanpa BA): jadwal pemasangan dan cara bayar biaya instalasi diisi di Formulir Berlangganan.
@@ -1323,7 +1314,6 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
         Some(q) => sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind <> 'MRC' AND amount > 0)").bind(q).fetch_one(&state.db).await?,
         None => false,
     };
-    let needs_schedule = doc.service_line.as_deref() != Some("CLOUD");
     let date = f.install_date.trim();
     let time = f.install_time.trim();
     if !date.is_empty() {
@@ -1335,13 +1325,13 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     if !time.is_empty() && chrono::NaiveTime::parse_from_str(time, "%H:%M").is_err() {
         return Err(AppError::flash(back, "Enter a valid installation time."));
     }
-    if submit && needs_schedule && date.is_empty() {
+    if submit && date.is_empty() {
         return Err(AppError::flash(back, "Choose the preferred installation date."));
     }
     let terms = if has_otc && f.otc_terms.trim() == "STAGED" && doc.service_line.as_deref() == Some("NETWORK") { "STAGED" } else { "FULL" };
     let mut data = serde_json::json!({
         "install_address": address, "site_pic": pic, "site_phone": phone, "site_coords": coords,
-        "install_date": date, "install_time": time, "otc_terms": terms, "otc_custom": "", "otc_interval": "30", "otc_due_date": ""
+        "device_list": devices, "install_date": date, "install_time": time, "otc_terms": terms, "otc_custom": "", "otc_interval": "30", "otc_due_date": ""
     });
     // Isian teknis (pelanggan) dan "Dari Kami" (staf saja; nilai lama tetap bila pelanggan menyimpan).
     if doc.service_line.as_deref() == Some("NETWORK") {
@@ -1626,6 +1616,7 @@ pub async fn client_sign(State(state): State<AppState>, Client(user): Client, Pa
 /// Service documents listed on the customer's contracts page.
 pub async fn client_docs(state: &AppState, customer_id: Uuid) -> AppResult<Vec<ServiceDoc>> {
     Ok(sqlx::query_as(&format!("{DOC_SQL} WHERE s.customer_id = $1 AND s.status <> 'CANCELLED'
+        AND NOT (s.doc_kind = 'BA' AND COALESCE(s.data->>'auto', '') = '1')
         AND (s.doc_kind = 'FAB' OR s.status NOT IN ('DRAFT', 'PENDING_APPROVAL')) ORDER BY s.created_at DESC")).bind(customer_id).fetch_all(&state.db).await?)
 }
 
@@ -1642,10 +1633,16 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     if !allowed {
         return Err(AppError::NotFound);
     }
-    // Dokumen cetak selalu bahasa Indonesia (kanvas "Dokumen Cetak").
-    let bytes = build_doc_pdf(&state, &doc, "id").await?;
+    // Satu bahasa mengikuti akun pelanggan; MSA selalu dua kolom (Inggris | Indonesia).
+    let lang = customer_lang(&state.db, doc.customer_id).await?;
+    let bytes = build_doc_pdf(&state, &doc, &lang).await?;
     let name = super::billing_pdf::pdf_file_name(doc.doc_number.as_deref(), "document", &doc.customer_name);
     Ok(pdf_response(bytes, &name))
+}
+
+/// Language of the customer's account, followed by every printed document.
+pub async fn customer_lang(db: &sqlx::PgPool, customer_id: Uuid) -> AppResult<String> {
+    Ok(sqlx::query_scalar("SELECT u.language FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = $1").bind(customer_id).fetch_one(db).await?)
 }
 
 /// The signed scan uploaded by the customer (or by staff on their behalf).
@@ -1771,8 +1768,9 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             (label, [Some(name.clone()), Some(email.clone()), phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
         })
         .collect();
+    let cloud = doc.service_line.as_deref() == Some("CLOUD");
     let mut site_rows = vec![
-        (t("Installation address"), doc.field("install_address").replace('\n', ", ")),
+        (t("Installation address"), if cloud { "Data Center Wise Cloud".to_string() } else { doc.field("install_address").replace('\n', ", ") }),
         (t("Site contact"), doc.field("site_pic")),
         (t("Site contact phone"), doc.field("site_phone")),
     ];
@@ -2267,14 +2265,6 @@ fn msa_articles(end: &str, end_en: &str) -> Vec<(String, String)> {
         (bi("Pasal 11. Hukum & Penyelesaian Sengketa", "Article 11. Law & Dispute Resolution"), bi(&"Perjanjian ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan secara musyawarah dalam 30 hari; bila tidak tercapai kesepakatan, para pihak memilih Pengadilan Negeri Jakarta Utara.".to_string(), &"This agreement is governed by the law of the Republic of Indonesia. Disputes are settled amicably within 30 days; if no agreement is reached, the parties choose the North Jakarta District Court.".to_string())),
         (bi("Pasal 12. Lain-lain", "Article 12. Miscellaneous"), bi(&"Perubahan atas perjanjian ini hanya sah bila dibuat tertulis dan ditandatangani kedua pihak. Bila salah satu ketentuan dinyatakan tidak berlaku, ketentuan lainnya tetap berlaku. Perjanjian ini dibuat dalam bentuk elektronik dan memiliki kekuatan hukum yang sama dengan dokumen tertulis. Perjanjian ini dibuat dalam Bahasa Indonesia dan Bahasa Inggris; apabila terdapat perbedaan penafsiran, versi Bahasa Indonesia yang berlaku.".to_string(), &"Amendments to this agreement are valid only if made in writing and signed by both parties. If any provision is held invalid, the remaining provisions stay in force. This agreement is made in electronic form and has the same legal force as a written document. It is made in Indonesian and English; if the two differ in meaning, the Indonesian version prevails.".to_string())),
     ]
-}
-
-/// Klausul bahasa yang berlaku untuk dokumen dua bahasa.
-fn governing_language() -> String {
-    bi(
-        "Formulir ini dibuat dalam Bahasa Indonesia dan Bahasa Inggris; apabila terdapat perbedaan penafsiran, versi Bahasa Indonesia yang berlaku.",
-        "This form is made in Indonesian and English; if the two differ in meaning, the Indonesian version prevails.",
-    )
 }
 
 #[cfg(test)]
@@ -2798,7 +2788,7 @@ async fn sof_content(
     b.push(SofBlock::Wide(match variant {
         "CLOUD" => vec![
             (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
-            (bi("Lokasi Layanan", "Service Location"), dash(doc.field("install_address").replace('\n', ", "))),
+            (bi("Lokasi Layanan", "Service Location"), "Data Center Wise Cloud".to_string()),
             (bi("Penempatan Rak", "Rack Placement"), bi("Ditentukan saat instalasi dan dicantumkan di SAC", "Set at installation and recorded in the SAC")),
             (bi("Akses Data Center", "Data Center Access"), bi("Hanya orang yang terdaftar di sistem", "Only people registered in the system")),
             (bi("Masa Kontrak", "Contract Term"), bi("12 bulan sejak SAC, diperpanjang otomatis setiap 12 bulan", "12 months from SAC, renewed automatically every 12 months")),
@@ -2832,6 +2822,18 @@ async fn sof_content(
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
     }));
+    if variant == "CLOUD" && !doc.field("site_pic").is_empty() {
+        let contact = [doc.field("site_pic"), doc.field("site_phone")].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · ");
+        let devices = doc.field("device_list");
+        let mut rows = Vec::new();
+        if devices.is_empty() {
+            rows.push((bi("Kontak Teknis", "Technical Contact"), contact));
+        } else {
+            rows.push((bi("Pembawa Perangkat / Teknisi", "Device Courier / Technician"), contact));
+            rows.push((bi("Daftar Perangkat (Merek/Tipe, SN, Ukuran U)", "Device List (Brand/Model, S/N, U Size)"), devices));
+        }
+        b.push(SofBlock::Wide(rows));
+    }
     // ── Informasi teknis & titik terminasi (Wise Network)
     if network {
         let transit = variant == "TRANSIT";
@@ -2952,6 +2954,5 @@ async fn sof_content(
             ]);
         }
     }
-    statement.push(governing_language());
     Ok((summary, b, statement))
 }

@@ -17,11 +17,12 @@
 		yes = '',
 		busy = false,
 		wide = false,
+		sticky = false,
 		children,
 		onconfirm,
 		onclose
 	}: {
-		open?: boolean; title: string; desc?: string; danger?: boolean; icon?: string; code?: string; yes?: string; busy?: boolean; wide?: boolean;
+		open?: boolean; title: string; desc?: string; danger?: boolean; icon?: string; code?: string; yes?: string; busy?: boolean; wide?: boolean; sticky?: boolean;
 		children?: Snippet; onconfirm?: (typed: string) => void; onclose?: () => void;
 	} = $props();
 	let el: HTMLDialogElement | undefined = $state();
@@ -34,7 +35,7 @@
 	const ok = $derived(!code || typed.trim() === code);
 </script>
 
-<dialog bind:this={el} class="wz-cf" class:wz-cf--wide={wide} role={danger ? 'alertdialog' : 'dialog'} aria-label={title} onclose={() => { open = false; onclose?.(); }} onclick={(e) => { if (e.target === el) el?.close(); }}>
+<dialog bind:this={el} class="wz-cf" class:wz-cf--wide={wide} role={danger ? 'alertdialog' : 'dialog'} aria-label={title} onclose={() => { if (sticky && open) { el?.showModal(); return; } open = false; onclose?.(); }} oncancel={(e) => { if (sticky) e.preventDefault(); }} onclick={(e) => { if (e.target === el && !sticky) el?.close(); }}>
 	<form class="wz-dialog cf-dialog" method="dialog" onsubmit={(e) => { e.preventDefault(); if (ok && !busy) onconfirm?.(typed.trim()); }}>
 		<div class="wz-dialog__head">
 			{#if danger || icon}
@@ -54,7 +55,7 @@
 			</div>
 		{/if}
 		<div class="wz-dialog__foot">
-			<button class="wz-btn wz-btn--outline" type="button" onclick={() => el?.close()}>{t('Cancel')}</button>
+			{#if !sticky}<button class="wz-btn wz-btn--outline" type="button" onclick={() => el?.close()}>{onconfirm ? t('Cancel') : t('Done')}</button>{/if}
 			{#if onconfirm}
 				<button class="wz-btn {danger ? 'wz-btn--danger' : 'wz-btn--primary'}" type="submit" disabled={!ok || busy} aria-disabled={!ok || busy}>
 					{#if danger}<Icon name={icon || 'alert-triangle'} class="wz-icon" />{/if}{yes || t('Confirm')}

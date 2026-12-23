@@ -109,7 +109,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc) -> AppResult<(Vec<u8>,
     };
     // Bahasa dokumen mengikuti setelan pelanggan; penawaran ke prospek berbahasa Indonesia.
     let lang: String = match doc.customer_id {
-        Some(cid) => sqlx::query_scalar("SELECT doc_language FROM customers WHERE id = $1").bind(cid).fetch_one(&state.db).await?,
+        Some(cid) => sqlx::query_scalar("SELECT u.language FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = $1").bind(cid).fetch_one(&state.db).await?,
         None => "id".into(),
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
@@ -302,8 +302,26 @@ pub fn bi(id: &str, en: &str) -> String {
     if id == en { id.to_string() } else { format!("\u{2}{id}\u{1}{en}\u{3}") }
 }
 
-/// (versi Indonesia, versi Inggris). Teks biasa sama di keduanya.
+thread_local! {
+    /// Language of the PDF being drawn: `None` = both (the two columns of the MSA).
+    static PDF_LANG: std::cell::Cell<Option<&'static str>> = const { std::cell::Cell::new(None) };
+}
+
+fn set_pdf_lang(lang: Option<&str>) {
+    PDF_LANG.set(lang.map(|l| if l == "en" { "en" } else { "id" }));
+}
+
+/// (versi Indonesia, versi Inggris). Teks biasa sama di keduanya; dokumen satu bahasa mengisi keduanya sama.
 fn split_langs(s: &str) -> (String, String) {
+    let (id, en) = split_both(s);
+    match PDF_LANG.get() {
+        Some("en") => (en.clone(), en),
+        Some(_) => (id.clone(), id),
+        None => (id, en),
+    }
+}
+
+fn split_both(s: &str) -> (String, String) {
     let (mut id, mut en, mut part) = (String::new(), String::new(), 0);
     for c in s.chars() {
         match c {
@@ -589,6 +607,7 @@ fn words_en(n: i64) -> String {
 }
 
 fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, head: &Letterhead, sk: Option<Vec<String>>, x: &BillExtra) -> Result<Vec<u8>, printpdf::Error> {
+    set_pdf_lang(Some(lang));
     let t = |s: &str| i18n::tr_in(lang, s);
     let fmt = |d: chrono::NaiveDate| {
         let m = i18n::tr_in(lang, MONTHS[chrono::Datelike::month0(&d) as usize]);
@@ -1115,6 +1134,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
     let words_of = |n: i64| if two { bi(&terbilang(n), &words_en(n)) } else { in_words(lang, n) };
     // MSA: pasal dan paragraf kanan–kiri. Dokumen lain: Inggris di bawah Indonesia.
     let columns = two && doc.paraf;
+    // Hanya MSA yang dua bahasa (kiri Inggris, kanan Indonesia); dokumen lain mengikuti bahasa akun.
+    set_pdf_lang(if columns { None } else { Some(lang) });
     let fmt = |d: chrono::NaiveDate| {
         let date = |m: String| format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d));
         let en = MONTHS[chrono::Datelike::month0(&d) as usize];
@@ -1151,12 +1172,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 let (a, b) = (wrap_mm(&a, size, half - 4.0), wrap_mm(&b, size, half - 4.0));
                 for i in 0..a.len().max(b.len()) {
                     room!(step + 0.4);
-                    if let Some(l) = a.get(i) {
-                        pen.color(INK);
-                        pen.text(l, size, left, y, false);
-                    }
-                    if let Some(l) = b.get(i) {
-                        pen.runs(&[(l.clone(), true)], size, left + half + 4.0, y, step, INK, false);
+                    for (col, x) in [(&b, left), (&a, left + half + 4.0)] {
+                        if let Some(l) = col.get(i) {
+                            pen.color(INK);
+                            pen.text(l, size, x, y, false);
+                        }
                     }
                     y -= step;
                 }
@@ -1546,7 +1566,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             xs.push((x, x + c.1));
             x += c.1;
         }
-        let head_extra = if two { 3.0 } else { 0.0 };
+        let head_extra = if columns { 3.0 } else { 0.0 };
         let head_row = |pen: &Pen, y: f32| {
             pen.fill(left, y - 2.6 - head_extra, right - left, 7.4 + head_extra, NAVY);
             pen.color((1.0, 1.0, 1.0));
@@ -1612,7 +1632,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         for (i, label) in [t("Start time"), t("Finish time")].iter().enumerate() {
             pen.color(MUTED);
             pen.text(label, 7.6, left, y, false);
-            let vx = left + if two { 46.0 } else { 33.0 };
+            let vx = left + if columns { 46.0 } else { 33.0 };
             pen.color(INK);
             let v = if i == 0 { doc.time_values.0.clone() } else { doc.time_values.1.clone() };
             pen.text(&v.unwrap_or_else(|| "........ : ........ WIB".into()), 7.6, vx, y, false);
@@ -1678,8 +1698,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             room!(19.0);
             let half = (right - left) / 2.0;
             pen.color(NAVY);
-            pen.text(&a, 7.6, left, y, true);
-            pen.text(&c, 7.6, left + half + 4.0, y, true);
+            pen.text(&c, 7.6, left, y, true);
+            pen.text(&a, 7.6, left + half + 4.0, y, true);
         } else {
             room!(8.0 + 3.6 * runs(body, 7.2, right - left).len().min(3) as f32);
             pen.color(NAVY);
@@ -1721,10 +1741,10 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
                 pen.color(MUTED);
                 if doc.blocks.is_empty() {
-                    pen.text(&t("Stamp duty"), if two { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
+                    pen.text(&t("Stamp duty"), if columns { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
                     pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 1.5, sy - 22.5, false);
                 } else {
-                    let stamp: &[&str] = if two { &["Meterai & cap", "Stamp duty & seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
+                    let stamp: &[&str] = if columns { &["Stamp duty & seal", "Meterai & cap"] } else if lang == "en" { &["Stamp duty", "& company seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
                     for (j, l) in stamp.iter().enumerate() {
                         pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
                     }

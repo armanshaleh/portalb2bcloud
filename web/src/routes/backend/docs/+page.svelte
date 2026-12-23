@@ -19,7 +19,7 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type D = { id: string; doc_number: string | null; doc_kind: string; service_line: string | null; customer_name: string; customer_code: string; quotation_number: string | null; created_at: string; status: string };
+	type D = { id: string; doc_number: string | null; doc_kind: string; service_line: string | null; customer_name: string; customer_code: string; quotation_number: string | null; created_at: string; status: string; data?: Record<string, string> };
 	type Data = { docs: D[]; counts: { draft: number; pending: number; approved: number; signed: number } };
 	let status = $state(page.url.searchParams.get('status') ?? 'ALL');
 	let q = $state(page.url.searchParams.get('q') ?? '');
@@ -49,7 +49,7 @@
 				<ul class="wz-list">
 					{#each d.docs as x (x.id)}
 						<li><a class="wz-lrow" href="/app/backend/docs/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number}</p>
-							<p class="wz-lrow__meta">{t(KIND[x.doc_kind] ?? x.doc_kind)}{#if x.service_line} · {LINE[x.service_line]}{/if} · {x.customer_name} ({x.customer_code}){#if x.quotation_number} · {x.quotation_number}{/if} · {date(x.created_at)}</p></div>
+							<p class="wz-lrow__meta">{t(x.data?.auto === '1' && x.doc_kind === 'BA' ? 'Order' : (KIND[x.doc_kind] ?? x.doc_kind))}{#if x.service_line} · {LINE[x.service_line]}{/if} · {x.customer_name} ({x.customer_code}){#if x.quotation_number} · {x.quotation_number}{/if} · {date(x.created_at)}</p></div>
 							<div class="wz-lrow__end"><Badge tone={tone(x.status)} text={t(ST[x.status] ?? x.status)} /></div></a></li>
 					{/each}
 				</ul>

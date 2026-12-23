@@ -239,9 +239,11 @@ m = wait_mail(lambda m: "pic@acme.co.id" in m["to"] and "Account verified" in m[
 check("verification notification emailed", m is not None, len(mails()))
 
 print("6. Products, private price, pre-order → quotation")
+for line, name in [("CLOUD", "Colocation"), ("CLOUD", "Dedicated Server"), ("NETWORK", "IP Transit"), ("MANAGED", "Penjualan Perangkat")]:
+    staff.post("/backend/categories", {"service_line": line, "name": name})
 prod_page = staff.get("/backend/products")[2]
 cat_ids = dict((n.decode(), i.decode()) for i, n in re.findall(rb'<option value="([0-9a-f-]{36})">([^<]+)</option>', prod_page))
-check("default categories per service line", all(k in cat_ids for k in ["Colocation", "Dedicated Server", "IP Transit", "Penjualan Perangkat"]), list(cat_ids)[:10])
+check("categories created per service line", all(k in cat_ids for k in ["Colocation", "Dedicated Server", "IP Transit", "Penjualan Perangkat"]), list(cat_ids)[:10])
 s, h, _ = staff.post("/backend/categories", {"service_line": "NETWORK", "name": "  Metro   Ethernet "})
 check("category added", "added" in staff.flash(h), staff.flash(h))
 s, h, _ = staff.post("/backend/categories", {"service_line": "NETWORK", "name": "metro ethernet"})

@@ -9,7 +9,7 @@
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n.svelte';
 	import { idr } from '$lib/format';
-	import { postForm } from '$lib/api';
+	import { postForm } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
@@ -22,7 +22,7 @@
 
 	type Rec = { value: string; label: string; prospect: boolean; customer_type: string };
 	type Prod = { code: string; name: string; service_line: string; unit_price: number; setup_fee: number; charge_type: string; category: string };
-	type Data = { recipients: Rec[]; catalog: Prod[]; selected: string | null; doc_type: string; can_invoice: boolean; change_services: { id: string; label: string }[]; inquiry: string | null; inquiry_info: [string, string] | null };
+	type Data = { recipients: Rec[]; catalog: Prod[]; selected: string | null; doc_type: string; can_invoice: boolean; change_services: { id: string; label: string }[]; change_service_id: string | null; inquiry: string | null; inquiry_info: [string, string] | null };
 	const pd = new PageData<Data>(() => `/backend/billing/new${page.url.search}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
@@ -32,7 +32,7 @@
 	let lines = $state<DocLine[]>([{ kind: 'OTHER', desc: '', qty: '1', price: '' }]);
 	let lineTouched = false;
 	let init = false;
-	$effect(() => { if (d && !init) { init = true; f.doc_type = d.doc_type; f.recipient = d.selected ?? ''; } });
+	$effect(() => { if (d && !init) { init = true; f.doc_type = d.doc_type; f.recipient = d.selected ?? ''; f.change_service_id = d.change_service_id ?? ''; } });
 	const ent = $derived(d?.recipients.find((r) => r.value === f.recipient)?.customer_type === 'ENT');
 	const kso = $derived(isKso(f.service_line, f.doc_type, lines));
 	const LINES: [string, string][] = [['CLOUD', 'Wise Cloud'], ['NETWORK', 'Wise Network'], ['MANAGED', 'Wise Managed']];
@@ -89,7 +89,7 @@
 			<DocLines bind:lines {ent} {kso} />
 			<p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>
 			{#if f.doc_type === 'QUO'}
-				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">—</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted it becomes BA ke-2 (upgrade / downgrade): the first monthly line is the new service, other lines are one-time fees.')}</p></label>
+				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">—</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted the change applies to the service: the first monthly line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are one-time fees.')}</p></label>
 				<label class="check"><input type="checkbox" bind:checked={courier} /> {t('Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)')}</label>
 			{/if}
 			<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
