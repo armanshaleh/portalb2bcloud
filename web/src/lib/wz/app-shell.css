@@ -96,9 +96,27 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 .wz-sheet__tools .nt-mark{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 4px;font:inherit;font-size:13px;font-weight:600;color:var(--primary-text);white-space:nowrap;cursor:pointer}
 .wz-sheet__tools .nt-mark svg{width:16px;height:16px}
 .wz-sheet--n .wz-sheet__head{padding-bottom:8px}
-/* Area yang bisa di-scroll memudar di sisi yang masih ada isinya (diatur $lib/fade.ts). */
-[data-fade="y"]{-webkit-mask-image:linear-gradient(to bottom,transparent,#000 var(--ft),#000 calc(100% - var(--fb)),transparent);mask-image:linear-gradient(to bottom,transparent,#000 var(--ft),#000 calc(100% - var(--fb)),transparent)}
-[data-fade="x"]{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--fl),#000 calc(100% - var(--fr)),transparent)}
-/* Halaman yang di-scroll memudar di bawah header. */
-.wz-app .wz-col>.wz-head::after{content:'';position:absolute;left:0;right:0;top:100%;height:28px;background:linear-gradient(var(--canvas),transparent);pointer-events:none;opacity:0;transition:opacity .16s ease-out}
-:root[data-scrolled] .wz-app .wz-col>.wz-head::after{opacity:1}
+/* Area yang bisa di-scroll: bayangan lebar + blur sangat tipis di tepi yang masih ada isinya (ukuran dari $lib/fade.ts). */
+:root{--shade:rgb(15 23 60 / .34);--shade-2:rgb(15 23 60 / .13)}
+:root[data-theme="dark"],:root:has([data-theme="dark"]){--shade:rgb(0 0 0 / .6);--shade-2:rgb(0 0 0 / .3)}
+[data-fade]::before,[data-fade]::after{content:'';display:block;flex:0 0 auto;position:sticky;z-index:3;pointer-events:none;-webkit-backdrop-filter:blur(.6px);backdrop-filter:blur(.6px)}
+[data-fade="y"]::before{top:0;height:var(--ft);margin-bottom:calc(-1 * var(--ft) - var(--gap));background:linear-gradient(to bottom,var(--shade),var(--shade-2) 45%,transparent)}
+[data-fade="y"]::after{bottom:0;height:var(--fb);margin-top:calc(-1 * var(--fb) - var(--gap));background:linear-gradient(to top,var(--shade),var(--shade-2) 45%,transparent)}
+.wz-table-wrap[data-fade="x"],.wz-scroll[data-fade="x"]{display:flex}
+.wz-table-wrap[data-fade="x"]>.wz-table,.wz-scroll[data-fade="x"]>*{flex:1 0 auto}
+[data-fade="x"]::before,[data-fade="x"]::after{align-self:stretch}
+[data-fade="x"]::before{left:0;order:-1;width:var(--fl);margin-right:calc(-1 * var(--fl) - var(--gap));background:linear-gradient(to right,var(--shade),var(--shade-2) 45%,transparent)}
+[data-fade="x"]::after{right:0;width:var(--fr);margin-left:calc(-1 * var(--fr) - var(--gap));background:linear-gradient(to left,var(--shade),var(--shade-2) 45%,transparent)}
+/* Halaman di-scroll: di bawah header. */
+.wz-app .wz-head{transition:box-shadow .16s ease-out}
+:root[data-scrolled] .wz-app .wz-head{box-shadow:0 14px 28px -6px var(--shade)}
+.wz-app .wz-head::after{content:'';position:absolute;left:0;right:0;top:100%;height:8px;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px)}
+:root[data-scrolled] .wz-app .wz-head::after{opacity:1}
+/* HP/tablet: sekitar dan di bawah bar bawah, selama masih ada isi di bawahnya. */
+@media (max-width:1023px){
+  body::before,body::after{content:'';position:fixed;left:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity .16s ease-out}
+  body::before{height:calc(64px + env(safe-area-inset-bottom));z-index:18;-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
+  body::after{height:calc(130px + env(safe-area-inset-bottom));z-index:19;background:linear-gradient(to top,var(--shade),var(--shade-2) 55%,transparent)}
+  :root[data-more] body:has(.wz-bottombar)::before,:root[data-more] body:has(.wz-bottombar)::after{opacity:1}
+  .wz-app .wz-bottombar{box-shadow:0 -8px 28px var(--shade-2),0 8px 22px var(--shade-2)}
+}

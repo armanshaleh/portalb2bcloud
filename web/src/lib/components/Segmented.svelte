@@ -4,7 +4,7 @@
 	let { options, value = $bindable(), label, onchange }: { options: Opt[]; value: string; label: string; onchange?: (v: string) => void } = $props();
 </script>
 
-<div class="max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]">
+<div class="wz-scroll max-w-full min-w-0 overflow-x-auto [scrollbar-width:none]">
 	<div role="tablist" aria-label={label} class="inline-flex gap-1 rounded-xl bg-hover p-1">
 		{#each options as o (o.value)}
 			<button

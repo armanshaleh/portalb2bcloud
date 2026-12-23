@@ -1,12 +1,15 @@
-/** Area ber-scroll memudar di tepi yang masih menyimpan isi (bukan di tepi yang sudah mentok). */
-const AREAS = '.wz-list, .wz-sheet__body, .wz-app-nav, .wz-dialog__body, .wz-tabs, .wz-table-wrap, dialog .overflow-y-auto';
-const SIZE = 36;
+/** Menandai area ber-scroll supaya tepi yang masih menyimpan isi diberi bayangan (app-shell.css). */
+const AREAS = '.wz-list, .wz-sheet__body, .wz-app-nav, .wz-dialog__body, .wz-tabs, .wz-table-wrap, dialog .overflow-y-auto, .wz-scroll';
+const SIZE = 30;
 
 function paint(el: HTMLElement) {
 	const y = el.scrollHeight - el.clientHeight;
 	const x = el.scrollWidth - el.clientWidth;
 	const style = getComputedStyle(el);
 	const scrolls = (v: string) => v === 'auto' || v === 'scroll';
+	const horizontal = style.flexDirection.startsWith('row') && style.display.includes('flex');
+	const gap = style.display.includes('flex') || style.display.includes('grid') ? parseFloat(horizontal ? style.columnGap : style.rowGap) || 0 : 0;
+	el.style.setProperty('--gap', `${gap}px`);
 	const set = (name: string, px: number) => el.style.setProperty(name, `${Math.max(0, Math.min(SIZE, px))}px`);
 	if (y > 1 && scrolls(style.overflowY)) {
 		set('--ft', el.scrollTop);
@@ -24,7 +27,9 @@ export function watchScrollFade() {
 	const all = () => {
 		frame = 0;
 		document.querySelectorAll<HTMLElement>(AREAS).forEach(paint);
-		document.documentElement.toggleAttribute('data-scrolled', window.scrollY > 4);
+		const root = document.documentElement;
+		root.toggleAttribute('data-scrolled', window.scrollY > 4);
+		root.toggleAttribute('data-more', window.scrollY + window.innerHeight < root.scrollHeight - 4);
 	};
 	const soon = () => { frame ||= requestAnimationFrame(all); };
 	const changes = new MutationObserver(soon);

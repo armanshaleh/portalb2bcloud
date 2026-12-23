@@ -89,7 +89,7 @@
 				<CardHead title={t('Customer Access')} sub={t('Only checked customers see this monitor. Everyone else never sees it.')} />
 				<form class="stack" onsubmit={saveAccess}>
 					<input class="wz-input" type="search" bind:value={q} placeholder={t('Search customers')} aria-label={t('Search customers')} />
-					<div style="max-height: 360px; overflow: auto" class="stack-s">
+					<div style="max-height: 360px; overflow: auto" class="stack-s wz-scroll">
 						{#each shown as c (c.id)}
 							<label class="wz-lrow" style="grid-template-columns: auto minmax(0, 1fr) auto; cursor: pointer"><input type="checkbox" value={c.id} bind:group={picked} /><span class="wz-lrow__title">{c.name}</span><span class="cap code">{c.customer_code}</span></label>
 						{:else}
