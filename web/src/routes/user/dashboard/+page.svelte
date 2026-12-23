@@ -1,10 +1,10 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Ringkasan pelanggan (board kanvas c-dash, CSS halaman: $lib/pages/c-dash.css)
-	 * Struktur: [kartu Layanan dalam Uji Coba] → wz-stats 4 angka → g.gmain (Pengeluaran 3/4 | Tiket per Kategori 1/4)
+	 * Struktur: [kartu Layanan dalam Uji Coba] → wz-stats 4 angka → Pengeluaran selebar penuh, Tiket per Kategori di bawahnya ( 1/4)
 	 *   → g.g2 (Profil Perusahaan | Kontak, Dokumen Verifikasi | Layanan Saya).
 	 * HP (<768): semua 1 kolom, angka 2×2, tombol uji coba sama lebar. Tablet (768–1023): angka 4 kolom, grafik & kategori
-	 *   bertumpuk, g2 dua kolom. Desktop (≥1024): gmain 3:1, g2 dua kolom, kartu sejajar tinggi.
+	 *   bertumpuk, g2 dua kolom. Desktop (≥1024): g2 dua kolom, kartu sejajar tinggi.
 	 * Teks panjang: judul/metadata baris daftar truncate (wz-lrow), nilai kv rata kanan dan boleh membungkus, label kategori truncate.
 	 */
 	import '$lib/pages/c-dash.css';
@@ -134,8 +134,8 @@
 				<div class="wz-stat"><p class="wz-stat__k">{t('Open Tickets')}</p><p class="wz-stat__v">{ov.open_tickets}</p><p class="wz-stat__h">{ov.ticket_total} {t('tickets in total')}</p></div>
 				<div class="wz-stat"><p class="wz-stat__k">{t('Network')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '—'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors assigned')}</p></div>
 			</div>
-			<div class="g gmain">
-				<section class="wz-card">
+			<div class="g">
+				<section class="wz-card cd-chart">
 					<CardHead title={t('Your Spending')} sub={t('Last 6 months · IDR')}>
 						<div class="wz-legend"><span><i style="background: color-mix(in srgb, var(--primary) 35%, transparent)"></i>{t('Invoiced')}</span><span><i style="background: var(--primary)"></i>{t('Paid')}</span></div>
 					</CardHead>
@@ -151,7 +151,7 @@
 				<section class="wz-card">
 					<CardHead title={t('Tickets by Category')} />
 					{#if ov.ticket_categories.length}
-						<ul style="display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none">
+						<ul class="cd-cats">
 							{#each ov.ticket_categories as [cat, n] (cat)}
 								<li style="display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 12.5px">
 									<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2)">{t(CAT[cat] ?? cat)}</span>

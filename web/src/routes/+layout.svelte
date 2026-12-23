@@ -30,6 +30,7 @@
 	import { beforeNavigate, onNavigate } from '$app/navigation';
 	import { onLinkClick } from '$lib/nav';
 	import { watchScrollFade } from '$lib/fade';
+	import { refitOnRotate } from '$lib/viewport';
 	import { fade } from 'svelte/transition';
 
 	let { children }: { children: Snippet } = $props();
@@ -47,6 +48,7 @@
 		return () => document.removeEventListener('click', onLinkClick, true);
 	});
 	onMount(watchScrollFade);
+	onMount(refitOnRotate);
 	let menuOpen = $state(false);
 	let sheet = $state<'' | 'notif' | 'account'>('');
 	type N = { id: string; title_text: string; body_text: string | null; read_at: string | null; created_at: string };

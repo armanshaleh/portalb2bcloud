@@ -120,3 +120,7 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
   :root[data-more] body:has(.wz-bottombar)::before,:root[data-more] body:has(.wz-bottombar)::after{opacity:1}
   .wz-app .wz-bottombar{box-shadow:0 -8px 28px var(--shade-2),0 8px 22px var(--shade-2)}
 }
+/* Lembar terbuka: navigasi tetap terang di atas lapisan gelap (kanvas notifsheet/menu). */
+@media (max-width:1023px){:root:has(.wz-sheet-bd) .wz-app .wz-bottombar{z-index:50 !important}}
+@media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-side,:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head{z-index:45 !important}}
+@media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head::before{display:none}}
