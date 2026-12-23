@@ -152,7 +152,7 @@
 					{#if d.documents.length}
 						<ul class="wz-list">
 							{#each d.documents as x (x.id)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/legal/{x.id}" target="_blank" rel="noopener">{t(DOCN[x.doc_type] ?? label(x.doc_type))}</a></p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note}{' · '}<span style="color: var(--danger)">{x.review_note}</span>{/if}</p>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/legal/{x.id}" target="_blank" rel="noopener">{t(DOCN[x.doc_type] ?? label(x.doc_type))}</a></p><p class="wz-lrow__meta fm"><span class="fn" title={x.original_name}>{x.original_name}</span><span class="fx">&nbsp;· {filesize(x.file_size)}</span></p>{#if x.review_note}<p class="wz-lrow__meta" style="color: var(--danger)">{x.review_note}</p>{/if}
 									{#if reup === x.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/documents/${x.id}/review`, { action: 'reject', note: reupNote }, () => { reup = ''; reupNote = ''; }); }}><input class="wz-input" bind:value={reupNote} placeholder={t('What must the customer fix?')} aria-label={t('What must the customer fix?')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}</div>
 									<div class="wz-lrow__end"><Badge tone={x.status === 'VERIFIED' ? 'success' : x.status === 'REJECTED' ? 'danger' : 'warning'} text={t(label(x.status))} />
 										{#if !c.archived_at}

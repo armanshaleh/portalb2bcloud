@@ -127,7 +127,7 @@
 				<section class="wz-card">
 					<CardHead title={t('Files')} sub="{d.files.length} {t('files')}" />
 					{#if d.files.length}
-						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title">{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)} · {date(x.created_at)}{#if x.uploaded_by_name}{' · '}{x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={x.original_name}>{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)} · {date(x.created_at)}{#if x.uploaded_by_name}{' · '}{x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
 					{:else}<p class="muted">{t('No files yet.')}</p>{/if}
 				</section>
 			</div><div class="stack">

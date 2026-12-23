@@ -39,7 +39,7 @@
 					<p class="muted" style="font-size: 13.5px; white-space: pre-line; overflow-wrap: anywhere">{a.body}</p>
 					{#each a.files ?? [] as f (f.id)}
 						<a class="wz-lrow" href="/files/announcement/{f.id}" target="_blank" rel="noopener" style="grid-template-columns: auto minmax(0,1fr) auto">
-							<Icon name={f.mime_type === 'application/pdf' ? 'file-text' : 'paperclip'} class="wz-icon" /><span class="wz-lrow__title">{f.original_name}</span><span class="cap">{filesize(f.file_size)}</span>
+							<Icon name={f.mime_type === 'application/pdf' ? 'file-text' : 'paperclip'} class="wz-icon" /><span class="wz-lrow__title fn-t" title={f.original_name}>{f.original_name}</span><span class="cap">{filesize(f.file_size)}</span>
 						</a>
 					{/each}
 				</section>

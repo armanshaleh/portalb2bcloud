@@ -141,7 +141,7 @@
 					{#if d.attachments.length}
 						<ul class="wz-list">
 							{#each d.attachments as a (a.id)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/attachment/{a.id}" target="_blank" rel="noopener">{t(KINDS[a.kind] ?? a.kind)} · {a.original_name}</a></p>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}><a href="/files/attachment/{a.id}" target="_blank" rel="noopener">{t(KINDS[a.kind] ?? a.kind)} · {a.original_name}</a></p>
 									<p class="wz-lrow__meta">{filesize(a.file_size)} · {t('uploaded')} {datetime(a.created_at)}{#if a.review_note}{' · '}<span style="color: {a.status === 'REJECTED' ? 'var(--danger)' : 'inherit'}">{a.review_note}</span>{/if}</p>
 									{#if a.status === 'PENDING'}
 										{#if rejectFor === a.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); review(a, 'reject'); }}><input class="wz-input" bind:value={rejectNote} placeholder={t('Reason (shown to the customer)')} aria-label={t('Reason (shown to the customer)')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}

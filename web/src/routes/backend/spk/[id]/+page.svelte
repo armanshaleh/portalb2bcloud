@@ -144,7 +144,7 @@
 			<section class="wz-card">
 				<CardHead title={t('Photos & Files')} sub="{wo.photo_count} {t('photos')}" />
 				{#if photos.length}<div class="photo-grid">{#each photos as f (f.id)}<a href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><img src="/files/spk/{wo.id}/f/{f.id}" alt={f.original_name} loading="lazy" /></a>{/each}</div>{/if}
-				{#if reports.length}<ul class="wz-list">{#each reports as f (f.id)}<li><a class="wz-lrow" href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title">{f.original_name}</p><p class="wz-lrow__meta">{t('Report')} · {f.uploaded_by_name ?? ''} · {datetime(f.created_at)}</p></div></a></li>{/each}</ul>{/if}
+				{#if reports.length}<ul class="wz-list">{#each reports as f (f.id)}<li><a class="wz-lrow" href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={f.original_name}>{f.original_name}</p><p class="wz-lrow__meta">{t('Report')} · {f.uploaded_by_name ?? ''} · {datetime(f.created_at)}</p></div></a></li>{/each}</ul>{/if}
 				{#if !d.files.length}<p class="muted">{t('No photos yet.')}</p>{/if}
 				{#if d.can_work}
 					<form class="stack" onsubmit={upload}>

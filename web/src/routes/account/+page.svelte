@@ -296,7 +296,7 @@
 						<ul class="wz-list doc-grid">
 							{#each co.documents as x, i (i)}
 								{@const s = DOC_ST[x.status] ?? ['neutral', x.status]}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note}{' · '}{x.review_note}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta fm"><span class="fn" title={x.original_name}>{x.original_name}</span><span class="fx">&nbsp;· {filesize(x.file_size)}</span></p>{#if x.review_note}<p class="wz-lrow__meta">{x.review_note}</p>{/if}</div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 							{/each}
 						</ul>
 					</section>

@@ -235,7 +235,7 @@
 				{#if d.attachments.length}
 					<section class="wz-card">
 						<CardHead title={t('Attachments')} />
-						<ul class="wz-list">{#each d.attachments as a (a.id)}<li><a class="wz-lrow" href="/files/attachment/{a.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title">{a.original_name}</p><p class="wz-lrow__meta">{filesize(a.file_size)} · {date(a.created_at)}{a.review_note ? ` · ${a.review_note}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={attTone(a.status)} text={attText(a.status)} /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.attachments as a (a.id)}<li><a class="wz-lrow" href="/files/attachment/{a.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}>{a.original_name}</p><p class="wz-lrow__meta">{filesize(a.file_size)} · {date(a.created_at)}{a.review_note ? ` · ${a.review_note}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={attTone(a.status)} text={attText(a.status)} /></div></a></li>{/each}</ul>
 					</section>
 				{/if}
 			</div>

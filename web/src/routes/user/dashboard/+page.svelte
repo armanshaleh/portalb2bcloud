@@ -194,7 +194,7 @@
 				<ul class="wz-list">
 					{#each d.documents as doc (doc.id)}
 						<li><a class="wz-lrow" href="/files/legal/{doc.id}" target="_blank" rel="noopener">
-							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[doc.doc_type] ?? doc.doc_type)}</p><p class="wz-lrow__meta">{doc.original_name} · {filesize(doc.file_size)}{doc.status === 'VERIFIED' && doc.reviewed_at ? ` · ${t('verified')} ${date(doc.reviewed_at)}` : ''}{doc.review_note ? ` · ${doc.review_note}` : ''}</p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[doc.doc_type] ?? doc.doc_type)}</p><p class="wz-lrow__meta fm"><span class="fn" title={doc.original_name}>{doc.original_name}</span><span class="fx">&nbsp;· {filesize(doc.file_size)}{doc.status === 'VERIFIED' && doc.reviewed_at ? ` · ${t('verified')} ${date(doc.reviewed_at)}` : ''}</span></p>{#if doc.review_note}<p class="wz-lrow__meta">{doc.review_note}</p>{/if}</div>
 							<div class="wz-lrow__end"><Badge tone={docTone(doc.status)} text={docText(doc.status)} /></div>
 						</a></li>
 					{/each}

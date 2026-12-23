@@ -96,10 +96,10 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 .wz-sheet__tools .nt-mark{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:6px 4px;font:inherit;font-size:13px;font-weight:600;color:var(--primary-text);white-space:nowrap;cursor:pointer}
 .wz-sheet__tools .nt-mark svg{width:16px;height:16px}
 .wz-sheet--n .wz-sheet__head{padding-bottom:8px}
-/* Area yang bisa di-scroll: bayangan lebar + blur sangat tipis di tepi yang masih ada isinya (ukuran dari $lib/fade.ts). */
+/* Area yang bisa di-scroll: bayangan lebar (tanpa blur) di tepi yang masih ada isinya (ukuran dari $lib/fade.ts). */
 :root{--shade:rgb(15 23 60 / .34);--shade-2:rgb(15 23 60 / .13)}
 :root[data-theme="dark"],:root:has([data-theme="dark"]){--shade:rgb(0 0 0 / .6);--shade-2:rgb(0 0 0 / .3)}
-[data-fade]::before,[data-fade]::after{content:'';display:block;flex:0 0 auto;position:sticky;z-index:3;pointer-events:none;-webkit-backdrop-filter:blur(.6px);backdrop-filter:blur(.6px)}
+[data-fade]::before,[data-fade]::after{content:'';display:block;flex:0 0 auto;position:sticky;z-index:3;pointer-events:none}
 [data-fade="y"]::before{top:0;height:var(--ft);margin-bottom:calc(-1 * var(--ft) - var(--gap));background:linear-gradient(to bottom,var(--shade),var(--shade-2) 45%,transparent)}
 [data-fade="y"]::after{bottom:0;height:var(--fb);margin-top:calc(-1 * var(--fb) - var(--gap));background:linear-gradient(to top,var(--shade),var(--shade-2) 45%,transparent)}
 .wz-table-wrap[data-fade="x"],.wz-scroll[data-fade="x"]{display:flex}
@@ -110,20 +110,31 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 /* Halaman di-scroll: di bawah header. */
 .wz-app .wz-head{transition:box-shadow .16s ease-out}
 :root[data-scrolled] .wz-app .wz-head{box-shadow:0 14px 28px -6px var(--shade)}
-.wz-app .wz-head::after{content:'';position:absolute;left:0;right:0;top:100%;height:8px;pointer-events:none;opacity:0;-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px)}
-:root[data-scrolled] .wz-app .wz-head::after{opacity:1}
 /* HP/tablet: sekitar dan di bawah bar bawah, selama masih ada isi di bawahnya. */
 @media (max-width:1023px){
-  body::before,body::after{content:'';position:fixed;left:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity .16s ease-out}
-  body::before{height:calc(64px + env(safe-area-inset-bottom));z-index:18;-webkit-backdrop-filter:blur(1px);backdrop-filter:blur(1px);-webkit-mask-image:linear-gradient(transparent,#000 30%);mask-image:linear-gradient(transparent,#000 30%)}
+  body::after{content:'';position:fixed;left:0;right:0;bottom:0;pointer-events:none;opacity:0;transition:opacity .16s ease-out}
   body::after{height:calc(130px + env(safe-area-inset-bottom));z-index:19;background:linear-gradient(to top,var(--shade),var(--shade-2) 55%,transparent)}
-  :root[data-more] body:has(.wz-bottombar)::before,:root[data-more] body:has(.wz-bottombar)::after{opacity:1}
+  :root[data-more] body:has(.wz-bottombar)::after{opacity:1}
   .wz-app .wz-bottombar{box-shadow:0 -8px 28px var(--shade-2),0 8px 22px var(--shade-2)}
 }
 /* Lembar terbuka: navigasi tetap terang di atas lapisan gelap (kanvas notifsheet/menu). */
-@media (max-width:1023px){:root:has(.wz-sheet-bd) .wz-app .wz-bottombar{z-index:50 !important}}
+@media (max-width:1023px){:root:has(.wz-sheet-bd) .wz-app .wz-bottombar{z-index:50 !important}:root:has(.wz-sheet-bd) .wz-app .wz-head{z-index:45 !important}}
 @media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-side,:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head{z-index:45 !important}}
 @media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head::before{display:none}}
 /* Dua kolom: berakhir sejajar, kartu terakhir di kolom yang lebih pendek ditarik. */
 @media (min-width:768px){.wz-app .g.g2,.wz-app .g.gmain{align-items:stretch !important}.wz-app .g>.stack>:is(.wz-card,.paper):last-child{flex:1 0 auto}}
 .doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px}
+/* Header polos: tanpa efek buram isi di belakangnya. */
+.wz-app .wz-head{background:var(--surface) !important;-webkit-backdrop-filter:none !important;backdrop-filter:none !important}
+/* Nama file panjang dipotong "…" dalam satu baris. */
+.wz-app .wz-lrow__meta.fm{display:flex;min-width:0;white-space:nowrap}
+.wz-app .fm>.fn{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.wz-app .fm>.fx{flex:none}
+.wz-app .fn-t,.wz-app .rg-file .n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-grid>li,.wz-app .wz-list>li{min-width:0}
+/* Kartu yang ditarik: tombolnya turun ke dasar kartu, tidak menyisakan ruang di bawahnya. */
+@media (min-width:768px){
+  .wz-app .g>.stack>.wz-card:last-child:has(>form>.row-end:last-child){display:flex;flex-direction:column}
+  .wz-app .g>.stack>.wz-card:last-child>form:has(>.row-end:last-child){flex:1}
+  .wz-app .g>.stack>.wz-card:last-child>form>.row-end:last-child{margin-top:auto}
+}
