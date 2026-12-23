@@ -31,12 +31,11 @@
 	import { onLinkClick } from '$lib/nav';
 	import { watchScrollFade } from '$lib/fade';
 	import { refitOnRotate } from '$lib/viewport';
-	import { fade } from 'svelte/transition';
 
 	let { children }: { children: Snippet } = $props();
 	// Hanya saat pindah halaman; ganti tab (query) tidak boleh mengosongkan header (kedip).
 	beforeNavigate(({ from, to }) => { menuOpen = false; sheet = ''; if (from?.url.pathname !== to?.url.pathname) setHead(''); });
-	// Halaman lama tetap tampil sampai data halaman baru siap (maks. 0,7 dtk), baru dipudarkan: tanpa kedip kerangka.
+	// Halaman lama tetap tampil sampai data halaman baru siap (maks. 0,7 dtk), lalu langsung diganti (tanpa pudar bertumpuk).
 	// requestAnimationFrame berhenti selama transisi menunggu, jadi dicek dengan setTimeout.
 	function contentReady() {
 		const until = Date.now() + 700;
@@ -264,7 +263,7 @@
 	<button class="wz-sheet__item" type="button" onclick={logout}><Icon name="logout" />{t('Sign Out')}</button>
 {/snippet}
 {#if session.me && (menuOpen || sheet)}
-	<div class="wz-app wz-sheets" data-theme={theme} transition:fade={{ duration: 150 }}>
+	<div class="wz-app wz-sheets" data-theme={theme}>
 		<button class="wz-sheet-bd" type="button" aria-label={t('Close')} onclick={closeSheets}></button>
 		<div class="wz-sheet" use:placePop class:wz-sheet--n={sheet === 'notif'} class:wz-sheet--acc={sheet === 'account'} role="dialog" aria-label={sheet === 'notif' ? t('Notifications') : t('Menu')}>
 			<div class="wz-sheet__head">

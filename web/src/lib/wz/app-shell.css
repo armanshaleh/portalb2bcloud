@@ -82,14 +82,20 @@ a.wz-btn--primary{color:var(--primary-ink)}
 /* Bawah kartu konten sejajar dengan bawah sidebar (jarak 20px). */
 @media (min-width: 1024px){ .wz-app.sb .wz-col > .wz-main { padding-bottom: 20px; } }
 /* Transisi halus: pindah halaman, dialog; kerangka abu-abu baru muncul kalau memuatnya lama. */
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+/* Pindah halaman: ganti seketika. Pudar silang membuat teks lama dan baru bertumpuk ("gradakan" di iPad/HP). */
+::view-transition-old(root) { display: none; }
+::view-transition-new(root) { animation: none; }
 @keyframes wz-rise { from { opacity: 0; transform: translateY(6px); } }
 @keyframes wz-appear { from { opacity: 0; } }
-dialog[open], .wz-sheets .wz-sheet { animation: wz-rise .16s ease-out; }
+dialog[open] { animation: wz-rise .16s ease-out; }
+/* Lembar menu/notif hanya digeser, tidak dipudarkan: isi halaman tidak tembus di baliknya. */
+@keyframes wz-slide { from { transform: translateY(8px); } }
+.wz-sheets .wz-sheet { animation: wz-slide .14s ease-out; }
+.wz-sheets .wz-sheet-bd { animation: wz-appear .14s ease-out; }
 dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 .wz-app .wz-skel { animation: wz-appear .2s ease-out .25s backwards, wz-pulse 1.6s ease-in-out .45s infinite; }
 @media (prefers-reduced-motion: reduce) {
-	::view-transition-old(root), ::view-transition-new(root), dialog[open], dialog[open]::backdrop, .wz-sheets .wz-sheet { animation: none; }
+	::view-transition-old(root), ::view-transition-new(root), dialog[open], dialog[open]::backdrop, .wz-sheets .wz-sheet, .wz-sheets .wz-sheet-bd { animation: none; }
 }
 .wz-head__end .wz-count { pointer-events: none; } /* angka tidak boleh menghalangi klik lonceng */
 .wz-sheet__tools{display:flex;align-items:center;gap:4px;margin-left:auto}
