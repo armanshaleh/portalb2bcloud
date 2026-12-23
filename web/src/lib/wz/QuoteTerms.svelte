@@ -129,15 +129,15 @@
 				{/each}
 			</ol>
 			<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (pts = [...pts, { id: ++seq, text: '' }])}><Icon name="plus" class="wz-icon" />{t('Add Point')}</button></div>
-			<div class="wz-foot">
-				<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{cur.custom && cur.updated_at ? `${datetime(cur.updated_at)}${cur.updated_by ? ` · ${cur.updated_by}` : ''}` : t('Default terms (not edited yet)')}</b></div>
-				<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save()}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
-			</div>
 			<form bind:this={previewForm} method="post" action="/backend/quote-terms/preview" target="_blank" hidden>
 				<input type="hidden" name="back" value={back} /><input type="hidden" name="line" value={cur.line} /><input type="hidden" name="key" value={cur.key} />
 				{#each pts as p (p.id)}<input type="hidden" name="point" value={p.text} />{/each}
 			</form>
 		</div>
+			<div class="wz-foot" style="grid-column: 1 / -1">
+				<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{cur.custom && cur.updated_at ? `${datetime(cur.updated_at)}${cur.updated_by ? ` · ${cur.updated_by}` : ''}` : t('Default terms (not edited yet)')}</b></div>
+				<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save()}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
+			</div>
 	{/if}
 </div>
 
