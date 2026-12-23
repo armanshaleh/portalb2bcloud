@@ -56,8 +56,8 @@
 			<div class="wz-stat"><p class="wz-stat__k">{t('Open Tickets')}</p><p class="wz-stat__v">{ov.open_tickets}</p><p class="wz-stat__h">{ov.ticket_total} {t('tickets in total')}</p></div>
 			<div class="wz-stat"><p class="wz-stat__k">{t('Network')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '—'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors yet')}</p></div>
 		</div>
-		<div class="g gmain eqrow">
-			<section class="wz-card">
+		<div class="g">
+			<section class="wz-card db-chart">
 				<CardHead title={t('Invoiced vs Paid')} sub={t('Last 6 months · IDR')}>
 					<div class="wz-legend"><span><i style="background: color-mix(in srgb, var(--primary) 35%, transparent)"></i>{t('Invoiced')}</span><span><i style="background: var(--primary)"></i>{t('Paid')}</span></div>
 				</CardHead>
@@ -73,7 +73,7 @@
 			<section class="wz-card">
 				<CardHead title={t('Tickets by Category')} />
 				{#if ov.ticket_categories.length}
-					<ul style="display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none">
+					<ul class="db-cats">
 						{#each ov.ticket_categories as [cat, n] (cat)}
 							<li style="display: grid; grid-template-columns: minmax(0, 8rem) minmax(0, 1fr) auto; align-items: center; gap: 12px; font-size: 12.5px">
 								<span style="overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2)">{t(CAT[cat] ?? cat)}</span>

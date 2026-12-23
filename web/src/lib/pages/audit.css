@@ -272,3 +272,9 @@
 /* Jarak antara tab, baris filter, dan "Per Halaman". */
 .pg-audit .lt-top{margin-bottom:12px}
 .pg-audit .au-row{margin-bottom:12px}
+.pg-audit button.au-det{border:0;background:none;padding:0;font:inherit;font-size:13px;cursor:pointer;color:var(--primary);display:inline-flex;align-items:center;gap:2px}
+/* Isi detail tidak ikut menentukan lebar kolom, jadi tabel tidak bergeser saat dibuka. */
+.pg-audit .au-fit{contain:inline-size}
+.pg-audit .au-raw{margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:var(--ink-2)}
+/* Lebar kolom tetap: membuka detail tidak menggeser apa pun di atasnya. */
+@media (min-width: 768px){.pg-audit .wz-table{table-layout:fixed;width:100%}.pg-audit thead th:nth-child(1){width:21%}.pg-audit thead th:nth-child(2){width:14%}.pg-audit thead th:nth-child(3){width:28%}.pg-audit thead th:nth-child(4){width:26%}.pg-audit thead th:nth-child(5){width:11%}.pg-audit td{overflow-wrap:anywhere}}

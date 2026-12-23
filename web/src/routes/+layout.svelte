@@ -29,6 +29,7 @@
 	import { idr } from '$lib/format';
 	import { beforeNavigate, onNavigate } from '$app/navigation';
 	import { onLinkClick } from '$lib/nav';
+	import { watchScrollFade } from '$lib/fade';
 	import { fade } from 'svelte/transition';
 
 	let { children }: { children: Snippet } = $props();
@@ -45,6 +46,7 @@
 		document.addEventListener('click', onLinkClick, true);
 		return () => document.removeEventListener('click', onLinkClick, true);
 	});
+	onMount(watchScrollFade);
 	let menuOpen = $state(false);
 	let sheet = $state<'' | 'notif' | 'account'>('');
 	type N = { id: string; title_text: string; body_text: string | null; read_at: string | null; created_at: string };
@@ -222,10 +224,10 @@
 	<!-- HP & tablet: bottom bar kanvas. -->
 	<nav class="wz-bottombar" aria-label={t('Quick navigation')}>
 		{#each quick as q (q.href)}
-			<a class="wz-tabbtn" href={q.href} data-sveltekit-reload={q.href.startsWith('/app') ? undefined : ''} aria-current={isActive(q.href) ? 'page' : undefined}><Icon name={q.icon} class="wz-icon" />{q.label}</a>
+			<a class="wz-tabbtn" href={q.href} data-sveltekit-reload={q.href.startsWith('/app') ? undefined : ''} aria-current={!menuOpen && sheet !== 'notif' && isActive(q.href) ? 'page' : undefined}><Icon name={q.icon} class="wz-icon" />{q.label}</a>
 		{/each}
-		<button class="wz-tabbtn" type="button" onclick={openNotifs} aria-current={sheet === 'notif' || page.url.pathname.startsWith(`${base}/notifications`) ? 'page' : undefined}><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</button>
-		<button class="wz-tabbtn" type="button" onclick={() => toggle('menu')}><Icon name="menu-2" class="wz-icon" />{t('Menu')}</button>
+		<button class="wz-tabbtn" type="button" onclick={openNotifs} aria-current={sheet === 'notif' || (!menuOpen && page.url.pathname.startsWith(`${base}/notifications`)) ? 'page' : undefined}><Icon name="bell" class="wz-icon" />{#if session.me?.unread}<span class="wz-tabcount">{session.me.unread > 99 ? '99+' : session.me.unread}</span>{/if}{t('Notifications')}</button>
+		<button class="wz-tabbtn" type="button" aria-current={menuOpen ? 'page' : undefined} onclick={() => toggle('menu')}><Icon name="menu-2" class="wz-icon" />{t('Menu')}</button>
 	</nav>
 </div>
 
@@ -248,10 +250,12 @@
 				{:else}
 					<div class="wz-sheet__who"><b>{session.me.user.name || session.me.brand}</b><span>{session.me.user.email}</span></div>
 				{/if}
-				<button class="wz-iconbtn" type="button" aria-label={t('Close')} onclick={closeSheets}><Icon name="x" /></button>
+				<div class="wz-sheet__tools">
+					{#if sheet === 'notif' && session.me.unread}<button class="nt-mark" type="button" onclick={readAll}><Icon name="check" />{t('Mark All Read')}</button>{/if}
+					<button class="wz-iconbtn" type="button" aria-label={t('Close')} onclick={closeSheets}><Icon name="x" /></button>
+				</div>
 			</div>
 			{#if sheet === 'notif'}
-				{#if session.me.unread}<div class="wz-sheet__bar"><button class="nt-mark" type="button" onclick={readAll}><Icon name="check" />{t('Mark All Read')}</button></div>{/if}
 				<div class="wz-sheet__body">
 					{#each notifs ?? [] as n (n.id)}
 						<a class="wz-notif" class:wz-notif--unread={!n.read_at} href="/notifications/{n.id}" onclick={closeSheets}><span class="wz-notif__dot"></span><div style="min-width: 0"><p class="wz-notif__t">{n.title_text}</p>{#if n.body_text}<p class="wz-notif__b">{n.body_text}</p>{/if}</div><span class="wz-notif__time">{dateTime(n.created_at).slice(0, 6)}</span></a>

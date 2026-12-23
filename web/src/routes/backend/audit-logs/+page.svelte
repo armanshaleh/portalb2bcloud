@@ -75,7 +75,10 @@
 								<td data-label={t('Actor')}>{l.actor_email ?? t('System')}</td>
 								<td data-label={t('Action')}><span class="au-chip">{d.actions[i]}</span></td>
 								<td data-label={t('Target')}><span>{t(tg.kind)}{#if tg.id}{' · '}<b class="code">{tg.id}</b>{/if}</span></td>
-								<td data-label={t('Details')}>{#if l.details}<details class="det-pop" open={open === l.id} ontoggle={(e) => { if ((e.currentTarget as HTMLDetailsElement).open) open = l.id; }}><summary class="au-det"><Icon name="chevron-right" class="wz-icon" />{t('Details')}</summary><div class="det-box"><pre class="au-raw">{JSON.stringify(l.details, null, 2)}</pre></div></details>{:else}<span class="cap">—</span>{/if}</td></tr>
+								<td data-label={t('Details')}>{#if l.details}<button type="button" class="au-det" class:is-open={open === l.id} aria-expanded={open === l.id} onclick={() => (open = open === l.id ? null : l.id)}><Icon name={open === l.id ? 'chevron-down' : 'chevron-right'} class="wz-icon" />{t('Details')}</button>{:else}<span class="cap">—</span>{/if}</td></tr>
+							{#if l.details && open === l.id}
+								<tr class="au-exp"><td class="au-x0" colspan="3"></td><td class="au-x1" colspan="2"><div class="au-fit"><pre class="au-raw">{JSON.stringify(l.details, null, 2)}</pre></div></td></tr>
+							{/if}
 						{:else}
 							<tr><td colspan="5"><WzEmpty icon="history" title={t('No activity in this period.')} /></td></tr>
 						{/each}

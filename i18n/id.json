@@ -3081,5 +3081,8 @@
  "User": "Pengguna",
  "Invitation": "Undangan",
  "Announcement": "Pengumuman",
- "A customer submitted a pre-order awaiting approval.": "Pelanggan mengajukan pra-pesanan yang menunggu persetujuan."
+ "A customer submitted a pre-order awaiting approval.": "Pelanggan mengajukan pra-pesanan yang menunggu persetujuan.",
+ "Your account status is now {}.": "Status akun Anda kini {}.",
+ "{} is now PENDING ACTIVATION.": "{} kini menunggu aktivasi.",
+ "Please review your documents.": "Mohon periksa kembali dokumen Anda."
 }

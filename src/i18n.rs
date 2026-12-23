@@ -48,7 +48,12 @@ pub fn tr_in(lang: &str, s: &str) -> String {
 /// diisi ulang dengan urutan yang sama di terjemahan.
 fn tr_pattern(s: &str) -> Option<String> {
     static P: OnceLock<Vec<(Vec<String>, String)>> = OnceLock::new();
-    let pats = P.get_or_init(|| dict().iter().filter(|(k, _)| k.contains("{}")).map(|(k, v)| (k.split("{}").map(str::to_string).collect(), v.clone())).collect());
+    let pats = P.get_or_init(|| {
+        let mut p: Vec<(Vec<String>, String)> = dict().iter().filter(|(k, _)| k.contains("{}")).map(|(k, v)| (k.split("{}").map(str::to_string).collect(), v.clone())).collect();
+        // Pola paling spesifik (teks tetapnya paling panjang) menang: "Your account status is now {}." sebelum "{} is now {}.".
+        p.sort_by(|a, b| b.0.concat().len().cmp(&a.0.concat().len()).then_with(|| a.0.cmp(&b.0)));
+        p
+    });
     'next: for (pieces, out) in pats {
         let (first, last) = (&pieces[0], &pieces[pieces.len() - 1]);
         if !s.starts_with(first.as_str()) || !s.ends_with(last.as_str()) || s.len() < first.len() + last.len() {
@@ -125,5 +130,19 @@ mod tests {
         for (k, v) in dict() {
             assert!(!v.trim().is_empty(), "empty translation for {k:?}");
         }
+    }
+}
+
+#[cfg(test)]
+mod notification_text {
+    use super::tr_in;
+
+    /// Teks notifikasi dari trigger database harus keluar dalam Bahasa Indonesia penuh.
+    #[test]
+    fn notifications_are_fully_indonesian() {
+        let id = |s: &str| crate::render::status_words_in("id", &tr_in("id", s));
+        assert_eq!(id("Your account status is now VERIFIED."), "Status akun Anda kini Terverifikasi.");
+        assert_eq!(id("SVC-1 · Cloud is now PENDING ACTIVATION."), "SVC-1 · Cloud kini menunggu aktivasi.");
+        assert!(!id("SVC-1 · Cloud is now ACTIVE.").contains("is now"));
     }
 }
