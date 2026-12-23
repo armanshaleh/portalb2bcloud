@@ -1,4 +1,4 @@
-/** Menandai area ber-scroll supaya tepi yang masih menyimpan isi diberi bayangan (app-shell.css). */
+/** Menandai area ber-scroll supaya tepi yang masih menyimpan isi memudar (app-shell.css). */
 const AREAS = '.wz-list, .wz-sheet__body, .wz-dialog__body, .wz-tabs, .wz-table-wrap, dialog .overflow-y-auto, .wz-scroll';
 const SIZE = 26;
 
@@ -8,8 +8,6 @@ function paint(el: HTMLElement) {
 	const style = getComputedStyle(el);
 	const scrolls = (v: string) => v === 'auto' || v === 'scroll';
 	const horizontal = style.flexDirection.startsWith('row') && style.display.includes('flex');
-	const gap = style.display.includes('flex') || style.display.includes('grid') ? parseFloat(horizontal ? style.columnGap : style.rowGap) || 0 : 0;
-	el.style.setProperty('--gap', `${gap}px`);
 	const set = (name: string, px: number) => el.style.setProperty(name, `${Math.max(0, Math.min(SIZE, px))}px`);
 	if (y > 1 && scrolls(style.overflowY)) {
 		set('--ft', el.scrollTop);
