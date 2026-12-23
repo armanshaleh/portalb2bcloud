@@ -46,7 +46,7 @@
 			{:else if d && d.pos.length}
 				<ul class="wz-list">
 					{#each d.pos as p (p.id)}
-						<li><a class="wz-lrow" href="/app/backend/procurement/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{p.po_number ?? t('Draft')}</p><p class="wz-lrow__meta">{p.vendor_name}{#if p.service_name} · {p.service_name}{/if} · {date(p.order_date)}{#if p.quotation_number} · {p.quotation_number}{/if}</p></div>
+						<li><a class="wz-lrow" href="/app/backend/procurement/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{p.po_number ?? t('Draft')}</p><p class="wz-lrow__meta">{p.vendor_name}{#if p.service_name}{' · '}{p.service_name}{/if} · {date(p.order_date)}{#if p.quotation_number}{' · '}{p.quotation_number}{/if}</p></div>
 							<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.total)}</span></span><Badge tone={tone(p.status)} text={t(label(p.status))} /></div></a></li>
 					{/each}
 				</ul>

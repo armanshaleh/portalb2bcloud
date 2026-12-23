@@ -121,7 +121,7 @@
 						{#each NAMES as [key, label] (key)}
 							{@const x = doc(key)}
 							{@const skip = key === 'AKTA_PERUBAHAN' && d.data.no_akta_perubahan}
-							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(label)}</p><p class="wz-lrow__meta">{#if x}{t('Uploaded')}{#if x.status === 'REJECTED' && x.review_note} · {x.review_note}{/if}{:else if skip}{t('No deed of amendment')}{:else}{t('Not uploaded')}{/if}</p></div>
+							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(label)}</p><p class="wz-lrow__meta">{#if x}{t('Uploaded')}{#if x.status === 'REJECTED' && x.review_note}{' · '}{x.review_note}{/if}{:else if skip}{t('No deed of amendment')}{:else}{t('Not uploaded')}{/if}</p></div>
 								<div class="wz-lrow__end">{#if x}{#if x.status === 'VERIFIED'}<Badge tone="success" text={t('Verified')} />{:else if x.status === 'REJECTED'}<Badge tone="danger" text={t('Rejected')} />{:else if d.pending}<Badge tone="warning" text={t('Under Review')} />{:else}<Badge tone="info" text={t('Ready')} />{/if}{:else if skip}<Badge text="—" />{:else}<Badge text={t('Missing')} />{/if}</div></div></li>
 						{/each}
 					</ul>

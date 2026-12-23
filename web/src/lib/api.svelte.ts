@@ -1,6 +1,7 @@
 /** Talks to the Rust backend. Reads use /api/v1/*; actions post to the existing form routes in JSON mode. */
 
 import { offerUndo, type Undo } from './toast.svelte';
+import { clearPageCache } from './page.svelte';
 
 export type ActionResult = { ok: boolean; message?: string; redirect?: string; auth?: boolean; undo?: Undo | null; [k: string]: unknown };
 
@@ -44,6 +45,7 @@ export async function postForm(url: string, data: Record<string, string | string
 		if (Array.isArray(v)) v.forEach((x) => body.append(k, x));
 		else body.append(k, String(v));
 	}
+	clearPageCache();
 	try {
 		const res = await fetch(url, {
 			method: 'POST',
@@ -67,6 +69,7 @@ export async function postForm(url: string, data: Record<string, string | string
 
 /** POST a multipart form (file uploads) to an existing route in JSON mode. */
 export async function postMultipart(url: string, body: FormData): Promise<ActionResult> {
+	clearPageCache();
 	try {
 		const res = await fetch(url, { method: 'POST', headers: { ...APP_HEADER, accept: 'application/json' }, body, credentials: 'same-origin' });
 		const type = res.headers.get('content-type') || '';

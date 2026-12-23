@@ -75,7 +75,7 @@
 				{:else if d && d.rows.length}
 					<ul class="wz-list">
 						{#each d.rows as a (a.id)}
-							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title" style="white-space: normal">{a.title}</p><p class="wz-lrow__meta">{t(CATS[a.category] ?? a.category)} · {#if a.is_published}{t('published')} {datetime(a.created_at)}{:else}{t('draft')}{/if}{#if a.files?.length} · {a.files.length} {t('attachment')}{/if}</p></div>
+							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title" style="white-space: normal">{a.title}</p><p class="wz-lrow__meta">{t(CATS[a.category] ?? a.category)} · {#if a.is_published}{t('published')} {datetime(a.created_at)}{:else}{t('draft')}{/if}{#if a.files?.length}{' · '}{a.files.length} {t('attachment')}{/if}</p></div>
 								<div class="wz-lrow__end">
 									{#if !a.is_published}<span class="wz-badge wz-badge--neutral">{t('Draft')}</span>{/if}
 									<button class="wz-iconbtn" type="button" aria-label={t('Delete')} style="color: var(--danger)" onclick={() => { target = a; delOpen = true; }}><Icon name="trash" class="wz-icon" /></button>

@@ -118,14 +118,14 @@
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 560px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
 	{:else if d && doc}
 		{#if doc.status === 'REJECTED' && doc.revision_note}<WzBanner tone="danger" icon="pencil" title={t('Revision requested')}>{doc.revision_note}</WzBanner>{/if}
-		{#if doc.doc_type === 'QUO' && doc.accepted_at}<WzBanner tone="success" icon="circle-check" title={t('Accepted by customer')}>{datetime(doc.accepted_at)}{#if doc.accepted_name} · {doc.accepted_name}{/if}{#if doc.accepted_via} · {t(VIA[doc.accepted_via] ?? '')}{/if}</WzBanner>{/if}
+		{#if doc.doc_type === 'QUO' && doc.accepted_at}<WzBanner tone="success" icon="circle-check" title={t('Accepted by customer')}>{datetime(doc.accepted_at)}{#if doc.accepted_name}{' · '}{doc.accepted_name}{/if}{#if doc.accepted_via}{' · '}{t(VIA[doc.accepted_via] ?? '')}{/if}</WzBanner>{/if}
 		<div class="g gmain">
 			<div class="stack">
 				<div class="paper">
 					<div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" /><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" />
 						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'KSO (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
 					<dl class="kv">
-						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code} · {doc.customer_code}{:else if doc.prospect_id} · <a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
+						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code}{' · '}{doc.customer_code}{:else if doc.prospect_id}{' · '}<a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
 						<dt>{t('Issue Date')}</dt><dd>{date(doc.issue_date)}</dd>
 						{#if doc.doc_type === 'QUO'}<dt>{t('Valid Until')}</dt><dd>{date(d.valid_until ?? doc.due_date)}</dd>{:else if doc.due_date}<dt>{t('Due Date')}</dt><dd>{date(doc.due_date)}</dd>{/if}
 					</dl>
@@ -142,7 +142,7 @@
 						<ul class="wz-list">
 							{#each d.attachments as a (a.id)}
 								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/attachment/{a.id}" target="_blank" rel="noopener">{t(KINDS[a.kind] ?? a.kind)} · {a.original_name}</a></p>
-									<p class="wz-lrow__meta">{filesize(a.file_size)} · {t('uploaded')} {datetime(a.created_at)}{#if a.review_note} · <span style="color: {a.status === 'REJECTED' ? 'var(--danger)' : 'inherit'}">{a.review_note}</span>{/if}</p>
+									<p class="wz-lrow__meta">{filesize(a.file_size)} · {t('uploaded')} {datetime(a.created_at)}{#if a.review_note}{' · '}<span style="color: {a.status === 'REJECTED' ? 'var(--danger)' : 'inherit'}">{a.review_note}</span>{/if}</p>
 									{#if a.status === 'PENDING'}
 										{#if rejectFor === a.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); review(a, 'reject'); }}><input class="wz-input" bind:value={rejectNote} placeholder={t('Reason (shown to the customer)')} aria-label={t('Reason (shown to the customer)')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}
 										{#if a.kind === 'PROOF_OF_TRANSFER' && ['APPROVED', 'SENT'].includes(doc.status)}<label class="row cap" style="gap: 6px; margin-top: 6px"><input type="checkbox" checked={markPaid[a.id] ?? true} onchange={(e) => (markPaid[a.id] = (e.currentTarget as HTMLInputElement).checked)} /> {t('and mark')} {t(d.label).toLowerCase()} {t('as paid')}</label>{/if}

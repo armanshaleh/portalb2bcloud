@@ -82,3 +82,16 @@ dialog.wz-cf>.cf-dialog{width:100%;max-width:none;max-height:calc(100dvh - 32px)
 button.wz-userchip{border:0;background:none;cursor:pointer;padding:0}
 .wz-app.wz-sheets{min-height:0;background:none}
 a.wz-btn--primary{color:var(--primary-ink)}
+/* Bawah kartu konten sejajar dengan bawah sidebar (jarak 20px). */
+@media (min-width: 1024px){ .wz-app.sb .wz-col > .wz-main { padding-bottom: 20px; } }
+/* Transisi halus: pindah halaman, dialog; kerangka abu-abu baru muncul kalau memuatnya lama. */
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+@keyframes wz-rise { from { opacity: 0; transform: translateY(6px); } }
+@keyframes wz-appear { from { opacity: 0; } }
+dialog[open], .wz-sheets .wz-sheet { animation: wz-rise .16s ease-out; }
+dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
+.wz-app .wz-skel { animation: wz-appear .2s ease-out .25s backwards, wz-pulse 1.6s ease-in-out .45s infinite; }
+@media (prefers-reduced-motion: reduce) {
+	::view-transition-old(root), ::view-transition-new(root), dialog[open], dialog[open]::backdrop, .wz-sheets .wz-sheet { animation: none; }
+}
+.wz-head__end .wz-count { pointer-events: none; } /* angka tidak boleh menghalangi klik lonceng */

@@ -80,7 +80,7 @@
 						{@const s = docStatus(x.status)}
 						<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0">
 							<p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p>
-							<p class="wz-lrow__meta">{x.doc_type === 'QUO' ? t('Quote') : x.doc_type === 'INV' ? t('Bill') : t(d.labels[i] ?? x.doc_type)}{#if x.service_line} · {LINE[x.service_line]}{/if}{#if x.is_recurring} · {t('recurring')}{/if} · {x.customer_name} ({x.customer_code ?? t('prospect')}) · {date(x.issue_date)}{#if d.proofs[i]} · {d.proofs[i]} {t('proofs to verify')}{/if}</p>
+							<p class="wz-lrow__meta">{x.doc_type === 'QUO' ? t('Quote') : x.doc_type === 'INV' ? t('Bill') : t(d.labels[i] ?? x.doc_type)}{#if x.service_line}{' · '}{LINE[x.service_line]}{/if}{#if x.is_recurring}{' · '}{t('recurring')}{/if} · {x.customer_name} ({x.customer_code ?? t('prospect')}) · {date(x.issue_date)}{#if d.proofs[i]}{' · '}{d.proofs[i]} {t('proofs to verify')}{/if}</p>
 							{#if x.status === 'REJECTED' && x.revision_note}<p class="wz-lrow__meta" style="color: var(--danger)">{t('Revision:')} {x.revision_note}</p>{/if}
 						</div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
 					{/each}

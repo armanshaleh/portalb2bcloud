@@ -108,7 +108,7 @@
 
 	// ---------- data ----------
 	async function load(silent = false) {
-		if (!silent) loading = true;
+		if (!silent && !data) loading = true;
 		failed = false;
 		try {
 			data = await getJson<UsersPayload>(`/api/v1/users?view=${view}`);
@@ -183,7 +183,6 @@
 	const statusLabel = (s: string) => ({ VERIFIED: 'Verified', PENDING_VERIFICATION: 'Pending Verification', SUSPENDED: 'Suspended', REJECTED: 'Rejected' })[s] ?? s;
 </script>
 
-<svelte:head><title>{tab === 'staff' ? t('Staff Accounts') : t('Customers')} · Wise Zone</title></svelte:head>
 
 <div class="pg-users pg-staff" style="display: contents">
 	{#if failed}
@@ -213,7 +212,7 @@
 								<div class="row" style="gap: 4px"><Badge tone="info" text={t(LEVEL_SHORT[s.staff_level ?? ''] ?? s.staff_level ?? '')} />{#each s.divisions as dv (dv)}<Badge tone={DIVISION_TONE[dv] === 'violet' || DIVISION_TONE[dv] === 'teal' ? 'neutral' : (DIVISION_TONE[dv] ?? 'neutral')} text={t(DIVISION_SHORT[dv] ?? dv)} />{/each}</div>
 								<div class="wz-prow__name">{s.full_name || s.email}</div>
 								<div class="wz-prow__email">{s.email}</div>
-								<div class="wz-prow__sub">{s.last_sign_in_at ? `${t('Last sign-in')} ${dateTime(s.last_sign_in_at)}` : t('Never signed in')}{#if s.disabled}<span style="color: var(--danger); font-weight: 600"> · {t('Disabled')}</span>{/if}{#if s.totp} · 2FA{/if}</div>
+								<div class="wz-prow__sub">{s.last_sign_in_at ? `${t('Last sign-in')} ${dateTime(s.last_sign_in_at)}` : t('Never signed in')}{#if s.disabled}<span style="color: var(--danger); font-weight: 600">{' · '}{t('Disabled')}</span>{/if}{#if s.totp}{' · '}2FA{/if}</div>
 								<div class="wz-prow__actions">
 									<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openPassword(s.id, s.email, s.totp, '/backend/users?tab=staff')}><Icon name="key" class="wz-icon" />{t('Password')}</button>
 									{#if editable}<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openLevel(s)}><Icon name="users" class="wz-icon" />{t('Level')}</button>{/if}
@@ -232,7 +231,7 @@
 				{:else}
 					<ul class="wz-list">
 						{#each invitations as i (i.id)}
-							<li><div class="wz-lrow" style={i.state === 'Revoked' ? 'opacity: .7' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{i.display_name}</p><p class="wz-lrow__meta">{i.email} · {i.customer_type} · {t('Sent')} {dateTime(i.created_at)}{#if i.earlier} · {i.earlier} {t('earlier invitation(s) replaced')}{/if}</p></div>
+							<li><div class="wz-lrow" style={i.state === 'Revoked' ? 'opacity: .7' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{i.display_name}</p><p class="wz-lrow__meta">{i.email} · {i.customer_type} · {t('Sent')} {dateTime(i.created_at)}{#if i.earlier}{' · '}{i.earlier} {t('earlier invitation(s) replaced')}{/if}</p></div>
 								<div class="wz-lrow__end"><Badge tone={inviteTone(i.state)} text={t(i.state)} />{#if i.state === 'Awaiting sign-up'}<button class="wz-btn wz-btn--danger-link wz-btn--sm" type="button" onclick={() => askConfirm({ title: t('Revoke this invitation?'), text: i.email, action: t('Revoke'), url: `/backend/invitations/${i.id}/revoke`, data: {}, danger: true })}><Icon name="x" class="wz-icon" />{t('Revoke')}</button>{/if}</div></div></li>
 						{/each}
 					</ul>

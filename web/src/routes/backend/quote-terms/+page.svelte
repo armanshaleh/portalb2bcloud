@@ -15,7 +15,6 @@
 	$effect(() => setHead(t('Quotation Terms'), t('Terms & conditions printed on quotations')));
 </script>
 
-<svelte:head><title>{t('Quotation Terms')} · Wise Zone</title></svelte:head>
 
 <div class="pg-settings-sk" style="display: contents">
 	{#if pd.failed}

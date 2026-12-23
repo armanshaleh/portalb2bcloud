@@ -196,7 +196,7 @@
 						<ul class="wz-list">
 							{#each co.documents as x, i (i)}
 								{@const s = DOC_ST[x.status] ?? ['neutral', x.status]}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note} · {x.review_note}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note}{' · '}{x.review_note}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 							{/each}
 						</ul>
 					</section>

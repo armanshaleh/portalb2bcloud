@@ -62,7 +62,7 @@
 				{#if d.products.length}
 					<ul class="wz-list">
 						{#each d.products as p (p.id)}
-							<li><a class="wz-lrow" href="/app/backend/products/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title">{p.code} · {p.name}</p><p class="wz-lrow__meta">{LINE[p.service_line] ?? p.service_line} · {p.category} · {t(p.is_public ? 'public' : 'private')}{#if p.setup_fee} · {t('setup')} <span class="rp">{idr(p.setup_fee)}</span>{/if}</p></div>
+							<li><a class="wz-lrow" href="/app/backend/products/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title">{p.code} · {p.name}</p><p class="wz-lrow__meta">{LINE[p.service_line] ?? p.service_line} · {p.category} · {t(p.is_public ? 'public' : 'private')}{#if p.setup_fee}{' · '}{t('setup')} <span class="rp">{idr(p.setup_fee)}</span>{/if}</p></div>
 								<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.unit_price)}</span> {t(PER[p.charge_type] ?? '')}</span><Badge tone={p.is_active ? 'success' : 'neutral'} text={t(p.is_active ? 'Active' : 'Inactive')} /></div></a></li>
 						{/each}
 					</ul>

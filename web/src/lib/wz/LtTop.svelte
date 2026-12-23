@@ -12,7 +12,7 @@
 		{#each items as it (it.key)}<button class="wz-tab" role="tab" type="button" aria-selected={value === it.key} onclick={() => pick(it.key)}>{it.label}{#if it.count != null}&nbsp;<span class="wz-tab__count">{it.count}</span>{/if}</button>{/each}
 	</div></div>
 	<select class="wz-input lt-sel" aria-label={t('Filter')} value={value} onchange={(e) => pick((e.currentTarget as HTMLSelectElement).value)}>
-		{#each items as it (it.key)}<option value={it.key}>{it.label}{#if it.count != null} ({it.count}){/if}</option>{/each}
+		{#each items as it (it.key)}<option value={it.key}>{it.label}{#if it.count != null}{' ('}{it.count}){/if}</option>{/each}
 	</select>
 	{#if children}{@render children()}{/if}
 </div>

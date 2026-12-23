@@ -122,7 +122,7 @@
 								<ul class="wz-list">
 									{#each d.orders as o, i (i)}
 										{@const s = st(o.status)}
-										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.doc_number} · SPH <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes} · {o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.doc_number}{' · '}SPH <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes}{' · '}{o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 									{/each}
 								</ul>
 							{:else}
@@ -159,7 +159,7 @@
 						<ul class="wz-list">
 							{#each d.inquiries as q, i (i)}
 								{@const s = st(q.status)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number} · SPH <span class="code">{q.doc_number}</span>{:else}{#if q.location} · {q.location}{/if}{#if q.target} · {t('target')} {q.target}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number}{' · '}SPH <span class="code">{q.doc_number}</span>{:else}{#if q.location}{' · '}{q.location}{/if}{#if q.target}{' · '}{t('target')} {q.target}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 							{/each}
 						</ul>
 					{:else}

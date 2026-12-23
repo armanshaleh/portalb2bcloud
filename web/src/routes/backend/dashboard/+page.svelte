@@ -111,7 +111,7 @@
 					{#if d.todo.length}
 						<ul class="wz-list">
 							{#each d.todo as n (n.id)}
-								<li><a class="wz-lrow" href="/notifications/{n.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{n.title}</p><p class="wz-lrow__meta">{#if n.body}{n.body} · {/if}{datetime(n.created_at)}</p></div><div class="wz-lrow__end"><Badge tone="info" text={t(kind(n.link))} /></div></a></li>
+								<li><a class="wz-lrow" href="/notifications/{n.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{n.title}</p><p class="wz-lrow__meta">{#if n.body}{n.body}{' · '}{/if}{datetime(n.created_at)}</p></div><div class="wz-lrow__end"><Badge tone="info" text={t(kind(n.link))} /></div></a></li>
 							{/each}
 						</ul>
 					{:else}

@@ -68,7 +68,7 @@
 				{#if d.vendors.length}
 					<ul class="wz-list">
 						{#each d.vendors as v (v.id)}
-							<li><a class="wz-lrow" href="{base}/backend/procurement/vendors/{v.id}" aria-current={d.edit?.id === v.id ? 'true' : undefined}><div style="min-width: 0"><p class="wz-lrow__title">{v.name}</p><p class="wz-lrow__meta">{v.vendor_code}{#if v.pic_name} · {v.pic_name}{/if}{#if v.email} · {v.email}{/if}{#if v.phone} · {v.phone}{/if} · net {v.payment_terms_days} {t('days')}</p></div>
+							<li><a class="wz-lrow" href="{base}/backend/procurement/vendors/{v.id}" aria-current={d.edit?.id === v.id ? 'true' : undefined}><div style="min-width: 0"><p class="wz-lrow__title">{v.name}</p><p class="wz-lrow__meta">{v.vendor_code}{#if v.pic_name}{' · '}{v.pic_name}{/if}{#if v.email}{' · '}{v.email}{/if}{#if v.phone}{' · '}{v.phone}{/if} · net {v.payment_terms_days} {t('days')}</p></div>
 								<div class="wz-lrow__end">{#if v.archived_at}<Badge text={t('Archived')} />{:else}<Badge tone={v.is_pkp ? 'info' : 'neutral'} text={v.is_pkp ? 'PKP' : 'Non-PKP'} />{/if}</div></a></li>
 						{/each}
 					</ul>

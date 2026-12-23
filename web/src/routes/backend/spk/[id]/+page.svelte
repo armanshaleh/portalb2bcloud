@@ -95,7 +95,7 @@
 					<dt>{t('Customer')}</dt><dd>{wo.customer_name} · {wo.customer_code}</dd>
 					{#if wo.ba_number}<dt>{t('Reference')}</dt><dd>{#if caps.noc || caps.approve}<a class="code" href="/app/backend/docs/{wo.ba_id}">{wo.ba_number}</a>{:else}{wo.ba_number}{/if}</dd>{/if}
 					<dt>{t('Schedule')}</dt><dd>{wo.scheduled_at ? datetime(wo.scheduled_at) : '—'}</dd>
-					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic} · {wo.vendor_pic}{/if}{#if wo.vendor_phone} · {wo.vendor_phone}{/if}{:else}{wo.assignees || '—'}{/if}</dd>
+					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{' · '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{' · '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '—'}{/if}</dd>
 					{#if wo.instructions}<dt>{t('Instructions')}</dt><dd style="white-space: pre-line">{wo.instructions}</dd>{/if}
 					{#if wo.started_at}<dt>{t('On the Way')}</dt><dd>{datetime(wo.started_at)}</dd>{/if}
 					{#if wo.arrived_at}<dt>{t('On Site')}</dt><dd>{datetime(wo.arrived_at)}</dd>{/if}

@@ -89,7 +89,6 @@
 	function search() { clearTimeout(qTimer); qTimer = setTimeout(() => { qPage = 1; pd.load(true); }, 300); }
 </script>
 
-<svelte:head><title>{t('Settings')} · Wise Zone</title></svelte:head>
 
 {#snippet foot()}
 	<div class="wz-foot">
@@ -209,7 +208,7 @@
 					{#if d.queue.length}
 						<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 							<thead><tr><th>{t('Queued At')}</th><th>{t('To')}</th><th>{t('Subject')}</th><th>{t('Account')}</th></tr></thead>
-							<tbody>{#each d.queue as r, i (i)}<tr><td data-label={t('Queued At')} class="nowrap">{datetime(r.created_at)}</td><td data-label={t('To')} style="word-break: break-all">{r.to_addr}</td><td data-label={t('Subject')}>{r.subject}{#if r.attempts}<span class="cap"> · {r.attempts}× {t('attempts')}</span>{/if}</td><td data-label={t('Account')} class="nowrap">{r.via || r.mailbox || t('System')}</td></tr>{/each}</tbody>
+							<tbody>{#each d.queue as r, i (i)}<tr><td data-label={t('Queued At')} class="nowrap">{datetime(r.created_at)}</td><td data-label={t('To')} style="word-break: break-all">{r.to_addr}</td><td data-label={t('Subject')}>{r.subject}{#if r.attempts}<span class="cap">{' · '}{r.attempts}× {t('attempts')}</span>{/if}</td><td data-label={t('Account')} class="nowrap">{r.via || r.mailbox || t('System')}</td></tr>{/each}</tbody>
 						</table></div>
 						<Pager p={d.qpager} onpage={(n) => { qPage = n; pd.load(true); }} />
 					{:else}

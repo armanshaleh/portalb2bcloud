@@ -1,6 +1,6 @@
 /** Lencana status & label halaman staf (sama dengan makro wz.html). */
 import { label } from './format';
-import { goto } from '$app/navigation';
+import { openInApp } from './nav';
 
 export type B = [string, string];
 export function docStatus(s: string): B {
@@ -26,6 +26,5 @@ export function orderStatus(s: string): B {
 /** Ikuti alamat tujuan dari server: halaman /app dalam aplikasi, lainnya muat penuh (server mengalihkan bila sudah pindah). */
 export function follow(url: string | undefined | null) {
 	if (!url) return;
-	if (url.startsWith('/app/')) goto(url);
-	else location.assign(url);
+	if (!openInApp(url)) location.assign(url);
 }

@@ -27,11 +27,24 @@
 	import Toaster from '$lib/components/Toaster.svelte';
 	import { head, setHead } from '$lib/head.svelte';
 	import { idr } from '$lib/format';
-	import { beforeNavigate } from '$app/navigation';
+	import { beforeNavigate, onNavigate } from '$app/navigation';
+	import { onLinkClick } from '$lib/nav';
+	import { fade } from 'svelte/transition';
 
 	let { children }: { children: Snippet } = $props();
 	// Hanya saat pindah halaman; ganti tab (query) tidak boleh mengosongkan header (kedip).
 	beforeNavigate(({ from, to }) => { menuOpen = false; sheet = ''; if (from?.url.pathname !== to?.url.pathname) setHead(''); });
+	// Transisi halus antar halaman (ganti tab di halaman yang sama tidak perlu).
+	onNavigate((nav) => {
+		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
+		return new Promise((resolve) => {
+			document.startViewTransition(async () => { resolve(); await nav.complete; });
+		});
+	});
+	onMount(() => {
+		document.addEventListener('click', onLinkClick, true);
+		return () => document.removeEventListener('click', onLinkClick, true);
+	});
 	let menuOpen = $state(false);
 	let sheet = $state<'' | 'notif' | 'account'>('');
 	type N = { id: string; title_text: string; body_text: string | null; read_at: string | null; created_at: string };
@@ -40,11 +53,15 @@
 		menuOpen = false;
 		if (sheet === 'notif') { sheet = ''; return; }
 		sheet = 'notif';
+		await loadNotifs();
+	}
+	/** Diambil lebih dulu supaya lembar notifikasi terbuka tanpa meloncat. */
+	async function loadNotifs() {
 		try {
 			const res = await getJson<{ page: { all: N[] }; unread: number }>('/notifications');
 			notifs = res.page.all.slice(0, 5);
 			if (session.me) session.me.unread = res.unread;
-		} catch { notifs = []; }
+		} catch { notifs ??= []; }
 	}
 	async function readAll() {
 		await postForm('/notifications/read-all', {});
@@ -62,7 +79,7 @@
 	}
 	const otherLang = $derived(session.me?.lang === 'id' ? { code: 'en', name: 'English' } : { code: 'id', name: 'Bahasa Indonesia' });
 
-	onMount(loadSession);
+	onMount(async () => { await loadSession(); if (session.me) await loadNotifs(); });
 
 	const sections = $derived.by(() => {
 		const out: { name: string; items: typeof session.me extends null ? never : NonNullable<typeof session.me>['nav'] }[] = [];
@@ -103,6 +120,11 @@
 	};
 
 	let theme = $state<'light' | 'dark'>('light');
+	// Judul tab browser mengikuti judul halaman yang sedang dibuka.
+	$effect(() => {
+		const name = head.title || (page.data.title ? t(page.data.title) : '');
+		document.title = name ? `${name} · Wise Zone` : 'Wise Zone';
+	});
 	onMount(() => { theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; });
 	function toggleTheme() {
 		const dark = !document.documentElement.classList.contains('dark');
@@ -217,7 +239,7 @@
 	<button class="wz-sheet__item" type="button" onclick={logout}><Icon name="logout" />{t('Sign Out')}</button>
 {/snippet}
 {#if session.me && (menuOpen || sheet)}
-	<div class="wz-app wz-sheets" data-theme={theme}>
+	<div class="wz-app wz-sheets" data-theme={theme} transition:fade={{ duration: 150 }}>
 		<button class="wz-sheet-bd" type="button" aria-label={t('Close')} onclick={closeSheets}></button>
 		<div class="wz-sheet" class:wz-sheet--n={sheet === 'notif'} class:wz-sheet--acc={sheet === 'account'} role="dialog" aria-label={sheet === 'notif' ? t('Notifications') : t('Menu')}>
 			<div class="wz-sheet__head">

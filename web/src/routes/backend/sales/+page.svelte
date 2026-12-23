@@ -65,7 +65,7 @@
 				<CardHead title={t('Follow-Ups')} sub="{d.followups.length} {t('due')}" />
 				<ul class="wz-list">
 					{#each d.followups as x (x.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{x.customer_id}">{x.customer_name}</a></p><p class="wz-lrow__meta">{t('Ask about a new project')} · {date(x.due_date)}{#if x.note} · {x.note}{/if}</p></div><div class="wz-lrow__end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => done(x.id)}>{t('Done')}</button></div></div></li>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{x.customer_id}">{x.customer_name}</a></p><p class="wz-lrow__meta">{t('Ask about a new project')} · {date(x.due_date)}{#if x.note}{' · '}{x.note}{/if}</p></div><div class="wz-lrow__end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => done(x.id)}>{t('Done')}</button></div></div></li>
 					{/each}
 				</ul>
 			</section>
@@ -79,7 +79,7 @@
 					<ul class="wz-list">
 						{#each d.prospects as p (p.id)}
 							{@const s = prospectStatus(p.status)}
-							<li><a class="wz-lrow" href="/backend/sales/prospects/{p.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{p.name}</p><p class="wz-lrow__meta">{t(p.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {p.email} · {p.phone}{#if p.quotes} · {p.quotes} {t('quotation(s)')}{/if}{#if p.accepted} · {t('accepted')}{/if} · {t('added')} {date(p.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
+							<li><a class="wz-lrow" href="/backend/sales/prospects/{p.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{p.name}</p><p class="wz-lrow__meta">{t(p.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {p.email} · {p.phone}{#if p.quotes}{' · '}{p.quotes} {t('quotation(s)')}{/if}{#if p.accepted}{' · '}{t('accepted')}{/if} · {t('added')} {date(p.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
 						{/each}
 					</ul>
 				{:else}

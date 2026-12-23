@@ -127,7 +127,7 @@
 				<section class="wz-card">
 					<CardHead title={t('Files')} sub="{d.files.length} {t('files')}" />
 					{#if d.files.length}
-						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title">{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)} · {date(x.created_at)}{#if x.uploaded_by_name} · {x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title">{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)} · {date(x.created_at)}{#if x.uploaded_by_name}{' · '}{x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
 					{:else}<p class="muted">{t('No files yet.')}</p>{/if}
 				</section>
 			</div><div class="stack">
@@ -137,7 +137,7 @@
 						{#each steps as [done, title, cap] (title)}
 							<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!done}><Icon name={done ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t(title)}</p><p class="cap">{done ? cap : '—'}</p></div></div>
 						{/each}
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no} · <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note} · {po.invoice_match_note}{/if}{:else}—{/if}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no} · <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note}{' · '}{po.invoice_match_note}{/if}{:else}—{/if}</p></div></div>
 						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.paid_at}><Icon name={po.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{po.paid_at ? `${date(po.paid_at)}${po.paid_ref ? ` · ${po.paid_ref}` : ''}` : '—'}</p></div></div>
 					</div>
 				</section>

@@ -76,7 +76,7 @@
 					{#each d.rows as o (o.id)}
 						{@const s = orderStatus(o.status)}
 						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p>
-							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}) · {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()} · {date(o.created_at)}{#if o.notes} · {o.notes}{/if}{#if o.doc_number} · {t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note} · {o.review_note}{/if}</p></div>
+							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}) · {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()} · {date(o.created_at)}{#if o.notes}{' · '}{o.notes}{/if}{#if o.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note}{' · '}{o.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if caps.approve && o.status === 'PENDING_APPROVAL'}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectOrder = o; reason = ''; rejOpen = true; }}>{t('Reject')}</button>
@@ -86,7 +86,7 @@
 					{/each}
 					{#each d.inquiries as i (i.id)}
 						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[i.service_line] ?? i.service_line} · {short(i.need)}</p>
-							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}) · {date(i.created_at)}{#if i.location} · {i.location}{/if}{#if i.target} · {t('target')} {i.target}{/if}{#if i.attachment_name} · <a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number} · {t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note} · {i.review_note}{/if}</p></div>
+							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}) · {date(i.created_at)}{#if i.location}{' · '}{i.location}{/if}{#if i.target}{' · '}{t('target')} {i.target}{/if}{#if i.attachment_name}{' · '}<a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note}{' · '}{i.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if i.status === 'OPEN' && (caps.sales || caps.approve)}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectInq = i; inqOpen = true; }}>{t('Reject')}</button>
