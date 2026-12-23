@@ -158,7 +158,7 @@
 		{#if d.require_2fa && !d.totp_since}
 			<WzBanner tone="warning" title={t('Two-factor authentication is required for staff.')}>{t('Set it up below to continue to the backend.')}</WzBanner>
 		{/if}
-		<div class="g g2" style="align-items: start">
+		<div class="g g2">
 			<div class="stack">
 				{#if co}
 					<section class="wz-card">
@@ -191,15 +191,7 @@
 						</ul>
 						<div class="row-end" style="margin-top: 8px"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (contactsOpen = true)}><Icon name="plus" class="wz-icon" />{t('Add PIC')}</button></div>
 					</section>
-					<section class="wz-card r-center">
-						<CardHead title={t('Company Documents')} sub="{verifiedDocs} {t('of')} {co.documents.length} {t('documents verified')}" />
-						<ul class="wz-list">
-							{#each co.documents as x, i (i)}
-								{@const s = DOC_ST[x.status] ?? ['neutral', x.status]}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note}{' · '}{x.review_note}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
-							{/each}
-						</ul>
-					</section>
+
 				{:else if me}
 					<section class="wz-card">
 						<CardHead title={t('Profile')} sub={t('Changed by an Administrator in Staff Accounts')} />
@@ -237,11 +229,11 @@
 									{#each [1, 2, 3, 4] as n (n)}<span style="height: 4px; border-radius: 999px; background: {Math.min(score, 4) >= n ? tone : 'var(--line)'}"></span>{/each}
 								</div>
 								<p class="cap" style="margin: 6px 0 0">{t(strength)}</p>
-							{/if}
 							<ul class="pw-req" aria-label={t('Password requirements')}>
 								{#each rules as [ok, label] (label)}<li class:ok><Icon name={ok ? 'circle-check' : 'circle'} class="wz-icon" /><span>{t(label)}</span></li>{/each}
 								<li class:ok={special} style="grid-column: 1 / -1"><Icon name={special ? 'circle-check' : 'circle'} class="wz-icon" /><span>{t('Special character')} <i>({t('optional')})</i></span></li>
 							</ul>
+							{/if}
 						</div>
 						<div class="wz-field">
 							<label class="wz-label" for="pw-confirm">{t('Confirm New Password')}</label>
@@ -298,6 +290,17 @@
 				</section>
 			</div>
 		</div>
+		{#if co}
+			<section class="wz-card r-center">
+						<CardHead title={t('Company Documents')} sub="{verifiedDocs} {t('of')} {co.documents.length} {t('documents verified')}" />
+						<ul class="wz-list doc-grid">
+							{#each co.documents as x, i (i)}
+								{@const s = DOC_ST[x.status] ?? ['neutral', x.status]}
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[x.doc_type] ?? x.doc_type)}</p><p class="wz-lrow__meta">{x.original_name} · {filesize(x.file_size)}{#if x.review_note}{' · '}{x.review_note}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+							{/each}
+						</ul>
+					</section>
+		{/if}
 		{#if co}<ContactsDialog bind:open={contactsOpen} contacts={co.contacts} onsaved={() => pd.load(true)} />{/if}
 	{/if}
 </div>

@@ -73,3 +73,18 @@ document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEven
 })();
 // Toast hilang sendiri.
 document.querySelectorAll(".wz-auth-toast").forEach(function (x) { setTimeout(function () { x.remove(); }, 7000); });
+// Syarat & bar kekuatan kata sandi (registrasi & reset); aturannya sama dengan halaman Akun.
+document.querySelectorAll("[data-pw-meter]").forEach(function (m) {
+  var input = m.closest("form").querySelector('input[name="password"]'); if (!input) return;
+  var bars = m.querySelectorAll(".pw-meter__bars i"), label = m.querySelector("[data-pw-label]");
+  function paint() {
+    var v = input.value, ok = { len: v.length >= 8, upper: /[A-Z]/.test(v), lower: /[a-z]/.test(v), num: /\d/.test(v), special: /[^A-Za-z0-9]/.test(v) };
+    var score = Object.keys(ok).filter(function (k) { return ok[k]; }).length;
+    m.hidden = !v;
+    var tone = score <= 2 ? "var(--danger)" : score <= 4 ? "var(--warning)" : "var(--success)";
+    bars.forEach(function (b, i) { b.style.background = Math.min(score, 4) > i ? tone : ""; });
+    label.textContent = score <= 2 ? m.dataset.weak : score <= 4 && !ok.special ? m.dataset.ok : m.dataset.strong;
+    m.querySelectorAll("[data-rule]").forEach(function (li) { li.classList.toggle("ok", ok[li.dataset.rule]); });
+  }
+  input.addEventListener("input", paint); paint();
+});

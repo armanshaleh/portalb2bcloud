@@ -1,11 +1,12 @@
 {% extends "auth/base.html" %}
 {% block title %}{{ t("Set a new password") }}{% endblock %}
 {% block content %}
-<div class="stack-s"><h1>{{ t("Set a New Password") }}</h1><p class="muted">{{ t("At least 8 characters with an uppercase letter, a lowercase letter and a number.") }}</p></div>
+<div class="stack-s"><h1>{{ t("Set a New Password") }}</h1></div>
 {% if valid %}
 <form method="post" action="/reset-password" class="auth__card" style="max-width: none">
 <input type="hidden" name="token" value="{{ token }}">
 <label class="wz-field"><span class="wz-label">{{ t("New Password") }}</span><div style="position: relative; display: flex"><input class="wz-input" id="password" name="password" type="password" autocomplete="new-password" style="padding-right: 44px" minlength="8" maxlength="72" required><button class="wz-iconbtn" type="button" data-pw-eye aria-label="{{ t("Show password") }}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%)">{{ icon("eye") }}</button></div></label>
+{% include "auth/pwmeter.html" %}
 <label class="wz-field"><span class="wz-label">{{ t("Confirm Password") }}</span><div style="position: relative; display: flex"><input class="wz-input" id="confirm" name="confirm" type="password" autocomplete="new-password" style="padding-right: 44px" minlength="8" maxlength="72" required><button class="wz-iconbtn" type="button" data-pw-eye aria-label="{{ t("Show password") }}" style="position: absolute; right: 4px; top: 50%; transform: translateY(-50%)">{{ icon("eye") }}</button></div></label>
 <button class="wz-btn wz-btn--primary grow" type="submit">{{ t("Update Password") }}</button>
 </form>

@@ -124,3 +124,6 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 @media (max-width:1023px){:root:has(.wz-sheet-bd) .wz-app .wz-bottombar{z-index:50 !important}}
 @media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-side,:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head{z-index:45 !important}}
 @media (min-width:1024px){:root:has(.wz-sheet-bd) .wz-app.sb .wz-col>.wz-head::before{display:none}}
+/* Dua kolom: berakhir sejajar, kartu terakhir di kolom yang lebih pendek ditarik. */
+@media (min-width:768px){.wz-app .g.g2,.wz-app .g.gmain{align-items:stretch !important}.wz-app .g>.stack>:is(.wz-card,.paper):last-child{flex:1 0 auto}}
+.doc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:8px}

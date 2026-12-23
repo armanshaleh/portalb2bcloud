@@ -36,3 +36,12 @@ html, body { min-height: 100%; }
 .q-row .cap{margin:2px 0 0}
 .q-line{border-top:1px solid var(--line);padding-top:8px;margin-top:4px}
 .q-total{font-size:16px;font-weight:800}
+/* Syarat & kekuatan kata sandi: muncul setelah mulai diketik. */
+.pw-meter__bars{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.pw-meter__bars i{height:4px;border-radius:999px;background:var(--line)}
+.pw-meter__label{margin:6px 0 0;font-size:12.5px;color:var(--ink-3)}
+.pw-meter__req{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;margin:6px 0 0;padding:0;list-style:none;font-size:12.5px;color:var(--ink-3)}
+.pw-meter__req li{display:flex;align-items:center;gap:6px}
+.pw-meter__req i{flex:none;width:12px;height:12px;border-radius:50%;border:1.5px solid currentColor;font-style:normal;font-size:9px;line-height:9px;text-align:center}
+.pw-meter__req li.ok{color:var(--success)}
+.pw-meter__req li.ok i::before{content:'✓'}
