@@ -134,3 +134,14 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 }
 /* "Tandai Semua Dibaca" di halaman Notifikasi berwarna sama dengan di popup. */
 .wz-app .wz-btn.wz-btn--ghost.nt-mark:not(:disabled){color:var(--primary-text)}
+/* Jarak rata 12px: tepi layar, sidebar ke isi, header ke kartu, dan antar kartu. */
+.wz-app .wz-main{padding-top:12px !important;padding-left:12px !important;padding-right:12px !important;gap:12px !important}
+.wz-app .wz-main .g,.wz-app .wz-main .stack{gap:12px !important}
+@media (max-width:1023px){.wz-app .wz-bottombar{left:12px !important;right:12px !important;bottom:12px !important}}
+@media (min-width:1024px){
+  .wz-app.sb .wz-side{top:12px !important;margin:12px 0 12px 12px !important;height:calc(100dvh - 24px) !important}
+  .wz-app.sb .wz-col>.wz-head{top:12px !important;margin:12px 12px 0 !important}
+  .wz-app.sb .wz-col>.wz-head::before{height:14px !important}
+  .wz-app.sb .wz-col>.wz-main{padding-bottom:12px !important}
+}
+.pg-settings .wz-foot{margin-top:12px !important}

@@ -3084,5 +3084,9 @@
  "A customer submitted a pre-order awaiting approval.": "Pelanggan mengajukan pra-pesanan yang menunggu persetujuan.",
  "Your account status is now {}.": "Status akun Anda kini {}.",
  "{} is now PENDING ACTIVATION.": "{} kini menunggu aktivasi.",
- "Please review your documents.": "Mohon periksa kembali dokumen Anda."
+ "Please review your documents.": "Mohon periksa kembali dokumen Anda.",
+ "Email and level are changed by an Administrator in Staff Accounts": "Email dan level diubah oleh Administrator di Akun Staf",
+ "Save Name": "Simpan Nama",
+ "Name saved.": "Nama disimpan.",
+ "Enter your name (up to 100 characters).": "Isi nama Anda (maksimal 100 karakter)."
 }

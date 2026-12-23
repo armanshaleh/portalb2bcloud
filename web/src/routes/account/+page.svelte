@@ -17,7 +17,7 @@
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { setHead } from '$lib/head.svelte';
-	import { session } from '$lib/session.svelte';
+	import { session, loadSession } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
@@ -45,6 +45,17 @@
 	const advanced = $derived(co?.level === 'ADVANCED' || co?.customer_type === 'IND');
 	const verifiedDocs = $derived((co?.documents ?? []).filter((x) => x.status === 'VERIFIED').length);
 	let contactsOpen = $state(false);
+
+	// Nama (staf)
+	let newName = $state<string | null>(null);
+	async function saveName(e: SubmitEvent) {
+		e.preventDefault();
+		busy = 'name';
+		const res = await postForm('/account/profile', { name: newName ?? '' });
+		busy = '';
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { await loadSession(); newName = null; }
+	}
 
 	// Kata sandi
 	let pw = $state({ current: '', password: '', confirm: '' });
@@ -150,6 +161,17 @@
 </script>
 
 <div class="pg-c-account pg-account" style="display: contents">
+	{#snippet prefs()}
+				<section class="wz-card">
+					<CardHead title={t('Preferences')} />
+					<form class="stack" onsubmit={savePrefs}>
+						<label class="wz-field"><span class="wz-label">{t('Language')}</span><select class="wz-input" bind:value={lang}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
+						<label class="check"><input type="checkbox" bind:checked={notify} disabled={!d?.smtp} /><span>{t(co ? 'Send invoice & ticket notifications to my email' : 'Send notifications to my email')}</span></label>
+						{#if !d?.smtp}<p class="wz-hint">{t('Email delivery is not configured on this server yet.')}</p>{/if}
+						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'prefs'}><Icon name="check" class="wz-icon" />{t('Save Preferences')}</button></div>
+					</form>
+				</section>
+	{/snippet}
 	{#if pd.failed}
 		<LoadError retry={() => pd.load()} />
 	{:else if pd.loading && !d}
@@ -194,9 +216,12 @@
 
 				{:else if me}
 					<section class="wz-card">
-						<CardHead title={t('Profile')} sub={t('Changed by an Administrator in Staff Accounts')} />
+						<CardHead title={t('Profile')} sub={t('Email and level are changed by an Administrator in Staff Accounts')} />
+						<form class="stack" style="margin-bottom: 12px" onsubmit={saveName}>
+							<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" maxlength="100" required value={newName ?? me.name} oninput={(e) => (newName = e.currentTarget.value)} /></label>
+							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'name' || !newName?.trim() || newName.trim() === me.name}><Icon name="check" class="wz-icon" />{t('Save Name')}</button></div>
+						</form>
 						<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr)">
-							<dt>{t('Name')}</dt><dd>{me.name}</dd>
 							<dt>Email</dt><dd>{me.email}</dd>
 							{#if me.level}<dt>{t('Level')}</dt><dd>{t(me.level.charAt(0) + me.level.slice(1).toLowerCase())}</dd>{/if}
 							{#if me.divisions?.length}<dt>{t('Divisions')}</dt><dd>{me.divisions.map((x) => t(x)).join(', ')}</dd>{/if}
@@ -214,6 +239,7 @@
 							</div>
 						</div>
 					</section>
+					{@render prefs()}
 				{/if}
 			</div>
 			<div class="stack">
@@ -279,15 +305,7 @@
 						</div>
 					{/if}
 				</section>
-				<section class="wz-card">
-					<CardHead title={t('Preferences')} />
-					<form class="stack" onsubmit={savePrefs}>
-						<label class="wz-field"><span class="wz-label">{t('Language')}</span><select class="wz-input" bind:value={lang}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
-						<label class="check"><input type="checkbox" bind:checked={notify} disabled={!d.smtp} /><span>{t(co ? 'Send invoice & ticket notifications to my email' : 'Send notifications to my email')}</span></label>
-						{#if !d.smtp}<p class="wz-hint">{t('Email delivery is not configured on this server yet.')}</p>{/if}
-						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'prefs'}><Icon name="check" class="wz-icon" />{t('Save Preferences')}</button></div>
-					</form>
-				</section>
+				{#if co}{@render prefs()}{/if}
 			</div>
 		</div>
 		{#if co}

@@ -854,6 +854,25 @@ pub async fn set_language(State(state): State<AppState>, headers: HeaderMap, May
 }
 
 #[derive(Deserialize)]
+pub struct ProfileForm {
+    name: String,
+}
+
+/// Staf mengubah namanya sendiri; email dan level tetap diubah Administrator.
+pub async fn account_profile(State(state): State<AppState>, user: CurrentUser, Form(f): Form<ProfileForm>) -> AppResult<Response> {
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    let name = f.name.trim();
+    if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
+        return Err(AppError::flash("/account", "Enter your name (up to 100 characters)."));
+    }
+    sqlx::query("UPDATE users SET full_name = $2 WHERE id = $1").bind(user.id).bind(name).execute(&state.db).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "account.name_changed", "user", Some(user.id), None).await?;
+    Ok(redirect_ok("/account", "Name saved."))
+}
+
+#[derive(Deserialize)]
 pub struct PasswordForm {
     current: String,
     password: String,
