@@ -7,7 +7,7 @@
 	import WzDialog from './WzDialog.svelte';
 
 	// Sebelum masuk, bahasa akun belum diketahui: popup memakai Bahasa Indonesia.
-	const ID: Record<string, string> = { 'Sign in to continue': 'Login untuk melanjutkan', 'Sign in': 'Masuk', Password: 'Kata Sandi', 'Security Check': 'Kode Keamanan', 'Security code': 'Kode keamanan', 'New code': 'Kode baru', 'Forgot password?': 'Lupa kata sandi?', 'Verification Code': 'Kode Verifikasi', 'Something went wrong. Try again.': 'Terjadi kesalahan. Coba lagi.' };
+	const ID: Record<string, string> = { 'Sign in to continue': 'Masuk untuk melanjutkan', 'Sign in': 'Masuk', Password: 'Kata Sandi', 'Security Check': 'Kode Keamanan', 'Security code': 'Kode keamanan', 'New code': 'Kode baru', 'Forgot password?': 'Lupa kata sandi?', 'Verification Code': 'Kode Verifikasi', 'Something went wrong. Try again.': 'Terjadi kesalahan. Coba lagi.' };
 	const t = (s: string) => (session.me ? tr(s) : (ID[s] ?? s));
 
 	let email = $state(''), password = $state(''), captcha = $state(''), code = $state('');
