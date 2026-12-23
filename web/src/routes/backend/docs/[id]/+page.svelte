@@ -3,7 +3,7 @@
 	 * KONTRAK LAYOUT — Detail Dokumen Layanan staf (board kanvas doc)
 	 * Header: kembali ke Dokumen · nomor + lencana status · "jenis · pelanggan"; ikon Unduh PDF (+ Salinan TTD bila ada).
 	 * Desktop g.gmain: kiri = Item (tabel stack) → isian per jenis (SOF: Lokasi Instalasi / formulir; BA: Jadwal & Pembayaran;
-	 *   BA ke-2: Perubahan; SAC/SHC/MSA: Rincian), kanan = Riwayat (tl) → Jadwal & Pembayaran (kv-r) → Tindak Lanjut (wz-list)
+	 *   Perubahan layanan; SAC/SHC/MSA: Rincian), kanan = Riwayat (tl) → Jadwal & Pembayaran (kv-r) → Tindak Lanjut (wz-list)
 	 *   → SPK (daftar + Terbitkan SPK) → Tindakan (setujui / minta revisi / catat salinan TTD / batalkan). Tablet/HP: 1 kolom.
 	 * Teks panjang: kv membungkus; nomor dokumen mono; tombol rata kanan dan membungkus di HP.
 	 */
@@ -50,7 +50,7 @@
 	const draft = $derived(doc?.status === 'DRAFT');
 	const otc = $derived((d?.items ?? []).filter((i) => i.line_kind !== 'MRC').reduce((a, i) => a + i.amount, 0));
 	const isOrder = $derived(isBa && v('auto') === '1');
-	const kindName = $derived(isOrder ? t('Order') : isChange ? t('Service change (BA ke-2)') : t(DOC_KIND[doc?.doc_kind ?? ''] ?? doc?.doc_kind ?? ''));
+	const kindName = $derived(isOrder ? t('Order') : isChange ? t('Service change') : t(DOC_KIND[doc?.doc_kind ?? ''] ?? doc?.doc_kind ?? ''));
 
 	let f = $state<Record<string, string>>({});
 	let initFor = '';
@@ -112,7 +112,7 @@
 		busy = true;
 		done(await postForm('/backend/spk', { ...wo, ba_id: id, technicians: woTechs }), () => { woOpen = false; woTechs = []; });
 	}
-	const termsText = (x: string) => ({ STAGED: t('Termin 50% DP · 30% after BAA · 20% after BAST'), DP70: t('DP 70% · 30% on delivery (BAST)'), HALF: t('2 instalments (50/50)'), CUSTOM: `${v('otc_custom')} % · ${v('otc_interval')} ${t('days apart')}` } as Record<string, string>)[x] ?? t('Paid in full');
+	const termsText = (x: string) => ({ STAGED: t('Termin 50% DP · 30% after SAC · 20% after SHC'), DP70: t('DP 70% · 30% on delivery (SHC)'), HALF: t('2 instalments (50/50)'), CUSTOM: `${v('otc_custom')} % · ${v('otc_interval')} ${t('days apart')}` } as Record<string, string>)[x] ?? t('Paid in full');
 	const approver = $derived(isChange && Number(v('new_price') || 0) + Number(v('otc_amount') || 0) >= 10_000_000 ? 'Administrator' : ({ PKS: 'Administrator', BAA: 'NOC Manager / C Level / Administrator' } as Record<string, string>)[doc?.doc_kind ?? ''] ?? 'C Level / Administrator');
 	const via: Record<string, string> = { PORTAL: 'in the portal', STAFF: 'uploaded by staff', AUTO: 'automatically' };
 	const canIssue = $derived(!!d && d.technicians != null && doc?.status === 'SIGNED' && !!caps.noc_manage && ((d.technicians?.length ?? 0) > 0 || !(d.work_orders?.length)));
@@ -205,31 +205,6 @@
 					<section class="wz-card">
 						<CardHead title={t('Change')} />
 						<dl class="kv" style="margin-bottom: 12px"><dt>{t('Service')}</dt><dd class="code">{v('service_code')}</dd><dt>{t('Now')}</dt><dd>{v('old_name')} · <Rp v={Number(v('old_price') || 0)} /></dd></dl>
-						{#if draft}
-							<div class="stack">
-								<label class="wz-field"><span class="wz-label">{t('New Service')}</span><input class="wz-input" maxlength="200" bind:value={f.new_name} /></label>
-								<div class="f2">
-									<label class="wz-field"><span class="wz-label">{t('New Monthly Price')}</span><input class="wz-input" inputmode="numeric" bind:value={f.new_price} /></label>
-									<label class="wz-field"><span class="wz-label">{t('Effective Date')}</span><input class="wz-input" type="date" bind:value={f.effective_date} /></label>
-								</div>
-								<p class="wz-hint">{t('Upgrade: from today, the difference is billed pro-rata. Downgrade: from the 1st of next month.')}</p>
-								<div class="f2">
-									<label class="wz-field"><span class="wz-label">{t('One-Time Fee (Optional)')}</span><input class="wz-input" inputmode="numeric" bind:value={f.otc_amount} /></label>
-									<label class="wz-field"><span class="wz-label">{t('One-Time Fee Description')}</span><input class="wz-input" maxlength="200" bind:value={f.otc_desc} /></label>
-									<label class="wz-field"><span class="wz-label">{t('Instalments')}</span><select class="wz-input" bind:value={f.otc_terms}><option value="FULL">{t('Paid in full')}</option><option value="HALF">{t('2 instalments (50/50)')}</option><option value="CUSTOM">{t('Custom percentages')}</option></select></label>
-									<label class="wz-field"><span class="wz-label">{t('Payment Date of the One-Time Fee')}</span><input class="wz-input" type="date" bind:value={f.otc_due_date} /></label>
-									{#if f.otc_terms === 'CUSTOM'}
-										<label class="wz-field"><span class="wz-label">{t('Custom Split (%)')}</span><input class="wz-input" maxlength="40" bind:value={f.otc_custom} placeholder="30,70" /></label>
-										<label class="wz-field"><span class="wz-label">{t('Days Between Instalments')}</span><input class="wz-input" type="number" min="1" max="180" bind:value={f.otc_interval} /></label>
-									{/if}
-								</div>
-								<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
-								<div class="row-end">
-									<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
-									<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button>
-								</div>
-							</div>
-						{:else}
 							<dl class="kv">
 								<dt>{t('New Service')}</dt><dd>{v('new_name')} · <Rp v={Number(v('new_price') || 0)} /></dd>
 								<dt>{t('Type')}</dt><dd>{Number(v('new_price') || 0) >= Number(v('old_price') || 0) ? t('Upgrade') : t('Downgrade')}</dd>
@@ -237,47 +212,8 @@
 								{#if Number(v('otc_amount') || 0) > 0}<dt>{t('One-Time Fee')}</dt><dd><Rp v={Number(v('otc_amount'))} />{v('otc_desc') ? ` · ${v('otc_desc')}` : ''}</dd>{/if}
 								{#if v('notes')}<dt>{t('Notes')}</dt><dd>{v('notes')}</dd>{/if}
 							</dl>
-						{/if}
 					</section>
 				{:else if isBa}
-					{#if draft}
-						<section class="wz-card">
-							<CardHead title={t('Schedule & Payment')} />
-							<div class="stack">
-								<div class="f2">
-									<label class="wz-field"><span class="wz-label">{t('Installation Date')}</span><input class="wz-input" type="date" bind:value={f.install_date} /></label>
-									<label class="wz-field"><span class="wz-label">{t('Time (WIB)')}</span><input class="wz-input" type="time" bind:value={f.install_time} /></label>
-								</div>
-								<label class="wz-field"><span class="wz-label">{t('OTC Payment Date')}</span><input class="wz-input" type="date" bind:value={f.otc_due_date} /><span class="wz-hint">{t('Due date of the first (or only) instalment.')}</span></label>
-								<label class="wz-field"><span class="wz-label">{t('Instalments')}</span>
-									<select class="wz-input" bind:value={f.otc_terms}>
-										<option value="FULL">{t('Paid in full')}</option>
-										<option value="STAGED">{t('Termin 50% DP · 30% after BAA · 20% after BAST')}</option>
-										{#if doc.service_line === 'MANAGED'}<option value="DP70">{t('DP 70% · 30% on delivery (BAST)')}</option>{/if}
-										<option value="HALF">{t('2 instalments (50/50)')}</option>
-										<option value="CUSTOM">{t('Custom percentages')}</option>
-									</select></label>
-								{#if f.otc_terms === 'CUSTOM'}
-									<div class="f2">
-										<label class="wz-field"><span class="wz-label">{t('Custom Split (%)')}</span><input class="wz-input" maxlength="40" bind:value={f.otc_custom} placeholder="30,70" /></label>
-										<label class="wz-field"><span class="wz-label">{t('Days Between Instalments')}</span><input class="wz-input" type="number" min="1" max="180" bind:value={f.otc_interval} /></label>
-									</div>
-								{/if}
-								{#if doc.service_line === 'MANAGED'}
-									<div class="wz-field" role="radiogroup" aria-label={t('Scope')}>
-										<span class="wz-label">{t('Scope')}</span>
-										<label class="check"><input type="radio" value="1" bind:group={f.with_install} /> {t('With installation / work (work order → BAA → BAST)')}</label>
-										<label class="check"><input type="radio" value="0" bind:group={f.with_install} /> {t('Goods only (handover without work order)')}</label>
-									</div>
-								{/if}
-								<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
-								<div class="row-end">
-									<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
-									<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button>
-								</div>
-							</div>
-						</section>
-					{/if}
 					<section class="wz-card">
 						<CardHead title={t(doc.service_line === 'CLOUD' ? 'Service Location' : 'Installation Site')} />
 						<dl class="kv">

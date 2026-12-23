@@ -36,11 +36,20 @@
 	let { children }: { children: Snippet } = $props();
 	// Hanya saat pindah halaman; ganti tab (query) tidak boleh mengosongkan header (kedip).
 	beforeNavigate(({ from, to }) => { menuOpen = false; sheet = ''; if (from?.url.pathname !== to?.url.pathname) setHead(''); });
+	// Halaman lama tetap tampil sampai data halaman baru siap (maks. 0,7 dtk), baru dipudarkan: tanpa kedip kerangka.
+	// requestAnimationFrame berhenti selama transisi menunggu, jadi dicek dengan setTimeout.
+	function contentReady() {
+		const until = Date.now() + 700;
+		return new Promise<void>((done) => {
+			const check = () => (!document.querySelector('.wz-main .wz-skel') || Date.now() > until ? done() : setTimeout(check, 30));
+			setTimeout(check, 0);
+		});
+	}
 	// Transisi halus antar halaman (ganti tab di halaman yang sama tidak perlu).
 	onNavigate((nav) => {
 		if (!document.startViewTransition || nav.from?.url.pathname === nav.to?.url.pathname) return;
 		return new Promise((resolve) => {
-			document.startViewTransition(async () => { resolve(); await nav.complete; });
+			document.startViewTransition(async () => { resolve(); await nav.complete; await contentReady(); });
 		});
 	});
 	onMount(() => {

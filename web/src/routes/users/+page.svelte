@@ -80,12 +80,13 @@
 	};
 	const allCustomers = $derived((data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
 	const customers = $derived(view === 'active' ? allCustomers.filter(VF[vfilter] ?? VF.all) : allCustomers);
+	const activeCustomers = $derived((data?.active_customers ?? data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
 	const vfOptions = $derived([
-		{ value: 'verified', label: t('Verified'), count: allCustomers.filter(VF.verified).length },
-		{ value: 'advanced', label: t('Advanced Verification'), count: allCustomers.filter(VF.advanced).length },
-		{ value: 'pending', label: t('Pending Verification'), count: allCustomers.filter(VF.pending).length },
-		{ value: 'suspended', label: t('Suspended'), count: allCustomers.filter(VF.suspended).length },
-		{ value: 'all', label: t('All') }
+		{ value: 'verified', label: t('Verified'), count: activeCustomers.filter(VF.verified).length },
+		{ value: 'advanced', label: t('Advanced Verification'), count: activeCustomers.filter(VF.advanced).length },
+		{ value: 'pending', label: t('Pending Verification'), count: activeCustomers.filter(VF.pending).length },
+		{ value: 'suspended', label: t('Suspended'), count: activeCustomers.filter(VF.suspended).length },
+		{ value: 'all', label: t('All'), count: activeCustomers.length }
 	]);
 	const LEVEL: Record<string, string> = { BASIC: 'Basic', ADVANCED: 'Advanced' };
 	const invitations = $derived((data?.invitations ?? []).filter((i) => !q || `${i.display_name} ${i.email}`.toLowerCase().includes(q)));
@@ -190,11 +191,11 @@
 	{:else}
 		<section class="wz-card">
 			{#if tab === 'staff'}
-				<LtTop wide={false} bind:value={sfilter} items={[{ key: 'active', label: t('Active'), count: staffAll.filter((s) => !s.disabled).length }, { key: 'off', label: t('Disabled') }]}>
+				<LtTop wide={false} bind:value={sfilter} items={[{ key: 'active', label: t('Active'), count: staffAll.filter((s) => !s.disabled).length }, { key: 'off', label: t('Disabled'), count: staffAll.filter((s) => s.disabled).length }]}>
 					{#if canStaff}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="plus" class="wz-icon" />{t('Add Staff')}</button>{/if}
 				</LtTop>
 			{:else}
-				<LtTop bind:value={custTab} onchange={pickCust} items={[...vfOptions.map((o) => ({ key: o.value, label: o.label, count: o.count })), { key: 'invites', label: t('Invitations') }, { key: 'archived', label: t('Archived') }]}>
+				<LtTop bind:value={custTab} onchange={pickCust} items={[...vfOptions.map((o) => ({ key: o.value, label: o.label, count: o.count })), { key: 'invites', label: t('Invitations'), count: data?.invitations.length }, { key: 'archived', label: t('Archived'), count: data?.archived_count }]}>
 					{#if canCustomers && view !== 'archived'}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="send" class="wz-icon" />{t('Invite Client')}</button>{/if}
 				</LtTop>
 			{/if}

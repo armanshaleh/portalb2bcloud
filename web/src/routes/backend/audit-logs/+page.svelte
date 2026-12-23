@@ -22,7 +22,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type L = { id: number; actor_email: string | null; action: string; entity_type: string; entity_id: string | null; details: Record<string, unknown> | null; created_at: string; reference: string | null; doc_type: string | null };
-	type Data = { rows: L[]; actions: string[]; from: string; to: string; kind: string | null; search: string; subtitle: string; pager: PagerData & { sort: string; dir: string } };
+	type Data = { rows: L[]; actions: string[]; from: string; to: string; kind: string | null; counts: Record<string, number>; search: string; subtitle: string; pager: PagerData & { sort: string; dir: string } };
 	const sp = page.url.searchParams;
 	let kind = $state(sp.get('type') ?? 'ALL');
 	let from = $state(sp.get('from') ?? '');
@@ -53,7 +53,7 @@
 		<section class="wz-card">
 			<CardHead title={t('Activity Log')} sub="{d?.pager.total ?? 0} {t('records')}" />
 			<div>
-				<LtTop wide={false} bind:value={kind} onchange={() => { pg = 1; reload(); }} items={[{ key: 'ALL', label: t('All'), count: kind === 'ALL' ? d?.pager.total : undefined }, { key: 'BILLING', label: t('Billing') }, { key: 'TICKET', label: t('Tickets') }, { key: 'USER', label: t('Users') }]}>
+				<LtTop wide={false} bind:value={kind} onchange={() => { pg = 1; reload(); }} items={[{ key: 'ALL', label: t('All'), count: d?.counts.ALL }, { key: 'BILLING', label: t('Billing'), count: d?.counts.BILLING }, { key: 'TICKET', label: t('Tickets'), count: d?.counts.TICKET }, { key: 'USER', label: t('Users'), count: d?.counts.USER }]}>
 					<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/audit-logs/export.csv?{qs()}"><Icon name="download" class="wz-icon" />{t('Export CSV')}</a>
 				</LtTop>
 				<form class="au-row" onsubmit={(e) => { e.preventDefault(); pg = 1; reload(); }}>

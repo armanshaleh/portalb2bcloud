@@ -84,7 +84,7 @@
 		const m = mbs[key];
 		act(`mb-${key}`, `/backend/settings/smtp/${key}`, { enabled: m.enabled ? '1' : undefined, host: String(m.host), port: String(m.port), security: String(m.security), username: String(m.username), password: String(m.password), clear_password: m.clear_password ? '1' : undefined });
 	}
-	const MB_LABEL: Record<string, string> = { billing: 'Billing', sales: 'Sales', finance: 'Finance', procurement: 'Procurement' };
+	const MB_LABEL: Record<string, string> = { billing: 'Billing', sales: 'Sales', finance: 'Finance', procurement: 'Procurement', legal: 'Legal' };
 	let qTimer: ReturnType<typeof setTimeout> | undefined;
 	function search() { clearTimeout(qTimer); qTimer = setTimeout(() => { qPage = 1; pd.load(true); }, 300); }
 </script>

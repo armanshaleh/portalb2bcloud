@@ -19,7 +19,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type W = { id: string; wo_number: string | null; instructions: string | null; customer_name: string; status: string; completed_at: string | null; scheduled_at: string | null; executor: string; vendor_name: string | null; assignees: string | null };
-	type Data = { orders: W[]; counts: { open: number; done: number }; all: boolean; subtitle: string };
+	type Data = { orders: W[]; counts: { open: number; done: number; cancelled: number; all: number }; all: boolean; subtitle: string };
 	let status = $state(page.url.searchParams.get('status') ?? 'OPEN');
 	const pd = new PageData<Data>(() => `/backend/spk?status=${status}`);
 	onMount(() => pd.load());
@@ -37,7 +37,7 @@
 	{:else}
 		<section class="wz-card">
 			<CardHead title={t('Jobs')} sub="{d?.orders.length ?? 0} {t('jobs')}" />
-			<Tabs fit={360} bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'DONE', label: t('Done'), count: d?.counts.done }, { key: 'CANCELLED', label: t('Cancelled') }, { key: 'ALL', label: t('All') }]} />
+			<Tabs fit={360} bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'DONE', label: t('Done'), count: d?.counts.done }, { key: 'CANCELLED', label: t('Cancelled'), count: d?.counts.cancelled }, { key: 'ALL', label: t('All'), count: d?.counts.all }]} />
 			{#if pd.loading && !d}
 				<div class="wz-skel" style="height: 240px; border-radius: 16px"></div>
 			{:else if d && d.orders.length}

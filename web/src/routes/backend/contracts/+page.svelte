@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Dokumen Lain (board kanvas contracts)
-	 * g.gmain: kiri tab dokumen layanan (ke /docs) + "Dokumen Lain" aktif → daftar (judul, "kode · pelanggan · mulai – akhir",
-	 *   jenis, hapus); kanan Unggah Dokumen (pelanggan, judul, jenis/mulai/akhir, file).
+	 * Satu kartu selebar penuh: tab dokumen layanan (ke /docs) + "Dokumen Lain" → daftar (judul, "kode · pelanggan · mulai – akhir",
+	 *   jenis, hapus). Unggah Dokumen berupa popup dari tombol di kepala kartu.
 	 */
 	import '$lib/pages/contracts.css';
 	import { onMount } from 'svelte';
@@ -10,7 +10,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
-	import { postForm, postMultipart } from '$lib/api.svelte';
+	import { getJson, postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import { session } from '$lib/session.svelte';
@@ -24,20 +24,28 @@
 	type C = { id: string; title: string; customer_code: string; customer_name: string; start_date: string | null; end_date: string | null; contract_type: string };
 	type Data = { rows: C[]; customers: { id: string; customer_code: string; name: string }[] };
 	const pd = new PageData<Data>(() => '/backend/contracts');
-	onMount(() => pd.load());
+	let counts = $state<Record<string, number>>({});
+	onMount(() => {
+		pd.load();
+		getJson<{ page: { counts: Record<string, number> } }>('/backend/docs').then((r) => (counts = r.page.counts)).catch(() => {});
+	});
 	const d = $derived(pd.data);
 	const caps = $derived(session.me?.caps ?? {});
 	let tab = $state('OTHER');
 	const docTabs = $derived(caps.sales || caps.approve || caps.noc ? [['ALL', 'All'], ['DRAFT', 'To Complete'], ['PENDING_APPROVAL', 'Pending Approval'], ['APPROVED', 'Awaiting Signature'], ['SIGNED', 'Signed']] : []);
 	let busy = $state(false);
-	async function upload(e: SubmitEvent) {
-		e.preventDefault();
-		const el = e.currentTarget as HTMLFormElement;
+	let upOpen = $state(false);
+	let fields = $state<HTMLElement>();
+	const TYPES = ['MSA', 'SLA', 'NDA', 'ADDENDUM', 'OTHER'];
+	const COUNT: Record<string, string> = { ALL: 'all', DRAFT: 'draft', PENDING_APPROVAL: 'pending', APPROVED: 'approved', SIGNED: 'signed' };
+	async function upload() {
+		const el = fields?.closest('form');
+		if (!el) return;
 		busy = true;
 		const res = await postMultipart('/backend/contracts', new FormData(el));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { el.reset(); pd.load(true); }
+		if (res.ok) { el.reset(); upOpen = false; pd.load(true); }
 	}
 	let del = $state<C | null>(null);
 	let delOpen = $state(false);
@@ -58,9 +66,11 @@
 	{:else if pd.loading && !d}
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 360px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
 	{:else if d}
-		<div class="g gmain">
-			<section class="wz-card">
-				<Tabs fit={750} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?status=${k}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l) })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
+		<section class="wz-card">
+			<CardHead title={t('Other Documents')} sub="{d.rows.length} {t('documents')}">
+				<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={() => (upOpen = true)}><Icon name="upload" class="wz-icon" />{t('Upload Document')}</button>
+			</CardHead>
+			<Tabs fit={750} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?status=${k}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l), count: counts[COUNT[k]] })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
 				{#if d.rows.length}
 					<ul class="wz-list">
 						{#each d.rows as c (c.id)}
@@ -71,23 +81,25 @@
 				{:else}
 					<WzEmpty icon="file-text" title={t('No documents uploaded yet')} text={t('Upload signed agreements such as an MSA, SLA or NDA.')} />
 				{/if}
-			</section>
-			<section class="wz-card">
-				<CardHead title={t('Upload Document')} sub={t('Signed agreements and other files (MSA, SLA, NDA, addendum). The customer can view them.')} />
-				<form class="stack" onsubmit={upload}>
-					<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" name="customer_id" required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
-					<label class="wz-field"><span class="wz-label">{t('Title')}</span><input class="wz-input" name="title" minlength="2" maxlength="200" required /></label>
-					<div class="f2">
-						<label class="wz-field"><span class="wz-label">{t('Type')}</span><select class="wz-input" name="contract_type">{#each ['MSA', 'SLA', 'NDA', 'ADDENDUM', 'OTHER'] as it (it)}<option value={it}>{it === 'OTHER' ? t('OTHERS') : it}</option>{/each}</select></label>
-						<label class="wz-field"><span class="wz-label">{t('Start')}</span><input class="wz-input" type="date" name="start_date" /></label>
-						<label class="wz-field"><span class="wz-label">{t('End')}</span><input class="wz-input" type="date" name="end_date" /></label>
-					</div>
-					<label class="wz-field"><span class="wz-label">{t('File')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></label>
-					<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="upload" class="wz-icon" />{t('Upload')}</button></div>
-				</form>
-			</section>
-		</div>
+		</section>
 	{/if}
 </div>
+
+{#if d}
+	<WzDialog bind:open={upOpen} wide icon="upload" title={t('Upload Document')} desc={t('The customer can view this file.')} yes={t('Upload')} {busy} onconfirm={upload}>
+		<div class="stack up-form" bind:this={fields}>
+			<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" name="customer_id" required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
+			<fieldset class="up-types"><legend class="wz-label">{t('Type')}</legend>
+				{#each TYPES as it, i (it)}<label><input type="radio" name="contract_type" value={it} checked={i === 0} /><span>{it === 'OTHER' ? t('OTHERS') : it === 'ADDENDUM' ? 'Addendum' : it}</span></label>{/each}
+			</fieldset>
+			<label class="wz-field"><span class="wz-label">{t('Title')}</span><input class="wz-input" name="title" minlength="2" maxlength="200" required /></label>
+			<div class="up-dates">
+				<label class="wz-field"><span class="wz-label">{t('Start')}</span><input class="wz-input" type="date" name="start_date" /></label>
+				<label class="wz-field"><span class="wz-label">{t('End')}</span><input class="wz-input" type="date" name="end_date" /></label>
+			</div>
+			<div class="wz-field"><span class="wz-label">{t('File')}</span><span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" aria-label={t('File')} required /></span><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></div>
+		</div>
+	</WzDialog>
+{/if}
 
 <WzDialog bind:open={delOpen} danger title={t('Delete this contract and its file?')} desc={del?.title ?? ''} yes={t('Delete')} busy={busy} onconfirm={remove} />

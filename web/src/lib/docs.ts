@@ -1,7 +1,7 @@
 import { t } from './i18n.svelte';
 
 export const DOC_KIND: Record<string, string> = {
-	FAB: 'Subscription Form (SOF)', BAA: 'Service Activation Certificate (SAC)', BAST: 'Service Handover Certificate (SHC)', PKS: 'Cooperation Agreement (MSA)', BA: 'Berita Acara'
+	FAB: 'Subscription Form (SOF)', BAA: 'Service Activation Certificate (SAC)', BAST: 'Service Handover Certificate (SHC)', PKS: 'Cooperation Agreement (MSA)', BA: 'Order'
 };
 export const DOC_TITLE: Record<string, string> = { FAB: 'SUBSCRIPTION FORM', BAA: 'SERVICE ACTIVATION CERTIFICATE', BAST: 'SERVICE HANDOVER CERTIFICATE', PKS: 'COOPERATION AGREEMENT', BA: 'BERITA ACARA' };
 

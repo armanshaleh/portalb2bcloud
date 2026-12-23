@@ -24,7 +24,7 @@
 	type P = { id: string; name: string; customer_type: string; email: string; phone: string; quotes: number; accepted: boolean; created_at: string; status: string };
 	type Q = { id: string; doc_number: string | null; customer_name: string; total: number; status: string };
 	type F = { id: string; customer_id: string; customer_name: string; due_date: string; note: string | null };
-	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number }; open_quotes: Q[]; followups: F[] };
+	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number; all: number }; open_quotes: Q[]; followups: F[] };
 	let tab = $state(page.url.searchParams.get('tab') ?? 'OPEN');
 	let q = $state(page.url.searchParams.get('q') ?? '');
 	const pd = new PageData<Data>(() => `/backend/sales?tab=${tab}&q=${encodeURIComponent(q)}`);
@@ -73,7 +73,7 @@
 		<div class="g gmain">
 			<section class="wz-card">
 				<CardHead title={t('Prospects')} sub="{d.counts.open} {t('active')}" />
-				<Tabs fit={470} bind:value={tab} onchange={reload} items={[{ key: 'OPEN', label: t('Active'), count: d.counts.open }, { key: 'INVITED', label: t('Invited'), count: d.counts.invited }, { key: 'CONVERTED', label: t('Onboarded'), count: d.counts.converted }, { key: 'LOST', label: t('Lost'), count: d.counts.lost }, { key: 'ALL', label: t('All') }]} />
+				<Tabs fit={470} bind:value={tab} onchange={reload} items={[{ key: 'OPEN', label: t('Active'), count: d.counts.open }, { key: 'INVITED', label: t('Invited'), count: d.counts.invited }, { key: 'CONVERTED', label: t('Onboarded'), count: d.counts.converted }, { key: 'LOST', label: t('Lost'), count: d.counts.lost }, { key: 'ALL', label: t('All'), count: d.counts.all }]} />
 				<input class="wz-input" type="search" bind:value={q} oninput={search} placeholder={t('Search name, email or phone')} aria-label={t('Search')} />
 				{#if d.prospects.length}
 					<ul class="wz-list">

@@ -50,7 +50,7 @@
 					<p class="muted">{t('In Uptime Kuma, add a Webhook notification (application/json) with the URL below, then paste the Authorization header. Attach that notification to each monitor and enter its Kuma ID here.')}</p>
 					<div class="f2">
 						<label class="wz-field"><span class="wz-label">{t('Webhook URL')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type="text" value={d.webhook_url} readonly /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(d.webhook_url)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div></label>
-						<label class="wz-field"><span class="wz-label">{t('Token')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type={showKey ? 'text' : 'password'} value={d.kuma_key ?? t('not configured — set UPTIME_KUMA_WEBHOOK_SECRET')} readonly />{#if d.kuma_key}<button class="wz-iconbtn" type="button" aria-label={t(showKey ? 'Hide' : 'Show')} onclick={() => (showKey = !showKey)}><Icon name={showKey ? 'eye-off' : 'eye'} class="wz-icon" /></button>{/if}</div></label>
+						<label class="wz-field"><span class="wz-label">{t('Token')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" type={showKey || !d.kuma_key ? 'text' : 'password'} value={d.kuma_key ?? t('not configured — set UPTIME_KUMA_WEBHOOK_SECRET')} readonly />{#if d.kuma_key}<button class="wz-iconbtn" type="button" aria-label={t(showKey ? 'Hide' : 'Show')} onclick={() => (showKey = !showKey)}><Icon name={showKey ? 'eye-off' : 'eye'} class="wz-icon" /></button><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(d.kuma_key ?? '')}><Icon name="copy" class="wz-icon" />{t('Copy')}</button>{/if}</div></label>
 					</div>
 				</div>
 			</section>

@@ -164,7 +164,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
         _ => "OPEN".to_string(),
     };
     let open = |w: &&WorkOrder| matches!(w.status.as_str(), "ASSIGNED" | "ON_THE_WAY" | "ON_SITE");
-    let counts = context! { open => rows.iter().filter(open).count(), done => rows.iter().filter(|w| w.status == "DONE").count() };
+    let counts = context! { open => rows.iter().filter(open).count(), done => rows.iter().filter(|w| w.status == "DONE").count(), cancelled => rows.iter().filter(|w| w.status == "CANCELLED").count(), all => rows.len() };
     let orders: Vec<&WorkOrder> = rows
         .iter()
         .filter(|w| match status.as_str() {

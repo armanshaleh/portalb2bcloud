@@ -1064,7 +1064,7 @@ pub async fn service_view(State(state): State<AppState>, headers: HeaderMap, Cli
            FROM billing_documents d WHERE d.id = $1 AND d.doc_number IS NOT NULL
          UNION ALL
          SELECT '/user/docs/' || x.id, x.doc_number, x.doc_kind::text, x.created_at
-           FROM service_docs x WHERE x.customer_id = $2 AND x.status NOT IN ('CANCELLED','DRAFT','PENDING_APPROVAL') AND NOT (x.doc_kind = 'BA' AND COALESCE(x.data->>'auto', '') = '1')
+           FROM service_docs x WHERE x.customer_id = $2 AND x.status NOT IN ('CANCELLED','DRAFT','PENDING_APPROVAL') AND x.doc_kind <> 'BA'
             AND x.doc_number IS NOT NULL AND (x.quotation_id = $1 OR x.doc_kind = 'PKS')
          ORDER BY 4",
     )

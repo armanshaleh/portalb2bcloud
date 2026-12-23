@@ -145,3 +145,27 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
   .wz-app.sb .wz-col>.wz-main{padding-bottom:12px !important}
 }
 .pg-settings .wz-foot{margin-top:12px !important}
+/* Popup Unggah Dokumen. */
+.up-types{display:flex;flex-wrap:wrap;gap:6px;border:0;margin:0;padding:0}
+.up-types legend{margin-bottom:6px}
+.up-types label{position:relative;cursor:pointer}
+.up-types input{position:absolute;opacity:0;width:1px;height:1px}
+.up-types span{display:inline-block;padding:6px 14px;border:1px solid var(--line-strong);border-radius:999px;font-size:13px;font-weight:600;color:var(--ink-2)}
+.up-types input:checked+span{border-color:var(--primary);background:var(--primary-soft);color:var(--primary-text)}
+.up-types input:focus-visible+span{outline:2px solid var(--primary);outline-offset:2px}
+.up-dates{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+/* Pengaturan: bilah simpan di ujung isi, tidak mengambang. */
+.wz-app .pg-settings .wz-foot,.wz-app .skp-g .wz-foot{position:static;box-shadow:none}
+/* Pindah halaman: header, sidebar, dan bottom bar diam di tempat; hanya isi halaman yang berganti. */
+.wz-app .wz-head{view-transition-name:wz-head}
+.wz-app .wz-side{view-transition-name:wz-side}
+.wz-app .wz-bottombar{view-transition-name:wz-bar}
+::view-transition-group(wz-head),::view-transition-group(wz-side),::view-transition-group(wz-bar){animation:none}
+::view-transition-old(wz-head),::view-transition-old(wz-side),::view-transition-old(wz-bar){display:none}
+::view-transition-new(wz-head),::view-transition-new(wz-side),::view-transition-new(wz-bar){animation:none}
+/* Jarak antar kotak 12px di semua ukuran. */
+.wz-app .wz-stats{gap:12px}
+/* Dokumen Layanan: enam tab berangka tetap satu baris di iPad/desktop. */
+.wz-app .pg-docs .wz-tabs__track,.wz-app .pg-contracts .wz-tabs__track{gap:0}
+.wz-app .pg-docs .wz-tab,.wz-app .pg-contracts .wz-tab{gap:2px;padding:0 7px;font-size:12.5px}
+.wz-app .g.g3,.wz-app .g3{align-items:stretch}

@@ -22,7 +22,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type N = { id: string; title_text: string; body_text: string | null; read_at: string | null; created_at: string };
-	type Data = { all: N[]; unread_only: boolean; unread_total: number };
+	type Data = { all: N[]; unread_only: boolean; unread_total: number; total: number };
 	let tab = $state(page.url.searchParams.get('tab') === 'unread' ? 'unread' : 'all');
 	const pd = new PageData<Data>(() => (tab === 'unread' ? '/notifications?tab=unread' : '/notifications'));
 	onMount(() => pd.load());
@@ -54,7 +54,7 @@
 	{:else}
 		<section class="wz-card">
 			<div class="nt-bar">
-				<Tabs fit={220} bind:value={tab} onchange={switchTab} items={[{ key: 'all', label: t('All') }, { key: 'unread', label: t('Unread'), count: d?.unread_total || undefined }]} />
+				<Tabs fit={220} bind:value={tab} onchange={switchTab} items={[{ key: 'all', label: t('All'), count: d?.total }, { key: 'unread', label: t('Unread'), count: d?.unread_total }]} />
 				{#if d?.unread_total}
 					<button class="wz-btn wz-btn--ghost wz-btn--sm nt-mark" type="button" disabled={busy} onclick={readAll}><Icon name="check" class="wz-icon" /><span class="l">{t('Mark All Read')}</span><span class="s">{t('Mark Read')}</span></button>
 				{/if}

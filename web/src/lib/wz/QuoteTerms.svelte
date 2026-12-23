@@ -4,7 +4,7 @@
 	 * Desktop: skp-g 2 kolom: kiri daftar template per lini (+ Tambah Template), kanan editor. Tablet/HP: daftar jadi dua select
 	 *   (Lini Layanan + Template). Editor: lini kecil · nama template · terakhir diubah; Pratinjau Penawaran (PDF tab baru),
 	 *   Kembalikan bawaan / Hapus (template tambahan); Nama Template; banner; poin bernomor dengan pegangan seret (juga Alt+↑/↓);
-	 *   Tambah Poin; Batal / Simpan rata kanan. Poin panjang = textarea membungkus.
+	 *   Tambah Poin; kaki wz-foot (Terakhir Diubah + Simpan Pengaturan). Poin panjang = textarea membungkus.
 	 */
 	import { t } from '$lib/i18n.svelte';
 	import { datetime } from '$lib/format';
@@ -129,9 +129,9 @@
 				{/each}
 			</ol>
 			<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (pts = [...pts, { id: ++seq, text: '' }])}><Icon name="plus" class="wz-icon" />{t('Add Point')}</button></div>
-			<div class="row-end">
-				<button class="wz-btn wz-btn--outline" type="button" onclick={reset}>{t('Cancel')}</button>
-				<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save()}><Icon name="check" class="wz-icon" />{t('Save')}</button>
+			<div class="wz-foot">
+				<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{cur.custom && cur.updated_at ? `${datetime(cur.updated_at)}${cur.updated_by ? ` · ${cur.updated_by}` : ''}` : t('Default terms (not edited yet)')}</b></div>
+				<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save()}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
 			</div>
 			<form bind:this={previewForm} method="post" action="/backend/quote-terms/preview" target="_blank" hidden>
 				<input type="hidden" name="back" value={back} /><input type="hidden" name="line" value={cur.line} /><input type="hidden" name="key" value={cur.key} />

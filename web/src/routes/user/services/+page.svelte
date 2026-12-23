@@ -31,7 +31,7 @@
 	const count = (l: string) => (d?.rows ?? []).filter((r) => r.service_line === l).length;
 	const items = $derived([
 		{ key: '', label: t('All'), count: d?.rows.length ?? 0 },
-		...['CLOUD', 'NETWORK', 'MANAGED'].map((l) => ({ key: l, label: LINE[l], count: null }))
+		...['CLOUD', 'NETWORK', 'MANAGED'].map((l) => ({ key: l, label: LINE[l], count: count(l) }))
 	]);
 	function meta(r: Row) {
 		const parts = [LINE[r.service_line ?? ''] ?? '', t(CYCLE[r.billing_cycle] ?? r.billing_cycle)];

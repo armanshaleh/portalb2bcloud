@@ -659,13 +659,14 @@ pub async fn notifications_page(State(state): State<AppState>, headers: HeaderMa
         n.title_text = crate::render::title_words(&crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, &n.title)));
         n.body_text = n.body.as_deref().map(|b| crate::render::status_words_in(lang, &crate::i18n::tr_in(lang, b)));
     }
+    let total: i64 = sqlx::query_scalar("SELECT LEAST(count(*), 200) FROM notifications WHERE user_id = $1").bind(user.id).fetch_one(&state.db).await?;
     let unread_total: i64 = sqlx::query_scalar("SELECT count(*) FROM notifications WHERE user_id = $1 AND read_at IS NULL").bind(user.id).fetch_one(&state.db).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "notifications.html",
-        context! { all, unread_only, unread_total, title => "Notifications", subtitle => "Latest 200 updates" },
+        context! { all, unread_only, unread_total, total, title => "Notifications", subtitle => "Latest 200 updates" },
     )
     .await
 }

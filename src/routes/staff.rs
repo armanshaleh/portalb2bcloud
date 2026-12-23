@@ -1505,7 +1505,7 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
 pub async fn contracts(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff) -> AppResult<Response> {
     let rows: Vec<ContractRow> = sqlx::query_as(&format!("{CONTRACT_SELECT} ORDER BY k.created_at DESC")).fetch_all(&state.db).await?;
     let customers = customer_options(&state.db, false).await?;
-    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Service Documents", subtitle => "Other documents (upload)", rows, customers }).await
+    page(&state, &headers, Some(&user), "staff/contracts.html", context! { title => "Service Documents", subtitle => "Other documents", rows, customers }).await
 }
 
 pub async fn upload_contract(State(state): State<AppState>, Staff(user): Staff, mp: Multipart) -> AppResult<Response> {
@@ -1756,6 +1756,18 @@ pub async fn audit_logs(
         .bind(&search)
         .fetch_one(&state.db)
         .await?;
+    // Angka tiap tab memakai saringan tanggal/pencarian yang sama, apa pun tab yang dibuka.
+    let mut counts = std::collections::BTreeMap::new();
+    for k in ["ALL", "BILLING", "TICKET", "USER"] {
+        let n: i64 = sqlx::query_scalar(&format!("SELECT count(*) FROM audit_logs {WHERE}"))
+            .bind(start)
+            .bind(end)
+            .bind((k != "ALL").then_some(k))
+            .bind(&search)
+            .fetch_one(&state.db)
+            .await?;
+        counts.insert(k, n);
+    }
     const COLS: &[Col] = &[
         Col { key: "time", sql: "created_at" },
         Col { key: "actor", sql: "lower(coalesce(actor_email, ''))" },
@@ -1804,7 +1816,7 @@ pub async fn audit_logs(
         &headers,
         Some(&user),
         "staff/audit_logs.html",
-        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), actions => rows.iter().map(|r| crate::render::audit_label(&r.action, crate::i18n::resolve(&headers, Some(user.language.as_str())))).collect::<Vec<_>>(), rows, types, from => from_s, to => to_s, kind, search, pager },
+        context! { title => "Audit Logs", subtitle => format!("{} – {}", from.format("%d/%m/%Y"), to.format("%d/%m/%Y")), actions => rows.iter().map(|r| crate::render::audit_label(&r.action, crate::i18n::resolve(&headers, Some(user.language.as_str())))).collect::<Vec<_>>(), rows, types, counts, from => from_s, to => to_s, kind, search, pager },
     )
     .await
 }

@@ -147,10 +147,12 @@ pub enum Mailbox {
     Finance,
     /// Purchase orders to vendors.
     Procurement,
+    /// Subscription forms, work orders, certificates and agreements.
+    Legal,
 }
 
 impl Mailbox {
-    pub const ALL: [Mailbox; 4] = [Mailbox::Billing, Mailbox::Sales, Mailbox::Finance, Mailbox::Procurement];
+    pub const ALL: [Mailbox; 5] = [Mailbox::Billing, Mailbox::Sales, Mailbox::Finance, Mailbox::Procurement, Mailbox::Legal];
 
     pub fn key(self) -> &'static str {
         match self {
@@ -158,6 +160,7 @@ impl Mailbox {
             Mailbox::Sales => "sales",
             Mailbox::Finance => "finance",
             Mailbox::Procurement => "procurement",
+            Mailbox::Legal => "legal",
         }
     }
 
@@ -172,6 +175,7 @@ impl Mailbox {
             Mailbox::Sales => c.sales_email().to_string(),
             Mailbox::Finance => c.finance_email().to_string(),
             Mailbox::Procurement => c.procurement_email().to_string(),
+            Mailbox::Legal => c.legal_email(),
         }
     }
 }
@@ -214,11 +218,13 @@ pub struct SmtpProfiles {
     pub finance: Option<SmtpProfile>,
     #[serde(default)]
     pub procurement: Option<SmtpProfile>,
+    #[serde(default)]
+    pub legal: Option<SmtpProfile>,
 }
 
 impl Default for SmtpProfiles {
     fn default() -> Self {
-        Self { interval_secs: DEFAULT_EMAIL_INTERVAL_SECS, billing: None, sales: None, finance: None, procurement: None }
+        Self { interval_secs: DEFAULT_EMAIL_INTERVAL_SECS, billing: None, sales: None, finance: None, procurement: None, legal: None }
     }
 }
 
@@ -248,6 +254,7 @@ impl SmtpProfiles {
             Mailbox::Sales => self.sales.as_ref(),
             Mailbox::Finance => self.finance.as_ref(),
             Mailbox::Procurement => self.procurement.as_ref(),
+            Mailbox::Legal => self.legal.as_ref(),
         }
     }
 
@@ -257,6 +264,7 @@ impl SmtpProfiles {
             Mailbox::Sales => self.sales = p,
             Mailbox::Finance => self.finance = p,
             Mailbox::Procurement => self.procurement = p,
+            Mailbox::Legal => self.legal = p,
         }
     }
 

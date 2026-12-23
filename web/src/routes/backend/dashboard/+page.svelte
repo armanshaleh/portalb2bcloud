@@ -91,7 +91,7 @@
 			<div class="g gmain eqrow">
 				<section class="wz-card">
 					<CardHead title={t('Customers')} sub="{d.n_verified} {t('verified')} · {d.n_suspended} {t('suspended')}" />
-					<Tabs fit={290} bind:value={tab} items={[{ key: 'queue', label: t('Verification Queue'), count: d.n_pending || undefined }, { key: 'users', label: t('All Customers') }]} />
+					<Tabs fit={290} bind:value={tab} items={[{ key: 'queue', label: t('Verification Queue'), count: d.n_pending }, { key: 'users', label: t('All Customers'), count: d.n_verified + d.n_suspended }]} />
 					{#if tab === 'users'}<input class="wz-input" type="search" bind:value={q} placeholder={t('Search code, name or email…')} aria-label={t('Search')} />{/if}
 					{#if list.length}
 						<ul class="wz-list">

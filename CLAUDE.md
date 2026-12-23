@@ -69,7 +69,7 @@ Setiap aksi yang menghapus, menghentikan, menyembunyikan, atau menolak sesuatu m
 - **Wise Network**: SPH → FAB (lokasi, PIC, jadwal pemasangan, cara bayar OTC lunas/termin 50-30-20) → invoice OTC → SPK → BAA → uji coba 7 hari → BAST → tagihan bulanan → PKS.
 - **Wise Managed** (tanpa FAB): SPH (jenis barang saja / dengan instalasi; pelanggan pilih cara bayar saat menyetujui: lunas / 50-30-20 / DP 70% + 30%) → bayar → SPK → BAA → BAST. Barang saja: SPH → bayar → BAST barang.
 - **Perubahan layanan**: SPH baru bertanda "Perubahan layanan"; tombol "Buat SPH Perubahan" di Detail Layanan.
-- BA sudah dihapus dari alur (22 Des 2026): Formulir Berlangganan berisi jadwal pemasangan (`install_date`/`install_time`) dan cara bayar biaya instalasi Network (FULL / STAGED 50-30-20, dipilih pelanggan); setelah SOF ditandatangani faktur instalasi langsung dibuat (`after_signed` FAB → `create_otc_invoices(fab, "BA")`), SPK diterbitkan dari SOF (`work_orders.ba_id` = id SOF), SAC/SHC/MSA anak SOF. BA lama yang sudah ada tetap jalan; BA internal Wise Managed (proyek/barang tanpa SOF) tetap.
+- BA sudah dihapus dari alur (22 Des 2026): Formulir Berlangganan berisi jadwal pemasangan (`install_date`/`install_time`) dan cara bayar biaya instalasi Network (FULL / STAGED 50-30-20, dipilih pelanggan); setelah SOF ditandatangani faktur instalasi langsung dibuat (`after_signed` FAB → `create_otc_invoices(fab, "BA")`), SPK diterbitkan dari SOF (`work_orders.ba_id` = id SOF), SAC/SHC/MSA anak SOF. BA lama yang sudah ada tetap jalan; catatan pesanan internal Wise Managed (tanpa nama/dokumen BA di UI).
 
 ## BAST otomatis (Wise Network)
 - Uji coba 7 hari setelah BAA. Portal pelanggan (Ringkasan) menampilkan kartu "Layanan dalam uji coba": progress hari,
@@ -104,7 +104,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Urutan kantor default** di Pengaturan: Head Office, Registered Office, NOC.
 - **Telepon di Pengaturan bisa banyak nomor**: satu kolom per nomor (× untuk hapus) + tombol "Tambah nomor"; di kop dicetak dipisah " / ".
 - **Titik koordinat** diisi pelanggan saat mengisi SOF lewat peta dengan pin (+ tombol "Lokasi saya"); tampil di SOF, Detail Dokumen, dan Detail SPK dengan tautan "Buka di Maps".
-- Penomoran sesuai kanvas (migrasi 0036, 21 Des 2026, hanya dokumen baru; nomor lama tetap): bulan angka 2 digit — `QUO-ENT/ATT/26/12/0001`, `INV-…`, `SOF-…` (doc_kind FAB), `SAC-…` (BAA), `SHC-…` (BAST), `MSA-…` (PKS), `WO/ATT/26/12/0001`, `PO/ATT/26/12/0001`. Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS; BA internal (Managed) tetap `BA-…`.
+- Penomoran sesuai kanvas (migrasi 0036, 21 Des 2026, hanya dokumen baru; nomor lama tetap): bulan angka 2 digit — `QUO-ENT/ATT/26/12/0001`, `INV-…`, `SOF-…` (doc_kind FAB), `SAC-…` (BAA), `SHC-…` (BAST), `MSA-…` (PKS), `WO/ATT/26/12/0001`, `PO/ATT/26/12/0001`. Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS; catatan pesanan internal (Managed) memakai nomor penawaran.
 - Terjemahan Inggris UI (i18n): SPH → Quotation, SPK → Work Order, FAB → Service Order Form, BAA → Service Activation Certificate,
   BAST → Service Handover Certificate, PKS → Master Service Agreement.
 - Menu staf: Ringkasan; Penjualan (Prospek & SPH, Pesanan, Produk & Harga); Pelanggan; Layanan (SPK, Layanan Aktif, Dokumen Layanan);

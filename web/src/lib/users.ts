@@ -15,6 +15,8 @@ export type UsersPayload = {
 	view: string;
 	staff: StaffRow[];
 	customers: CustomerRow[];
+	active_customers: CustomerRow[] | null;
+	archived_count: number;
 	invitations: InvitationRow[];
 	levels: { code: string; label: string }[];
 	grantable: string[];

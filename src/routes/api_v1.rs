@@ -205,11 +205,16 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
     }
     let view = q.view.filter(|v| matches!(v.as_str(), "active" | "invites" | "archived"));
     let UsersData { staff, customers, invitations, view } = users_data(&state, view).await?;
+    // Angka di tab saringan dihitung dari pelanggan aktif, juga saat melihat Undangan atau Diarsipkan.
+    let active_customers = if view != "active" && user.caps.customers { Some(users_data(&state, None).await?.customers) } else { None };
+    let archived_count: i64 = sqlx::query_scalar("SELECT count(*) FROM customers WHERE archived_at IS NOT NULL").fetch_one(&state.db).await?;
     let grantable: Vec<&str> = auth::LEVELS.iter().map(|l| l.0).filter(|l| user.is_superuser || matches!(*l, "MANAGER" | "STAFF")).collect();
     Ok(Json(json!({
         "can": { "staff": user.caps.manage_staff, "customers": user.caps.customers, "superuser": user.is_superuser },
         "me": user.id,
         "view": view,
+        "archived_count": archived_count,
+        "active_customers": match active_customers { Some(c) => serde_json::to_value(c).map_err(anyhow::Error::from)?, None => Value::Null },
         "staff": if user.caps.manage_staff { serde_json::to_value(staff).map_err(anyhow::Error::from)? } else { json!([]) },
         "customers": if user.caps.customers { serde_json::to_value(customers).map_err(anyhow::Error::from)? } else { json!([]) },
         "invitations": if user.caps.customers { serde_json::to_value(invitations).map_err(anyhow::Error::from)? } else { json!([]) },
