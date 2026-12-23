@@ -115,7 +115,7 @@
 	// Desktop: atas popup notif/akun sejajar dengan atas kartu pertama, kanannya rata dengan header.
 	function placePop(node: HTMLElement) {
 		const place = () => {
-			const h = document.querySelector('.wz-app.sb .wz-col > .wz-head')?.getBoundingClientRect();
+			const h = document.querySelector('.wz-app:not(.wz-sheets) .wz-head')?.getBoundingClientRect();
 			if (!h) return;
 			node.style.setProperty('--pop-top', `${Math.round(h.bottom) + 12}px`);
 			node.style.setProperty('--pop-right', `${Math.round(document.documentElement.clientWidth - h.right)}px`);

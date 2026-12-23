@@ -178,7 +178,11 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
     let person: Option<(Option<String>, Option<String>, Option<String>)> = sqlx::query_as(
         "SELECT CASE WHEN customer_type::text = 'ENT' THEN director_name ELSE full_name END,
                 CASE WHEN customer_type::text = 'ENT' THEN COALESCE(NULLIF(director_position, ''), 'Director') END,
-                CASE WHEN status::text = 'VERIFIED' THEN customer_verification_level(id) END
+                CASE WHEN status::text = 'SUSPENDED' THEN NULL
+                     WHEN status::text = 'VERIFIED' AND (customer_verification_level(id) = 'ADVANCED'
+                          OR (customer_type::text = 'IND' AND customer_verification_level(id) = 'BASIC')) THEN 'ADVANCED'
+                     WHEN EXISTS (SELECT 1 FROM legal_documents d WHERE d.customer_id = customers.id AND d.status = 'PENDING') THEN 'REVIEW'
+                END
            FROM customers WHERE user_id = $1")
         .bind(user.id)
         .fetch_optional(&state.db)
