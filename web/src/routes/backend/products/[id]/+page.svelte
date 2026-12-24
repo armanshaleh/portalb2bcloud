@@ -63,10 +63,10 @@
 				<CardHead title={t('Product Information')} />
 				<div class="stack">
 					<div class="f2">
-						<label class="wz-field"><span class="wz-label">SKU</span><input class="wz-input" bind:value={f.code} maxlength={d.product && d.product.code.length > 5 ? 10 : 5} required style="text-transform: uppercase" /><p class="wz-hint">{t('Max 5 characters, capital letters and digits, must be unique.')}</p></label>
-						<label class="wz-field"><span class="wz-label">{t('Product Name')}</span><input class="wz-input" bind:value={f.name} maxlength="150" required /></label>
+						<label class="wz-field"><span class="wz-label">SKU</span><input placeholder="CLC" class="wz-input" bind:value={f.code} maxlength={d.product && d.product.code.length > 5 ? 10 : 5} required style="text-transform: uppercase" /><p class="wz-hint">{t('Max 5 characters, capital letters and digits, must be unique.')}</p></label>
+						<label class="wz-field"><span class="wz-label">{t('Product Name')}</span><input placeholder="Colocation 1U" class="wz-input" bind:value={f.name} maxlength="150" required /></label>
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea class="wz-input" rows="3" maxlength="500" bind:value={f.description}></textarea><p class="wz-hint">{t('Shown under the product name on the price quotation.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea placeholder={t('Example: 1U rack space with 1A power')} class="wz-input" rows="3" maxlength="500" bind:value={f.description}></textarea><p class="wz-hint">{t('Shown under the product name on the price quotation.')}</p></label>
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span>
 						<select class="wz-input" bind:value={f.category_id} required>
 							<option value="">{t('Choose a category…')}</option>
@@ -78,10 +78,10 @@
 				<CardHead title={t('Price & Visibility')} />
 				<div class="stack">
 					<div class="f2">
-						<label class="wz-field"><span class="wz-label">{t('Price')}</span><MoneyInput bind:value={f.unit_price} /></label>
+						<label class="wz-field"><span class="wz-label">{t('Price')}</span><MoneyInput placeholder="1.000.000" bind:value={f.unit_price} /></label>
 						<label class="wz-field"><span class="wz-label">{t('Unit')}</span><select class="wz-input" bind:value={f.charge_type}>{#each [['MONTHLY', '/ month'], ['PER_ACTION', '/ action'], ['ONE_TIME', '/ unit']] as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select></label>
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={f.setup_fee} /><p class="wz-hint">{t('Leave empty if there is no setup fee.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={f.setup_fee} /><p class="wz-hint">{t('Leave empty if there is no setup fee.')}</p></label>
 					<div class="wz-field"><span class="wz-label">{t('Shown in Portal')}</span><div role="radiogroup" class="stack-s">
 						<label class="row" style="flex-wrap: nowrap; align-items: flex-start; gap: 10px"><input type="radio" value="PUBLIC" bind:group={f.visibility} /><span><b>{t('Public')}</b><br /><span class="cap">{t('Shown in the customer portal catalogue and can be ordered directly.')}</span></span></label>
 						<label class="row" style="flex-wrap: nowrap; align-items: flex-start; gap: 10px"><input type="radio" value="PRIVATE" bind:group={f.visibility} /><span><b>{t('Private')}</b><br /><span class="cap">{t('Staff only: used in price quotations and private prices, not shown in the portal.')}</span></span></label>

@@ -54,6 +54,7 @@
 		pd.load(true);
 	}
 	const fields: [string, string, string, number][] = [['PIC / Attn', 'pic_name', 'text', 120], ['Email', 'email', 'email', 200], ['Phone', 'phone', 'tel', 32], ['NPWP', 'npwp', 'text', 40], ['Payment Terms (Days)', 'payment_terms_days', 'number', 3], ['Bank', 'bank_name', 'text', 80], ['Account Name', 'bank_account_name', 'text', 120], ['Account Number', 'bank_account_no', 'text', 40]];
+	const EX: Record<string, string> = { pic_name: 'John Doe', email: 'finance@example.com', phone: '+62 21-0000-0000', npwp: '0000000000000000', payment_terms_days: '30', bank_name: 'Bank Contoh', bank_account_name: 'PT Contoh Vendor', bank_account_no: '000-000-0000' };
 </script>
 
 <div class="pg-vendors" style="display: contents">
@@ -82,13 +83,13 @@
 					<label class="wz-field"><span class="wz-label">{t('Vendor Name')}</span><input class="wz-input" bind:value={f.name} maxlength="160" required placeholder="PT Contoh Vendor" /></label>
 					<div class="f2">
 						{#each fields as [lbl, k, type, max] (k)}
-							<label class="wz-field"><span class="wz-label">{t(lbl)}</span>{#if type === 'number'}<input class="wz-input" type="number" min="0" max="180" bind:value={f[k]} />{:else}<input class="wz-input" {type} maxlength={max} data-kind={k} bind:value={f[k]} />{/if}</label>
+							<label class="wz-field"><span class="wz-label">{t(lbl)}</span>{#if type === 'number'}<input class="wz-input" placeholder={EX[k]} type="number" min="0" max="180" bind:value={f[k]} />{:else}<input class="wz-input" placeholder={EX[k]} {type} maxlength={max} data-kind={k} bind:value={f[k]} />{/if}</label>
 						{/each}
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea class="wz-input" rows="2" maxlength="400" bind:value={f.address}></textarea></label>
+					<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea placeholder={t('Jl. Contoh No. 1, South Jakarta')} class="wz-input" rows="2" maxlength="400" bind:value={f.address}></textarea></label>
 					<label class="wz-field"><span class="wz-label">{t('PDF Language')}</span><select class="wz-input" bind:value={f.doc_language}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
 					<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={pkp} /> {t('PKP (charges PPN)')}</label>
-					<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
+					<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
 					<div class="row-end">{#if d.edit}<button class="wz-btn wz-btn--ghost" type="button" disabled={busy} onclick={archive}>{t(d.edit.archived_at ? 'Restore' : 'Archive')}</button>{/if}<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name={d.edit ? 'check' : 'plus'} class="wz-icon" />{t(d.edit ? 'Save' : 'Vendor')}</button></div>
 				</form>
 			</section>

@@ -4,7 +4,7 @@
 <div class="stack-s"><h1>{{ t("Reset your password") }}</h1><p class="muted">{{ t("Enter your account email and we'll send a reset link valid for 1 hour.") }}</p></div>
 {% if not smtp %}<div class="wz-banner wz-banner--info"><div><span class="wz-banner__text">{{ t("Email delivery is not configured on this server. Ask a Wise Zone admin to set a new password for you.") }}</span></div></div>{% endif %}
 <form method="post" action="/forgot-password" class="auth__card" style="max-width: none">
-<label class="wz-field"><span class="wz-label">{{ t("Email") }}</span><input class="wz-input" id="email" name="email" type="email" required></label>
+<label class="wz-field"><span class="wz-label">{{ t("Email") }}</span><input class="wz-input" id="email" name="email" type="email" placeholder="you@company.com" required></label>
 {% include "auth/captcha.html" %}
 <button class="wz-btn wz-btn--primary grow" type="submit">{{ t("Send Reset Link") }}</button>
 </form>

@@ -88,3 +88,5 @@ document.querySelectorAll("[data-pw-meter]").forEach(function (m) {
   }
   input.addEventListener("input", paint); paint();
 });
+// Petunjuk kolom tanggal kosong (iPhone): ikut isi kolom.
+["input", "change"].forEach(function (ev) { document.addEventListener(ev, function (e) { var el = e.target; if (/^(date|time|datetime-local)$/.test(el.type)) el.toggleAttribute("data-empty", !el.value); }, true); });

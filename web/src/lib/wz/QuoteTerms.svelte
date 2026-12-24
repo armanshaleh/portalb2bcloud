@@ -113,7 +113,7 @@
 					{#if !cur.builtin}<button class="wz-iconbtn" type="button" aria-label={t('Delete template')} style="color: var(--danger)" onclick={() => (delOpen = true)}><Icon name="trash" class="wz-icon" /></button>{/if}
 				</div>
 			</div>
-			{#if !cur.builtin}<label class="wz-field"><span class="wz-label">{t('Template Name')}</span><input class="wz-input" bind:value={name} minlength="2" maxlength="60" required /><p class="wz-hint">{t('Appears as an S&K template choice in the category form of this line.')}</p></label>{/if}
+			{#if !cur.builtin}<label class="wz-field"><span class="wz-label">{t('Template Name')}</span><input placeholder="John Doe" class="wz-input" bind:value={name} minlength="2" maxlength="60" required /><p class="wz-hint">{t('Appears as an S&K template choice in the category form of this line.')}</p></label>{/if}
 			<p class="cap" style="margin: 0">{t('Used by categories')}: {cur.categories.length ? cur.categories.join(', ') : '—'}</p>
 			<WzBanner tone="info" icon="info-circle">{t('Only C Level and the Director can see and change these templates. Drag the handle to reorder points. Changes apply to new quotations; accepted quotations keep the terms they were accepted with, and every change is recorded in the Audit Log.')}</WzBanner>
 			<ol class="skp-l">
@@ -123,7 +123,7 @@
 							ondragstart={(e) => { dragFrom = i; e.dataTransfer?.setData('text/plain', String(i)); }}
 							onkeydown={(e) => { if (e.key === 'ArrowUp') { e.preventDefault(); move(i, i - 1); } else if (e.key === 'ArrowDown') { e.preventDefault(); move(i, i + 1); } }}><Icon name="grip-vertical" class="wz-icon" /></span>
 						<b>{i + 1}.</b>
-						<textarea class="wz-input" rows="2" maxlength="1500" aria-label="{t('Point')} {i + 1}" bind:value={p.text}></textarea>
+						<textarea class="wz-input" placeholder={t('Example: payment is due within 14 days.')} rows="2" maxlength="1500" aria-label="{t('Point')} {i + 1}" bind:value={p.text}></textarea>
 						<div class="skp-a"><button class="wz-iconbtn" type="button" aria-label={t('Delete point')} onclick={() => (pts = pts.filter((x) => x.id !== p.id))}><Icon name="trash" class="wz-icon" /></button></div>
 					</li>
 				{/each}

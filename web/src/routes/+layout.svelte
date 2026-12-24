@@ -169,6 +169,13 @@
 		document.documentElement.dataset.theme = theme;
 		try { localStorage.setItem('wc-theme', theme); } catch { /* private mode */ }
 	}
+
+	// Kolom tanggal yang tidak di-bind: petunjuk kosong (iPhone) ikut isinya.
+	$effect(() => {
+		const sync = (e: Event) => { const el = e.target as HTMLInputElement; if (/^(date|time|datetime-local)$/.test(el.type)) el.toggleAttribute('data-empty', !el.value); };
+		document.addEventListener('input', sync, true);
+		return () => document.removeEventListener('input', sync, true);
+	});
 </script>
 
 <Toaster />

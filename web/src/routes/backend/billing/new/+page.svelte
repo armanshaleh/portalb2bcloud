@@ -80,7 +80,7 @@
 					<optgroup label={t('Prospects (quotation only)')}>{#each d.recipients.filter((r) => r.prospect) as r (r.value)}<option value={r.value}>{r.label}</option>{/each}</optgroup>
 				</select></label>
 				<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line} oninput={() => (lineTouched = true)}><option value="">{t('Merged (company logo)')}</option>{#each LINES as [v, l] (v)}<option value={v}>{l}</option>{/each}</select><p class="wz-hint">{t('Sets the logo and the default payment term.')}</p></label>
-				<label class="wz-field"><span class="wz-label">{t('Due Date / Valid Until')}</span><input class="wz-input" type="date" bind:value={f.due_date} /><p class="wz-hint">{t('Invoice — empty: Cloud 7, Network 14, Managed 21, merged 7 days. Quotation: valid until (empty: 14 days).')}</p></label>
+				<label class="wz-field"><span class="wz-label">{t('Due Date / Valid Until')}</span><input data-empty={f.due_date ? undefined : ''} class="wz-input" type="date" bind:value={f.due_date} /><p class="wz-hint">{t('Invoice — empty: Cloud 7, Network 14, Managed 21, merged 7 days. Quotation: valid until (empty: 14 days).')}</p></label>
 			</div>
 			<p class="wz-sec"><span class="wz-sec__num">2</span>{t('Items')}</p>
 			<label class="wz-field"><span class="wz-label">{t('Add from Catalogue')}</span><select class="wz-input" onchange={addFromCatalog}><option value="">{t('Choose a product to add as a line…')}</option>
@@ -92,7 +92,7 @@
 				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">—</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted the change applies to the service: the first monthly line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are one-time fees.')}</p></label>
 				<label class="check"><input type="checkbox" bind:checked={courier} /> {t('Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)')}</label>
 			{/if}
-			<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
+			<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
 			<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button></div>
 		</form>
 	{/if}

@@ -118,7 +118,7 @@
 							<div style="display: flex; flex-direction: column; gap: 8px">
 								<div class="tel-g">
 									{#each phones as _, i (i)}
-										<div style="display: flex; gap: 8px"><input style="flex: 1 1 auto; min-width: 0" class="wz-input" type="tel" maxlength="30" required={i === 0} aria-label="{t('Phone')} {i + 1}" bind:value={phones[i]} />
+										<div style="display: flex; gap: 8px"><input placeholder="+62 21-0000-0000" style="flex: 1 1 auto; min-width: 0" class="wz-input" type="tel" maxlength="30" required={i === 0} aria-label="{t('Phone')} {i + 1}" bind:value={phones[i]} />
 											<button class="wz-iconbtn" type="button" aria-label={t('Remove number')} disabled={phones.length === 1} onclick={() => (phones = phones.filter((_, j) => j !== i))}><Icon name="x" class="wz-icon" /></button></div>
 									{/each}
 								</div>
@@ -127,18 +127,18 @@
 							<p class="cap">{t('Max 4 numbers. All numbers are printed on the letterhead, separated by “ / ”.')}</p>
 						</div>
 						<div class="set-col">
-							<label class="set-f"><span class="wz-label">{t('Website')}</span><input class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
+							<label class="set-f"><span class="wz-label">{t('Website')}</span><input placeholder="www.example.com" class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
 							<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Printed on enterprise invoices, subscription forms and purchase orders.')}</p></label>
 						</div>
 						{#each [['email_sales', 'Sales Email', 'Sender and letterhead of quotations; customer replies arrive here.'], ['email_billing', 'Billing Email', 'Sender and letterhead of invoices and due-date reminders.'], ['email_finance', 'Finance Email', 'Sender and letterhead of receipts and tax invoices.'], ['email_procurement', 'Procurement Email', 'Sender and letterhead of purchase orders to vendors.'], ['email_legal', 'Legal Email', 'Sender and letterhead of subscription forms, work orders, certificates and agreements.']] as [k, l, h] (k)}
-							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? '' : f.email_billing} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>
+							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? 'billing@example.com' : f.email_billing || 'billing@example.com'} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>
 						{/each}
 					</div>
 					<div class="of-wrap">
 						<div><p class="wz-label">{t('Office Addresses')}</p><p class="cap">{t('Max 3 offices. Every address is printed in the footer of each document exactly as typed (up to 4 lines per address). Office names can be changed; leave an address empty to hide that office.')}</p></div>
 						<div class="of-g">
 							{#each offices as o, i (i)}
-								<div class="of-c"><div class="of-h"><input class="wz-input" aria-label="{t('Office Name')} {i + 1}" maxlength="40" bind:value={o.label} /></div><textarea class="wz-input" rows="4" maxlength="300" aria-label="{t('Address')} {i + 1}" bind:value={o.address}></textarea></div>
+								<div class="of-c"><div class="of-h"><input placeholder="Head Office" class="wz-input" aria-label="{t('Office Name')} {i + 1}" maxlength="40" bind:value={o.label} /></div><textarea placeholder={t('Jl. Contoh No. 1, South Jakarta')} class="wz-input" rows="4" maxlength="300" aria-label="{t('Address')} {i + 1}" bind:value={o.address}></textarea></div>
 							{/each}
 						</div>
 					</div>
@@ -148,13 +148,13 @@
 				<form onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
 					<div class="pay-sec"><h3>{t('Payment Accounts')}</h3><p class="cap">{t('One account per line, e.g. “BCA [NOMOR REKENING] a.n. PT Arta Teletama Teknologi”. Only the Administrator and the Director can see this section.')}</p>
 						<div class="set-g" style="padding: 0">
-							<label class="wz-field"><span class="wz-label">{t('Enterprise (with Tax Invoice)')}</span><textarea class="wz-input" rows="4" maxlength="1000" bind:value={f.payment_info}></textarea><p class="wz-hint">{t('Company accounts, max 2 accounts.')}</p></label>
-							<label class="wz-field"><span class="wz-label">{t('Personal (Without Tax Invoice)')}</span><textarea class="wz-input" rows="4" maxlength="1000" bind:value={f.payment_info_personal}></textarea><p class="wz-hint">{t("The director's personal accounts, max 4 accounts.")}</p></label>
+							<label class="wz-field"><span class="wz-label">{t('Enterprise (with Tax Invoice)')}</span><textarea placeholder={t('Bank Contoh, account 000-000-0000, on behalf of PT Contoh Jaya')} class="wz-input" rows="4" maxlength="1000" bind:value={f.payment_info}></textarea><p class="wz-hint">{t('Company accounts, max 2 accounts.')}</p></label>
+							<label class="wz-field"><span class="wz-label">{t('Personal (Without Tax Invoice)')}</span><textarea placeholder={t('Bank Contoh, account 000-000-0000, on behalf of John Doe')} class="wz-input" rows="4" maxlength="1000" bind:value={f.payment_info_personal}></textarea><p class="wz-hint">{t("The director's personal accounts, max 4 accounts.")}</p></label>
 						</div></div>
 					<div class="pay-sec"><h3>{t('Payment Terms')}</h3><p class="cap">{t('Days from the issue date until an invoice is due.')}</p>
 						<div class="pay-t">
 							{#each [['due_cloud', 'Wise Cloud'], ['due_network', 'Wise Network'], ['due_managed', 'Wise Managed'], ['due_merged', 'Merged Invoice']] as [k, l] (k)}
-								<label class="wz-field"><span class="wz-label">{t(l)}</span><div class="pay-ig"><input class="wz-input" type="number" min="1" max="90" required bind:value={f[k]} /><span>{t('days')}</span></div>{#if k === 'due_managed'}<p class="wz-hint">{t('Used when the subscription form does not say otherwise.')}</p>{/if}</label>
+								<label class="wz-field"><span class="wz-label">{t(l)}</span><div class="pay-ig"><input placeholder="7" class="wz-input" type="number" min="1" max="90" required bind:value={f[k]} /><span>{t('days')}</span></div>{#if k === 'due_managed'}<p class="wz-hint">{t('Used when the subscription form does not say otherwise.')}</p>{/if}</label>
 							{/each}
 						</div></div>
 					<div style="margin-top: 20px">{@render foot()}</div>
@@ -169,11 +169,11 @@
 					<div class="nr-g">
 						{#if d.noreply}
 							<form class="nr" onsubmit={(e) => { e.preventDefault(); act('test-nr', '/backend/settings/noreply/test', { to: testTo }); }}><label class="wz-field"><span class="wz-label">{t('Test System: Send to')}</span>
-								<div class="ig"><input class="wz-input" type="email" maxlength="255" required bind:value={testTo} /><button class="wz-btn wz-btn--outline" type="submit" disabled={busy === 'test-nr'}><Icon name="send" class="wz-icon" />{t('Send Test')}</button></div>
+								<div class="ig"><input placeholder="john.doe@example.com" class="wz-input" type="email" maxlength="255" required bind:value={testTo} /><button class="wz-btn wz-btn--outline" type="submit" disabled={busy === 'test-nr'}><Icon name="send" class="wz-icon" />{t('Send Test')}</button></div>
 								<p class="wz-hint">{t('Sends a short test email through the System account.')}</p></label></form>
 						{/if}
 						<form class="nr" onsubmit={(e) => { e.preventDefault(); act('interval', '/backend/settings/email-interval', { interval_secs: interval }); }}><label class="wz-field"><span class="wz-label">{t('Seconds Between Emails (per Account)')}</span>
-							<div class="ig"><input class="wz-input" type="number" min="1" max="60" required bind:value={interval} /><span class="cap" style="align-self: center">{t('seconds')}</span><button class="wz-btn wz-btn--outline" type="submit" disabled={busy === 'interval'}>{t('Save')}</button></div>
+							<div class="ig"><input placeholder="5" class="wz-input" type="number" min="1" max="60" required bind:value={interval} /><span class="cap" style="align-self: center">{t('seconds')}</span><button class="wz-btn wz-btn--outline" type="submit" disabled={busy === 'interval'}>{t('Save')}</button></div>
 							<p class="wz-hint">{t('Every email waits in a queue and goes out at most one per account every this many seconds (1–60). Failed emails are retried up to 5 times.')}</p></label></form>
 					</div>
 					<div class="sec-h"><h3>{t('Company Mailboxes')}</h3><span class="cap">{t('Failed emails are recorded in the Audit Log')}</span></div>
@@ -186,7 +186,7 @@
 									<label class="check"><input type="checkbox" bind:checked={v.enabled as boolean} /><span>{t('Send from this mailbox')}</span></label>
 									{#if v.enabled}
 										<div class="f3"><label class="wz-field" style="grid-column: span 2"><span class="wz-label">{t('Host')}</span><input class="wz-input" maxlength="255" placeholder="mail.wise.net.id" autocomplete="off" bind:value={v.host as string} /></label>
-											<label class="wz-field"><span class="wz-label">{t('Port')}</span><input class="wz-input" type="number" min="1" max="65535" bind:value={v.port as string} /></label></div>
+											<label class="wz-field"><span class="wz-label">{t('Port')}</span><input class="wz-input" placeholder="465" type="number" min="1" max="65535" bind:value={v.port as string} /></label></div>
 										<label class="wz-field"><span class="wz-label">{t('Security')}</span><select class="wz-input" bind:value={v.security as string}><option value="starttls">STARTTLS (587)</option><option value="tls">SSL/TLS (465)</option><option value="none">{t('None (local relay)')}</option></select></label>
 										<div class="f2"><label class="wz-field"><span class="wz-label">{t('Username')}</span><input class="wz-input" maxlength="255" placeholder={m.address} autocomplete="off" bind:value={v.username as string} /></label>
 											<label class="wz-field"><span class="wz-label">{t('Password')}</span><input class="wz-input" type="password" maxlength="255" autocomplete="new-password" placeholder={m.saved_pw ? t('Saved — leave empty to keep') : ''} bind:value={v.password as string} /></label></div>

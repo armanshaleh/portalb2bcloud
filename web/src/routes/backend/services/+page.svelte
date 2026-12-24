@@ -114,13 +114,13 @@
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="">{t('Follows the product')}</option><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input class="wz-input" bind:value={f.service_name} maxlength="160" placeholder={t('Defaults to the product name')} /></label>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={f.setup_fee} /></label>
-							<label class="wz-field"><span class="wz-label">VLAN</span><input class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={f.setup_fee} /></label>
+							<label class="wz-field"><span class="wz-label">VLAN</span><input placeholder="100" class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
 							<label class="wz-field"><span class="wz-label">{t('Rack')}</span><input class="wz-input" bind:value={f.rack} maxlength="60" placeholder="DC1-R05" /></label>
 							<label class="wz-field"><span class="wz-label">{t('U Position')}</span><input class="wz-input" bind:value={f.u_position} maxlength="60" placeholder="12-13" /></label>
 						</div>
 						<label class="wz-field"><span class="wz-label">{t('IP Addresses')}</span><input class="wz-input" bind:value={f.ip_addresses} maxlength="500" placeholder="103.x.x.10/29" /></label>
-						<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<label class="check"><input type="checkbox" bind:checked={activate} /> {t('Activate now')}</label>
 					{/if}
 					<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">

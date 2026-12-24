@@ -75,11 +75,11 @@
 			<section class="wz-card">
 				<CardHead title={t('Settings')} />
 				<form class="stack" onsubmit={save}>
-					<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" bind:value={f.name} maxlength="120" required /></label>
-					<label class="wz-field"><span class="wz-label">{t('Location')}</span><input class="wz-input" bind:value={f.location} maxlength="120" /></label>
+					<label class="wz-field"><span class="wz-label">{t('Name')}</span><input placeholder="Core Switch DC-1" class="wz-input" bind:value={f.name} maxlength="120" required /></label>
+					<label class="wz-field"><span class="wz-label">{t('Location')}</span><input placeholder="Jakarta" class="wz-input" bind:value={f.location} maxlength="120" /></label>
 					<div class="f2">
 						<label class="wz-field"><span class="wz-label">{t('Category')}</span><select class="wz-input" bind:value={f.category}>{#each [['FACILITY', 'Facility / global'], ['DEDICATED', 'Dedicated (client)'], ['TRANSIT', 'Transit / peering']] as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select></label>
-						<label class="wz-field"><span class="wz-label">{t('Uptime Kuma Monitor ID')}</span><input class="wz-input" bind:value={f.kuma_id} inputmode="numeric" /></label>
+						<label class="wz-field"><span class="wz-label">{t('Uptime Kuma Monitor ID')}</span><input placeholder="12" class="wz-input" bind:value={f.kuma_id} inputmode="numeric" /></label>
 					</div>
 					<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={f.is_active} /> {t('Active (inactive monitors are hidden from customers)')}</label>
 					<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>

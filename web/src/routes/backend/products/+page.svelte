@@ -98,7 +98,7 @@
 								{#each cats as c (c.id)}
 									{#if editId === c.id}
 										<form class="kat-row" style="flex-wrap: wrap; padding: 10px 12px 10px 16px" onsubmit={(e) => { e.preventDefault(); act(`/backend/categories/${c.id}`, ec, () => (editId = '')); }}>
-											<input class="wz-input" bind:value={ec.name} minlength="2" maxlength="60" required aria-label={t('Category Name')} style="flex: 1 1 160px" />
+											<input placeholder="IP Transit" class="wz-input" bind:value={ec.name} minlength="2" maxlength="60" required aria-label={t('Category Name')} style="flex: 1 1 160px" />
 											<select class="wz-input" bind:value={ec.sk_template} aria-label={t('S&K Template')} style="flex: 0 1 160px">
 												{#each line === 'NETWORK' ? [['GENERAL', 'General'], ['TRANSIT', 'Transit'], ['KSO', 'KSO']] : [['GENERAL', 'General']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 												{#each d.sk_choices.filter((x) => x[0] === line) as [, tid, tn] (tid)}<option value={tid}>{tn}</option>{/each}
@@ -126,8 +126,8 @@
 						<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" bind:value={pr.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={pr.product_id} required><option value="">{t('Choose a product…')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name}</option>{/each}</select></label>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Private Price / Month')}</span><MoneyInput bind:value={pr.unit_price} required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={pr.setup_fee} /></label>
+							<label class="wz-field"><span class="wz-label">{t('Private Price / Month')}</span><MoneyInput placeholder="900.000" bind:value={pr.unit_price} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={pr.setup_fee} /></label>
 						</div>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save Price')}</button></div>
 					</form>
@@ -144,8 +144,8 @@
 					<CardHead title={t('Pro-Rata Calculator')} />
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); pd.load(true); }}>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Monthly Price')}</span><MoneyInput bind:value={calc.monthly} /></label>
-							<label class="wz-field"><span class="wz-label">{t('Activation Date')}</span><input class="wz-input" type="date" bind:value={calc.date} /></label>
+							<label class="wz-field"><span class="wz-label">{t('Monthly Price')}</span><MoneyInput placeholder="1.500.000" bind:value={calc.monthly} /></label>
+							<label class="wz-field"><span class="wz-label">{t('Activation Date')}</span><input data-empty={calc.date ? undefined : ''} class="wz-input" type="date" bind:value={calc.date} /></label>
 						</div>
 						<div class="row-end"><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit"><Icon name="refresh" class="wz-icon" />{t('Calculate')}</button></div>
 					</form>

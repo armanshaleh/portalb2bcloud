@@ -35,10 +35,10 @@
 		{@const opt = r === 'admin' || r === 'legal'}
 		<p class="wz-sec" style="margin: 0">{t(ROLE_LABEL[r])}{#if opt}&nbsp;<span class="cap">({t('Optional')})</span>{/if}</p>
 		<div class="f2">
-			<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" bind:value={cf[`${r}_name`]} maxlength="120" required={!opt} /></label>
-			<label class="wz-field"><span class="wz-label">{t('Position')}</span><input class="wz-input" bind:value={cf[`${r}_position`]} maxlength="100" /></label>
-			<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={cf[`${r}_email`]} maxlength="200" required={!opt} /></label>
-			<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" inputmode="tel" bind:value={cf[`${r}_phone`]} maxlength="30" /></label>
+			<label class="wz-field"><span class="wz-label">{t('Name')}</span><input placeholder="John Doe" class="wz-input" bind:value={cf[`${r}_name`]} maxlength="120" required={!opt} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Position')}</span><input placeholder={t('Director')} class="wz-input" bind:value={cf[`${r}_position`]} maxlength="100" /></label>
+			<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={cf[`${r}_email`]} maxlength="200" required={!opt} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" inputmode="tel" bind:value={cf[`${r}_phone`]} maxlength="30" /></label>
 		</div>
 	{/each}
 </WzDialog>

@@ -125,19 +125,19 @@
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/services/${s.id}`, { ...f, setup_billed: setupBilled ? '1' : undefined }); }}>
 						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
-						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input class="wz-input" bind:value={f.service_name} maxlength="160" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input placeholder="Internet Dedicated 100 Mbps" class="wz-input" bind:value={f.service_name} maxlength="160" required /></label>
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" bind:value={f.billing_cycle}>{#each Object.entries(CYC) as [c, l] (c)}<option value={c}>{t(l)}</option>{/each}</select></label>
-							<label class="wz-field"><span class="wz-label">{t('Price / Month')}</span><MoneyInput bind:value={f.unit_price} required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput bind:value={f.setup_fee} /></label>
-							<label class="wz-field"><span class="wz-label">VLAN</span><input class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
-							<label class="wz-field"><span class="wz-label">{t('Rack')}</span><input class="wz-input" bind:value={f.rack} maxlength="60" /></label>
-							<label class="wz-field"><span class="wz-label">{t('U Position')}</span><input class="wz-input" bind:value={f.u_position} maxlength="60" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Price / Month')}</span><MoneyInput placeholder="1.000.000" bind:value={f.unit_price} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={f.setup_fee} /></label>
+							<label class="wz-field"><span class="wz-label">VLAN</span><input placeholder="100" class="wz-input" bind:value={f.vlan} maxlength="60" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Rack')}</span><input placeholder="DC1-R05" class="wz-input" bind:value={f.rack} maxlength="60" /></label>
+							<label class="wz-field"><span class="wz-label">{t('U Position')}</span><input placeholder="12-13" class="wz-input" bind:value={f.u_position} maxlength="60" /></label>
 						</div>
-						<label class="wz-field"><span class="wz-label">{t('IP Addresses')}</span><input class="wz-input" bind:value={f.ip_addresses} maxlength="500" /></label>
-						<label class="wz-field"><span class="wz-label">{t('Next Invoice Period Starts')}</span><input class="wz-input" type="date" bind:value={f.next_invoice_date} /><p class="wz-hint">{t('Recurring invoices are created automatically before this date. Empty = not billed automatically.')}</p></label>
+						<label class="wz-field"><span class="wz-label">{t('IP Addresses')}</span><input placeholder="103.0.2.10/29" class="wz-input" bind:value={f.ip_addresses} maxlength="500" /></label>
+						<label class="wz-field"><span class="wz-label">{t('Next Invoice Period Starts')}</span><input data-empty={f.next_invoice_date ? undefined : ''} class="wz-input" type="date" bind:value={f.next_invoice_date} /><p class="wz-hint">{t('Recurring invoices are created automatically before this date. Empty = not billed automatically.')}</p></label>
 						<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={setupBilled} /> {t('Setup fee already invoiced')}</label>
-						<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes (Internal)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save Changes')}</button></div>
 					</form>
 				{/if}

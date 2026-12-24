@@ -58,7 +58,7 @@
 					<a class="wz-btn wz-btn--outline wz-btn--sm" href="/backend/audit-logs/export.csv?{qs()}"><Icon name="download" class="wz-icon" />{t('Export CSV')}</a>
 				</LtTop>
 				<form class="au-row" onsubmit={(e) => { e.preventDefault(); pg = 1; reload(); }}>
-					<div class="au-date"><input class="wz-input" type="date" bind:value={from} aria-label={t('From')} /><span class="cap">–</span><input class="wz-input" type="date" bind:value={to} aria-label={t('To')} /></div>
+					<div class="au-date"><input data-empty={from ? undefined : ''} class="wz-input" type="date" bind:value={from} aria-label={t('From')} /><span class="cap">–</span><input data-empty={to ? undefined : ''} class="wz-input" type="date" bind:value={to} aria-label={t('To')} /></div>
 					<input class="wz-input au-q" type="search" bind:value={q} placeholder={t('Search actor or target')} aria-label={t('Search')} />
 					<button class="wz-btn wz-btn--primary wz-btn--sm" type="submit">{t('Apply')}</button>
 				</form>

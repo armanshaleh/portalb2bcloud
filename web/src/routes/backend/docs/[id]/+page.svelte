@@ -144,16 +144,16 @@
 						{#if draft}
 							<div class="stack">
 								{#if doc.doc_kind === 'BAA'}
-									<label class="wz-field"><span class="wz-label">{t('Activation Date')}</span><input class="wz-input" type="date" bind:value={f.activation_date} /></label>
+									<label class="wz-field"><span class="wz-label">{t('Activation Date')}</span><input data-empty={f.activation_date ? undefined : ''} class="wz-input" type="date" bind:value={f.activation_date} /></label>
 									<label class="wz-field"><span class="wz-label">{t('Service Details')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.service_detail} placeholder={t('e.g. 50 Mbps dedicated, port 3, VLAN 120')}></textarea></label>
 									<div class="f2">
-										<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input class="wz-input" maxlength="200" bind:value={f.device_sn} /></label>
-										<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input class="wz-input" maxlength="200" bind:value={f.device_ip} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input placeholder="SN123456789" class="wz-input" maxlength="200" bind:value={f.device_sn} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input placeholder="103.0.2.10" class="wz-input" maxlength="200" bind:value={f.device_ip} /></label>
 									</div>
 									<div class="f3">
 										<label class="wz-field"><span class="wz-label">{t('Bandwidth')}</span><input class="wz-input" maxlength="80" bind:value={f.bandwidth} placeholder="100 Mbps (1:1)" /></label>
-										<label class="wz-field"><span class="wz-label">{t('Public IP')}</span><input class="wz-input" maxlength="80" bind:value={f.public_ip} /></label>
-										<label class="wz-field"><span class="wz-label">{t('VLAN')}</span><input class="wz-input" maxlength="80" bind:value={f.vlan} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Public IP')}</span><input placeholder="103.0.2.10/29" class="wz-input" maxlength="80" bind:value={f.public_ip} /></label>
+										<label class="wz-field"><span class="wz-label">{t('VLAN')}</span><input placeholder="100" class="wz-input" maxlength="80" bind:value={f.vlan} /></label>
 									</div>
 									<div class="wz-field">
 										<span class="wz-label">{t('Activation Test Results (Optional)')}</span>
@@ -165,16 +165,16 @@
 										<p class="wz-hint">{t('Printed on the activation report. Leave empty if not tested.')}</p>
 									</div>
 								{:else if doc.doc_kind === 'BAST'}
-									<label class="wz-field"><span class="wz-label">{t('Handover Date')}</span><input class="wz-input" type="date" bind:value={f.handover_date} /><span class="wz-hint">{t('Monthly billing starts from this date.')}</span></label>
+									<label class="wz-field"><span class="wz-label">{t('Handover Date')}</span><input data-empty={f.handover_date ? undefined : ''} class="wz-input" type="date" bind:value={f.handover_date} /><span class="wz-hint">{t('Monthly billing starts from this date.')}</span></label>
 									<label class="wz-field"><span class="wz-label">{t('Trial Notes')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.trial_notes} placeholder={t('Adjustments made during the trial')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For work: one per line, Work | Result.')}</span>{/if}</label>
 									<label class="wz-field"><span class="wz-label">{t('Serial Numbers & Warranty')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.serial_numbers} placeholder={t('One per line: device — SN — warranty')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For goods: one per line, Name | Qty | SN | Warranty.')}</span>{/if}</label>
 								{:else}
 									<div class="f2">
-										<label class="wz-field"><span class="wz-label">{t('Contract Length (Months)')}</span><input class="wz-input" type="number" min="1" max="120" bind:value={f.contract_months} /></label>
-										<label class="wz-field"><span class="wz-label">{t('Start Date')}</span><input class="wz-input" type="date" bind:value={f.start_date} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Contract Length (Months)')}</span><input placeholder="12" class="wz-input" type="number" min="1" max="120" bind:value={f.contract_months} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Start Date')}</span><input data-empty={f.start_date ? undefined : ''} class="wz-input" type="date" bind:value={f.start_date} /></label>
 									</div>
 								{/if}
-								<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
+								<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
 								<div class="row-end">
 									<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
 									<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button>
@@ -328,13 +328,13 @@
 </div>
 
 <WzDialog bind:open={revOpen} title={t('Request Revision')} desc={t('What must be corrected (shown to the customer)')} yes={t('Send')} busy={busy} onconfirm={() => { if (revNote.trim()) review('reject'); }}>
-	<label class="wz-field"><span class="wz-label">{t('What needs to change?')}</span><textarea class="wz-input" rows="3" maxlength="1000" required bind:value={revNote}></textarea></label>
+	<label class="wz-field"><span class="wz-label">{t('What needs to change?')}</span><textarea placeholder={t('Example: the amount does not match')} class="wz-input" rows="3" maxlength="1000" required bind:value={revNote}></textarea></label>
 </WzDialog>
 
 <WzDialog bind:open={cancelOpen} danger title={t('Cancel this document?')} desc={doc ? `${doc.doc_number ?? kindName} · ${doc.customer_name}` : ''} yes={t('Cancel Document')} busy={busy} onconfirm={cancelDoc} />
 
 <WzDialog bind:open={signOpen} title={t('Record the Signed Copy')} desc={t('Recorded in the audit trail as uploaded by you.')} yes={t('Save')} busy={busy} onconfirm={() => { if (signName.trim().length >= 2) sign(); }}>
-	<label class="wz-field"><span class="wz-label">{t('Name of the Person Signing')}</span><input class="wz-input" minlength="2" maxlength="120" required bind:value={signName} /></label>
+	<label class="wz-field"><span class="wz-label">{t('Name of the Person Signing')}</span><input placeholder="John Doe" class="wz-input" minlength="2" maxlength="120" required bind:value={signName} /></label>
 	<label class="wz-field"><span class="wz-label">{doc?.customer_type === 'ENT' ? t('Signed & Stamped Scan') : t('Proof of Approval (Optional)')}</span><input class="wz-input" bind:this={signFile} type="file" accept=".pdf,.jpg,.jpeg,.png" required={doc?.customer_type === 'ENT'} /></label>
 </WzDialog>
 
@@ -351,18 +351,18 @@
 			{:else}<p class="cap">{t('No teknisi accounts yet. Add one in Users & clients with the Teknisi role.')}</p>{/each}
 		</div>
 	{:else}
-		<label class="wz-field"><span class="wz-label">{t('Vendor Name')}</span><input class="wz-input" maxlength="120" bind:value={wo.vendor_name} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Vendor Name')}</span><input placeholder={t('PT Contoh Vendor')} class="wz-input" maxlength="120" bind:value={wo.vendor_name} /></label>
 		<div class="f2">
-			<label class="wz-field"><span class="wz-label">{t('Vendor PIC')}</span><input class="wz-input" maxlength="120" bind:value={wo.vendor_pic} /></label>
-			<label class="wz-field"><span class="wz-label">{t('Vendor Phone')}</span><input class="wz-input" type="tel" maxlength="32" bind:value={wo.vendor_phone} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Vendor PIC')}</span><input placeholder="John Doe" class="wz-input" maxlength="120" bind:value={wo.vendor_pic} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Vendor Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={wo.vendor_phone} /></label>
 		</div>
 	{/if}
 	<div class="f2">
-		<label class="wz-field"><span class="wz-label">{t('Schedule Date')}</span><input class="wz-input" type="date" bind:value={wo.scheduled_date} /></label>
-		<label class="wz-field"><span class="wz-label">{t('Time (WIB)')}</span><input class="wz-input" type="time" bind:value={wo.scheduled_time} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Schedule Date')}</span><input data-empty={wo.scheduled_date ? undefined : ''} class="wz-input" type="date" bind:value={wo.scheduled_date} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Time (WIB)')}</span><input data-empty={wo.scheduled_time ? undefined : ''} class="wz-input" type="time" bind:value={wo.scheduled_time} /></label>
 	</div>
-	<label class="wz-field"><span class="wz-label">{t('Instructions')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={wo.instructions}></textarea></label>
+	<label class="wz-field"><span class="wz-label">{t('Instructions')}</span><textarea placeholder={t('Example: install ONT in the server room')} class="wz-input" rows="2" maxlength="2000" bind:value={wo.instructions}></textarea></label>
 	<label class="wz-field"><span class="wz-label">{t('Site Coordinates (Optional)')}</span><input class="wz-input" maxlength="60" placeholder="-6.208815, 106.829437" bind:value={wo.site_coords} /></label>
 	<label class="wz-field"><span class="wz-label">{t('Devices / Materials')}</span><textarea class="wz-input" rows="3" maxlength="6000" placeholder="ONT ZTE F670L | 1 | ZTE123456" bind:value={wo.materials}></textarea><span class="wz-hint">{t('One per line: Name | Qty | SN. Leave the SN empty if there is none.')}</span></label>
-	<label class="wz-field"><span class="wz-label">{t('Work Checklist')}</span><textarea class="wz-input" rows="3" maxlength="4000" bind:value={wo.checklist}></textarea><span class="wz-hint">{t('One task per line. Printed as tick boxes on the work order.')}</span></label>
+	<label class="wz-field"><span class="wz-label">{t('Work Checklist')}</span><textarea placeholder={t('One item per line, e.g. signal test')} class="wz-input" rows="3" maxlength="4000" bind:value={wo.checklist}></textarea><span class="wz-hint">{t('One task per line. Printed as tick boxes on the work order.')}</span></label>
 </WzDialog>

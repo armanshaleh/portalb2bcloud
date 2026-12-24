@@ -97,8 +97,8 @@
 					{#if d.promises.length}<ul class="wz-list">{#each d.promises as p, i (i)}<li><div class="wz-lrow"><div><p class="wz-lrow__title">{date(p.promise_date)}</p><p class="wz-lrow__meta">{#if p.note}{p.note}{' · '}{/if}{p.created_by_name ?? ''} · {datetime(p.created_at)}</p></div></div></li>{/each}</ul>
 					{:else}<div class="wz-empty" style="padding: 20px 0"><span class="wz-empty__icon"><Icon name="calendar" class="wz-icon" /></span><p class="wz-empty__title">{t('No payment promise yet')}</p><p class="wz-empty__text">{t('A payment promise postpones the automatic suspension (after 3 unpaid months) until that date.')}</p></div>{/if}
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/promises`, promise, () => (promise = { promise_date: '', note: '' })); }}>
-						<div class="f2"><label class="wz-field"><span class="wz-label">{t('Promised Payment Date')}</span><input class="wz-input" type="date" bind:value={promise.promise_date} required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Note')}</span><input class="wz-input" bind:value={promise.note} maxlength="500" /></label></div>
+						<div class="f2"><label class="wz-field"><span class="wz-label">{t('Promised Payment Date')}</span><input data-empty={promise.promise_date ? undefined : ''} class="wz-input" type="date" bind:value={promise.promise_date} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Note')}</span><input placeholder={t('Example: short note for the team')} class="wz-input" bind:value={promise.note} maxlength="500" /></label></div>
 						<div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Record Promise')}</button></div>
 					</form>
 				</section>
@@ -141,8 +141,8 @@
 				</div>
 				{#if addrOpen}
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/address`, addr, () => (addrOpen = false)); }}>
-						<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea class="wz-input" rows="3" maxlength="300" required bind:value={addr.address}></textarea><p class="wz-hint">{t('Printed on invoices and contracts. Up to four lines.')}</p></label>
-						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" maxlength="32" required bind:value={addr.phone} /></label>
+						<label class="wz-field"><span class="wz-label">{t('Address')}</span><textarea placeholder={t('Jl. Contoh No. 1, South Jakarta')} class="wz-input" rows="3" maxlength="300" required bind:value={addr.address}></textarea><p class="wz-hint">{t('Printed on invoices and contracts. Up to four lines.')}</p></label>
+						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" required bind:value={addr.phone} /></label>
 						<div class="row-end"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (addrOpen = false)}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 					</form>
 				{/if}

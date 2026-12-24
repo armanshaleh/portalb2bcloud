@@ -135,7 +135,7 @@
 					<section class="wz-card">
 						<CardHead title={t('Signature')} />
 						<form class="stack" onsubmit={sign}>
-							<label class="wz-field"><span class="wz-label">{t('Name of the Signer')}</span><input class="wz-input" bind:value={signName} minlength="2" maxlength="120" required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Name of the Signer')}</span><input placeholder="John Doe" class="wz-input" bind:value={signName} minlength="2" maxlength="120" required /></label>
 							{#if doc.customer_type === 'ENT'}
 								<label class="wz-field"><span class="wz-label">{t('Signed & Stamped Document')}</span>
 									<div class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap">

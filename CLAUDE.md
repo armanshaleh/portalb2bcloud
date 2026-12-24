@@ -361,6 +361,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 ## Keputusan 23–24 Des 2026 (menggantikan bagian lama bila bertentangan)
 
 - **Setiap revisi di sistem, perbarui juga CLAUDE.md ini** dalam commit yang sama.
+- **Revisi diberikan lewat sistem yang berjalan**: bila sistem berbeda dengan dokumen ini atau kanvas, sistem yang berlaku dan dokumen ini disesuaikan.
 
 ### Istilah dan teks
 - **Huruf kapital keterangan**: di semua note/keterangan bahasa Indonesia hanya huruf pertama tiap kalimat yang kapital, sisanya kecil semua, termasuk nama dokumen, peran, dan halaman. Pengecualian: singkatan dan nama merek/perusahaan (NPWP, SAC, SHC, PDF, PT, Wise Cloud). Judul, menu, tab, tombol, dan label tidak berubah.
@@ -388,6 +389,12 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Log Audit: kolom Detail rata kiri; baris dibuka hanya ke bawah (posisi atas tidak bergeser).
 - Monitor Jaringan: token Uptime Kuma diisi langsung di portal.
 - Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi.
+
+### Isian form
+- **Semua kolom isian** (sisi pelanggan dan admin) punya contoh dummy abu-abu (placeholder): `John Doe`, `PT Contoh Jaya`, `john.doe@example.com`, `812-0000-0000`, `Jl. Contoh No. 1, Jakarta Selatan`. Jangan pakai data asli. Contoh berupa kalimat mengikuti bahasa (`i18n/id.json`).
+- No. akta: `01,-` (pendirian), `02,-` (perubahan).
+- Dikecualikan: kata sandi, pilihan (dropdown), unggah file, kolom hanya-baca.
+- Kolom tanggal/jam: isi di tengah kotak; di iPhone/iPad yang kosong menampilkan `dd / mm / yyyy` / `--:--`. Input tanggal baru wajib punya atribut `data-empty` saat kosong.
 
 ### Kartu sambutan (Ringkasan, `lib/wz/Hello.svelte`)
 - Hanya di Ringkasan: inisial, sapaan diketik tiap halaman dibuka, nama + badge jabatan, latar aurora ikut tema.

@@ -184,7 +184,7 @@
 								{#if doc.service_line === 'MANAGED'}
 									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if project}<option value="STAGED">{t('Project instalments 50% · 30% · 20%')}</option>{/if}{#if doc.dp70_allowed}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
 								{/if}
-								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input class="wz-input" name="name" minlength="2" maxlength="120" required /></label>
+								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input placeholder="John Doe" class="wz-input" name="name" minlength="2" maxlength="120" required /></label>
 								<label class="wz-field"><span class="wz-label">{t(doc.customer_type === 'ENT' ? 'Signed & Stamped Quotation' : 'Proof of Approval (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required={doc.customer_type === 'ENT'} /></label>
 								<p class="wz-hint">{t('Upload the copy the customer signed (logged in the audit trail). For a prospect, the registration invitation is emailed automatically.')}</p>
 								<div class="row-end"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (accOpen = false)}>{t('Cancel')}</button><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Save Approval')}</button></div>
@@ -203,7 +203,7 @@
 							{#if d.tax && !taxOpen}<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" style="width: max-content" onclick={() => (taxOpen = true)}><Icon name="upload" class="wz-icon" />{t('Replace and Send Again')}</button>
 							{:else}
 								<form class="stack" onsubmit={uploadTax}>
-									<label class="wz-field"><span class="wz-label">{t('Tax Invoice Serial Number')}</span><input class="wz-input" name="nsfp" maxlength="40" required /></label>
+									<label class="wz-field"><span class="wz-label">{t('Tax Invoice Serial Number')}</span><input placeholder="010.000-26.00000001" class="wz-input" name="nsfp" maxlength="40" required /></label>
 									<label class="wz-field"><span class="wz-label">{t('Tax Invoice (PDF)')}</span><input type="file" name="file" accept=".pdf" required /></label>
 									<p class="wz-hint">{t('Emailed to the customer from finance with the PDF attached.')}</p>
 									<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Upload and Send')}</button></div>

@@ -173,7 +173,7 @@
 										</div>
 									</div>
 								{/if}
-								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input class="wz-input" bind:value={accName} minlength="2" maxlength="120" required /></label>
+								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input placeholder="John Doe" class="wz-input" bind:value={accName} minlength="2" maxlength="120" required /></label>
 								{#if ent}
 									<label class="wz-field"><span class="wz-label">{t('Signed & Stamped Quotation')}</span>
 										<div class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap">

@@ -28,6 +28,7 @@
 	let category = $state(page.url.searchParams.get('category') ?? 'GENERAL');
 	let service = $state(page.url.searchParams.get('service') ?? '');
 	const extra = $derived(d?.fields.find(([c]) => c === category)?.[1] ?? []);
+	const EX: Record<string, string> = { visitors: 'John Doe, Jane Doe', identity_numbers: '1234567890123456', device_type: 'Server 1U', brand_model: 'Dell R740', serial_number: 'SN123456789', rack_u: '12-13', withdrawal_details: 'Example: remove 1 server from rack A-12' };
 	const wide = (k: string) => ['visitors', 'identity_numbers', 'withdrawal_details'].includes(k);
 	let sending = $state(false);
 	async function submit(e: SubmitEvent) {
@@ -54,17 +55,17 @@
 					{#if d.services.length}
 						<label class="wz-field"><span class="wz-label">{t('Related Service (Optional)')}</span><select class="wz-input" name="service_id" bind:value={service}><option value="">—</option>{#each d.services as [sid, code, name] (sid)}<option value={sid}>{code} · {name}</option>{/each}</select></label>
 					{/if}
-					<label class="wz-field"><span class="wz-label">{t('Subject')}</span><input class="wz-input" name="subject" minlength="3" maxlength="200" required /></label>
+					<label class="wz-field"><span class="wz-label">{t('Subject')}</span><input placeholder={t('Example: internet connection is slow')} class="wz-input" name="subject" minlength="3" maxlength="200" required /></label>
 					{#if extra.length}
 						<fieldset style="border: 1px solid var(--line); border-radius: 16px; background: var(--surface-2); padding: 16px; margin: 0">
 							<legend class="cap" style="font-weight: 600; padding: 0 4px">{t(CATEGORY[category])}</legend>
 							<div class="f2">
 								{#each extra as [k, lbl] (k)}
 									<label class="wz-field" style={wide(k) ? 'grid-column: 1 / -1' : ''}><span class="wz-label">{t(lbl)}</span>
-										{#if wide(k)}<textarea class="wz-input" name="d_{k}" rows="2" maxlength="1000"></textarea>
-										{:else if k === 'schedule'}<input class="wz-input" type="datetime-local" name="d_{k}" />
-										{:else if k === 'removal_date'}<input class="wz-input" type="date" name="d_{k}" />
-										{:else}<input class="wz-input" name="d_{k}" maxlength="1000" />{/if}
+										{#if wide(k)}<textarea class="wz-input" placeholder={t(EX[k] ?? '')} name="d_{k}" rows="2" maxlength="1000"></textarea>
+										{:else if k === 'schedule'}<input data-empty="" class="wz-input" type="datetime-local" name="d_{k}" />
+										{:else if k === 'removal_date'}<input data-empty="" class="wz-input" type="date" name="d_{k}" />
+										{:else}<input class="wz-input" placeholder={t(EX[k] ?? '')} name="d_{k}" maxlength="1000" />{/if}
 									</label>
 								{/each}
 							</div>
@@ -73,7 +74,7 @@
 							{/if}
 						</fieldset>
 					{/if}
-					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea class="wz-input" name="description" rows="3" maxlength="4000"></textarea></label>
+					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea placeholder={t('Example: slow since this morning, all users affected')} class="wz-input" name="description" rows="3" maxlength="4000"></textarea></label>
 					<div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit" disabled={sending}><Icon name="send" class="wz-icon" />{t('Send Ticket')}</button></div>
 				</form>
 			</section>

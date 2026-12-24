@@ -104,6 +104,6 @@
 </div>
 
 <WzDialog bind:open={rejOpen} danger title={t('Reject this order?')} desc={rejectOrder ? `${rejectOrder.product_name} × ${rejectOrder.quantity} · ${rejectOrder.customer_name}` : ''} yes={t('Reject')} busy={busy} onconfirm={() => rejectOrder && review(rejectOrder, 'reject', reason)}>
-	<label class="wz-field"><span class="wz-label">{t('Reason (Shown to Customer)')}</span><input class="wz-input" bind:value={reason} maxlength="1000" required /></label>
+	<label class="wz-field"><span class="wz-label">{t('Reason (Shown to Customer)')}</span><input placeholder={t('Example: stock is not available')} class="wz-input" bind:value={reason} maxlength="1000" required /></label>
 </WzDialog>
 <WzDialog bind:open={inqOpen} danger title={t('Decline this inquiry? The customer is notified.')} yes={t('Reject')} busy={busy} onconfirm={declineInquiry} />

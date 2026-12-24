@@ -39,16 +39,16 @@
 
 <WzDialog open={gate.open} title={t('Sign in to continue')} icon="lock" yes={t('Sign in')} {busy} sticky onconfirm={submit}>
 	{#if step === 'login'}
-		<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" autocomplete="username" required bind:value={email} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="you@company.com" class="wz-input" type="email" autocomplete="username" required bind:value={email} /></label>
 		<label class="wz-field"><span class="wz-label">{t('Password')}</span><input class="wz-input" type="password" autocomplete="current-password" required bind:value={password} /></label>
 		<div class="wz-field"><span class="wz-label">{t('Security Check')}</span>
 			<div style="display: flex; gap: 8px; align-items: center"><img src="/captcha.svg?{img}" alt={t('Security code')} style="height: 40px; border-radius: 10px" />
-				<input class="wz-input" style="text-transform: uppercase; min-width: 0; flex: 1" maxlength="6" autocomplete="off" required aria-label={t('Security Check')} bind:value={captcha} />
+				<input class="wz-input" style="text-transform: uppercase; min-width: 0; flex: 1" maxlength="6" placeholder={t('Type the 6 characters')} autocomplete="off" required aria-label={t('Security Check')} bind:value={captcha} />
 				<button type="button" class="wz-iconbtn" aria-label={t('New code')} title={t('New code')} onclick={fresh}>↻</button></div>
 		</div>
 		<a class="cap" href="/forgot-password">{t('Forgot password?')}</a>
 	{:else}
-		<label class="wz-field"><span class="wz-label">{t('Verification Code')}</span><input class="wz-input" inputmode="numeric" autocomplete="one-time-code" required bind:value={code} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Verification Code')}</span><input placeholder="123456" class="wz-input" inputmode="numeric" autocomplete="one-time-code" required bind:value={code} /></label>
 	{/if}
 	{#if error}<p class="cap" role="alert" style="color: var(--danger)">{t(error)}</p>{/if}
 </WzDialog>

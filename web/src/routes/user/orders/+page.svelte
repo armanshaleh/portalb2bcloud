@@ -94,7 +94,7 @@
 							</select>
 						</label>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Quantity')}</span><input class="wz-input" type="number" min="1" max="1000" bind:value={form.quantity} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Quantity')}</span><input placeholder="1" class="wz-input" type="number" min="1" max="1000" bind:value={form.quantity} required /></label>
 							<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" bind:value={form.billing_cycle}>{#each Object.entries(CYCLE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
 						</div>
 						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="3" maxlength="1000" bind:value={form.notes} placeholder={t('Example: install a patch cord in rack A-12')}></textarea></label>

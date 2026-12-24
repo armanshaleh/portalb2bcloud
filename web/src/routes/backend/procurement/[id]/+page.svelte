@@ -162,17 +162,17 @@
 						</form>
 					{:else if po.status === 'RECEIVED'}
 						<form class="stack-s" onsubmit={(e) => step(e, '/step/invoice')}>
-							<label class="wz-field"><span class="wz-label">{t('Vendor Invoice Number')}</span><input class="wz-input" name="invoice_no" maxlength="80" required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Invoice Date')}</span><input class="wz-input" type="date" name="invoice_date" required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Invoice Amount')}</span><MoneyInput name="amount" bind:value={inv} required /><p class="wz-hint">{t('PO total')}: {idr(po.total)}</p></label>
+							<label class="wz-field"><span class="wz-label">{t('Vendor Invoice Number')}</span><input placeholder="INV-2026-001" class="wz-input" name="invoice_no" maxlength="80" required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Invoice Date')}</span><input data-empty="" class="wz-input" type="date" name="invoice_date" required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Invoice Amount')}</span><MoneyInput placeholder="1.000.000" name="amount" bind:value={inv} required /><p class="wz-hint">{t('PO total')}: {idr(po.total)}</p></label>
 							<label class="wz-field"><span class="wz-label">{t('Invoice Copy')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Explanation If the Amount Differs (Optional)')}</span><input class="wz-input" name="match_note" maxlength="1000" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Explanation If the Amount Differs (Optional)')}</span><input placeholder={t('Example: short note for the team')} class="wz-input" name="match_note" maxlength="1000" /></label>
 							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="file-invoice" class="wz-icon" />{t('Record Vendor Invoice')}</button></div>
 						</form>
 					{:else if po.status === 'BILLED'}
 						<form class="stack-s" onsubmit={(e) => step(e, '/step/pay')}>
-							<label class="wz-field"><span class="wz-label">{t('Payment Date')}</span><input class="wz-input" type="date" name="paid_at" required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Amount Paid')}</span><MoneyInput name="amount" bind:value={paid} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Payment Date')}</span><input data-empty="" class="wz-input" type="date" name="paid_at" required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Amount Paid')}</span><MoneyInput placeholder="1.000.000" name="amount" bind:value={paid} required /></label>
 							<label class="wz-field"><span class="wz-label">{t('Reference')}</span><input class="wz-input" name="reference" maxlength="120" placeholder={t('Transfer reference')} /></label>
 							<label class="wz-field"><span class="wz-label">{t('Payment Proof (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" /></label>
 							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="credit-card" class="wz-icon" />{t('Record Payment')}</button></div>
@@ -187,5 +187,5 @@
 
 <WzDialog bind:open={cancelOpen} danger title={t('Cancel this purchase order?')} yes={t('Cancel Purchase Order')} busy={busy} onconfirm={() => act('/cancel')} />
 <WzDialog bind:open={revOpen} title={t('Request Revision')} desc={t('What needs to change?')} yes={t('Send')} busy={busy} onconfirm={() => act('/review', { action: 'reject', note: revNote })}>
-	<label class="wz-field"><span class="wz-label">{t('What must be corrected')}</span><input class="wz-input" bind:value={revNote} maxlength="1000" required /></label>
+	<label class="wz-field"><span class="wz-label">{t('What must be corrected')}</span><input placeholder={t('Example: the amount does not match')} class="wz-input" bind:value={revNote} maxlength="1000" required /></label>
 </WzDialog>

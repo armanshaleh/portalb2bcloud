@@ -286,7 +286,7 @@
 	{#if pwFor}
 		{@const f = pwFor}
 		<form class="stack-s" onsubmit={(e) => { e.preventDefault(); run('pw', `/backend/users/${f.userId}/password`, { password: pwValue, back: f.back }, () => (pwOpen = false)); }}>
-			<label class="wz-field"><span class="wz-label">{t('Set a New Password')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" bind:value={pwValue} minlength="8" maxlength="72" required autocomplete="off" spellcheck="false" style="font-family: ui-monospace, monospace" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(pwValue)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div></label>
+			<label class="wz-field"><span class="wz-label">{t('Set a New Password')}</span><div class="row" style="flex-wrap: nowrap"><input placeholder={t('At least 8 characters')} class="wz-input" bind:value={pwValue} minlength="8" maxlength="72" required autocomplete="off" spellcheck="false" style="font-family: ui-monospace, monospace" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(pwValue)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div></label>
 			<p class="wz-hint">{t('Generated to meet the password rule. Share it securely.')}</p>
 			<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'pw'}><Icon name="check" class="wz-icon" />{t('Set Password')}</button></div>
 		</form>
@@ -320,11 +320,11 @@
 <WzDialog bind:open={archOpen} onclose={() => (archiveFor = null)} danger title={t('Archive this customer?')} desc={t('Login is blocked and active services are suspended. Invoices, documents and history are kept.')} code={archiveFor?.customer_code ?? ''} yes={t('Archive')} busy={busy === 'archive'} onconfirm={(code) => { const c = archiveFor; if (c) run('archive', `/backend/customers/${c.id}/archive`, { archive: 'true', confirm: code }, () => (archOpen = false)); }} />
 
 <WzDialog bind:open={addOpen} wide title={t('Add Staff')} desc={t('The account is active immediately.')} yes={t('Create Account')} busy={busy === 'add'} onconfirm={() => submitStaff()}>
-	<label class="wz-field"><span class="wz-label">{t('Full Name')}</span><input class="wz-input" bind:value={form.name} minlength="2" maxlength="100" required /></label>
-	<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={form.email} required /></label>
+	<label class="wz-field"><span class="wz-label">{t('Full Name')}</span><input placeholder="John Doe" class="wz-input" bind:value={form.name} minlength="2" maxlength="100" required /></label>
+	<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={form.email} required /></label>
 	<label class="wz-field"><span class="wz-label">{t('Level')}</span><select class="wz-input" bind:value={form.level} required><option value="" disabled>{t('Choose a level…')}</option>{#each levelOptions as l (l.code)}<option value={l.code}>{l.label}</option>{/each}</select></label>
 	{#if needsDivisions(form.level)}<p class="wz-label">{t('Divisions')}</p><div class="f2">{#each data?.divisions ?? [] as dv (dv.code)}<label class="check"><input type="checkbox" value={dv.code} bind:group={form.divisions} /> {dv.label}</label>{/each}</div>{/if}
-	<label class="wz-field"><span class="wz-label">{t('Initial Password')}</span><div class="row" style="flex-wrap: nowrap"><input class="wz-input" bind:value={form.password} minlength="8" maxlength="72" required autocomplete="off" spellcheck="false" style="font-family: ui-monospace, monospace" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(form.password)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div><p class="wz-hint">{t('Generated to meet the password rule. Share it securely.')}</p></label>
+	<label class="wz-field"><span class="wz-label">{t('Initial Password')}</span><div class="row" style="flex-wrap: nowrap"><input placeholder={t('At least 8 characters')} class="wz-input" bind:value={form.password} minlength="8" maxlength="72" required autocomplete="off" spellcheck="false" style="font-family: ui-monospace, monospace" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(form.password)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div><p class="wz-hint">{t('Generated to meet the password rule. Share it securely.')}</p></label>
 	{#if formError}<p class="wz-error" role="alert">{formError}</p>{/if}
 </WzDialog>
 
@@ -334,8 +334,8 @@
 		<div class="row" style="flex-wrap: nowrap"><input class="wz-input" readonly value={inviteLink} style="font-family: ui-monospace, monospace; font-size: 12.5px" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(inviteLink ?? '')}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div>
 	{:else}
 		<label class="wz-field"><span class="wz-label">{t('Account Type')}</span><select class="wz-input" bind:value={form.customer_type}><option value="ENT">{t('Corporate (ENT)')}</option><option value="IND">{t('Individual (IND)')}</option></select></label>
-		<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input class="wz-input" bind:value={form.display_name} maxlength="200" required /></label>
-		<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={form.email} required /></label>
+		<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input placeholder="PT Contoh Jaya" class="wz-input" bind:value={form.display_name} maxlength="200" required /></label>
+		<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={form.email} required /></label>
 		{#if formError}<p class="wz-error" role="alert">{formError}</p>{/if}
 	{/if}
 </WzDialog>

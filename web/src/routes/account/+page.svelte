@@ -222,7 +222,7 @@
 						<form class="stack" onsubmit={saveName}>
 							{#if newName !== null}
 								<!-- svelte-ignore a11y_autofocus -->
-								<label class="wz-field"><span class="wz-label">{t('Name')}</span><input class="wz-input" maxlength="100" required autofocus bind:value={newName} /></label>
+								<label class="wz-field"><span class="wz-label">{t('Name')}</span><input placeholder="John Doe" class="wz-input" maxlength="100" required autofocus bind:value={newName} /></label>
 							{/if}
 							<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr); margin: 0">
 								{#if newName === null}<dt>{t('Name')}</dt><dd>{me.name}</dd>{/if}
@@ -306,7 +306,7 @@
 							<p class="muted" style="margin: 0">{t('1. Scan this QR code with Google Authenticator, Microsoft Authenticator, 1Password or a similar app.')}</p>
 							<div style="display: grid; place-items: center; background: #fff; border-radius: 12px; padding: 12px; width: fit-content; margin: 0 auto">{@html d.qr}</div>
 							<p class="cap" style="overflow-wrap: anywhere">{t('Or enter this key manually:')} <span class="code">{d.setup}</span></p>
-							<label class="wz-field"><span class="wz-label">{t('2. Enter the 6-digit code from the app to confirm.')}</span><input class="wz-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{'{'}6{'}'}" required bind:value={code} /></label>
+							<label class="wz-field"><span class="wz-label">{t('2. Enter the 6-digit code from the app to confirm.')}</span><input placeholder="123456" class="wz-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{'{'}6{'}'}" required bind:value={code} /></label>
 							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === '2fa' || code.length !== 6}><Icon name="shield-check" class="wz-icon" />{t('Turn On')}</button></div>
 						</form>
 					{:else}

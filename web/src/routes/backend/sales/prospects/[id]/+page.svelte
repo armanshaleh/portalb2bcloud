@@ -94,10 +94,10 @@
 				{#if d.p.status === 'OPEN' || d.p.status === 'LOST'}
 					<form class="stack" onsubmit={save}>
 						<label class="wz-field"><span class="wz-label">{t('Type')}</span><select class="wz-input" bind:value={f.customer_type}><option value="ENT">{t('Enterprise (company)')}</option><option value="IND">{t('Personal')}</option></select></label>
-						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required /></label>
-						<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={f.email} maxlength="255" required /></label>
-						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
-						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
+						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input placeholder="PT Contoh Jaya" class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={f.email} maxlength="255" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 					</form>
 					<div class="wz-danger">

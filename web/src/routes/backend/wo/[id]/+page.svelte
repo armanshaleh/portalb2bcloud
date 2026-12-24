@@ -158,10 +158,10 @@
 				<CardHead title={t('Work Report')} />
 				{#if d.can_work}
 					<form class="stack" onsubmit={saveReport}>
-						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="4" maxlength="4000" bind:value={rep.report_notes}></textarea></label>
+						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea placeholder={t('Example: installation done, link is up')} class="wz-input" rows="4" maxlength="4000" bind:value={rep.report_notes}></textarea></label>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input class="wz-input" bind:value={rep.device_sn} maxlength="200" /></label>
-							<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input class="wz-input" bind:value={rep.device_ip} maxlength="200" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input placeholder="SN123456789" class="wz-input" bind:value={rep.device_sn} maxlength="200" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input placeholder="103.0.2.10" class="wz-input" bind:value={rep.device_ip} maxlength="200" /></label>
 						</div>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save Report')}</button></div>
 					</form>

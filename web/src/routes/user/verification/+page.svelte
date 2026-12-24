@@ -56,7 +56,7 @@
 </script>
 
 {#snippet field(label: string, name: string, type = 'text', max = 120, ph = '')}
-	<label class="wz-field"><span class="wz-label">{t(label)}</span><input class="wz-input" {name} {type} maxlength={max} placeholder={ph} readonly={ro} bind:value={f[name]} /></label>
+	<label class="wz-field"><span class="wz-label">{t(label)}</span><input class="wz-input" {name} {type} maxlength={max} placeholder={ph} readonly={ro} data-empty={type !== 'date' || f[name] ? undefined : ''} bind:value={f[name]} /></label>
 {/snippet}
 {#snippet filebox(label: string, key: string)}
 	{@const x = doc(key)}
@@ -96,20 +96,20 @@
 				<CardHead title={t('Advanced Verification Documents')} sub={d.pending && d.sent_at ? `${t('Sent')} ${datetime(d.sent_at)} · ${t('cannot be changed during review')}` : `${d.data.company_name ?? ''} · ${d.data.customer_code}`} />
 				<form class="stack" onsubmit={submit}>
 					<p class="rg-doc">{t('Deed of Establishment')}</p>
-					<div class="f2">{@render field('Deed No.', 'akta_pendirian_no', 'text', 40)}{@render field('Deed Date', 'akta_pendirian_date', 'date')}</div>
-					{@render field('Notary Name', 'akta_pendirian_notary')}
+					<div class="f2">{@render field('Deed No.', 'akta_pendirian_no', 'text', 40, '01,-')}{@render field('Deed Date', 'akta_pendirian_date', 'date')}</div>
+					{@render field('Notary Name', 'akta_pendirian_notary', 'text', 120, 'John Doe, S.H., M.Kn.')}
 					{@render filebox('Deed of Establishment File', 'AKTA')}
 					<div class="rg-sub" style="border-top: 0; padding-top: 0; margin: 6px 0 -6px"><span style="font-size: 13px; font-weight: 600">{t('Latest Deed of Amendment')}</span><label class="check"><input type="checkbox" name="no_akta_perubahan" value="1" bind:checked={noAmend} disabled={ro} /><span>{t('No deed of amendment')}</span></label></div>
 					{#if !noAmend}
-						<div class="f2">{@render field('Deed No.', 'akta_perubahan_no', 'text', 40)}{@render field('Deed Date', 'akta_perubahan_date', 'date')}</div>
-						{@render field('Notary Name', 'akta_perubahan_notary')}
+						<div class="f2">{@render field('Deed No.', 'akta_perubahan_no', 'text', 40, '02,-')}{@render field('Deed Date', 'akta_perubahan_date', 'date')}</div>
+						{@render field('Notary Name', 'akta_perubahan_notary', 'text', 120, 'Jane Doe, S.H., M.Kn.')}
 						{@render filebox('Latest Deed of Amendment File', 'AKTA_PERUBAHAN')}
 					{/if}
 					<p class="rg-doc">{t('Kemenkumham SK')}</p>
-					<div class="f2">{@render field('SK No.', 'kemenkumham_sk', 'text', 64, 'AHU-xxxxxxx.AH.01.01.Tahun xxxx')}{@render field('SK Date', 'kemenkumham_sk_date', 'date')}</div>
+					<div class="f2">{@render field('SK No.', 'kemenkumham_sk', 'text', 64, 'AHU-0000000.AH.01.01.Tahun 2026')}{@render field('SK Date', 'kemenkumham_sk_date', 'date')}</div>
 					{@render filebox('Kemenkumham SK File', 'SK_KEMENKUMHAM')}
 					<p class="rg-doc">NIB</p>
-					{@render field('NIB Number', 'nib_number', 'text', 32, '13 digit')}
+					{@render field('NIB Number', 'nib_number', 'text', 32, '1234567890123')}
 					{@render filebox('NIB File', 'NIB')}
 					{#if !ro}<div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" name="draft" value="1" formnovalidate disabled={busy}>{t('Save Draft')}</button><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Send for Verification')}</button></div>{/if}
 				</form>

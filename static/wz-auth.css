@@ -59,3 +59,14 @@ html, body { min-height: 100%; }
 .wz-auth-root .auth__brand h2 em{display:block;font-style:normal;background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8,#2dd4bf,#38bdf8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:au-text 8s linear infinite}
 @keyframes au-text{to{background-position:-300% 0}}
 @media (prefers-reduced-motion:reduce){.au-aurora i,.wz-auth-root .auth__brand h2 em{animation:none}}
+
+/* iPhone/iPad: isi kolom tanggal/jam rata tengah, dan beri petunjuk saat kosong */
+@supports (-webkit-touch-callout: none) {
+  input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
+  input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+  input.wz-input[data-empty]::before { color: var(--ink-3); }
+  input.wz-input[type="date"][data-empty]::before { content: "dd / mm / yyyy"; }
+  input.wz-input[type="time"][data-empty]::before { content: "--:--"; }
+  input.wz-input[type="datetime-local"][data-empty]::before { content: "dd / mm / yyyy --:--"; }
+}
+input.wz-input::placeholder { text-transform: none; }
