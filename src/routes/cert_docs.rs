@@ -345,27 +345,9 @@ pub async fn build(
         } else if !doc.field("serial_numbers").is_empty() {
             s.kv("Devices handed over", vec![(t("Serial numbers & warranty"), doc.field("serial_numbers").replace('\n', "; "))]);
         }
-        let mut statement = t("The provider hands over and the customer accepts the above in good and complete condition, working as it should.");
-        if goods {
-            statement = format!("{statement} {}", t("Ownership of the goods passes to the customer once all invoices for the goods and work are paid. Warranty follows the principal's terms."));
-        }
-        s.note("Statement", statement);
-    }
-    if !doc.field("notes").is_empty() {
-        s.note("Notes", doc.field("notes"));
-    }
-
-    if sac {
-        // Teknisi | Pihak Pertama | Pihak Kedua.
-        out.signers.insert(0, Signer { caption: t("Technician"), org: BRAND_LEGAL.to_string(), name: technicians.split(", ").next().unwrap_or_default().to_string(), role: String::new(), stamp: false, note: None, image: None });
-    }
-    s.blocks.push(SofBlock::Signatures);
-
-    if !sac {
         let c = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
         let or = |a: &str, b: String| if a.is_empty() { b } else { a.to_string() };
         s.blocks.push(SofBlock::PageBreak);
-        s.n = 0;
         s.kv("24-hour fault contacts", vec![
             (t("Phone / WhatsApp"), or(&c.noc_phone, c.phone.clone())),
             ("Email".into(), or(&c.noc_email, c.legal_email())),
@@ -393,7 +375,21 @@ pub async fn build(
             t("Describe the fault and when it started."),
             t("Keep the ticket number for escalation."),
         ]));
+        let mut statement = t("The provider hands over and the customer accepts the above in good and complete condition, working as it should.");
+        if goods {
+            statement = format!("{statement} {}", t("Ownership of the goods passes to the customer once all invoices for the goods and work are paid. Warranty follows the principal's terms."));
+        }
+        s.note("Statement", statement);
     }
+    if !doc.field("notes").is_empty() {
+        s.note("Notes", doc.field("notes"));
+    }
+
+    if sac {
+        // Teknisi | Pihak Pertama | Pihak Kedua.
+        out.signers.insert(0, Signer { caption: t("Technician"), org: BRAND_LEGAL.to_string(), name: technicians.split(", ").next().unwrap_or_default().to_string(), role: String::new(), stamp: false, note: None, image: None });
+    }
+    s.blocks.push(SofBlock::Signatures);
 
     out.to = None;
     out.facts = Vec::new();

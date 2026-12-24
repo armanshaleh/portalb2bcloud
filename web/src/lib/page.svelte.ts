@@ -24,6 +24,9 @@ export async function prefetch(url: string) {
 	} catch { /* diambil lagi saat tabnya dibuka */ }
 }
 
+/** Halaman terakhir ditolak karena level akun (403): kartu "gagal dimuat" berganti jadi "tidak punya akses". */
+export const access = $state({ denied: false });
+
 /** Loads a portal page's data as JSON (`{page, unread}`) from its usual address. */
 export class PageData<T> {
 	data = $state<T | null>(null);
@@ -39,6 +42,7 @@ export class PageData<T> {
 		if (kept !== undefined) this.data = kept;
 		if (!silent) this.loading = this.data === null;
 		this.failed = false;
+		access.denied = false;
 		try {
 			const res = await getJson<{ page?: T; unread: number; redirect?: string }>(url);
 			if (seq !== this.seq) return; // tab sudah diganti lagi
@@ -51,8 +55,11 @@ export class PageData<T> {
 			this.data = res.page;
 			if (LIST.test(url)) cache.set(url, res.page);
 			if (session.me) session.me.unread = res.unread;
-		} catch {
-			if (seq === this.seq) this.failed = true;
+		} catch (e) {
+			if (seq === this.seq) {
+				access.denied = e instanceof Error && e.message === 'forbidden';
+				this.failed = true;
+			}
 		} finally {
 			if (seq === this.seq) this.loading = false;
 		}

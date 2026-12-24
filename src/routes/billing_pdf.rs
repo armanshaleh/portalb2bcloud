@@ -872,6 +872,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         y -= 4.8;
         for (i, term) in terms.iter().enumerate() {
             let ls = wrap_mm(term, 6.9, right - left - 6.0);
+            // Penawaran: tanda tangan tidak boleh sendirian di halaman baru, tiga poin terakhir ikut pindah bersamanya.
+            if quo && i == terms.len().saturating_sub(3) {
+                let tail: f32 = terms[i..].iter().map(|x| wrap_mm(x, 6.9, right - left - 6.0).len() as f32 * 3.4 + 0.5).sum();
+                let note = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map_or(0.0, |n| 7.6 + wrap_mm(n, 6.9, right - left).len().min(6) as f32 * 3.4);
+                if y - (tail + 3.0 + note + 44.0) < bottom {
+                    y = new_page!();
+                }
+            }
             if y - ls.len() as f32 * 3.4 < bottom {
                 y = new_page!();
             }
@@ -1897,6 +1905,11 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y -= 4.8;
         for (n, term) in doc.terms.iter().enumerate() {
             let lines = runs(term, 6.9, right - left - 6.0);
+            // Tanda tangan tidak boleh sendirian di halaman baru: tiga poin terakhir ikut pindah bersamanya.
+            if !doc.signers.is_empty() && doc.blocks.is_empty() && doc.articles.is_empty() && n == doc.terms.len().saturating_sub(3) {
+                let tail: f32 = doc.terms[n..].iter().map(|x| runs(x, 6.9, right - left - 6.0).len() as f32 * 3.4 + 0.5).sum();
+                room!(tail + 3.0 + 54.0 + if doc.closing.is_some() { 14.0 } else { 0.0 });
+            }
             room!(lines.len() as f32 * 3.4 + 1.0);
             pen.color(INK);
             pen.right(&format!("{}.", n + 1), 6.9, left + 4.2, y, false);

@@ -472,3 +472,10 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - Singkatan yang tampil: **SOF** (bukan FAB), **SAC** (bukan BAA), **SHC** (bukan BAST), **MSA** (bukan PKS). Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS. Judul cetak Inggris: "MASTER SERVICE AGREEMENT" (bukan Cooperation Agreement).
 - "Berita Acara Aktivasi/Serah Terima" hanya dipakai sebagai nama resmi dokumen; di keterangan cukup SAC dan SHC.
 - Ejaan baku: rak, jika (bukan bila), data center (dua kata), situs web, tandatangani, pindaian (bukan scan), diunggah, diperiksa (bukan direview), ditangguhkan (bukan disuspend), staf, C level (di kalimat). Akun pengirim disebut "Sistem", bukan no-reply.
+
+### Perbaikan hasil cek kanvas (24 Des 2026)
+- Staf tanpa level akses membuka halaman yang tidak boleh: tampil kartu "Anda tidak punya akses" + tombol "Kembali ke Ringkasan", bukan "Halaman ini gagal dimuat".
+- HP: pilihan tab di baris atas daftar tidak boleh terpotong; jika tombol di sampingnya panjang, tombol turun ke baris berikutnya (rata kanan).
+- HP: tombol di dialog konfirmasi mengikuti panjang teksnya, tidak dibagi sama lebar.
+- Penawaran: halaman tanda tangan tidak boleh berisi tanda tangan saja; tiga poin S&K terakhir ikut pindah bersamanya.
+- SHC: kontak gangguan 24 jam dan cara melapor ditaruh sebelum pernyataan, tanda tangan menutup dokumen (2 halaman).

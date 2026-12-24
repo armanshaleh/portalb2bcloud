@@ -32,6 +32,7 @@ export async function getJson<T>(url: string): Promise<T> {
 		await signIn();
 		return getJson<T>(url);
 	}
+	if (res.status === 403) throw new Error('forbidden');
 	if (!data) throw new Error(res.status === 404 ? 'not-found' : 'unavailable');
 	if (!res.ok) throw new Error('unavailable');
 	return data as T;
