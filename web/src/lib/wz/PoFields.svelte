@@ -38,7 +38,7 @@
 		</div>
 	{/each}
 </div>
-<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (lines = [...lines, newLine()])}><Icon name="plus" class="wz-icon" />{t('Add Line')}</button></div>
+<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (lines = [...lines, newLine()])}><Icon name="plus" class="wz-icon" />{t('Line')}</button></div>
 <p class="wz-hint">{t('CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.')}</p>
 <p class="wz-hint">{t('Item type: Goods or Subscription Service only (an initial fee such as registration = subscription service, one-off). Unit: pcs for goods, Mbps/Gbps for local loop & IP transit, U for colocation.')}</p>
 <p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>

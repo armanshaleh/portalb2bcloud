@@ -20,8 +20,10 @@
   .wz-app.sb .wz-side .wz-app-nav { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
   .wz-app.sb .wz-col > .wz-head { position: sticky; top: 20px; z-index: 20; }
   .wz-app .wz-bottombar { display: none !important; }
-  .wz-app.sb > .sb-toggle:checked ~ .wz-side .wz-logo-text { display: none; }
-  .wz-app .wz-logo-text { position: static !important; }
+  /* Tulisan "wise" diam di tempatnya dan hanya memudar, tidak ikut bergeser saat sidebar diciutkan/dibuka. */
+  .wz-app.sb .wz-side .wz-logo-text { position: absolute !important; left: 136px !important; top: 50% !important; transform: translateY(-50%); transition: opacity .12s ease-out .1s; width: max-content; }
+  .wz-app.sb .wz-side .wz-logo-text img { max-width: none; flex: none; }
+  .wz-app.sb > .sb-toggle:checked ~ .wz-side .wz-logo-text { opacity: 0; pointer-events: none; transition: opacity .06s ease-out; }
 }
 @media (max-width: 1023px) {
   .wz-app .wz-side, .wz-app > .sb-toggle, .wz-app .wz-app-desk { display: none !important; }

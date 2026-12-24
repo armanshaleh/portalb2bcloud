@@ -64,7 +64,7 @@
 	{:else if d}
 		<div class="g gmain">
 			<section class="wz-card">
-				<CardHead title={t('Vendors')} sub="{d.vendors.length} {t('vendors')}">{#if d.edit}<a class="wz-btn wz-btn--outline wz-btn--sm" href="{base}/backend/procurement/vendors"><Icon name="plus" class="wz-icon" />{t('Add Vendor')}</a>{/if}</CardHead>
+				<CardHead title={t('Vendors')} sub="{d.vendors.length} {t('vendors')}">{#if d.edit}<a class="wz-btn wz-btn--outline wz-btn--sm" href="{base}/backend/procurement/vendors"><Icon name="plus" class="wz-icon" />{t('Vendor')}</a>{/if}</CardHead>
 				{#if d.vendors.length}
 					<ul class="wz-list">
 						{#each d.vendors as v (v.id)}
@@ -89,7 +89,7 @@
 					<label class="wz-field"><span class="wz-label">{t('PDF Language')}</span><select class="wz-input" bind:value={f.doc_language}><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></label>
 					<label class="row" style="gap: 8px"><input type="checkbox" bind:checked={pkp} /> {t('PKP (charges PPN)')}</label>
 					<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
-					<div class="row-end">{#if d.edit}<button class="wz-btn wz-btn--ghost" type="button" disabled={busy} onclick={archive}>{t(d.edit.archived_at ? 'Restore' : 'Archive')}</button>{/if}<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name={d.edit ? 'check' : 'plus'} class="wz-icon" />{t(d.edit ? 'Save' : 'Add Vendor')}</button></div>
+					<div class="row-end">{#if d.edit}<button class="wz-btn wz-btn--ghost" type="button" disabled={busy} onclick={archive}>{t(d.edit.archived_at ? 'Restore' : 'Archive')}</button>{/if}<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name={d.edit ? 'check' : 'plus'} class="wz-icon" />{t(d.edit ? 'Save' : 'Vendor')}</button></div>
 				</form>
 			</section>
 		</div>

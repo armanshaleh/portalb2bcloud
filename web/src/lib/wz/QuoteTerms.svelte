@@ -94,7 +94,7 @@
 				{#each templates.filter((q) => q.line === l) as q (q.key)}
 					<a href="#terms" aria-current={q.key === key ? 'page' : undefined} onclick={(e) => { e.preventDefault(); key = q.key; }}><span>{nameOf(q)}</span><span class="cap">{q.count} {t('points')}</span></a>
 				{/each}
-				<div class="skp-add"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (addFor = l)}><Icon name="plus" class="wz-icon" />{t('Add Template')}</button></div>
+				<div class="skp-add"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (addFor = l)}><Icon name="plus" class="wz-icon" />{t('Template')}</button></div>
 			</div>
 		{/each}
 	</nav>
@@ -102,7 +102,7 @@
 		<div class="stack">
 			<div class="skp-sel"><div class="f2">
 				<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" value={line} onchange={(e) => pickLine((e.currentTarget as HTMLSelectElement).value)}>{#each LINES as [l, ln] (l)}<option value={l}>{ln}</option>{/each}</select></label>
-				<label class="wz-field"><span class="wz-label">{t('Template')}</span><select class="wz-input" value={key} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v === '__add') { addFor = line; (e.currentTarget as HTMLSelectElement).value = key; } else key = v; }}>{#each templates.filter((q) => q.line === line) as q (q.key)}<option value={q.key}>{nameOf(q)} ({q.count} {t('points')})</option>{/each}<option value="__add">+ {t('Add Template')}</option></select></label>
+				<label class="wz-field"><span class="wz-label">{t('Template')}</span><select class="wz-input" value={key} onchange={(e) => { const v = (e.currentTarget as HTMLSelectElement).value; if (v === '__add') { addFor = line; (e.currentTarget as HTMLSelectElement).value = key; } else key = v; }}>{#each templates.filter((q) => q.line === line) as q (q.key)}<option value={q.key}>{nameOf(q)} ({q.count} {t('points')})</option>{/each}<option value="__add">+ {t('Template')}</option></select></label>
 			</div></div>
 			<div class="skp-h">
 				<div style="min-width: 0"><p class="cap" style="margin: 0">{lineName(cur.line)}</p><h3>{nameOf(cur)}</h3>
@@ -128,7 +128,7 @@
 					</li>
 				{/each}
 			</ol>
-			<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (pts = [...pts, { id: ++seq, text: '' }])}><Icon name="plus" class="wz-icon" />{t('Add Point')}</button></div>
+			<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (pts = [...pts, { id: ++seq, text: '' }])}><Icon name="plus" class="wz-icon" />{t('Point')}</button></div>
 			<form bind:this={previewForm} method="post" action="/backend/quote-terms/preview" target="_blank" hidden>
 				<input type="hidden" name="back" value={back} /><input type="hidden" name="line" value={cur.line} /><input type="hidden" name="key" value={cur.key} />
 				{#each pts as p (p.id)}<input type="hidden" name="point" value={p.text} />{/each}

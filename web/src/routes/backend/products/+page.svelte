@@ -63,7 +63,7 @@
 		<div class="g gmain">
 			<section class="wz-card">
 				<LtTop bind:value={line} items={lines}>
-					<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Product')}</a>
+					<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Product')}</a>
 				</LtTop>
 				{#if shown.length}
 					<ul class="wz-list">
@@ -78,7 +78,7 @@
 			</section>
 			<div class="stack">
 				<section class="wz-card kat-card">
-					<CardHead title={t('Categories')} sub={t('Product grouping per service line.')}>{#if d.can_edit_terms}<button type="button" class="wz-btn wz-btn--outline wz-btn--sm" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" class="wz-icon" />{t('Add')}</button>{/if}</CardHead>
+					<CardHead title={t('Categories')} sub={t('Product grouping per service line.')}>{#if d.can_edit_terms}<button type="button" class="wz-btn wz-btn--outline wz-btn--sm" aria-expanded={addOpen} onclick={() => (addOpen = !addOpen)}><Icon name="plus" class="wz-icon" />{t('Category')}</button>{/if}</CardHead>
 					{#if d.can_edit_terms && addOpen}
 						<form class="stack" onsubmit={(e) => { e.preventDefault(); act('/backend/categories', nc, () => { nc.name = ''; addOpen = false; }); }}>
 							<div class="f2">
@@ -86,7 +86,7 @@
 								<label class="wz-field"><span class="wz-label">{t('S&K Template')}</span><select class="wz-input" bind:value={nc.sk_template}><option value="GENERAL">General</option>{#if nc.service_line === 'NETWORK'}<option value="TRANSIT">Transit</option><option value="KSO">KSO</option>{/if}</select></label>
 							</div>
 							<label class="wz-field"><span class="wz-label">{t('Category Name')}</span><input class="wz-input" bind:value={nc.name} minlength="2" maxlength="60" placeholder={t('e.g. IP Transit')} required /></label>
-							<div class="row-end"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Add Category')}</button></div>
+							<div class="row-end"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Category')}</button></div>
 						</form>
 					{/if}
 					<div class="kat-list">

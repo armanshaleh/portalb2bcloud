@@ -211,7 +211,7 @@
 								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta">{t(ROLE[c.contact_type] ?? c.contact_type)} · {[c.email, c.phone].filter(Boolean).join(' · ')}</p></div><div class="wz-lrow__end"><button class="wz-iconbtn" type="button" aria-label="{t('Edit PIC')} {c.name}" onclick={() => (contactsOpen = true)}><Icon name="pencil" class="wz-icon" /></button></div></div></li>
 							{/each}
 						</ul>
-						<div class="row-end" style="margin-top: 8px"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (contactsOpen = true)}><Icon name="plus" class="wz-icon" />{t('Add PIC')}</button></div>
+						<div class="row-end" style="margin-top: 8px"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (contactsOpen = true)}><Icon name="plus" class="wz-icon" />{t('PIC')}</button></div>
 					</section>
 
 				{:else if me}

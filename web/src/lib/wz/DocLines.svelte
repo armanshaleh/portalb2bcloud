@@ -24,7 +24,7 @@
 		</div>
 	{/each}
 </div>
-<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (lines = [...lines, { kind: 'OTHER', desc: '', qty: '1', price: '' }])}><Icon name="plus" class="wz-icon" />{t('Add Line')}</button></div>
+<div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (lines = [...lines, { kind: 'OTHER', desc: '', qty: '1', price: '' }])}><Icon name="plus" class="wz-icon" />{t('Line')}</button></div>
 <dl class="wz-totals" style="margin-left: auto">
 	<dt>{t('Subtotal')}</dt><dd><span class="rp">{idr(sub)}</span></dd>
 	{#if tax}<dt>{t('DPP 11/12 · PPN 12%')}</dt><dd><span class="rp">{idr(vat)}</span></dd>{/if}

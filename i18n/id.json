@@ -3090,5 +3090,7 @@
  "Withdrawal details, date and authorization letter are required": "Lengkapi data penarikan, tanggal, dan surat kuasa",
  "Closed tickets do not accept replies": "Tiket yang sudah ditutup tidak bisa dibalas",
  "Maintenance": "Pemeliharaan",
- "Awaiting data": "Menunggu data"
+ "Awaiting data": "Menunggu data",
+ "Line": "Baris",
+ "PIC": "PIC"
 }

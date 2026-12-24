@@ -210,7 +210,7 @@
 		<section class="wz-card">
 			{#if tab === 'staff'}
 				<LtTop wide={false} bind:value={sfilter} items={[{ key: 'active', label: t('Active'), count: staffAll.filter((s) => !s.disabled).length }, { key: 'off', label: t('Disabled'), count: staffAll.filter((s) => s.disabled).length }]}>
-					{#if canStaff}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="plus" class="wz-icon" />{t('Add Staff')}</button>{/if}
+					{#if canStaff}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="plus" class="wz-icon" />{t('Staff')}</button>{/if}
 				</LtTop>
 			{:else}
 				<LtTop bind:value={custTab} onchange={pickCust} items={[...vfOptions.map((o) => ({ key: o.value, label: o.label, count: o.count })), { key: 'invites', label: t('Invitations'), count: data?.invitations.length }, { key: 'archived', label: t('Archived'), count: data?.archived_count }]}>

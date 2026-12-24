@@ -124,7 +124,7 @@
 					{/if}
 					<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px">
 						<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" aria-expanded={more} onclick={() => (more = !more)}><Icon name={more ? 'chevron-up' : 'chevron-down'} class="wz-icon" />{t(more ? 'Hide Details' : 'More Details (Optional)')}</button>
-						<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Add Service')}</button>
+						<button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Service')}</button>
 					</div>
 
 				</form>

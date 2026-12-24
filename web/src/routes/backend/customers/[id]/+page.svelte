@@ -81,7 +81,7 @@
 		<div class="g gmain">
 			<div class="stack">
 			<section class="wz-card">
-			<CardHead title={t('Services')} sub={t(c.merge_invoices ? 'Merged into one invoice (company logo, earliest due date).' : 'One invoice per service line (Cloud / Network / Managed).')}><div class="row" style="flex-wrap: nowrap"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/merge-invoices`, c.merge_invoices ? {} : { merge: '1' })}>{t(c.merge_invoices ? 'Split Invoices' : 'Merge Invoices')}</button>{#if c.status === 'VERIFIED' && !c.archived_at}<a class="wz-btn wz-btn--primary wz-btn--sm" href="{base}/backend/services?customer={c.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Service')}</a>{/if}</div></CardHead>
+			<CardHead title={t('Services')} sub={t(c.merge_invoices ? 'Merged into one invoice (company logo, earliest due date).' : 'One invoice per service line (Cloud / Network / Managed).')}><div class="row" style="flex-wrap: nowrap"><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" disabled={busy} onclick={() => post(`/backend/customers/${c.id}/merge-invoices`, c.merge_invoices ? {} : { merge: '1' })}>{t(c.merge_invoices ? 'Split Invoices' : 'Merge Invoices')}</button>{#if c.status === 'VERIFIED' && !c.archived_at}<a class="wz-btn wz-btn--primary wz-btn--sm" href="{base}/backend/services?customer={c.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Service')}</a>{/if}</div></CardHead>
 			{#if d.services.length}
 				<ul class="wz-list">
 					{#each d.services as s (s.id)}

@@ -119,7 +119,7 @@
 											<button class="wz-iconbtn" type="button" aria-label={t('Remove number')} disabled={phones.length === 1} onclick={() => (phones = phones.filter((_, j) => j !== i))}><Icon name="x" class="wz-icon" /></button></div>
 									{/each}
 								</div>
-								{#if phones.length < 4}<div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (phones = [...phones, ''])}><Icon name="plus" class="wz-icon" />{t('Add Number')}</button></div>{/if}
+								{#if phones.length < 4}<div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (phones = [...phones, ''])}><Icon name="plus" class="wz-icon" />{t('Number')}</button></div>{/if}
 							</div>
 							<p class="cap">{t('Max 4 numbers. All numbers are printed on the letterhead, separated by “ / ”.')}</p>
 						</div>

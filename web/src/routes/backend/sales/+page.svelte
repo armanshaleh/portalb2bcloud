@@ -96,7 +96,7 @@
 							<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required placeholder="+62 812-0000-0000" /></label>
 						</div>
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
-						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Add Prospect')}</button></div>
+						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Prospect')}</button></div>
 					</form>
 				</section>
 				<section class="wz-card">

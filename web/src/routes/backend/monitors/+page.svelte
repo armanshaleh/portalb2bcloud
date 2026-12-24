@@ -89,7 +89,7 @@
 				</form>
 			</section>
 		{/if}
-		<div class="between"><p class="wz-card__title">{t('Monitors')} <span class="cap">{d.monitors.length}</span></p>{#if !addOpen}<button type="button" class="wz-btn wz-btn--primary wz-btn--sm" onclick={() => (addOpen = true)}><Icon name="plus" class="wz-icon" />{t('Add Monitor')}</button>{/if}</div>
+		<div class="between"><p class="wz-card__title">{t('Monitors')} <span class="cap">{d.monitors.length}</span></p>{#if !addOpen}<button type="button" class="wz-btn wz-btn--primary wz-btn--sm" onclick={() => (addOpen = true)}><Icon name="plus" class="wz-icon" />{t('Monitor')}</button>{/if}</div>
 		{#if !d.monitors.length}<section class="wz-card"><WzEmpty icon="activity" title={t('No monitors yet')} text={t('Add one (for example Core Switch DC-1) and link its Uptime Kuma ID.')} /></section>{/if}
 		<div class="g g3">
 			{#each d.monitors as m (m.id)}
