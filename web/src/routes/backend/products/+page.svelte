@@ -100,7 +100,7 @@
 										<form class="kat-row" style="flex-wrap: wrap; padding: 10px 12px 10px 16px" onsubmit={(e) => { e.preventDefault(); act(`/backend/categories/${c.id}`, ec, () => (editId = '')); }}>
 											<input placeholder="IP Transit" class="wz-input" bind:value={ec.name} minlength="2" maxlength="60" required aria-label={t('Category Name')} style="flex: 1 1 160px" />
 											<select class="wz-input" bind:value={ec.sk_template} aria-label={t('S&K Template')} style="flex: 0 1 160px">
-												{#each line === 'NETWORK' ? [['GENERAL', 'General'], ['TRANSIT', 'Transit'], ['KSO', 'Partnership']] : [['GENERAL', 'General']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
+												{#each line === 'NETWORK' ? [['GENERAL', 'General'], ['TRANSIT', 'Transit'], ['KSO', 'Internet Partnership']] : [['GENERAL', 'General']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 												{#each d.sk_choices.filter((x) => x[0] === line) as [, tid, tn] (tid)}<option value={tid}>{tn}</option>{/each}
 											</select>
 											<div class="kat-acts" style="display: flex; gap: 8px; margin-left: auto"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (editId = '')}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>

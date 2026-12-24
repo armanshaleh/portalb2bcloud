@@ -13,7 +13,7 @@
 	export type Check = { id: string; address: string; coords: string; service: string; capacity: string; result: string; extra_fee: number; pop: string; media: string; lead_days: number | null; note: string; created_at: string; checked_by: string | null };
 	let { checks = [], prospectId = '', customerId = '', canAdd = false, onsaved }: { checks?: Check[]; prospectId?: string; customerId?: string; canAdd?: boolean; onsaved?: () => void } = $props();
 
-	const SERVICE: Record<string, string> = { GENERAL: 'General', TRANSIT: 'Transit', PARTNERSHIP: 'Partnership' };
+	const SERVICE: Record<string, string> = { GENERAL: 'General', TRANSIT: 'Transit', PARTNERSHIP: 'Internet Partnership' };
 	const RESULT: Record<string, [string, string]> = { COVERED: ['success', 'Covered'], COVERED_EXTRA: ['warning', 'Covered with extra fee'], NOT_COVERED: ['danger', 'Not Covered'] };
 	const blank = () => ({ address: '', coords: '', service: 'GENERAL', capacity: '', result: 'COVERED', extra_fee: '', pop: '', media: '', lead_days: '', note: '' });
 	let open = $state(false);

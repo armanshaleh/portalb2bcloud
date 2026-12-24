@@ -803,13 +803,13 @@ pub async fn issue_invitation(
         // Kanvas e-invite.
         let who = crate::mail::one_line(name);
         let body = format!(
-            "# Aktivasi akun Wise Zone\n\nYth. {who},\n\n\
+            "# Aktivasi akun\n\nYth. {who},\n\n\
              Anda telah didaftarkan di portal pelanggan Wise Zone. Lengkapi data perusahaan dan buat kata sandi untuk mulai memakai portal.\n\n\
              [[Aktivasi Akun]] {link}\n\n\
              ~ Tautan berlaku 14 hari dan hanya bisa dipakai sekali. Jika Anda tidak merasa mendaftar, abaikan email ini."
         );
         let en = format!(
-            "# Activate your Wise Zone account\n\nDear {who},\n\n\
+            "# Account activation\n\nDear {who},\n\n\
              You have been registered on the Wise Zone customer portal. Complete your company details and create a password to start using it.\n\n\
              [[Activate Account]] {link}\n\n\
              ~ The link is valid for 14 days and can be used once. If you did not expect this, ignore this email."

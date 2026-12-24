@@ -36,6 +36,12 @@ pub struct CompanySettings {
     pub email_legal: String,
     pub website: String,
     pub npwp: String,
+    /// Nama badan hukum di semua dokumen dan email. Kosong = nama bawaan.
+    #[serde(default)]
+    pub legal_name: String,
+    /// ASN kita untuk peering, dicetak di SOF dan SAC IP Transit.
+    #[serde(default)]
+    pub peering_asn: String,
     /// Kontak gangguan 24 jam, dicetak di SHC. Kosong = telepon / email legal.
     #[serde(default)]
     pub noc_phone: String,
@@ -66,6 +72,8 @@ impl CompanySettings {
             email_legal: String::new(),
             website: cfg.company_website.clone(),
             npwp: cfg.company_npwp.clone(),
+            legal_name: String::new(),
+            peering_asn: String::new(),
             noc_phone: String::new(),
             noc_email: String::new(),
             escalation: String::new(),
@@ -117,6 +125,10 @@ impl CompanySettings {
         if self.email_finance.is_empty() { &self.email_billing } else { &self.email_finance }
     }
 
+    pub fn legal_name(&self) -> String {
+        let n = self.legal_name.trim();
+        if n.is_empty() { crate::render::BRAND_LEGAL.to_string() } else { n.to_string() }
+    }
     pub fn legal_email(&self) -> String {
         if self.email_legal.is_empty() { self.email_billing.clone() } else { self.email_legal.clone() }
     }
@@ -375,6 +387,8 @@ mod tests {
             email_legal: String::new(),
             website: "w".into(),
             npwp: String::new(),
+            legal_name: String::new(),
+            peering_asn: String::new(),
             noc_phone: String::new(),
             noc_email: String::new(),
             escalation: String::new(),

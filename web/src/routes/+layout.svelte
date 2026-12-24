@@ -75,12 +75,6 @@
 			if (session.me) session.me.unread = res.unread;
 		} catch { notifs ??= []; }
 	}
-	async function readAll() {
-		await postForm('/notifications/read-all', {});
-		if (session.me) session.me.unread = 0;
-		notifs = (notifs ?? []).map((n) => ({ ...n, read_at: n.read_at ?? new Date().toISOString() }));
-		reloadPage();
-	}
 	function toggle(what: 'menu' | 'account') {
 		if (what === 'menu') { sheet = ''; menuOpen = !menuOpen; } else sheet = sheet === 'account' ? '' : 'account';
 	}
@@ -292,7 +286,6 @@
 					<div class="wz-sheet__who"><b>{session.me.user.name || session.me.brand}</b><span>{session.me.user.email}</span></div>
 				{/if}
 				<div class="wz-sheet__tools">
-					{#if sheet === 'notif' && session.me.unread}<button class="nt-mark" type="button" onclick={readAll}><Icon name="check" />{t('Mark All Read')}</button>{/if}
 					<button class="wz-iconbtn" type="button" aria-label={t('Close')} onclick={closeSheets}><Icon name="x" /></button>
 				</div>
 			</div>

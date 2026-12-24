@@ -10,7 +10,7 @@ use crate::calc::{self, Line};
 use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::i18n;
-use crate::render::{format_idr, page, BRAND_LEGAL};
+use crate::render::{format_idr, page};
 use crate::state::AppState;
 use crate::storage::clean_name;
 use crate::util::{audit, len_between, parse_date, parse_money, read_multipart, valid_phone};
@@ -658,7 +658,8 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let (pdf, file) = build_pdf(&state, &po).await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
-        let subject = crate::mail::bilingual(&format!("Pesanan Pembelian {number} · PT Arta Teletama Teknologi"), &format!("Purchase Order {number} · PT Arta Teletama Teknologi"));
+        let legal = company.legal_name();
+        let subject = crate::mail::bilingual(&format!("Pesanan Pembelian {number} · {legal}"), &format!("Purchase Order {number} · {legal}"));
         // Kanvas e-po: ringkasan Nomor PO, Item, Grand Total, Tanggal Diperlukan.
         let item_names: Vec<String> = sqlx::query_scalar("SELECT description FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(po.id).fetch_all(&state.db).await.unwrap_or_default();
         let line = crate::mail::line_badge(po.service_line.as_deref());
@@ -877,10 +878,10 @@ async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
     terms.push((t("Payment"), po.payment_terms.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))));
     let mut billing = Vec::new();
     if has_service {
-        billing.push(t("Subscription services: please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
+        billing.push(t("Please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
     }
     if has_goods {
-        billing.push(t("Goods: please issue the invoice after the goods are received."));
+        billing.push(t("Please issue the invoice after the goods are received."));
     }
     billing.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head.finance_email()));
     terms.push((t("Invoicing"), billing.join("\n")));
@@ -929,7 +930,7 @@ async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
         intro: Some(format!("{}\n{}", t("Dear Sir/Madam,"), t("We hereby confirm our order of your products/services with the details and terms below:"))),
         po: Some(sheet),
         signers: vec![
-            Signer { caption: t("Ordered by"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
+            Signer { caption: t("Ordered by"), org: head.legal_name(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
             Signer { caption: t("Approved and confirmed by"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
         ],
         ..Default::default()

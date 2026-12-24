@@ -6,7 +6,8 @@
 	import WzDialog from './WzDialog.svelte';
 
 	type Contact = { contact_type: string; name: string; email: string | null; phone: string | null; position: string | null };
-	let { open = $bindable(false), contacts, onsaved }: { open?: boolean; contacts: Contact[]; onsaved?: () => void } = $props();
+	/** `only`: peran yang ditampilkan (billing/technical/admin/legal); kosong = semua. Yang tidak tampil tetap ikut tersimpan. */
+	let { open = $bindable(false), contacts, onsaved, only }: { open?: boolean; contacts: Contact[]; onsaved?: () => void; only?: string[] } = $props();
 	const ROLES = ['billing', 'technical', 'admin', 'legal'] as const;
 	const ROLE_KEY: Record<string, string> = { billing: 'BILLING', technical: 'TECHNICAL', admin: 'ADMIN', legal: 'LEGAL' };
 	const ROLE_LABEL: Record<string, string> = { billing: 'Billing PIC', technical: 'Technical PIC', admin: 'Administration PIC', legal: 'Legal PIC' };
@@ -31,7 +32,7 @@
 </script>
 
 <WzDialog bind:open wide title={t('Edit Contacts')} desc={t('Keep your contacts current so invoices and alerts reach the right people.')} yes={t('Save Contacts')} busy={saving} onconfirm={save}>
-	{#each ROLES as r (r)}
+	{#each ROLES.filter((x) => !only?.length || only.includes(x)) as r (r)}
 		{@const opt = r === 'admin' || r === 'legal'}
 		<p class="wz-sec" style="margin: 0">{t(ROLE_LABEL[r])}{#if opt}&nbsp;<span class="cap">({t('Optional')})</span>{/if}</p>
 		<div class="f2">

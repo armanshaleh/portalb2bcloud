@@ -370,9 +370,10 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
 <tr><td style="padding:26px 28px 14px;font-size:14px;line-height:22px;color:#2a3352">{paras}</td></tr>
 <tr><td style="background:#f6f8fb;border-top:1px solid #e3e7ef;padding:16px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-bottom:1px solid #e3e7ef;padding-bottom:12px;margin-bottom:10px"><tr>{offices}</tr></table>
-<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">PT Arta Teletama Teknologi</b>{contact}<br>Email ini dikirim dari / Sent from {sender}{noreply}.</p>
+<p style="margin:10px 0 0;text-align:center;font-size:11px;line-height:17px;color:#5a6480"><b style="color:#1b2552">{legal}</b>{contact}<br>Email ini dikirim dari / Sent from {sender}{noreply}.</p>
 </td></tr></table></td></tr></table></body></html>"#,
-        sender = esc(&sender)
+        sender = esc(&sender),
+        legal = esc(&company.legal_name())
     )
 }
 

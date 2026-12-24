@@ -5,7 +5,7 @@
 	const TESTS = [['test_optic', 'Optical attenuation', '>= -25 dBm', '-18,6 dBm'], ['test_down', 'Download speed', '>= 95%', '100,4 Mbps'], ['test_up', 'Upload speed', '>= 95%', '99,8 Mbps'], ['test_latency', 'Latency to IIX', '<= 10 ms', '3 ms'], ['test_loss', 'Packet loss', '<= 0,5%', '0%']];
 	const CLOUD_TESTS = [['test_power', 'Power A and B', 'On', 'On'], ['test_link', 'Uplink', 'Up', '1 Gbps'], ['test_temp', 'Rack temperature', '18-27 C', '22 C'], ['test_ping', 'Ping to IIX', '<= 10 ms', '2 ms']];
 	export const SAC_KEYS: string[] = [
-		'cable_length', 'rack_devices',
+		'cable_length', 'rack_devices', 'work_type', 'media', 'interface', 'capacity', 'route', 'customer_po', 'loaned_devices', 'cpe_signal',
 		...POINTS.flatMap(([k]) => [`a_${k}`, `b_${k}`]),
 		...RACK.map(([k]) => k),
 		...CLOUD_TESTS.map(([k]) => k),
@@ -17,6 +17,17 @@
 	import { t } from '$lib/i18n.svelte';
 	let { f = $bindable(), cloud = false }: { f: Record<string, string>; cloud?: boolean } = $props();
 </script>
+
+<div class="f2">
+	<label class="wz-field"><span class="wz-label">{t('Type of work')}</span><select class="wz-input" bind:value={f.work_type}><option value="">—</option>{#each ['New installation', 'Upgrade', 'Relocation'] as o (o)}<option value={t(o)}>{t(o)}</option>{/each}</select></label>
+	<label class="wz-field"><span class="wz-label">{t('Customer PO number')}</span><input class="wz-input" maxlength="80" placeholder="PO-001/2026" bind:value={f.customer_po} /></label>
+	<label class="wz-field"><span class="wz-label">{t('Media')}</span><input class="wz-input" maxlength="80" placeholder={t('Optical fibre')} bind:value={f.media} /></label>
+	<label class="wz-field"><span class="wz-label">{t('Interface')}</span><input class="wz-input" maxlength="80" placeholder="1000BASE-LX" bind:value={f.interface} /></label>
+	<label class="wz-field"><span class="wz-label">{t('Capacity')}</span><input class="wz-input" maxlength="80" placeholder="100 Mbps" bind:value={f.capacity} /></label>
+	<label class="wz-field"><span class="wz-label">{t('Route')}</span><input class="wz-input" maxlength="160" placeholder={t('POP to customer site')} bind:value={f.route} /></label>
+</div>
+<label class="wz-field"><span class="wz-label">{t('Signal at customer device')}</span><input class="wz-input" maxlength="80" placeholder="-19,2 dBm" bind:value={f.cpe_signal} /></label>
+<label class="wz-field"><span class="wz-label">{t('Loaned devices')}</span><textarea class="wz-input" rows="3" maxlength="500" placeholder={t('One per line: Device | SN | Qty | Location')} bind:value={f.loaned_devices}></textarea></label>
 
 {#if cloud}
 	<div class="wz-field">

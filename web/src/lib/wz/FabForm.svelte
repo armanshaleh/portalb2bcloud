@@ -5,7 +5,15 @@
 	import { idr } from '$lib/format';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import MapPicker from '$lib/wz/MapPicker.svelte';
-	let { f = $bindable(), variant, serviceLine, otc, colo = false }: { f: Record<string, string>; variant: string; serviceLine: string | null; otc: number; colo?: boolean } = $props();
+	let { f = $bindable(), variant, serviceLine, otc, colo = false, staff = false, peeringAsn = '' }: { f: Record<string, string>; variant: string; serviceLine: string | null; otc: number; colo?: boolean; staff?: boolean; peeringAsn?: string } = $props();
+	// [key, label, teks bawaan yang tercetak bila kosong]
+	const ours = $derived<[string, string, string][]>(
+		!(variant === 'NETWORK' || variant === 'TRANSIT')
+			? []
+			: variant === 'TRANSIT'
+			? [['tech_type', 'Service Type', 'IP Transit'], ['tech_routing', 'Routing', 'BGP'], ['tech_capacity', 'Capacity', ''], ['tech_media', 'Transmission Media', 'Cross-connect'], ['tech_p2p', 'IP P2P', '103.0.2.0/30'], ['tech_iface', 'Interface', '10GBASE-LR'], ['tech_vlan', 'VLAN', '100'], ['tech_port', 'Port Mode', 'Access'], ['term_ix', 'Interconnection Point', ''], ['term_port', 'Port', 'xe-0/0/1'], ['sla', 'Service level (SLA) %', '99,5']]
+			: [['tech_type', 'Service Type', 'Fiber Optik Internet'], ['tech_routing', 'Routing', 'Static'], ['tech_capacity', 'Capacity', ''], ['tech_media', 'Transmission Media', 'Serat optik'], ['tech_p2p', 'IP P2P', '10.0.0.0/30'], ['tech_public', 'Public IP', '103.0.2.10/29'], ['tech_vlan', 'VLAN', '100'], ['tech_port', 'Port Mode', 'Access'], ['tech_iface', 'Interface', '1000BASE-T'], ['term_pop', 'POP', ''], ['term_path', 'Cable Route', '']]
+	);
 	const network = $derived(variant === 'NETWORK' || variant === 'TRANSIT');
 	const d = $derived({ variant });
 	const doc = $derived({ service_line: serviceLine });
@@ -49,6 +57,20 @@
 		{/if}
 	</div>
 </section>
+{#if staff && variant !== 'MANAGED'}
+	<section class="wz-card">
+		<CardHead title={t('Filled In by Our Team')} sub={t('Printed on the subscription form. Empty fields print the default.')} />
+		<div class="stack">
+			<div class="f2">
+				{#each ours as [k, l, ph] (k)}
+					<label class="wz-field"><span class="wz-label">{t(l)}</span><input class="wz-input" maxlength="120" placeholder={ph || t('Set by the package')} bind:value={f[k]} /></label>
+				{/each}
+				<label class="wz-field"><span class="wz-label">{t('Contract Length (Months)')}</span><input class="wz-input" type="number" min="1" max="120" placeholder="12" bind:value={f.contract_months} /></label>
+			</div>
+			{#if variant === 'TRANSIT'}<dl class="kv"><dt>{t('Our Peering ASN')}</dt><dd>{peeringAsn || t('Set in Settings')}</dd></dl>{/if}
+		</div>
+	</section>
+{/if}
 {#if network}
 	<section class="wz-card">
 		<CardHead title={t('Technical Requirements')} sub={t('Filled in by you; our team sets the rest according to the package')} />

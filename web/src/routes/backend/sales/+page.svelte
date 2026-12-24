@@ -40,7 +40,7 @@
 	let timer: ReturnType<typeof setTimeout>;
 	const search = () => { clearTimeout(timer); timer = setTimeout(reload, 300); };
 
-	let f = $state({ customer_type: 'ENT', name: '', email: '', phone: '', notes: '' });
+	let f = $state({ customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '' });
 	let busy = $state(false);
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
@@ -48,7 +48,7 @@
 		const res = await postForm('/backend/sales/prospects', f);
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { f = { customer_type: 'ENT', name: '', email: '', phone: '', notes: '' }; if (res.redirect && res.redirect !== '/backend/sales') follow(res.redirect); else pd.load(true); }
+		if (res.ok) { f = { customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '' }; if (res.redirect && res.redirect !== '/backend/sales') follow(res.redirect); else pd.load(true); }
 	}
 	async function done(id: string) {
 		const res = await postForm(`/backend/sales/followups/${id}/done`, {});
@@ -96,6 +96,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required placeholder="PT Contoh Jaya" /></label>
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={f.email} maxlength="255" required placeholder="nama@perusahaan.co.id" /></label>
+							<label class="wz-field"><span class="wz-label">{t('PIC Name')}</span><input class="wz-input" bind:value={f.pic_name} maxlength="120" required={f.customer_type === 'ENT'} placeholder="John Doe" /></label>
 							<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required placeholder="+62 812-0000-0000" /></label>
 						</div>
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>

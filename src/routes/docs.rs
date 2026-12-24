@@ -16,7 +16,7 @@ use crate::auth::{Client, CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::i18n;
-use crate::render::{page, BRAND_LEGAL};
+use crate::render::page;
 use crate::state::AppState;
 use crate::storage::clean_name;
 use crate::util::{audit, len_between, read_multipart, valid_phone, FormData};
@@ -78,7 +78,7 @@ pub fn kind_label(kind: &str) -> &'static str {
         "BAA" => "Activation report (SAC)",
         "BAST" => "Handover report (SHC)",
         "PKS" => "Master service agreement (MSA)",
-        "SPKM" => "Partnership work order",
+        "SPKM" => "Internet Partnership work order",
         _ => "Service change agreement",
     }
 }
@@ -421,6 +421,8 @@ pub struct DocForm {
     tech_vlan: String,
     tech_port: String,
     tech_iface: String,
+    #[serde(default)]
+    sla: String,
     term_pop: String,
     term_path: String,
     term_ix: String,
@@ -672,7 +674,7 @@ async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, c
     let (title, roles): (&str, &[&str]) = match kind {
         "BAA" => ("Activation report to complete", &["direktur", "cto", "manager"]),
         "BAST" => ("Handover report to complete", &["direktur", "cto", "manager"]),
-        "SPKM" => ("Partnership work order to complete", &["direktur", "cto", "admin"]),
+        "SPKM" => ("Internet Partnership work order to complete", &["direktur", "cto", "admin"]),
         _ => ("Master service agreement to complete", &["direktur", "cto", "admin"]),
     };
     notify_roles(state, roles, title, &number, &format!("/backend/docs/{id}")).await?;
@@ -706,9 +708,19 @@ async fn ensure_bast(state: &AppState, ba: &ServiceDoc, actor: (Uuid, &str)) -> 
     create_child(state, "BAST", Some(ba), ba.customer_id, ba.quotation_id, &line, extra, Some(actor)).await
 }
 
+/// Masa kontrak (bulan) yang diisi di SOF penawaran ini; bawaan 12 sesuai S&K.
+async fn contract_months(state: &AppState, quotation_id: Option<Uuid>) -> AppResult<String> {
+    let v: Option<String> = sqlx::query_scalar("SELECT data->>'contract_months' FROM service_docs WHERE quotation_id = $1 AND doc_kind = 'FAB' AND COALESCE(data->>'contract_months', '') <> '' ORDER BY created_at DESC LIMIT 1")
+        .bind(quotation_id)
+        .fetch_optional(&state.db)
+        .await?
+        .flatten();
+    Ok(v.unwrap_or_else(|| "12".into()))
+}
+
 async fn ensure_pks(state: &AppState, customer_id: Uuid, quotation_id: Option<Uuid>, root: Option<&ServiceDoc>, line: &str, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
-    let extra = serde_json::json!({ "contract_months": "12", "start_date": today });
+    let extra = serde_json::json!({ "contract_months": contract_months(state, quotation_id).await?, "start_date": today });
     create_child(state, "PKS", root, customer_id, quotation_id, line, extra, actor).await
 }
 
@@ -750,6 +762,11 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
             }
         }
         "BAST" => {
+            for k in super::cert_docs::SHC_KEYS {
+                if let Some(v) = f.extra.get(k) {
+                    fields.push((k.to_string(), clip(v, 500)));
+                }
+            }
             let d = f.handover_date.trim().to_string();
             if !date_ok(&d) {
                 return Err(AppError::flash(back, "Check the dates and the time."));
@@ -1096,11 +1113,11 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             }
             if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
                 let root = load(state, root_id).await?;
-                // Partnership: tanpa uji coba dan SHC; setelah SAC lanjut ke SPK kemitraan.
+                // Partnership: tanpa uji coba dan SHC; setelah SAC lanjut ke SPK Internet Partnership.
                 if root.field("flow") == "PARTNERSHIP" {
                     create_otc_invoices(state, &root, "BAA", actor).await?;
                     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
-                    let extra = serde_json::json!({ "contract_months": "12", "start_date": today, "partner_area": "", "partner_share": "" });
+                    let extra = serde_json::json!({ "contract_months": contract_months(state, Some(q)).await?, "start_date": today, "partner_area": "", "partner_share": "" });
                     create_child(state, "SPKM", Some(&root), doc.customer_id, Some(q), &line, extra, Some(a)).await?;
                     return Ok(());
                 }
@@ -1114,7 +1131,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
         }
         "BAST" => bast_signed(state, doc, Some(a)).await?,
         "SPKM" => {
-            // SPK kemitraan sah: layanan aktif dan tagihan mulai.
+            // SPK Internet Partnership sah: layanan aktif dan tagihan mulai.
             if let Some(q) = doc.quotation_id {
                 let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
                 if !exists {
@@ -1335,13 +1352,18 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
         let staff_keys = [
             ("tech_type", &f.tech_type), ("tech_routing", &f.tech_routing), ("tech_capacity", &f.tech_capacity), ("tech_media", &f.tech_media),
             ("tech_p2p", &f.tech_p2p), ("tech_public", &f.tech_public), ("tech_vlan", &f.tech_vlan), ("tech_port", &f.tech_port),
-            ("tech_iface", &f.tech_iface), ("term_pop", &f.term_pop), ("term_path", &f.term_path), ("term_ix", &f.term_ix), ("term_port", &f.term_port),
+            ("tech_iface", &f.tech_iface), ("sla", &f.sla), ("term_pop", &f.term_pop), ("term_path", &f.term_path), ("term_ix", &f.term_ix), ("term_port", &f.term_port),
         ];
         for (k, v) in staff_keys {
             let val = if actor.is_staff { clip(v, 120) } else { doc.field(k) };
             map.insert(k.into(), val.into());
         }
     }
+    let months = f.contract_months.trim();
+    if !months.is_empty() && !months.parse::<i64>().is_ok_and(|m| (1..=120).contains(&m)) {
+        return Err(AppError::flash(back, "Contract length is 1 to 120 months."));
+    }
+    data["contract_months"] = if actor.is_staff { months.to_string() } else { doc.field("contract_months") }.into();
     sqlx::query("UPDATE service_docs SET data = $2, status = $3, revision_note = CASE WHEN $4 THEN NULL ELSE revision_note END WHERE id = $1 AND status = 'DRAFT'")
         .bind(doc.id)
         .bind(sqlx::types::Json(data))
@@ -1456,7 +1478,7 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     let work_orders = super::spk::for_ba(&state, id).await?;
     let installs = doc.field("with_install") != "0";
     let wo_root = doc.doc_kind == "BA" || (doc.doc_kind == "FAB" && doc.service_line.as_deref() != Some("CLOUD"));
-    // None = dokumen ini tidak bisa diterbitkan SPK (mis. SAC, SHC, MSA, SPK kemitraan): tombolnya tidak ditampilkan.
+    // None = dokumen ini tidak bisa diterbitkan SPK (mis. SAC, SHC, MSA, SPK Internet Partnership): tombolnya tidak ditampilkan.
     let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { Some(super::spk::technicians(&state).await?) } else { None };
     let paid = if wo_root { first_instalment_paid(&state, id).await? } else { true };
     let variant = fab_variant(&state, doc.service_line.as_deref(), &items).await?;
@@ -1465,7 +1487,7 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
         &headers,
         Some(&user),
         "doc_view.html",
-        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians, can_approve => can_approve(&user, approval_kind(&doc)), paid, variant },
+        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians, can_approve => can_approve(&user, approval_kind(&doc)), paid, variant, peering_asn => crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.peering_asn },
     )
     .await
 }
@@ -1491,7 +1513,7 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
     if !can_approve(&user, approval_kind(&doc)) {
         return Err(AppError::flash(back, match approval_kind(&doc) {
             "PKS" => "The master service agreement is approved by the Administrator.",
-            "SPKM" => "The partnership work order is approved by the Administrator.",
+            "SPKM" => "The Internet Partnership work order is approved by the Administrator.",
             "BA_DIREKTUR" => "Changes from Rp 10.000.000 are approved by the Administrator.",
             _ => "Documents are approved by C Level or the Administrator.",
         }));
@@ -1574,7 +1596,7 @@ pub async fn client_view(State(state): State<AppState>, headers: HeaderMap, Clie
     let title = doc.doc_number.clone().unwrap_or_default();
     let label = kind_label(&doc.doc_kind);
     let variant = fab_variant(&state, doc.service_line.as_deref(), &items).await?;
-    page(&state, &headers, Some(&user), "doc_view.html", context! { title, subtitle => label, doc, items, staff => false, back => "/user/contracts", variant }).await
+    page(&state, &headers, Some(&user), "doc_view.html", context! { title, subtitle => label, doc, items, staff => false, back => "/user/contracts", variant, peering_asn => crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.peering_asn }).await
 }
 
 pub async fn client_save(State(state): State<AppState>, Client(user): Client, Path(id): Path<Uuid>, Form(f): Form<DocForm>) -> AppResult<Response> {
@@ -1773,7 +1795,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             to_lines.push(format!("NPWP {n}"));
         }
     }
-    let legal_email = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.legal_email();
+    let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    let legal_email = company.legal_email();
     let dmy = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|_| "-".into());
     let line_name = match doc.service_line.as_deref() {
         Some("CLOUD") => "Wise Cloud",
@@ -1804,19 +1827,27 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
             facts.push((t("Service line"), line_name.to_string()));
             facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
-            articles = msa_articles(&long(end), &end.map(|d| format!("{:02} {} {}", d.day(), MON_EN[d.month0() as usize], d.year())).unwrap_or_else(|| "-".into()));
+            let head = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+            let sof = match doc.parent_id {
+                Some(id) => Some(load(state, id).await?),
+                None => None,
+            };
+            let transit = doc.service_line.as_deref() == Some("NETWORK") && items.iter().any(|i| i.description.to_lowercase().contains("transit"));
+            let sla = sla_for(doc.service_line.as_deref(), transit, &sof.map(|d| d.field("sla")).unwrap_or_default());
+            let due = (head.due_days(Some("CLOUD")), head.due_days(Some("NETWORK")), head.due_days(Some("MANAGED")));
+            articles = msa_articles(&long(end), &end.map(|d| format!("{:02} {} {}", d.day(), MON_EN[d.month0() as usize], d.year())).unwrap_or_else(|| "-".into()), due, sla.as_deref(), months);
             closing = Some(bi("Demikian perjanjian ini dibuat dan disetujui oleh para pihak.", "This agreement is made and approved by the parties."));
             kind_terms = Vec::new();
         }
         "SPKM" => {
-            // SPK kemitraan (draf, wajib direview legal): mitra bekerja sebagai agen kami.
+            // SPK Internet Partnership (draf, wajib direview legal): mitra bekerja sebagai agen kami.
             let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
             let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
             let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
-            facts.push((t("Service line"), format!("{line_name} Partnership")));
+            facts.push((t("Service line"), format!("{line_name} · Internet Partnership")));
             facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
-            sections.push((t("Partnership"), vec![(t("Partnership area"), doc.field("partner_area")), (t("Partner fee"), doc.field("partner_share").replace('\n', "; ")), (t("Reference"), quote_no.clone())]));
+            sections.push((t("Internet Partnership"), vec![(t("Partnership area"), doc.field("partner_area")), (t("Partner fee"), doc.field("partner_share").replace('\n', "; ")), (t("Reference"), quote_no.clone())]));
             articles = spkm_articles();
             closing = Some(bi("Demikian surat perintah kerja ini dibuat dan disetujui oleh para pihak.", "This work order is made and approved by the parties."));
             kind_terms = Vec::new();
@@ -1906,7 +1937,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         vec![
             Signer {
                 caption: if goods { t("Handed over by") } else { t("First Party") },
-                org: BRAND_LEGAL.to_string(),
+                org: company.legal_name(),
                 name: approver_name.clone().unwrap_or_else(|| if auto_note.is_some() { bi("Sistem Wise Zone", "Wise Zone System") } else { String::new() }),
                 role: if matches!(kind, "PKS" | "SPKM") { bi("Direktur", "Director") } else if auto_note.is_some() && approver_name.is_none() { t("approved automatically") } else { "Chief Technology Officer".into() },
                 stamp: false,
@@ -1939,7 +1970,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         "BAA" => t("ACTIVATION REPORT"),
         "BAST" => t("HANDOVER REPORT"),
         "PKS" => t("MASTER SERVICE AGREEMENT"),
-        "SPKM" => t("PARTNERSHIP WORK ORDER"),
+        "SPKM" => t("INTERNET PARTNERSHIP WORK ORDER"),
         _ => t("SUBSCRIPTION FORM"),
     };
     let fdoc = FormDoc {
@@ -1970,7 +2001,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 note: personal_note,
                 image: None,
             },
-            Signer { caption: internal_caption, org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
+            Signer { caption: internal_caption, org: company.legal_name(), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
         ] },
         ..Default::default()
     };
@@ -2011,15 +2042,30 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     Ok(bytes)
 }
 
+/// SLA ketersediaan sesuai S&K: Managed tanpa SLA; Cloud 99,5%; Network 99%; IP Transit mengikuti paket (isian SOF, bawaan 99,5%).
+pub fn sla_for(line: Option<&str>, transit: bool, field: &str) -> Option<String> {
+    let own = field.trim().trim_end_matches('%').trim();
+    match line {
+        Some("MANAGED") => None,
+        _ if !own.is_empty() => Some(own.to_string()),
+        Some("CLOUD") => Some("99,5".into()),
+        _ if transit => Some("99,5".into()),
+        _ => Some("99".into()),
+    }
+}
+
 /// Naskah Perjanjian Kerja Sama (MSA) dari kanvas, 12 pasal. Naskah contoh — wajib direview legal.
-fn msa_articles(end: &str, end_en: &str) -> Vec<(String, String)> {
-    let en = |t: &str| t.replace("{end}", end_en);
+fn msa_articles(end: &str, end_en: &str, due: (i64, i64, i64), sla: Option<&str>, months: i64) -> Vec<(String, String)> {
+    let en = |t: &str| t.replace("{end}", end_en).replace("{months}", &months.to_string());
     vec![
         (bi("Pasal 1. Definisi", "Article 1. Definitions"), bi(&"\"Layanan\" adalah layanan Wise Cloud, Wise Network, dan Wise Managed yang disediakan Pihak Pertama. \"Formulir Berlangganan\" (SOF) adalah formulir pesanan yang mengikat untuk setiap layanan. \"MRC\" adalah biaya bulanan berulang; \"OTC\" adalah biaya sekali bayar. \"SHC\" adalah berita acara serah terima layanan.".to_string(), &"\"Services\" means the Wise Cloud, Wise Network and Wise Managed services provided by the First Party. \"Subscription Form\" (SOF) is the binding order form for each service. \"MRC\" is the recurring monthly fee; \"OTC\" is the one-time fee. \"SHC\" is the service handover certificate.".to_string())),
         (bi("Pasal 2. Ruang Lingkup", "Article 2. Scope"), bi(&"Perjanjian ini menjadi dasar seluruh pemesanan layanan oleh Pihak Kedua. Rincian layanan, harga, dan jadwal untuk setiap pesanan diatur dalam Surat Penawaran Harga dan SOF yang disetujui, yang merupakan bagian tidak terpisahkan dari perjanjian ini.".to_string(), &"This agreement is the basis of all service orders by the Second Party. The service details, prices and schedule of each order are set out in the approved Quotation and SOF, which form an integral part of this agreement.".to_string())),
-        (bi("Pasal 3. Masa Berlaku", "Article 3. Term"), bi(&format!("Perjanjian berlaku sejak tanggal penandatanganan sampai {end} dan diperpanjang otomatis untuk periode 12 bulan berikutnya, kecuali salah satu pihak memberitahukan secara tertulis paling lambat 30 hari sebelum masa berlaku berakhir. Masa kontrak setiap layanan dihitung sejak tanggal SHC."), &en("This agreement is effective from the date of signature until {end} and renews automatically for further periods of 12 months, unless either party gives written notice at least 30 days before the term ends. The contract term of each service is counted from the SHC date."))),
-        (bi("Pasal 4. Tagihan & Pembayaran", "Article 4. Invoicing & Payment"), bi(&"Faktur MRC diterbitkan tanggal 1 setiap periode. Jatuh tempo: Wise Cloud 7 hari, Wise Network 14 hari, Wise Managed 21 hari sejak faktur terbit. OTC ditagihkan sesuai termin pada SOF. Pembayaran ditransfer ke rekening perusahaan Pihak Pertama dengan mencantumkan nomor faktur. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.".to_string(), &"MRC invoices are issued on the 1st of each period. Due dates: Wise Cloud 7 days, Wise Network 14 days, Wise Managed 21 days after the invoice is issued. OTC is billed per the instalments in the SOF. Payment is transferred to the First Party's company account, quoting the invoice number. Invoices unpaid for 3 consecutive months may result in suspension of the service.".to_string())),
-        (bi("Pasal 5. Tingkat Layanan (SLA)", "Article 5. Service Level (SLA)"), bi(&"Pihak Pertama menjamin ketersediaan layanan 99,5% per bulan, di luar pemeliharaan terjadwal yang diumumkan paling lambat 3 hari sebelumnya. Untuk setiap 0,5% di bawah target, Pihak Kedua berhak atas kredit 5% dari MRC layanan terkait, maksimal 30% per bulan. Klaim kredit diajukan melalui tiket paling lambat 14 hari setelah bulan berjalan.".to_string(), &"The First Party guarantees 99.5% service availability per month, excluding scheduled maintenance announced at least 3 days in advance. For every 0.5% below target, the Second Party is entitled to a credit of 5% of the MRC of the affected service, up to 30% per month. Credit claims are submitted by ticket within 14 days after the month concerned.".to_string())),
+        (bi("Pasal 3. Masa Berlaku", "Article 3. Term"), bi(&format!("Perjanjian berlaku sejak tanggal penandatanganan sampai {end} dan diperpanjang otomatis untuk periode {months} bulan berikutnya, kecuali salah satu pihak memberitahukan secara tertulis paling lambat 30 hari sebelum masa berlaku berakhir. Masa kontrak setiap layanan dihitung sejak tanggal SHC."), &en("This agreement is effective from the date of signature until {end} and renews automatically for further periods of {months} months, unless either party gives written notice at least 30 days before the term ends. The contract term of each service is counted from the SHC date."))),
+        (bi("Pasal 4. Tagihan & Pembayaran", "Article 4. Invoicing & Payment"), bi(&format!("Faktur MRC diterbitkan tanggal 1 setiap periode. Jatuh tempo: Wise Cloud {d0} hari, Wise Network {d1} hari, Wise Managed {d2} hari sejak faktur terbit. OTC ditagihkan sesuai termin pada SOF. Pembayaran ditransfer ke rekening perusahaan Pihak Pertama dengan mencantumkan nomor faktur. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.", d0 = due.0, d1 = due.1, d2 = due.2), &format!("MRC invoices are issued on the 1st of each period. Due dates: Wise Cloud {d0} days, Wise Network {d1} days, Wise Managed {d2} days after the invoice is issued. OTC is billed per the instalments in the SOF. Payment is transferred to the First Party's company account, quoting the invoice number. Invoices unpaid for 3 consecutive months may result in suspension of the service.", d0 = due.0, d1 = due.1, d2 = due.2))),
+        match sla {
+            Some(v) => (bi("Pasal 5. Tingkat Layanan (SLA)", "Article 5. Service Level (SLA)"), bi(&format!("Pihak Pertama menjamin ketersediaan layanan {v}% per bulan sebagaimana tercantum di SOF, di luar pemeliharaan terjadwal yang diumumkan paling lambat 3 hari sebelumnya. Untuk setiap 0,5% di bawah target, Pihak Kedua berhak atas kredit 5% dari MRC layanan terkait, maksimal 30% per bulan. Klaim kredit diajukan melalui tiket paling lambat 14 hari setelah bulan berjalan."), &format!("The First Party guarantees {}% service availability per month as stated in the SOF, excluding scheduled maintenance announced at least 3 days in advance. For every 0.5% below target, the Second Party is entitled to a credit of 5% of the MRC of the affected service, up to 30% per month. Credit claims are submitted by ticket within 14 days after the month concerned.", v.replace(',', ".")))),
+            None => (bi("Pasal 5. Tingkat Layanan", "Article 5. Service Level"), bi("Wise Managed tidak memiliki SLA ketersediaan. Penanganan gangguan dilakukan sesuai ketentuan layanan di SOF.", "Wise Managed carries no availability SLA. Faults are handled per the service terms in the SOF.")),
+        },
         (bi("Pasal 6. Kewajiban Pihak Pertama", "Article 6. Obligations of the First Party"), bi(&"Menyediakan layanan sesuai SOF, menjalankan pemantauan jaringan 24/7 melalui NOC, menanggapi tiket gangguan sesuai SLA, serta memberi tahu rencana pemeliharaan yang dapat memengaruhi layanan.".to_string(), &"Provide the services per the SOF, monitor the network 24/7 through the NOC, respond to fault tickets per the SLA, and give notice of maintenance that may affect the services.".to_string())),
         (bi("Pasal 7. Kewajiban Pihak Kedua", "Article 7. Obligations of the Second Party"), bi(&"Membayar tagihan tepat waktu, menyediakan akses lokasi dan daya listrik untuk perangkat, menjaga perangkat milik Pihak Pertama yang dipasang di lokasinya, serta tidak menggunakan layanan untuk kegiatan yang melanggar hukum.".to_string(), &"Pay invoices on time, provide site access and electrical power for the equipment, take care of the First Party's equipment installed at its premises, and not use the services for unlawful activities.".to_string())),
         (bi("Pasal 8. Kerahasiaan", "Article 8. Confidentiality"), bi(&"Para pihak wajib menjaga kerahasiaan informasi yang diperoleh selama kerja sama, termasuk data teknis, harga, dan data pelanggan, selama perjanjian berlaku dan 2 tahun setelah berakhir, kecuali diwajibkan oleh hukum.".to_string(), &"The parties shall keep confidential the information obtained during the cooperation, including technical data, prices and customer data, for the term of this agreement and 2 years after it ends, unless disclosure is required by law.".to_string())),
@@ -2156,14 +2202,14 @@ pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Cl
 }
 
 /// "lat, lng" in decimal degrees (pin on the map or typed), within valid ranges.
-/// Pasal SPK kemitraan, diturunkan dari S&K Partnership (naskah draf).
+/// Pasal SPK Internet Partnership, diturunkan dari S&K Partnership (naskah draf).
 fn spkm_articles() -> Vec<(String, String)> {
     [
-        (("Pasal 1. Penunjukan", "Article 1. Appointment"), ("Pihak Pertama menunjuk Pihak Kedua sebagai agen untuk memasarkan, memasang, dan memelihara layanan atas nama Pihak Pertama di wilayah kemitraan.", "The First Party appoints the Second Party as its agent to market, install and maintain the service on behalf of the First Party in the partnership area.")),
+        (("Pasal 1. Penunjukan", "Article 1. Appointment"), ("Pihak Pertama menunjuk Pihak Kedua sebagai agen untuk memasarkan, memasang, dan memelihara layanan atas nama Pihak Pertama di wilayah kerja sama.", "The First Party appoints the Second Party as its agent to market, install and maintain the service on behalf of the First Party in the partnership area.")),
         (("Pasal 2. Tugas Agen", "Article 2. Duties of the Agent"), ("Agen memakai merek Pihak Pertama, memasukkan seluruh pelanggan akhir ke sistem billing Pihak Pertama, dan mengerjakan instalasi serta pemeliharaan sesuai standar Pihak Pertama.", "The Agent uses the First Party's brand, records every end customer in the First Party's billing system, and carries out installation and maintenance to the First Party's standards.")),
-        (("Pasal 3. Larangan", "Article 3. Restrictions"), ("Agen tidak boleh menjual layanan internet penyedia lain di wilayah kemitraan, menunjuk agen di bawahnya, atau mengalihkan pelanggan akhir.", "The Agent may not sell another provider's internet service in the partnership area, appoint sub-agents, or move end customers elsewhere.")),
+        (("Pasal 3. Larangan", "Article 3. Restrictions"), ("Agen tidak boleh menjual layanan internet penyedia lain di wilayah kerja sama, menunjuk agen di bawahnya, atau mengalihkan pelanggan akhir.", "The Agent may not sell another provider's internet service in the partnership area, appoint sub-agents, or move end customers elsewhere.")),
         (("Pasal 4. Fee dan Setoran", "Article 4. Fee and Remittance"), ("Fee agen sesuai ketentuan di atas, dicairkan paling lambat 7 hari sejak pengajuan. Pajak, BHP, dan USO disetor paling lambat setiap akhir bulan sesuai SOF.", "The agent fee is as stated above and is paid within 7 days of the request. Taxes, BHP and USO are remitted by the end of each month as set out in the SOF.")),
-        (("Pasal 5. Infrastruktur dan Data", "Article 5. Infrastructure and Data"), ("Infrastruktur yang diserahkan agen menjadi milik Pihak Pertama selama kemitraan. Agen wajib menjaga kerahasiaan dan keamanan data pelanggan.", "Infrastructure handed over by the Agent belongs to the First Party during the partnership. The Agent keeps customer data confidential and secure.")),
+        (("Pasal 5. Infrastruktur dan Data", "Article 5. Infrastructure and Data"), ("Infrastruktur yang diserahkan agen menjadi milik Pihak Pertama selama kerja sama. Agen wajib menjaga kerahasiaan dan keamanan data pelanggan.", "Infrastructure handed over by the Agent belongs to the First Party during the partnership. The Agent keeps customer data confidential and secure.")),
         (("Pasal 6. Masa Berlaku dan Pengakhiran", "Article 6. Term and Termination"), ("Berlaku sesuai masa di atas dan dapat diperpanjang berdasarkan evaluasi. Pengakhiran diberitahukan secara tertulis paling lambat 30 hari sebelumnya.", "Valid for the period stated above and renewable after evaluation. Termination requires written notice at least 30 days in advance.")),
     ]
     .into_iter()
@@ -2533,9 +2579,9 @@ async fn sof_content(
                 });
             }
             let (r2, t2) = bill(vec![(bi("Biaya 1 bulan", "1 month fee"), mrc)]);
-            boxes.push(BillBox { title: bi("Tagihan Bulanan (Simulasi)", "Monthly Invoice (Simulation)"), hint: bi("Mulai setelah SPK kemitraan ditandatangani", "Starts once the partnership work order is signed"), rows: r2, total: t2 });
+            boxes.push(BillBox { title: bi("Tagihan Bulanan (Simulasi)", "Monthly Invoice (Simulation)"), hint: bi("Mulai setelah SPK Internet Partnership ditandatangani", "Starts once the Internet Partnership work order is signed"), rows: r2, total: t2 });
             b.push(SofBlock::Boxes(boxes));
-            b.push(SofBlock::Note(bi(&format!("Catatan: tanpa masa uji coba. Penagihan bulanan dimulai sejak SPK kemitraan ditandatangani. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note}"), &format!("Note: there is no trial period. Monthly billing starts once the partnership work order is signed. Each invoice is due {due} days after issue. {stamp_note_en}")), true));
+            b.push(SofBlock::Note(bi(&format!("Catatan: tanpa masa uji coba. Penagihan bulanan dimulai sejak SPK Internet Partnership ditandatangani. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note}"), &format!("Note: there is no trial period. Monthly billing starts once the Internet Partnership work order is signed. Each invoice is due {due} days after issue. {stamp_note_en}")), true));
         }
         _ => {
             let staged = doc.field("otc_terms") == "STAGED";
@@ -2587,7 +2633,7 @@ async fn sof_content(
         b.push(SofBlock::Kv(payment.clone()));
     }
     // Kanvas Cloud dengan colocation: Penagihan dan Rincian Layanan satu halaman.
-    if !colo {
+    if !colo && variant != "CLOUD" {
         b.push(SofBlock::PageBreak);
     }
     // ── Rincian layanan
@@ -2595,6 +2641,9 @@ async fn sof_content(
     let est = start.map(|d| format!("{} – {}", long(d), long(d + Duration::days(18)))).unwrap_or_else(|| bi("Sesuai jadwal yang disepakati", "Per the agreed schedule"));
     n += 1;
     b.push(SofBlock::Bar(bi(&format!("{n}. RINCIAN LAYANAN"), &format!("{n}. SERVICE DETAILS")), None));
+    let sla = sla_for(doc.service_line.as_deref(), variant == "TRANSIT", &doc.field("sla")).unwrap_or_default();
+    let term: i64 = doc.field("contract_months").parse().unwrap_or(12);
+    let sla_text = bi(&format!("Ketersediaan {sla}% per bulan, di luar pemeliharaan terjadwal"), &format!("{}% availability per month, excluding scheduled maintenance", sla.replace(',', ".")));
     let sk_ref = bi(&format!("Mengikuti S&K pada penawaran No. {quote_no}"), &format!("Per the Terms in quotation No. {quote_no}"));
     b.push(SofBlock::Wide(match variant {
         "CLOUD" => vec![
@@ -2602,8 +2651,8 @@ async fn sof_content(
             (bi("Lokasi Layanan", "Service Location"), "Data Center Wise Cloud".to_string()),
             (bi("Penempatan Rak", "Rack Placement"), bi("Ditentukan saat instalasi dan dicantumkan di SAC", "Set at installation and recorded in the SAC")),
             (bi("Akses Data Center", "Data Center Access"), bi("Hanya orang yang terdaftar di sistem", "Only people registered in the system")),
-            (bi("Masa Kontrak", "Contract Term"), bi("12 bulan sejak SAC, diperpanjang otomatis setiap 12 bulan", "12 months from SAC, renewed automatically every 12 months")),
-            ("SLA".into(), bi("Ketersediaan 99,5% per bulan, di luar pemeliharaan terjadwal", "99.5% availability per month, excluding scheduled maintenance")),
+            (bi("Masa Kontrak", "Contract Term"), bi(&format!("{term} bulan sejak SAC, diperpanjang otomatis setiap {term} bulan"), &format!("{term} months from SAC, renewed automatically every {term} months"))),
+            ("SLA".into(), sla_text.clone()),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
         "MANAGED" if project => vec![
@@ -2616,9 +2665,9 @@ async fn sof_content(
         _ if partnership => vec![
             (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
             (bi("Waktu Instalasi", "Installation Time"), bi("1–30 hari kerja, paling lambat 60 hari kerja, sejak instalasi dibayar", "1–30 working days, at most 60 working days, after installation is paid")),
-            (bi("Aktivasi", "Activation"), bi("Dicatat dalam SAC, dilanjutkan SPK kemitraan", "Recorded in the SAC, followed by the partnership work order")),
-            (bi("Masa Kemitraan", "Partnership Term"), bi("12 bulan sejak SPK kemitraan, diperpanjang berdasarkan evaluasi", "12 months from the partnership work order, renewed after evaluation")),
-            ("SLA".into(), bi("Ketersediaan 99% per bulan, di luar pemeliharaan terjadwal", "99% availability per month, excluding scheduled maintenance")),
+            (bi("Aktivasi", "Activation"), bi("Dicatat dalam SAC, dilanjutkan SPK Internet Partnership", "Recorded in the SAC, followed by the Internet Partnership work order")),
+            (bi("Masa Kerja Sama", "Partnership Term"), bi(&format!("{term} bulan sejak SPK Internet Partnership, diperpanjang berdasarkan evaluasi"), &format!("{term} months from the Internet Partnership work order, renewed after evaluation"))),
+            ("SLA".into(), sla_text.clone()),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
         "MANAGED" => vec![
@@ -2634,8 +2683,8 @@ async fn sof_content(
             (bi("Waktu Instalasi", "Installation Time"), bi("Paling lambat 30 hari kerja sejak instalasi dibayar dan data BGP lengkap", "At most 30 working days after installation is paid and BGP data is complete")),
             (bi("Uji Coba", "Trial"), bi("7 hari sejak SAC, tanpa biaya", "7 days from SAC, free of charge")),
             (bi("Serah Terima", "Handover"), bi("SHC ditandatangani setelah uji coba selesai dan layanan sesuai", "SHC signed after the trial ends and the service is as specified")),
-            (bi("Masa Kontrak", "Contract Term"), bi("12 bulan sejak SHC, diperpanjang otomatis setiap 12 bulan", "12 months from SHC, renewed automatically every 12 months")),
-            ("SLA".into(), bi("Ketersediaan 99,5% per bulan, di luar pemeliharaan terjadwal", "99.5% availability per month, excluding scheduled maintenance")),
+            (bi("Masa Kontrak", "Contract Term"), bi(&format!("{term} bulan sejak SHC, diperpanjang otomatis setiap {term} bulan"), &format!("{term} months from SHC, renewed automatically every {term} months"))),
+            ("SLA".into(), sla_text.clone()),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
         _ => vec![
@@ -2643,8 +2692,8 @@ async fn sof_content(
             (bi("Waktu Instalasi", "Installation Time"), bi("1–30 hari kerja, paling lambat 60 hari kerja, sejak instalasi dibayar", "1–30 working days, at most 60 working days, after installation is paid")),
             (bi("Uji Coba", "Trial"), bi("7 hari sejak SAC, tanpa biaya", "7 days from SAC, free of charge")),
             (bi("Serah Terima", "Handover"), bi("SHC ditandatangani setelah uji coba selesai dan layanan sesuai", "SHC signed after the trial ends and the service is as specified")),
-            (bi("Masa Kontrak", "Contract Term"), bi("12 bulan sejak SHC, diperpanjang otomatis setiap 12 bulan", "12 months from SHC, renewed automatically every 12 months")),
-            ("SLA".into(), bi("Ketersediaan 99% per bulan, di luar pemeliharaan terjadwal", "99% availability per month, excluding scheduled maintenance")),
+            (bi("Masa Kontrak", "Contract Term"), bi(&format!("{term} bulan sejak SHC, diperpanjang otomatis setiap {term} bulan"), &format!("{term} months from SHC, renewed automatically every {term} months"))),
+            ("SLA".into(), sla_text.clone()),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
     }));
@@ -2663,6 +2712,7 @@ async fn sof_content(
     // ── Informasi teknis & titik terminasi (Wise Network)
     if network {
         let transit = variant == "TRANSIT";
+        let peering_asn = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.peering_asn;
         let sac = || bi("Dicantumkan di SAC", "Recorded in the SAC");
         let f = |k: &str| doc.field(k);
         let or = |k: &str, d: String| if f(k).is_empty() { d } else { f(k) };
@@ -2688,6 +2738,7 @@ async fn sof_content(
             b.push(SofBlock::Kv(vec![("Jumbo Frame".into(), dash(f("tech_jumbo"))), ("MTU".into(), dash(f("tech_mtu")))]));
             b.push(SofBlock::Sub(bi("Data BGP", "BGP Data"), None));
             b.push(SofBlock::Wide(vec![
+                (bi("ASN Peering (Kami)", "Our Peering ASN"), dash(peering_asn.clone())),
                 ("ASN".into(), dash(f("bgp_asn"))),
                 ("AS-SET".into(), dash(f("bgp_asset"))),
                 ("Prefix Address".into(), dash(f("bgp_prefix"))),
@@ -2768,7 +2819,7 @@ async fn sof_content(
             ]);
         } else if partnership {
             statement.extend([
-                bi("Aktivasi dicatat dalam SAC. Setelah itu para pihak menandatangani SPK kemitraan; penagihan dimulai sejak SPK kemitraan ditandatangani.", "Activation is recorded in the SAC. The parties then sign the partnership work order; billing starts once it is signed."),
+                bi("Aktivasi dicatat dalam SAC. Setelah itu para pihak menandatangani SPK Internet Partnership; penagihan dimulai sejak SPK Internet Partnership ditandatangani.", "Activation is recorded in the SAC. The parties then sign the partnership work order; billing starts once it is signed."),
             ]);
         } else if variant == "CLOUD" {
             statement.extend([

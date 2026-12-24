@@ -132,6 +132,10 @@ pub struct SettingsForm {
     #[serde(default)]
     npwp: String,
     #[serde(default)]
+    legal_name: String,
+    #[serde(default)]
+    peering_asn: String,
+    #[serde(default)]
     noc_phone: String,
     #[serde(default)]
     noc_email: String,
@@ -177,6 +181,10 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     if npwp.chars().count() > 30 || !npwp.chars().all(|c| c.is_ascii_digit() || ".- ".contains(c)) {
         return Err(bad("NPWP may only contain digits, dots and dashes."));
     }
+    let (legal_name, peering_asn) = (f.legal_name.split_whitespace().collect::<Vec<_>>().join(" "), f.peering_asn.trim().to_uppercase());
+    if legal_name.chars().count() > 120 || peering_asn.chars().count() > 60 {
+        return Err(bad("The company name or peering ASN is too long."));
+    }
     let mut offices = Vec::new();
     for (label, address) in f.office_label.iter().zip(f.office_address.iter()).take(3) {
         // Keep the line breaks typed by the user (they are printed as is), at most four lines.
@@ -218,6 +226,8 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         email_legal: f.email_legal.trim().to_lowercase(),
         website: f.website.trim().to_string(),
         npwp,
+        legal_name,
+        peering_asn,
         noc_phone,
         noc_email: f.noc_email.trim().to_lowercase(),
         escalation,

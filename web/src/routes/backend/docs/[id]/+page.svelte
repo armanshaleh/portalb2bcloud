@@ -38,7 +38,8 @@
 	type Wo = { id: string; wo_number: string; executor: string; vendor_name: string | null; assignees: string | null; scheduled_at: string | null; status: string };
 	type Tech = { id: string; name: string; email: string };
 	import SacFields, { SAC_KEYS } from '$lib/wz/SacFields.svelte';
-	type Data = { doc: Doc; items: Item[]; variant: string; children?: Child[]; invoices?: Inv[]; work_orders?: Wo[]; technicians?: Tech[] | null; can_approve: boolean; paid: boolean };
+	import ShcFields, { SHC_KEYS } from '$lib/wz/ShcFields.svelte';
+	type Data = { doc: Doc; items: Item[]; variant: string; peering_asn?: string; children?: Child[]; invoices?: Inv[]; work_orders?: Wo[]; technicians?: Tech[] | null; can_approve: boolean; paid: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/docs/${id}`);
 	const d = $derived(pd.data);
@@ -58,7 +59,7 @@
 	$effect(() => {
 		if (!doc || initFor === `${doc.id}:${doc.status}`) return;
 		initFor = `${doc.id}:${doc.status}`;
-		const keys = ['partner_area', 'partner_share', 'flow', 'device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', ...SAC_KEYS, 'trial_issue', 'trial_uptime', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
+		const keys = ['tech_type', 'tech_routing', 'tech_capacity', 'tech_media', 'tech_p2p', 'tech_public', 'tech_vlan', 'tech_port', 'tech_iface', 'sla', 'term_pop', 'term_path', 'term_ix', 'term_port', 'partner_area', 'partner_share', 'flow', 'device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', ...SAC_KEYS, ...SHC_KEYS, 'trial_issue', 'trial_uptime', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
 		f = { ...Object.fromEntries(keys.map((k) => [k, ''])), otc_terms: doc.doc_kind === 'FAB' ? 'FULL' : '', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', otc_interval: '30', with_install: '1', ...doc.data };
 		if (!f.otc_terms && doc.doc_kind !== 'FAB') f.otc_terms = 'FULL';
 		wo = { ...wo, scheduled_date: doc.data.install_date ?? '', scheduled_time: doc.data.install_time ?? '', site_coords: doc.data.site_coords ?? '' };
@@ -158,6 +159,7 @@
 									</div>
 									<SacFields bind:f cloud={doc.service_line === 'CLOUD'} />
 								{:else if doc.doc_kind === 'BAST'}
+									<ShcFields bind:f line={doc.service_line} />
 									<label class="wz-field"><span class="wz-label">{t('Handover Date')}</span><input data-empty={f.handover_date ? undefined : ''} class="wz-input" type="date" bind:value={f.handover_date} /><span class="wz-hint">{t('Monthly billing starts from this date.')}</span></label>
 									{#if doc.service_line !== 'MANAGED'}
 										<div class="f2">
@@ -229,7 +231,7 @@
 						</dl>
 					</section>
 				{:else if draft}
-					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} colo={(d.items ?? []).some((i) => /colocation/i.test(i.description))} />
+					<FabForm bind:f variant={d.variant} serviceLine={doc.service_line} {otc} staff peeringAsn={d.peering_asn ?? ''} colo={(d.items ?? []).some((i) => /colocation/i.test(i.description))} />
 					<div class="row-end">
 						<button class="wz-btn wz-btn--outline" type="button" disabled={busy} onclick={() => save(false)}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button>
 						<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save(true)}><Icon name="send" class="wz-icon" />{t('Submit for Approval')}</button>

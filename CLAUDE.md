@@ -445,8 +445,8 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 ### Alur
 - Proyek Managed: Penawaran → SOF → faktur 50% → MSA → SPK → faktur 30% → SHC → faktur 20%. SPK tidak bisa terbit sebelum MSA ditandatangani. Hanya proyek yang memakai MSA.
 - Network General: Penawaran → SOF → faktur instalasi → SPK → SAC → uji coba 7 hari → SHC → tagihan mulai → MSA.
-- Partnership (dulu KSO, survei lebih dulu): Penawaran → SOF → faktur instalasi (50%) → SPK internal (30%) → SAC (20%) → SPK kemitraan → tagihan bulanan mulai. Tanpa uji coba, tanpa SHC.
-- SPK kemitraan (`SPKM-...`): mitra bekerja sebagai agen kita. Isi: area kemitraan, fee mitra, masa kontrak, tanggal mulai; disetujui Administrator. Teks pasalnya masih draf, perlu ditinjau legal.
+- Partnership (dulu KSO, survei lebih dulu): Penawaran → SOF → faktur instalasi (50%) → SPK internal (30%) → SAC (20%) → SPK Internet Partnership → tagihan bulanan mulai. Tanpa uji coba, tanpa SHC.
+- SPK Internet Partnership (`SPKM-...`): Agen bekerja sebagai agen kita. Isi: area Partnership, fee Agen, masa kontrak, tanggal mulai; disetujui Administrator. Teks pasalnya masih draf, perlu ditinjau legal.
 
 ### Vendor dan PO
 - Vendor punya jenis Barang atau Jasa (daftar terpisah). Satu PO hanya barang atau hanya jasa, mengikuti jenis vendor. Daftar PO punya saringan Semua / Barang / Layanan.
@@ -480,3 +480,17 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - Penawaran: halaman tanda tangan tidak boleh berisi tanda tangan saja; tiga poin S&K terakhir ikut pindah bersamanya.
 - SHC: kontak gangguan 24 jam dan cara melapor ditaruh sebelum pernyataan, tanda tangan menutup dokumen (2 halaman).
 - Judul faktur lunas: "KUITANSI" untuk akun bahasa Indonesia, "PAID INVOICE" untuk akun bahasa Inggris (keputusan 24 Des 2026). Nama file unduhan tetap PAID-INV-….
+
+## Keputusan 24 Des 2026, batch dokumen & popup (menggantikan bagian lama bila bertentangan)
+- Popup: isi bisa digulir, tombol Simpan selalu terlihat (berlaku untuk semua dialog). Pensil PIC hanya membuka PIC itu; "+ PIC" hanya untuk peran yang belum terisi. Popup notifikasi tanpa "Tandai semua dibaca" (hanya di halaman Notifikasi).
+- Tidak ada data dinamis yang ditulis mati di dokumen: nama, alamat, nomor, tanggal, jatuh tempo, SLA, masa kontrak, dan penandatangan dari isian portal atau Pengaturan. Nama badan hukum dan ASN peering kami diisi di Pengaturan → Perusahaan.
+- Penawaran: tanpa poin S&K "berlaku sampai" (sudah ada di kepala); S&K memakai {masa_berlaku} dan {jatuh_tempo}; Wise Cloud tanpa Lokasi Layanan; Wise Network memakai alamat dan koordinat cek coverage; prospek punya Nama PIC yang dicetak di "Kepada".
+- Tidak ada kata "kemitraan"; namanya "Internet Partnership", pihaknya "Agen".
+- SLA: Network General & Partnership 99%; Transit mengikuti paket (isian SOF, bawaan 99,5%); Managed tanpa SLA; Cloud 99,5%. Berlaku di SOF, SHC, MSA.
+- Meterai: di kolom tanda tangan penanda tangan, berlabel "Meterai Rp10.000"; tanpa kotak cap terpisah.
+- SOF: semua isian teknis bisa diisi di portal (kartu "Diisi tim kami" untuk staf, termasuk masa kontrak; kosong = nilai bawaan). IP Transit mencetak ASN peering kami.
+- PO: baris Penagihan tanpa awalan "Barang:" / "Jasa:".
+- Email aktivasi: judul isi "Aktivasi akun"; subjek tetap.
+- SAC: kalimat hari & tanggal, tabel para pihak, Customer ID, nomor PO pelanggan, Product ID (kode produk · nomor layanan), jenis pekerjaan, media, antarmuka, kapasitas, rute, masa layanan, perangkat dipinjamkan, sinyal perangkat pelanggan, foto & grafik trafik, disetujui otomatis bila tidak dikembalikan 7 (tujuh) hari. Tanpa biaya instalasi/bulanan.
+- SHC: sama untuk kepala dan referensi (plus nomor tiket); pemeriksaan kelayakan (Network); fasilitas yang diserahkan (Cloud); klausul 7 hari. Tanpa halaman baru paksa; bagian mengalir.
+

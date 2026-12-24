@@ -122,7 +122,7 @@
 			<div class="stack">
 				<div class="paper">
 					<div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" /><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" />
-						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'Partnership (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
+						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'Internet Partnership (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
 					<dl class="kv">
 						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code}{' · '}{doc.customer_code}{:else if doc.prospect_id}{' · '}<a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
 						<dt>{t('Issue Date')}</dt><dd>{date(doc.issue_date)}</dd>

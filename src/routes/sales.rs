@@ -48,6 +48,7 @@ struct ProspectRow {
     name: String,
     email: String,
     phone: String,
+    pic_name: String,
     notes: Option<String>,
     status: String,
     customer_id: Option<Uuid>,
@@ -57,7 +58,7 @@ struct ProspectRow {
     coverage: Option<String>,
 }
 
-const PROSPECT_SELECT: &str = "SELECT p.id, p.customer_type::text AS customer_type, p.name, p.email, p.phone, p.notes, p.status, p.customer_id, p.created_at,
+const PROSPECT_SELECT: &str = "SELECT p.id, p.customer_type::text AS customer_type, p.name, p.email, p.phone, p.pic_name, p.notes, p.status, p.customer_id, p.created_at,
         (SELECT count(*) FROM billing_documents d WHERE d.prospect_id = p.id AND d.status <> 'CANCELLED') AS quotes,
         (SELECT count(*) FROM billing_documents d WHERE d.prospect_id = p.id AND d.accepted_at IS NOT NULL) AS accepted,
         (SELECT k.result FROM coverage_checks k WHERE k.prospect_id = p.id ORDER BY k.created_at DESC LIMIT 1) AS coverage
@@ -106,6 +107,8 @@ pub struct ProspectForm {
     email: String,
     phone: String,
     #[serde(default)]
+    pic_name: String,
+    #[serde(default)]
     notes: String,
 }
 
@@ -139,7 +142,7 @@ pub async fn create_prospect(State(state): State<AppState>, Staff(user): Staff, 
         return Err(AppError::flash(format!("/backend/sales/prospects/{pid}"), "This email is already an open prospect."));
     }
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO prospects (customer_type, name, email, phone, notes, created_by) VALUES ($1::customer_type, $2, $3, $4, $5, $6) RETURNING id",
+        "INSERT INTO prospects (customer_type, name, email, phone, notes, created_by, pic_name) VALUES ($1::customer_type, $2, $3, $4, $5, $6, $7) RETURNING id",
     )
     .bind(&f.customer_type)
     .bind(&name)
@@ -147,6 +150,7 @@ pub async fn create_prospect(State(state): State<AppState>, Staff(user): Staff, 
     .bind(&phone)
     .bind(&notes)
     .bind(user.id)
+    .bind(f.pic_name.trim())
     .fetch_one(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "prospect.created", "prospect", Some(id), Some(serde_json::json!({ "email": email }))).await?;
@@ -177,7 +181,7 @@ pub async fn update_prospect(State(state): State<AppState>, Staff(user): Staff, 
     let back = format!("/backend/sales/prospects/{id}");
     let (name, email, phone, notes) = check_prospect(&f, &back)?;
     let res = sqlx::query(
-        "UPDATE prospects SET customer_type = $2::customer_type, name = $3, email = $4, phone = $5, notes = $6, updated_at = now() WHERE id = $1 AND status IN ('OPEN', 'LOST')",
+        "UPDATE prospects SET customer_type = $2::customer_type, name = $3, email = $4, phone = $5, notes = $6, pic_name = $7, updated_at = now() WHERE id = $1 AND status IN ('OPEN', 'LOST')",
     )
     .bind(id)
     .bind(&f.customer_type)
@@ -185,6 +189,7 @@ pub async fn update_prospect(State(state): State<AppState>, Staff(user): Staff, 
     .bind(&email)
     .bind(&phone)
     .bind(&notes)
+    .bind(f.pic_name.trim())
     .execute(&state.db)
     .await?;
     if res.rows_affected() != 1 {

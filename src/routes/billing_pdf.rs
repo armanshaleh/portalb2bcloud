@@ -8,7 +8,7 @@ use crate::auth::CurrentUser;
 use crate::calc;
 use crate::error::{AppError, AppResult};
 use crate::i18n;
-use crate::render::{format_idr, BRAND_LEGAL};
+use crate::render::format_idr;
 use crate::state::AppState;
 use axum::extract::{Path, State};
 use axum::http::header;
@@ -102,8 +102,8 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc) -> AppResult<(Vec<u8>,
             }
         }
         (None, Some(pid)) => {
-            let (email, phone): (String, String) = sqlx::query_as("SELECT email, phone FROM prospects WHERE id = $1").bind(pid).fetch_one(&state.db).await?;
-            BillTo { npwp: None, address: None, phone: Some(phone), contact_name: None, contact_email: Some(email), contact_phone: None }
+            let (email, phone, pic): (String, String, String) = sqlx::query_as("SELECT email, phone, pic_name FROM prospects WHERE id = $1").bind(pid).fetch_one(&state.db).await?;
+            BillTo { npwp: None, address: None, phone: Some(phone), contact_name: Some(pic.clone()).filter(|p| !p.is_empty()), contact_email: Some(email), contact_phone: None }
         }
         (None, None) => return Err(AppError::NotFound),
     };
@@ -191,6 +191,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
     };
     let contact_name: Option<String> = match (doc.customer_id, doc.prospect_id) {
         (Some(c), _) => sqlx::query_scalar("SELECT name FROM customer_contacts WHERE customer_id = $1 AND contact_type = 'BILLING'").bind(c).fetch_optional(&state.db).await?,
+        (None, Some(p)) => sqlx::query_scalar("SELECT NULLIF(pic_name, '') FROM prospects WHERE id = $1").bind(p).fetch_one(&state.db).await?,
         _ => None,
     };
     let mut extra = BillExtra { rows, signer, contact_name, ..Default::default() };
@@ -204,7 +205,17 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
         .fetch_optional(&state.db)
         .await?
         .flatten();
-        extra.location = site;
+        extra.location = match doc.service_line.as_deref() {
+            Some("CLOUD") => None,
+            // Network: alamat dan titik hasil cek coverage (wajib sebelum penawaran).
+            Some("NETWORK") => sqlx::query_scalar::<_, Option<String>>("SELECT NULLIF(concat_ws(E'\n', NULLIF(k.address, ''), NULLIF(k.coords, '')), '') FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1")
+                .bind(doc.id)
+                .fetch_optional(&state.db)
+                .await?
+                .flatten()
+                .or(site),
+            _ => site,
+        };
     } else {
         if doc.is_recurring {
             let first = doc.issue_date.with_day(1).unwrap_or(doc.issue_date);
@@ -828,13 +839,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
 
     // ── Terms (quotation: S&K template; invoice: payment terms)
     let terms: Vec<String> = if quo {
-        let mut v = vec![format!("{} {}.", t("This quotation is valid until"), fmt(valid_until))];
+        let mut v: Vec<String> = Vec::new();
         match sk.clone().filter(|p| !p.is_empty()) {
             Some(p) => {
                 if lang != "id" {
                     v.push("The terms below are given in Indonesian, the governing language of this quotation.".into());
                 }
-                v.extend(p)
+                let valid_days = (valid_until - doc.issue_date).num_days();
+                v.extend(p.iter().map(|x| fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()))))
             }
             None => v.push(t(if ent { "This quotation becomes binding once signed by both parties." } else { "This quotation becomes binding once you approve it in the Wise Zone portal." })),
         }
@@ -934,7 +946,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     };
     let (sname, srole, simg) = x.signer.as_ref().map(|(n, r, i)| (n.clone(), r.clone(), i.as_ref())).unwrap_or_default();
     if quo {
-        sign(&pen, left, y, &t("Sincerely,"), BRAND_LEGAL, &sname, &srole, simg);
+        sign(&pen, left, y, &t("Sincerely,"), &head.legal_name(), &sname, &srole, simg);
         sign(&pen, right - sw, y, &t("Approved by,"), &doc.customer_name, doc.accepted_name.as_deref().unwrap_or(""), "", None);
     } else {
         let payment = head.payment_lines(ent);
@@ -962,7 +974,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             pen.text(&t("Stamp"), 6.0, bx + 6.0, by + 8.6, false);
             pen.text(&t("duty"), 6.0, bx + 7.0, by + 5.4, false);
         }
-        sign(&pen, right - sw, y, &t("Sincerely,"), BRAND_LEGAL, &sname, &srole, simg);
+        sign(&pen, right - sw, y, &t("Sincerely,"), &head.legal_name(), &sname, &srole, simg);
     }
 
     // ── Every page: letterhead, title, number, date · page x of y, footer.
@@ -1161,7 +1173,7 @@ pub struct Signer {
 }
 
 /// Blok tanda tangan (maksimal tiga pihak) dengan garis atas di `sy`.
-fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, columns: bool, lang: &str) {
+fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
     let two = doc.bilingual;
     let t = |s: &str| if two { bi(&i18n::tr_in("id", s), s) } else { i18n::tr_in(lang, s) };
     let (left, right) = (18.0_f32, 191.0_f32);
@@ -1184,18 +1196,12 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, columns: bool, lang: &str) {
             pen.color(INK);
             put(&s.org, 7.6, sy - 4.1, false);
             if s.stamp {
-                // Formulir Berlangganan (kanvas): kotak meterai di tengah, di antara kedua pihak.
-                let bx = if !doc.blocks.is_empty() { (left + right) / 2.0 - 13.0 } else { match align { 0 => anchor, 2 => anchor - 26.0, _ => anchor - 13.0 } };
-                pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
+                // Meterai tempel di ruang tanda tangan pihak itu, supaya tanda tangan mengenainya.
+                let bx = match align { 0 => anchor + 4.0, 2 => anchor - 34.0, _ => anchor - 13.0 };
+                pen.frame(bx, sy - 30.0, 26.0, 20.0, 0.62);
                 pen.color(MUTED);
-                if doc.blocks.is_empty() {
-                    pen.text(&t("Stamp duty"), if columns { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
-                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 1.5, sy - 22.5, false);
-                } else {
-                    let stamp: &[&str] = if columns { &["Stamp duty & seal", "Meterai & cap"] } else if lang == "en" { &["Stamp duty", "& company seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
-                    for (j, l) in stamp.iter().enumerate() {
-                        pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
-                    }
+                for (j, l) in [t("Stamp duty"), format_idr(calc::STAMP_DUTY)].iter().enumerate() {
+                    pen.text(l, 6.4, bx + 13.0 - width_mm(&ascii(l), 6.4, false) / 2.0, sy - 19.0 - j as f32 * 3.2, false);
                 }
             }
             if let Some(img) = &s.image {
@@ -2037,6 +2043,12 @@ pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
         "MANAGED" => "MANAGED",
         _ => "CLOUD",
     }
+}
+
+/// Angka di S&K yang mengikuti portal: `{masa_berlaku}` (hari, dari tanggal penawaran) dan `{jatuh_tempo}` (Pengaturan).
+pub fn fill_terms(point: &str, valid_days: i64, due_days: i64) -> String {
+    let words = |n: i64| format!("{n} ({})", in_words("id", n).trim_end_matches(" rupiah"));
+    point.replace("{masa_berlaku}", &words(valid_days)).replace("{jatuh_tempo}", &due_days.to_string())
 }
 
 /// Isi bawaan template dari docs/SK_PENAWARAN.md.

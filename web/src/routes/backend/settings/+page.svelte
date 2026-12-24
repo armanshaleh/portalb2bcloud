@@ -31,7 +31,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 	import QuoteTerms, { type Tpl } from '$lib/wz/QuoteTerms.svelte';
 
-	type S = { phone: string; email_billing: string; email_sales: string; email_finance: string; email_procurement: string; email_legal: string; website: string; npwp: string; noc_phone: string; noc_email: string; escalation: string; payment_info: string; payment_info_personal: string; due_cloud: number; due_network: number; due_managed: number; due_merged: number };
+	type S = { phone: string; email_billing: string; email_sales: string; email_finance: string; email_procurement: string; email_legal: string; website: string; npwp: string; legal_name: string; peering_asn: string; noc_phone: string; noc_email: string; escalation: string; payment_info: string; payment_info_personal: string; due_cloud: number; due_network: number; due_managed: number; due_merged: number };
 	type Mb = { key: string; address: string; enabled: boolean; host: string; port: number; security: string; username: string; saved_pw: boolean; active: boolean };
 	type Q = { to_addr: string; subject: string; mailbox: string | null; via: string | null; status: string; attempts: number; last_error: string | null; created_at: string };
 	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[] };
@@ -62,7 +62,7 @@
 		if (initKey === k) return;
 		initKey = k;
 		const s = d.s;
-		f = { website: s.website, npwp: s.npwp, noc_phone: s.noc_phone ?? '', noc_email: s.noc_email ?? '', escalation: s.escalation ?? '', email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
+		f = { website: s.website, npwp: s.npwp, legal_name: s.legal_name ?? '', peering_asn: s.peering_asn ?? '', noc_phone: s.noc_phone ?? '', noc_email: s.noc_email ?? '', escalation: s.escalation ?? '', email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
 		phones = d.phones.length ? [...d.phones] : [''];
 		offices = d.offices.map((o) => ({ ...o }));
 		mbs = Object.fromEntries(d.mailboxes.map((m) => [m.key, { enabled: m.enabled, host: m.host, port: String(m.port), security: m.security, username: m.username, password: '', clear_password: false }]));
@@ -94,7 +94,7 @@
 
 
 {#snippet foot()}
-	<div class="wz-foot">
+	<div class="wz-foot" style="flex-wrap: wrap; justify-content: flex-end">
 		{#if d?.updated_at}<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{datetime(d.updated_at)}{d.updated_by ? ` · ${d.updated_by}` : ''}</b></div>
 		{:else}<span class="wz-badge wz-badge--warning" title={t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.')}>{t('Using server defaults')}</span>{/if}
 		<button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'settings'}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
@@ -127,8 +127,10 @@
 							<p class="cap">{t('Max 4 numbers. All numbers are printed on the letterhead, separated by “ / ”.')}</p>
 						</div>
 						<div class="set-col">
+							<label class="set-f"><span class="wz-label">{t('Company Legal Name')}</span><input placeholder="PT Arta Teletama Teknologi" class="wz-input" maxlength="120" bind:value={f.legal_name} /><p class="cap">{t('Printed on every document and email.')}</p></label>
 							<label class="set-f"><span class="wz-label">{t('Website')}</span><input placeholder="www.example.com" class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
 							<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Printed on enterprise invoices, subscription forms and purchase orders.')}</p></label>
+							<label class="set-f"><span class="wz-label">{t('Our Peering ASN')}</span><input placeholder="AS64500" class="wz-input" maxlength="60" bind:value={f.peering_asn} /><p class="cap">{t('Printed on IP Transit subscription forms and activation certificates.')}</p></label>
 						</div>
 						{#each [['email_sales', 'Sales Email', 'Sender and letterhead of quotations; customer replies arrive here.'], ['email_billing', 'Billing Email', 'Sender and letterhead of invoices and due-date reminders.'], ['email_finance', 'Finance Email', 'Sender and letterhead of receipts and tax invoices.'], ['email_procurement', 'Procurement Email', 'Sender and letterhead of purchase orders to vendors.'], ['email_legal', 'Legal Email', 'Sender and letterhead of subscription forms, work orders, certificates and agreements.']] as [k, l, h] (k)}
 							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? 'billing@example.com' : f.email_billing || 'billing@example.com'} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>
@@ -162,7 +164,7 @@
 					<div class="pay-sec"><h3>{t('Payment Terms')}</h3><p class="cap">{t('Days from the issue date until an invoice is due.')}</p>
 						<div class="pay-t">
 							{#each [['due_cloud', 'Wise Cloud'], ['due_network', 'Wise Network'], ['due_managed', 'Wise Managed'], ['due_merged', 'Merged Invoice']] as [k, l] (k)}
-								<label class="wz-field"><span class="wz-label">{t(l)}</span><div class="pay-ig"><input placeholder="7" class="wz-input" type="number" min="1" max="90" required bind:value={f[k]} /><span>{t('days')}</span></div>{#if k === 'due_managed'}<p class="wz-hint">{t('Used when the subscription form does not say otherwise.')}</p>{/if}</label>
+								<label class="wz-field"><span class="wz-label">{t(l)}</span><div class="pay-ig"><input placeholder="7" class="wz-input" type="number" min="1" max="90" required bind:value={f[k]} /><span>{t('days')}</span></div></label>
 							{/each}
 						</div></div>
 					<div style="margin-top: 20px">{@render foot()}</div>

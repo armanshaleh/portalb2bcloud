@@ -24,7 +24,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 	import CoverageCard, { type Check } from '$lib/wz/CoverageCard.svelte';
 
-	type P = { id: string; customer_type: string; name: string; email: string; phone: string; notes: string | null; status: string; customer_id: string | null };
+	type P = { id: string; customer_type: string; name: string; email: string; phone: string; pic_name: string; notes: string | null; status: string; customer_id: string | null };
 	type Q = { id: string; doc_number: string | null; service_line: string | null; issue_date: string; sent_at: string | null; accepted_at: string | null; total: number; status: string };
 	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; can_check: boolean };
 	const id = $derived(page.data.id as string);
@@ -47,7 +47,7 @@
 	$effect(() => {
 		if (!d || init === d.p.id) return;
 		init = d.p.id;
-		f = { customer_type: d.p.customer_type, name: d.p.name, email: d.p.email, phone: d.p.phone, notes: d.p.notes ?? '' };
+		f = { customer_type: d.p.customer_type, name: d.p.name, email: d.p.email, phone: d.p.phone, pic_name: d.p.pic_name, notes: d.p.notes ?? '' };
 	});
 	let busy = $state(false);
 	async function save(e: SubmitEvent) {
@@ -100,6 +100,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Type')}</span><select class="wz-input" bind:value={f.customer_type}><option value="ENT">{t('Enterprise (company)')}</option><option value="IND">{t('Personal')}</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input placeholder="PT Contoh Jaya" class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required /></label>
 						<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={f.email} maxlength="255" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('PIC Name')}</span><input class="wz-input" bind:value={f.pic_name} maxlength="120" required={f.customer_type === 'ENT'} placeholder="John Doe" /></label>
 						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
@@ -113,6 +114,7 @@
 					<dl class="kv">
 						<dt>{t('Type')}</dt><dd>{t(d.p.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
 						<dt>{t('Email')}</dt><dd>{d.p.email}</dd>
+						{#if d.p.pic_name}<dt>{t('PIC Name')}</dt><dd>{d.p.pic_name}</dd>{/if}
 						<dt>{t('Phone')}</dt><dd>{d.p.phone}</dd>
 						{#if d.p.notes}<dt>{t('Notes')}</dt><dd style="white-space: pre-line">{d.p.notes}</dd>{/if}
 					</dl>

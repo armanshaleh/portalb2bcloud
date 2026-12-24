@@ -45,6 +45,8 @@
 	const advanced = $derived(co?.level === 'ADVANCED' || co?.customer_type === 'IND');
 	const verifiedDocs = $derived((co?.documents ?? []).filter((x) => x.status === 'VERIFIED').length);
 	let contactsOpen = $state(false);
+	let contactRoles = $state<string[]>([]);
+	const openContacts = (roles: string[]) => { contactRoles = roles; contactsOpen = true; };
 
 	// Nama (staf)
 	let newName = $state<string | null>(null);
@@ -208,10 +210,12 @@
 						<CardHead title="PIC" />
 						<ul class="wz-list">
 							{#each co.contacts as c (c.contact_type)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta">{t(ROLE[c.contact_type] ?? c.contact_type)} · {[c.email, c.phone].filter(Boolean).join(' · ')}</p></div><div class="wz-lrow__end"><button class="wz-iconbtn" type="button" aria-label="{t('Edit PIC')} {c.name}" onclick={() => (contactsOpen = true)}><Icon name="pencil" class="wz-icon" /></button></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta">{t(ROLE[c.contact_type] ?? c.contact_type)} · {[c.email, c.phone].filter(Boolean).join(' · ')}</p></div><div class="wz-lrow__end"><button class="wz-iconbtn" type="button" aria-label="{t('Edit PIC')} {c.name}" onclick={() => openContacts([c.contact_type.toLowerCase()])}><Icon name="pencil" class="wz-icon" /></button></div></div></li>
 							{/each}
 						</ul>
-						<div class="row-end" style="margin-top: 8px"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (contactsOpen = true)}><Icon name="plus" class="wz-icon" />{t('PIC')}</button></div>
+						{#each [['billing', 'technical', 'admin', 'legal'].filter((r) => !co.contacts.some((k) => k.contact_type === r.toUpperCase() && k.name))] as missing}
+							{#if missing.length}<div class="row-end" style="margin-top: 8px"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => openContacts(missing)}><Icon name="plus" class="wz-icon" />{t('PIC')}</button></div>{/if}
+						{/each}
 					</section>
 
 				{:else if me}
@@ -330,7 +334,7 @@
 						</ul>
 					</section>
 		{/if}
-		{#if co}<ContactsDialog bind:open={contactsOpen} contacts={co.contacts} onsaved={() => pd.load(true)} />{/if}
+		{#if co}<ContactsDialog bind:open={contactsOpen} only={contactRoles} contacts={co.contacts} onsaved={() => pd.load(true)} />{/if}
 	{/if}
 </div>
 

@@ -6,12 +6,12 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 > Setelah penawaran disetujui, pelanggan menerima undangan akun Wise Zone untuk melengkapi data perusahaan dan dokumen KYC.
 
 ## Wise Cloud — General (16 poin)
-1. Penawaran ini berlaku 14 (empat belas) hari sejak tanggal terbit.
+1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
 3. Biaya instalasi belum termasuk layanan tambahan, material tambahan, serta biaya dari manajemen gedung atau pengelola area; biaya tersebut dibebankan kepada pelanggan.
 4. Biaya listrik colocation ditagih terpisah; pemakaian bulan berjalan ditagihkan pada faktur bulan berikutnya.
 5. Penambahan atau peningkatan CPU, RAM, storage, dan alamat IP dapat diminta sesuai kebutuhan dengan menghubungi tim sales.
-6. Pembayaran dilakukan secara prabayar (bayar di muka): faktur terbit setiap tanggal 1 dengan jatuh tempo 7 hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
+6. Pembayaran dilakukan secara prabayar (bayar di muka): faktur terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
 7. Instalasi diselesaikan paling lambat 30 hari kerja sejak SOF ditandatangani.
 8. SLA ketersediaan layanan sebesar 99,5% per bulan, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
 9. Pemantauan sistem dan penanganan gangguan dilakukan 24/7 oleh NOC.
@@ -24,10 +24,10 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 16. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
 
 ## Wise Network General (21 poin)
-1. Penawaran ini berlaku 14 (empat belas) hari sejak tanggal terbit.
+1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
 3. Biaya instalasi belum termasuk penarikan kabel tambahan, penanaman tiang, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruh biaya tersebut dibebankan kepada pelanggan.
-4. Biaya instalasi dibayar lunas di muka atau uang muka 70% dan pelunasan 30% setelah SHC. Biaya bulanan dibayar di muka: faktur terbit setiap tanggal 1 dengan jatuh tempo 14 hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
+4. Biaya instalasi dibayar lunas di muka atau uang muka 70% dan pelunasan 30% setelah SHC. Biaya bulanan dibayar di muka: faktur terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
 5. Instalasi diselesaikan dalam 1–30 hari kerja, paling lambat 60 hari kerja, sejak SOF ditandatangani dan biaya instalasi diterima. Pelanggan membantu kelancaran pekerjaan di lokasi, termasuk perizinan area.
 6. Pelanggan memberikan akses ke lokasi bagi teknisi kami untuk instalasi, pemeliharaan, dan penanganan gangguan. Keterlambatan karena akses tidak diberikan tidak dihitung dalam SLA.
 7. SLA ketersediaan layanan sebesar 99% per bulan, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
@@ -47,10 +47,10 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 21. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
 
 ## Wise Network Transit (21 poin)
-1. Penawaran ini berlaku 14 (empat belas) hari sejak tanggal terbit.
+1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
 3. Biaya instalasi belum termasuk media transmisi, biaya interkoneksi, port tambahan, material tambahan, serta biaya dari pengelola gedung atau data center; seluruh biaya tersebut dibebankan kepada pelanggan.
-4. Pembayaran dilakukan secara prabayar (bayar di muka): faktur terbit setiap tanggal 1 dengan jatuh tempo 14 hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
+4. Pembayaran dilakukan secara prabayar (bayar di muka): faktur terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
 5. Aktivasi layanan diselesaikan paling lambat 30 hari kerja sejak SOF ditandatangani, biaya instalasi diterima, dan data BGP pelanggan lengkap.
 6. SLA ketersediaan layanan berkisar 95%–99,5% per bulan sesuai paket yang tercantum di SOF, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
 7. SLA tidak berlaku untuk gangguan yang disebabkan oleh pihak ketiga, termasuk penyedia upstream, IX, atau data center, maupun kondisi di luar kendali kami. Gangguan tersebut tetap ditangani secepatnya oleh NOC.
@@ -70,10 +70,10 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 21. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
 
 ## Wise Network Partnership — pihak disebut "Agen" (23 poin)
-1. Penawaran ini berlaku 14 (empat belas) hari sejak tanggal terbit.
-2. Harga bandwidth Partnership (kemitraan) sudah termasuk media transmisi (lastmile, Metro-E, atau MPLS) dari penyedia terdekat sesuai titik koordinat. Ketentuan harga dan pembayaran diatur dalam SOF, belum termasuk bea meterai, biaya layanan, dan biaya administrasi.
-3. Biaya instalasi belum termasuk penarikan kabel tambahan, penanaman tiang, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruhnya dibebankan kepada mitra (selanjutnya "Agen").
-4. Biaya instalasi dibayar lunas di muka atau bertahap 50% setelah SOF, 30% setelah SPK internal, dan 20% setelah SAC, tanpa masa uji coba. Biaya bulanan dibayar di muka sejak SPK kemitraan ditandatangani: faktur terbit setiap tanggal 1 dengan jatuh tempo 14 hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
+1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
+2. Harga Internet Partnership sudah termasuk media transmisi (lastmile, Metro-E, atau MPLS) dari penyedia terdekat sesuai titik koordinat. Ketentuan harga dan pembayaran diatur dalam SOF, belum termasuk bea meterai, biaya layanan, dan biaya administrasi.
+3. Biaya instalasi belum termasuk penarikan kabel tambahan, penanaman tiang, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruhnya dibebankan kepada Agen.
+4. Biaya instalasi dibayar lunas di muka atau bertahap 50% setelah SOF, 30% setelah SPK internal, dan 20% setelah SAC, tanpa masa uji coba. Biaya bulanan dibayar di muka sejak SPK Internet Partnership ditandatangani: faktur terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
 5. Instalasi diselesaikan dalam 1–30 hari kerja, paling lambat 60 hari kerja, sejak SOF ditandatangani dan biaya instalasi diterima, dengan bantuan Agen untuk kelancaran pekerjaan di lokasi, termasuk perizinan area.
 6. Media jalur akses menggunakan serat optik dengan rasio unggah/unduh 1:1, port RJ45 untuk kapasitas di bawah 1 Gbps, dan SFP+ untuk kapasitas 1 Gbps ke atas.
 7. SLA ketersediaan layanan 99% per bulan di luar pemeliharaan terjadwal, dengan kredit tagihan sesuai SOF jika tidak tercapai. SLA tidak berlaku untuk gangguan akibat pihak ketiga atau kondisi di luar kendali kami. Seluruh gangguan dipantau dan ditangani 24/7 oleh NOC.
@@ -92,13 +92,13 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 20. Agen bertanggung jawab penuh atas tindakan dan pernyataannya kepada pelanggan akhir, termasuk segala tuntutan yang timbul akibat pelanggaran ketentuan ini. Harga dan ketentuan komersial dalam SOF dan SPK bersifat rahasia, kecuali diminta oleh instansi berwenang. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
 21. Masa kerja sama 1 (satu) tahun dan dapat diperpanjang berdasarkan evaluasi kami. Kami berhak mengakhiri kerja sama sewaktu-waktu dengan pemberitahuan tertulis 30 hari sebelumnya; Agen mengajukan permohonan berhenti paling lambat 30 hari sebelum masa kerja sama berakhir. Pemutusan sepihak oleh Agen sebelum masa kerja sama berakhir dikenakan denda 50% × biaya bulanan × sisa masa kerja sama, kecuali karena masalah teknis dari pihak kami.
 22. Apabila kerja sama berakhir, pelanggan akhir beserta infrastruktur yang diserahkan Agen dapat dikembalikan kepada Agen setelah seluruh kewajiban Agen kepada kami diselesaikan, termasuk tagihan, setoran pajak dan BHP/USO, serta denda bila ada. Selanjutnya Agen dapat melayani pelanggan tersebut melalui penyedia lain.
-23. Ketentuan lain mengikuti SOF, sedangkan alur kerja sama diatur dalam SPK kemitraan.
+23. Ketentuan lain mengikuti SOF, sedangkan alur kerja sama diatur dalam SPK Internet Partnership.
 
 ## Wise Managed — General (barang, jasa sekali bayar, jasa berlangganan) (14 poin)
-1. Penawaran ini berlaku 14 (empat belas) hari sejak tanggal terbit.
+1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
 3. Untuk jasa instalasi dan konfigurasi, biaya belum termasuk penarikan kabel tambahan, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruhnya dibebankan kepada pelanggan.
-4. Jasa sekali bayar dibayar lunas di muka. Pembelian barang dibayar lunas, atau uang muka 70% dan pelunasan 30% saat diantar kurir kami; pengiriman ke luar Jabodetabek dan Jawa Barat atau dengan kurir lain wajib lunas di muka. Proyek bernilai di atas Rp 50.000.000 dapat dibayar 50% setelah SOF, 30% setelah SPK terbit, dan 20% setelah SHC, dengan SOF dan MSA. Jasa bulanan jatuh tempo 21 hari sejak faktur terbit.
+4. Jasa sekali bayar dibayar lunas di muka. Pembelian barang dibayar lunas, atau uang muka 70% dan pelunasan 30% saat diantar kurir kami; pengiriman ke luar Jabodetabek dan Jawa Barat atau dengan kurir lain wajib lunas di muka. Proyek bernilai di atas Rp 50.000.000 dapat dibayar 50% setelah SOF, 30% setelah SPK terbit, dan 20% setelah SHC, dengan SOF dan MSA. Jasa bulanan jatuh tempo {jatuh_tempo} hari sejak faktur terbit.
 5. Barang dikirim paling lambat 14 hari kerja sejak pembayaran sesuai skema pada penawaran diterima, kecuali barang inden yang waktunya mengikuti informasi dari prinsipal. Penerimaan barang dicatat dalam Berita Acara Serah Terima (SHC); kepemilikan barang beralih kepada pelanggan setelah pembayaran lunas.
 6. Garansi barang mengikuti ketentuan prinsipal atau pabrikan, dan tidak berlaku untuk kerusakan akibat kesalahan penggunaan, bencana, atau perbaikan oleh pihak lain. Barang yang telah diterima tidak dapat dikembalikan, kecuali terdapat cacat produksi yang dilaporkan paling lambat 7 hari sejak barang diterima.
 7. Instalasi dan konfigurasi diselesaikan paling lambat 30 hari kerja sejak SPK terbit dan seluruh barang tersedia di lokasi. Setelah SPK selesai, pekerjaan dicatat dalam Berita Acara Serah Terima (SHC).
@@ -112,4 +112,4 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 
 ## Catatan
 - Wise Managed tanpa MSA/PKS, kecuali proyek di atas Rp 50.000.000. Aturan jasa berlangganan (level & kuota perangkat, perangkat wajib milik pelanggan, pekerjaan di luar lingkup, tanpa kontrak & berhenti dengan pemberitahuan 30 hari) ada di SOF Managed bagian 9 "Ketentuan Layanan", bukan di penawaran.
-- Partnership: tidak memakai MSA, uji coba, dan SHC (mengacu SOF, SAC, dan SPK kemitraan).
+- Partnership: tidak memakai MSA, uji coba, dan SHC (mengacu SOF, SAC, dan SPK Internet Partnership).

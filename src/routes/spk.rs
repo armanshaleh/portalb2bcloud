@@ -9,7 +9,7 @@ use crate::auth::{CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::i18n;
-use crate::render::{page, BRAND_LEGAL};
+use crate::render::page;
 use crate::state::AppState;
 use crate::storage::clean_name;
 use crate::util::{audit, len_between, read_multipart, valid_phone};
@@ -584,7 +584,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     if let Some(n) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
         terms.push(format!("{} {n}", t("Report:")));
     }
-    let executor_org = if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { BRAND_LEGAL.to_string() };
+    let executor_org = if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.legal_name() };
     let executor_name = if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
     let fdoc = FormDoc {
         bilingual: true,

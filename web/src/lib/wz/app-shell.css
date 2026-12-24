@@ -238,3 +238,7 @@ input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
 input.wz-input::placeholder { text-transform: none; }
 @media (max-width:767px){.wz-app .lt-top.lt-top{flex-wrap:wrap}.wz-app .lt-top .wz-input.lt-sel{min-width:min(190px,100%);flex:1 1 190px}.wz-app .lt-top>.wz-btn{margin-left:auto}}
 @media (max-width:767px){.cf-dialog .wz-dialog__foot>.wz-btn{flex:1 1 auto}}
+
+/* Popup panjang: isi bisa digulir, kepala dan tombol tetap. */
+.cf-dialog .wz-dialog__body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.cf-dialog .wz-dialog__body>*{flex-shrink:0}
