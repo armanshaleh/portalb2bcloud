@@ -14,8 +14,10 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 - Skill **Ponytail** level **lite** aktif untuk project ini (`.claude/skills/ponytail/SKILL.md`): bangun yang diminta dengan perubahan sekecil mungkin yang tetap lengkap, sebut opsi yang lebih kecil dalam satu baris, akhiri balasan dengan apa yang tidak dicek/risikonya. Validasi, keamanan, aksesibilitas, dan aturan di file ini tetap berlaku.
 - Skill **caveman** aktif untuk project ini (`.claude/skills/caveman/SKILL.md`): balasan di chat singkat (jawaban dulu, tanpa basa-basi), semua fakta teknis tetap utuh, tetap bahasa Indonesia. Tidak berlaku untuk kode, komentar, commit, dokumen, dan pertanyaan ke user (kalimat lengkap). Matikan dengan "stop caveman".
 - Tanya dan konfirmasi dulu sebelum mengerjakan. Untuk pilihan UI, tunjukkan gambar tiap opsi sebelum minta dipilih.
-- Jangan merge ke `main` atau `rust` tanpa persetujuan. Push hanya ke `svelte`:
-  `git -c push.negotiate=true push -q origin HEAD:svelte`
+- Push ke `svelte` dan `main` (user sudah menyetujui merge ke `main` setiap kali; Easypanel deploy dari `main`, tombol Deploy diklik user). Jangan sentuh `rust` tanpa persetujuan.
+  `git -c push.negotiate=true push -q origin HEAD:svelte && git -c push.negotiate=true push -q origin HEAD:main`
+- Revisi yang dikirim satu per satu dikumpulkan dulu; dikerjakan semua setelah user bilang "kerjakan".
+- Perubahan UI diterapkan ke semua elemen sejenis di semua halaman, lalu dicek di HP, tablet, dan desktop.
 - Identitas commit: `git -c user.name="Claude" -c user.email="noreply@anthropic.com" commit ...`
 
 ## Rahasia dan data
@@ -49,7 +51,7 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 - **Alamat kantor (Pengaturan)**: 3 kotak tetap (default Head Office, Registered Office, NOC); nama kantor dan alamat bisa diubah,
   alamat kosong = kantor tidak dicetak. Semua alamat dicetak di footer dokumen (maks 4 baris). Kop surat hanya logo + kontak (tanpa tulisan nama PT); tidak ada isian "Kop surat" di Pengaturan.
   Backend sudah punya `CompanySettings.offices` (label + address).
-- **KYC pelanggan**: Foto NPWP, Foto KTP Direktur (JPG/PNG maks 3 MB); Akta Pendirian, NIB, SK Kemenkumham (PDF maks 10 MB).
+- **KYC pelanggan**: Foto NPWP, Foto KTP Direktur (hanya JPG/PNG, maks 2 MB); Akta Pendirian, NIB, SK Kemenkumham (hanya PDF, maks 10 MB). Semua berkas tetap dikompres sistem.
 
 ## Konfirmasi aksi berbahaya (wajib)
 Setiap aksi yang menghapus, menghentikan, menyembunyikan, atau menolak sesuatu memakai dialog konfirmasi (`Dialog.svelte`, role `alertdialog`).
@@ -335,7 +337,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 
 ## Dokumen cetak mengikuti kanvas (22 Des 2026)
 
-- Semua PDF: kop, judul navy 13.5pt, "No. …", "Tanggal … · Halaman X dari Y" di tiap halaman; margin 18/191 mm; header tabel navy; selalu bahasa Indonesia.
+- Semua PDF: kop, judul navy 13.5pt, "No. …", "Tanggal … · Halaman X dari Y" di tiap halaman; margin 18/191 mm; header tabel navy; bahasa lihat bagian Bahasa.
 - QUO/INV/PAID: `billing_pdf::render` + `bill_extra` (SKU & deskripsi dari katalog, Kepada, label kanan navy, Terbilang, S&K/ketentuan pembayaran, tanda tangan).
 - SPK/SAC/SHC/MSA/PO: `render_form` (daftar label–nilai satu kolom tanpa judul bagian, Jam Mulai/Selesai sebagai baris, SHC otomatis kotak hijau putus-putus).
 - Formulir Berlangganan: `docs::sof_content` → `FormDoc.summary` + `FormDoc.blocks` (`SofBlock`: Bar, Kv, Wide, Sub, Sub2, Checks, Fees, Boxes, Steps, Note, Numbered, PageBreak), pembagian halaman seperti kanvas per varian (`docs::fab_variant`: CLOUD, NETWORK, TRANSIT, MANAGED). Pernyataan Pelanggan = `terms`, tanda tangan Pihak Pertama | kotak meterai di tengah | Pihak Kedua.
@@ -354,4 +356,46 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 
 - UI portal (template lama dan Svelte) bawaan **bahasa Inggris** untuk semua: pengunjung yang belum login, akun baru, dan semua akun lama (migrasi 0040). Pengguna bebas pindah ke Bahasa Indonesia lewat pilihan bahasa (cookie / Akun Saya); pilihan itu tersimpan.
 - Terjemahan Indonesia tetap lengkap di i18n/id.json (teks baru wajib ditambah di sana).
-- Dokumen cetak (PDF) dan email ke pelanggan tetap bahasa Indonesia seperti kanvas.
+- Dokumen cetak (PDF) dan email mengikuti **bahasa akun** penerima (PO mengikuti bahasa dokumen vendor). Perjanjian Kerja Sama (MSA) selalu dua bahasa berdampingan: kiri Inggris, kanan Indonesia.
+
+## Keputusan 23–24 Des 2026 (menggantikan bagian lama bila bertentangan)
+
+### Istilah dan teks
+- **Huruf kapital keterangan**: di semua note/keterangan bahasa Indonesia hanya huruf pertama tiap kalimat yang kapital, sisanya kecil semua, termasuk nama dokumen, peran, dan halaman. Pengecualian: singkatan dan nama merek/perusahaan (NPWP, SAC, SHC, PDF, PT, Wise Cloud). Judul, menu, tab, tombol, dan label tidak berubah.
+- **Tidak ada "berita acara" di teks** (note, keterangan): sebut SAC dan SHC. Nama resmi dokumen SAC/SHC tetap "Berita Acara Aktivasi" / "Berita Acara Serah Terima". BA lama sudah dihapus.
+- Istilah: "Prospek & Penawaran", "buat penawaran" (bukan SPH), "Surat Perintah Kerja" (bukan SPK di menu), "Terdaftar" (Onboarded; bukan Converted), "Dibatalkan" (status prospek Lost ditampilkan Cancelled), "peran", "staf", "tim bantuan", "kotak email", "Administrator" (bukan superuser). "Network" tidak diterjemahkan. Menu Kontrak (bukan Kontrak Legal), status "Menunggu Tanda Tangan".
+- Menu staf: Ringkasan; Penjualan (Prospek & Penawaran, Pesanan, Produk & Harga); Pelanggan; Layanan (Surat Perintah Kerja, Layanan Aktif, Dokumen Layanan); Keuangan (Tagihan, Pengadaan Vendor, Laporan); Operasional (Tiket Bantuan, Monitor Jaringan, Pengumuman); Sistem (Akun Staf, Log Audit, S&K Penawaran, Pengaturan).
+- Tombol bertanda "+" tidak memakai kata "Tambah" (`+ Staf`, `+ Kategori`, `+ Nomor`). Tombol PO baru = `+ Pembelian`; tombol di Tagihan = `+ Tagihan`, halaman baru berjudul "Tagihan Baru".
+
+### Alamat halaman
+- Nama halaman dan tab di alamat berbahasa Inggris mengikuti label: `/backend/wo` (bukan spk), tab `?tab=onboarded|to-pay|awaiting-signature|…` (`web/src/lib/tabs.ts`). Tab "Semua" paling depan. Tab bertahan saat dimuat ulang.
+
+### Navigasi dan tampilan
+- Menu sidebar/HP tetap menyala di halaman turunan: detail pelanggan → Pelanggan; Dokumen Lain dan detail kontrak → Dokumen Layanan; S&K Penawaran (akun yang punya Pengaturan) → Pengaturan; detail dokumen di portal pelanggan → Kontrak (`menuPath()` di `+layout.svelte`).
+- Tidak ada judul kartu di atas daftar; tab dan tombol utama satu baris. Semua tab "Semua" menampilkan angka, ukuran tab dan kolom cari seragam di semua halaman.
+- Dokumen Lain = tab di samping Ditandatangani di Dokumen Layanan, dengan angka.
+- Jarak rata **12px** di semua ukuran: tepi layar, sidebar ke isi, header ke kartu, antar kartu.
+- Area yang bisa di-scroll: isi memudar di tepi, bayangan di bawah header dan di bar bawah (`web/src/lib/fade.ts`, `app-shell.css`). Header polos tanpa blur. Bayangan tidak dipakai di sidebar.
+- Pindah menu/tab seketika tanpa kedip atau pudar bertumpuk; header, sidebar, bar bawah diam. Daftar tab lain disiapkan lebih dulu.
+- Popup notifikasi/akun: atas sejajar kartu di belakangnya, tinggi ke bawah bebas; latar lebih gelap di mode gelap. Di HP/tablet header dan bar bawah tetap terang.
+- Ubah nama di Akun: klik "Ubah" dulu baru bisa diisi; Simpan di bawah.
+- Nama file panjang dipotong "…" satu baris.
+- Pengaturan: bilah simpan statis di ujung isi (tidak mengambang), kecuali tab Email yang punya pola sendiri; S&K memakai bilah simpan selebar kartu; Email Legal ada di tab Perusahaan.
+- Edit kategori (Produk & Harga): `Batal`/`Simpan` di kanan bawah. Produk punya tab lini layanan.
+- Log Audit: kolom Detail rata kiri; baris dibuka hanya ke bawah (posisi atas tidak bergeser).
+- Monitor Jaringan: token Uptime Kuma diisi langsung di portal.
+- Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi.
+
+### Kartu sambutan (Ringkasan, `lib/wz/Hello.svelte`)
+- Hanya di Ringkasan: inisial, sapaan diketik tiap halaman dibuka, nama + badge jabatan, latar aurora ikut tema.
+- Sapaan: login pertama setelah registrasi "Selamat bergabung!"; login pertama lain "Selamat datang!"; berikutnya "Selamat datang kembali!"; pindah menu lalu kembali = salam sesuai jam. Refresh tetap sapaan login.
+- Badge verifikasi: hijau untuk Verifikasi Lanjutan, kuning saat diperiksa, tanpa badge untuk Dasar.
+
+### PDF
+- Kop: logo atas 8,5 mm, tinggi 16,4 mm, tepi kiri 18 mm. Footer 3 kantor mulai ±21 mm dari bawah; ornamen pojok kanan bawah menjorok keluar halaman. Tidak ada baris "Dibuat oleh portal".
+- Kantor default: Head Office, Registered Office, NOC (yang sudah disimpan di Pengaturan tetap dipakai).
+- NPWP perusahaan dicetak di faktur tagihan enterprise, Formulir Berlangganan, dan Pesanan Pembelian (kanan atas, di bawah Lini Layanan).
+- Kolom SKU melebar mengikuti SKU terpanjang; cap LUNAS tidak boleh menimpa catatan.
+
+### Belum dicocokkan dengan kanvas
+- PDF Formulir Berlangganan Managed, halaman 2 dan seterusnya, serta varian penawaran KSO/prospek.
