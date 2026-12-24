@@ -332,9 +332,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         .await?;
     tx.commit().await?;
     if !techs.is_empty() {
-        notify_users(&state, &techs, "New work order", &format!("{number} · {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/spk/{id}")).await?;
+        notify_users(&state, &techs, "New work order", &format!("{number} · {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/wo/{id}")).await?;
     }
-    Ok(redirect_ok(&format!("/backend/spk/{id}"), "Work order issued."))
+    Ok(redirect_ok(&format!("/backend/wo/{id}"), "Work order issued."))
 }
 
 // ───────────── Field work ─────────────
@@ -345,7 +345,7 @@ pub struct StatusForm {
 }
 
 pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<StatusForm>) -> AppResult<Response> {
-    let back = format!("/backend/spk/{id}");
+    let back = format!("/backend/wo/{id}");
     let (wo, assigned) = load_for(&state, &user, id).await?;
     if !can_work(&wo, &user, assigned) {
         return Err(AppError::flash(back, "You cannot update this work order."));
@@ -394,7 +394,7 @@ pub struct ReportForm {
 }
 
 pub async fn report(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ReportForm>) -> AppResult<Response> {
-    let back = format!("/backend/spk/{id}");
+    let back = format!("/backend/wo/{id}");
     let (wo, assigned) = load_for(&state, &user, id).await?;
     if !can_work(&wo, &user, assigned) {
         return Err(AppError::flash(back, "You cannot update this work order."));
@@ -418,7 +418,7 @@ pub async fn report(State(state): State<AppState>, Staff(user): Staff, Path(id):
 
 /// Photos (JPG/PNG, several at once) and an optional report file (PDF or image).
 pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, mp: Multipart) -> AppResult<Response> {
-    let back = format!("/backend/spk/{id}");
+    let back = format!("/backend/wo/{id}");
     let (wo, assigned) = load_for(&state, &user, id).await?;
     if !can_work(&wo, &user, assigned) {
         return Err(AppError::flash(back, "You cannot update this work order."));
@@ -476,7 +476,7 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
 }
 
 pub async fn cancel(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
-    let back = format!("/backend/spk/{id}");
+    let back = format!("/backend/wo/{id}");
     if !user.caps.noc_manage {
         return Err(AppError::flash(back, "Work orders are cancelled by the NOC manager or C Level."));
     }

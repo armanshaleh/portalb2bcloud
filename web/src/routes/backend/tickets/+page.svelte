@@ -4,6 +4,7 @@
 	 * Satu kartu: tab status (Terbuka/Diproses/Disetujui/Ditolak/Ditutup/Semua; select di bawah 620px) → daftar subjek,
 	 *   "kode · kategori · pelanggan (kode) · tanggal", lencana status.
 	 */
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/tickets.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -19,14 +20,14 @@
 
 	type Row = { id: string; subject: string; ticket_no: string | null; category: string; customer_name: string; customer_code: string; created_at: string; status: string };
 	type Data = { shown: Row[]; filters: [string, number][] };
-	let status = $state(page.url.searchParams.get('status') ?? 'OPEN');
+	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'IN_PROGRESS', 'APPROVED', 'REJECTED', 'CLOSED'], 'OPEN'));
 	const pd = new PageData<Data>(() => `/backend/tickets?status=${status}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const NAMES: Record<string, string> = { OPEN: 'Open', IN_PROGRESS: 'In Progress', APPROVED: 'Approved', REJECTED: 'Rejected', CLOSED: 'Closed', ALL: 'All' };
 	const tone = (s: string) => (['APPROVED', 'CLOSED'].includes(s) ? 'success' : s === 'REJECTED' ? 'danger' : s === 'IN_PROGRESS' ? 'info' : 'warning');
 	const openN = $derived(d?.filters.find((f) => f[0] === 'OPEN')?.[1] ?? 0);
-	function sw() { goto(`?status=${status}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(); }
+	function sw() { keepTab(status); pd.load(); }
 </script>
 
 <div class="pg-tickets" style="display: contents">
@@ -34,7 +35,7 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<Tabs fit={620} bind:value={status} onchange={sw} items={(d?.filters ?? Object.keys(NAMES).map((k) => [k, 0] as [string, number])).map(([k, n]) => ({ key: k, label: t(NAMES[k] ?? k), count: d ? n : undefined }))} />
+			<Tabs fit={620} bind:value={status} onchange={sw} items={(d?.filters ?? ['ALL', 'OPEN', 'IN_PROGRESS', 'APPROVED', 'REJECTED', 'CLOSED'].map((k) => [k, 0] as [string, number])).map(([k, n]) => ({ key: k, label: t(NAMES[k] ?? k), count: d ? n : undefined }))} />
 			{#if pd.loading && !d}
 				<div class="wz-skel" style="height: 240px; border-radius: 16px"></div>
 			{:else if d && d.shown.length}

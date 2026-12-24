@@ -25,7 +25,7 @@
 	type F = { id: string; kind: string; original_name: string; uploaded_by_name: string | null; created_at: string };
 	type Data = { wo: Wo; files: F[]; can_work: boolean; min_photos: number; materials: { name: string; qty: string | number; sn: string | null }[]; checklist: string[]; coords: string | null };
 	const id = $derived(page.data.id as string);
-	const pd = new PageData<Data>(() => `/backend/spk/${id}`);
+	const pd = new PageData<Data>(() => `/backend/wo/${id}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const wo = $derived(d?.wo);
@@ -33,13 +33,13 @@
 	$effect(() => {
 		if (!wo) return;
 		const b = ST[wo.status] ?? ['neutral', wo.status];
-		setHead(wo.wo_number, `${wo.customer_name} · ${wo.customer_code}`, { back: `${base}/backend/spk`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
+		setHead(wo.wo_number, `${wo.customer_name} · ${wo.customer_code}`, { back: `${base}/backend/wo`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
 	});
 	const caps = $derived(session.me?.caps ?? {});
 	let busy = $state(false);
 	async function status(action: string) {
 		busy = true;
-		const res = await postForm(`/backend/spk/${id}/status`, { action });
+		const res = await postForm(`/backend/wo/${id}/status`, { action });
 		busy = false;
 		dlg = '';
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
@@ -51,7 +51,7 @@
 		const ph = (el.querySelector('input[name=photos]') as HTMLInputElement).files;
 		if (ph && ph.length > 10) { toast(t('Photos (Up to 10 at Once)'), 'error'); return; }
 		busy = true;
-		const res = await postMultipart(`/backend/spk/${id}/files`, new FormData(el));
+		const res = await postMultipart(`/backend/wo/${id}/files`, new FormData(el));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) { el.reset(); pd.load(true); }
@@ -62,14 +62,14 @@
 	async function saveReport(e: SubmitEvent) {
 		e.preventDefault();
 		busy = true;
-		const res = await postForm(`/backend/spk/${id}/report`, rep);
+		const res = await postForm(`/backend/wo/${id}/report`, rep);
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) pd.load(true);
 	}
 	async function cancel() {
 		busy = true;
-		const res = await postForm(`/backend/spk/${id}/cancel`, {});
+		const res = await postForm(`/backend/wo/${id}/cancel`, {});
 		busy = false;
 		dlg = '';
 		toast(res.message ?? '', res.ok ? 'success' : 'error');

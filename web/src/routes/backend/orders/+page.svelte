@@ -5,6 +5,7 @@
 	 *   produk × jumlah atau "Lini · kebutuhan", meta pelanggan · siklus · tanggal · catatan · SPH; aksi kanan Tolak (alasan) +
 	 *   Buat SPH, selain itu lencana status. HP: aksi turun ke bawah baris.
 	 */
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/orders.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -26,14 +27,14 @@
 	type O = { id: string; product_name: string; quantity: number; customer_name: string; customer_code: string; billing_cycle: string; created_at: string; notes: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
 	type I = { id: string; service_line: string; need: string; customer_id: string; customer_name: string; customer_code: string; created_at: string; location: string; target: string; attachment_name: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
 	type Data = { rows: O[]; inquiries: I[]; counts: { pending: number; inquiry: number; approved: number; rejected: number } };
-	let tab = $state(page.url.searchParams.get('tab') ?? 'PENDING_APPROVAL');
+	let tab = $state(tabFrom(page.url, ['PENDING_APPROVAL', 'INQUIRY', 'APPROVED', 'REJECTED'], 'PENDING_APPROVAL'));
 	const pd = new PageData<Data>(() => `/backend/orders?tab=${tab}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const caps = $derived(session.me?.caps ?? {});
 	const CYCLE: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually' };
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	function switchTab() { goto(`?tab=${tab}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(); }
+	function switchTab() { keepTab(tab); pd.load(); }
 
 	let busy = $state(false);
 	let rejectOrder = $state<O | null>(null);

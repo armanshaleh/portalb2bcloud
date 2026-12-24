@@ -5,6 +5,7 @@
 	 *   daftar + harga + lencana); kanan Tambah Layanan (pelanggan terverifikasi, produk, lini, nama, siklus/harga/setup/VLAN/
 	 *   rak/U, IP, catatan, aktifkan sekarang).
 	 */
+	import { slug, tabFrom } from '$lib/tabs';
 	import '$lib/pages/services.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -28,7 +29,7 @@
 	type Task = { id: string; customer_id: string; customer_name: string; customer_code: string; detail: string; active_services: number; created_at: string };
 	type Data = { shown: S[]; filters: [string, number][]; customers: { id: string; customer_code: string; name: string }[]; products: { id: string; code: string; name: string; unit_price: number }[]; preselect: string | null; tasks: Task[] };
 	const sp = page.url.searchParams;
-	let status = $state(sp.get('status') ?? 'ALL');
+	let status = $state(tabFrom(page.url, ['ALL', 'PENDING_ACTIVATION', 'ACTIVE', 'SUSPENDED', 'TERMINATED'], 'ALL'));
 	let q = $state(sp.get('q') ?? '');
 	const pd = new PageData<Data>(() => `/backend/services?status=${status}&q=${encodeURIComponent(q)}${sp.get('customer') ? `&customer=${sp.get('customer')}` : ''}`);
 	onMount(() => pd.load());
@@ -37,7 +38,7 @@
 	const CYC: Record<string, string> = { MONTHLY: 'monthly', QUARTERLY: 'quarterly', ANNUALLY: 'annually' };
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
 	const tone = (s: string) => (s === 'ACTIVE' ? 'success' : s === 'SUSPENDED' ? 'danger' : s === 'TERMINATED' ? 'neutral' : 'warning');
-	function reload() { goto(`?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
+	function reload() { goto(`?tab=${slug(status)}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
 	let timer: ReturnType<typeof setTimeout>;
 	const blank = () => ({ customer_id: '', product_id: '', service_line: '', service_name: '', billing_cycle: 'MONTHLY', unit_price: '', setup_fee: '', vlan: '', rack: '', u_position: '', ip_addresses: '', notes: '' });
 	let f = $state<Record<string, string>>(blank());

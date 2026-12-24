@@ -4,6 +4,7 @@
 	 * Satu kartu: tab Semua/Perlu Dilengkapi/Menunggu Persetujuan/Menunggu TTD/Sudah TTD (select di bawah 720px) → lt-bar
 	 *   cari nomor/pelanggan + Dokumen Lain (legal) → daftar nomor, "jenis · lini · pelanggan · SPH · tanggal", lencana.
 	 */
+	import { slug, tabFrom } from '$lib/tabs';
 	import '$lib/pages/docs.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -21,7 +22,7 @@
 
 	type D = { id: string; doc_number: string | null; doc_kind: string; service_line: string | null; customer_name: string; customer_code: string; quotation_number: string | null; created_at: string; status: string; data?: Record<string, string> };
 	type Data = { docs: D[]; counts: { all: number; draft: number; pending: number; approved: number; signed: number; other: number } };
-	let status = $state(page.url.searchParams.get('status') ?? 'ALL');
+	let status = $state(tabFrom(page.url, ['ALL', 'DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SIGNED'], 'ALL'));
 	let q = $state(page.url.searchParams.get('q') ?? '');
 	const pd = new PageData<Data>(() => `/backend/docs?status=${status}&q=${encodeURIComponent(q)}`);
 	// Sesudah tampil, siapkan tab status lain dan Dokumen Lain.
@@ -35,7 +36,7 @@
 	const ST: Record<string, string> = { DRAFT: 'To Complete', PENDING_APPROVAL: 'Pending Approval', APPROVED: 'Awaiting Signature', SIGNED: 'Signed', CANCELLED: 'Cancelled', REJECTED: 'Needs Revision' };
 	const tone = (s: string) => (s === 'SIGNED' ? 'success' : s === 'APPROVED' ? 'info' : s === 'PENDING_APPROVAL' ? 'warning' : s === 'CANCELLED' ? 'danger' : 'neutral');
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	function reload() { goto(`?status=${status}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
+	function reload() { goto(`?tab=${slug(status)}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
 	let timer: ReturnType<typeof setTimeout>;
 </script>
 

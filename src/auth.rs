@@ -27,7 +27,7 @@ mod tests {
         let tek = caps("STAFF", &["NOC"]);
         assert!(tek.spk && tek.noc && !tek.noc_manage && !tek.dashboard && !tek.sales && !tek.finance);
         assert!(!super::area_allowed(&tek, &Method::GET, "/backend/billing"));
-        assert!(super::area_allowed(&tek, &Method::GET, "/backend/spk"));
+        assert!(super::area_allowed(&tek, &Method::GET, "/backend/wo"));
         let fin = caps("STAFF", &["FINANCE", "LEGAL"]);
         assert!(fin.finance && fin.customers && fin.legal && !fin.sales && !fin.noc && !fin.manage_staff && !fin.approve);
         assert!(!super::area_allowed(&fin, &Method::GET, "/backend/sales"));
@@ -200,7 +200,7 @@ pub fn area_allowed(c: &Caps, method: &axum::http::Method, path: &str) -> bool {
         c.noc
     } else if under("/backend/docs") {
         c.sales || c.legal || c.approve || c.noc
-    } else if under("/backend/spk") {
+    } else if under("/backend/wo") {
         c.spk
     } else if under("/backend/procurement") {
         c.procurement
@@ -418,7 +418,7 @@ impl FromRequestParts<AppState> for Staff {
         }
         if !area_allowed(&u.caps, &parts.method, parts.uri.path()) {
             // Teknisi-only accounts start on their SPK list.
-            let home = if u.caps.dashboard { "/backend/dashboard" } else if u.caps.spk { "/backend/spk" } else { "/account" };
+            let home = if u.caps.dashboard { "/backend/dashboard" } else if u.caps.spk { "/backend/wo" } else { "/account" };
             if parts.uri.path() == "/backend/dashboard" {
                 return Err(AppError::Redirect(home.to_string()));
             }

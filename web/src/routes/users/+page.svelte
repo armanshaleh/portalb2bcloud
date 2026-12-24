@@ -68,11 +68,11 @@
 	const canStaff = $derived(data?.can.staff ?? false);
 	const canCustomers = $derived(data?.can.customers ?? false);
 	const q = $derived(query.trim().toLowerCase());
-	let sfilter = $state('active');
+	let sfilter = $state(page.url.searchParams.get('view') === 'disabled' ? 'off' : 'active');
 	const staffAll = $derived((data?.staff ?? []).filter((s) => !q || `${s.full_name} ${s.email}`.toLowerCase().includes(q)));
 	const staff = $derived(staffAll.filter((s) => (sfilter === 'active' ? !s.disabled : s.disabled)));
 	// Saringan pelanggan aktif (kanvas): Terverifikasi · Verifikasi Lanjutan · Menunggu Verifikasi · Ditangguhkan · Semua.
-	let vfilter = $state(page.url.searchParams.get('f') ?? 'verified');
+	let vfilter = $state(['advanced', 'pending', 'suspended', 'all'].find((k) => k === (page.url.searchParams.get('view') === 'active' ? page.url.searchParams.get('f') : page.url.searchParams.get('view'))) ?? 'verified');
 	const VF: Record<string, (c: CustomerRow) => boolean> = {
 		verified: (c) => c.status === 'VERIFIED',
 		advanced: (c) => c.advanced_pending,
@@ -84,11 +84,11 @@
 	const customers = $derived(shown === 'active' ? allCustomers.filter(VF[vfilter] ?? VF.all) : allCustomers);
 	const activeCustomers = $derived((data?.active_customers ?? data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
 	const vfOptions = $derived([
+		{ value: 'all', label: t('All'), count: activeCustomers.length },
 		{ value: 'verified', label: t('Verified'), count: activeCustomers.filter(VF.verified).length },
 		{ value: 'advanced', label: t('Advanced Verification'), count: activeCustomers.filter(VF.advanced).length },
 		{ value: 'pending', label: t('Pending Verification'), count: activeCustomers.filter(VF.pending).length },
-		{ value: 'suspended', label: t('Suspended'), count: activeCustomers.filter(VF.suspended).length },
-		{ value: 'all', label: t('All'), count: activeCustomers.length }
+		{ value: 'suspended', label: t('Suspended'), count: activeCustomers.filter(VF.suspended).length }
 	]);
 	const LEVEL: Record<string, string> = { BASIC: 'Basic', ADVANCED: 'Advanced' };
 	const invitations = $derived((data?.invitations ?? []).filter((i) => !q || `${i.display_name} ${i.email}`.toLowerCase().includes(q)));
@@ -104,7 +104,7 @@
 	let custTab = $state('verified');
 	$effect(() => { custTab = view === 'active' ? vfilter : view; });
 	$effect(() => setHead(t(tab === 'staff' ? 'Staff Accounts' : 'Customers'), t(tab === 'staff' ? 'Staff, levels & divisions' : 'Customers, verification & invitations')));
-	function pickCust(k: string) { if (k === 'invites' || k === 'archived') { view = k; } else { vfilter = k; if (view !== 'active') view = 'active'; else return; } onView(); }
+	function pickCust(k: string) { if (k === 'invites' || k === 'archived') { view = k; } else { vfilter = k; if (view !== 'active') view = 'active'; else return syncUrl(); } onView(); }
 	const count = $derived(tab === 'staff' ? staff.length : shown === 'invites' ? invitations.length : customers.length);
 	const levelOptions = $derived((data?.levels ?? []).filter((l) => data?.grantable.includes(l.code)));
 	const isSuper = $derived(data?.can.superuser ?? false);
@@ -144,7 +144,9 @@
 	function syncUrl() {
 		const u = new URL(page.url);
 		u.searchParams.set('tab', tab);
-		if (tab === 'customers') u.searchParams.set('view', view);
+		u.searchParams.delete('f');
+		if (tab === 'customers') u.searchParams.set('view', view === 'active' ? vfilter : view);
+		else if (sfilter === 'off') u.searchParams.set('view', 'disabled');
 		else u.searchParams.delete('view');
 		goto(u.pathname + u.search, { replaceState: true, keepFocus: true, noScroll: true });
 	}
@@ -209,7 +211,7 @@
 	{:else}
 		<section class="wz-card">
 			{#if tab === 'staff'}
-				<LtTop wide={false} bind:value={sfilter} items={[{ key: 'active', label: t('Active'), count: staffAll.filter((s) => !s.disabled).length }, { key: 'off', label: t('Disabled'), count: staffAll.filter((s) => s.disabled).length }]}>
+				<LtTop wide={false} bind:value={sfilter} onchange={syncUrl} items={[{ key: 'active', label: t('Active'), count: staffAll.filter((s) => !s.disabled).length }, { key: 'off', label: t('Disabled'), count: staffAll.filter((s) => s.disabled).length }]}>
 					{#if canStaff}<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={openAdd}><Icon name="plus" class="wz-icon" />{t('Staff')}</button>{/if}
 				</LtTop>
 			{:else}

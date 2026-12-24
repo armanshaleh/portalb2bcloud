@@ -4,6 +4,8 @@
 	 * g.gmain: kiri Katalog (Tambah Produk, daftar kode · nama, harga / satuan + lencana aktif); kanan stack: Kategori per lini
 	 *   (tambah/ubah/hapus untuk C Level/Administrator/Direktur, S&K template), Harga Khusus Pelanggan, Kalkulator Pro-Rata.
 	 */
+	import { page } from '$app/state';
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/products.css';
 	import { onMount } from 'svelte';
 	import { t } from '$lib/i18n.svelte';
@@ -31,7 +33,7 @@
 	const d = $derived(pd.data);
 	const PER: Record<string, string> = { MONTHLY: '/ month', PER_ACTION: '/ action', ONE_TIME: '/ unit' };
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	let line = $state('all');
+	let line = $state(tabFrom(page.url, ['all', 'CLOUD', 'NETWORK', 'MANAGED'], 'all'));
 	const lines = $derived([{ key: 'all', label: t('All'), count: d?.products.length }, ...Object.entries({ CLOUD: 'Cloud', NETWORK: 'Network', MANAGED: 'Managed' }).map(([key, label]) => ({ key, label, count: d?.products.filter((p) => p.service_line === key).length }))]);
 	const shown = $derived((d?.products ?? []).filter((p) => line === 'all' || p.service_line === line));
 	let busy = $state(false);
@@ -62,7 +64,7 @@
 	{:else if d}
 		<div class="g gmain">
 			<section class="wz-card">
-				<LtTop bind:value={line} items={lines}>
+				<LtTop bind:value={line} onchange={keepTab} items={lines}>
 					<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Product')}</a>
 				</LtTop>
 				{#if shown.length}

@@ -877,7 +877,7 @@ pub struct TicketQuery {
 pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<TicketQuery>) -> AppResult<Response> {
     let rows: Vec<Ticket> = sqlx::query_as(&format!("{TICKET_SELECT} ORDER BY t.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
     let filter = q.status.unwrap_or_else(|| "OPEN".into());
-    let filters: Vec<(&str, usize)> = ["OPEN", "IN_PROGRESS", "APPROVED", "REJECTED", "CLOSED", "ALL"]
+    let filters: Vec<(&str, usize)> = ["ALL", "OPEN", "IN_PROGRESS", "APPROVED", "REJECTED", "CLOSED"]
         .iter()
         .map(|f| (*f, if *f == "ALL" { rows.len() } else { rows.iter().filter(|t| t.status == *f).count() }))
         .collect();

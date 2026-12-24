@@ -8,10 +8,10 @@ const ID = '[0-9a-f-]{36}';
 const MOVED = new RegExp(
 	'^/(?:' +
 		'user/(?:dashboard|services|billing|contracts|tickets|network|announcements|orders|verification)|user/tickets/new|notifications|account|' +
-		'backend/(?:dashboard|sales|orders|products|tickets|monitors|announcements|spk|docs|billing|procurement|services|audit-logs|reports|contracts|settings|quote-terms)|' +
+		'backend/(?:dashboard|sales|orders|products|tickets|monitors|announcements|wo|docs|billing|procurement|services|audit-logs|reports|contracts|settings|quote-terms)|' +
 		'backend/procurement/vendors|backend/reports/costs|backend/(?:procurement|billing|products)/new|' +
 		`backend/procurement/vendors/${ID}|backend/billing/${ID}/edit|` +
-		`backend/(?:billing|services|spk|customers|docs|contracts|procurement|monitors|tickets|products)/${ID}|backend/sales/prospects/${ID}|` +
+		`backend/(?:billing|services|wo|customers|docs|contracts|procurement|monitors|tickets|products)/${ID}|backend/sales/prospects/${ID}|` +
 		`user/(?:services|billing|docs|tickets|contracts)/${ID}` +
 		')$'
 );

@@ -6,6 +6,8 @@
 	 * HP: baris menumpuk (nominal + lencana pindah ke bawah, container query wz-list). Tablet/desktop: satu baris.
 	 * Teks panjang: judul & meta truncate oleh wz-lrow. Kosong: wz-empty + tombol Pesan Layanan.
 	 */
+	import { page } from '$app/state';
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/c-services.css';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
@@ -25,7 +27,7 @@
 	const pd = new PageData<Data>(() => '/user/services');
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
-	let line = $state('');
+	let line = $state(tabFrom(page.url, ['CLOUD', 'NETWORK', 'MANAGED'], ''));
 	const rows = $derived((d?.rows ?? []).filter((r) => !line || r.service_line === line));
 	const count = (l: string) => (d?.rows ?? []).filter((r) => r.service_line === l).length;
 	const items = $derived([
@@ -50,7 +52,7 @@
 	{:else if d}
 		<section class="wz-card">
 			{#if d.rows.length}
-				<Tabs bind:value={line} fit={450} {items} />
+				<Tabs bind:value={line} fit={450} {items} onchange={keepTab} />
 				<ul class="wz-list">
 					{#each rows as r (r.id)}
 						{@const [tone, txt] = serviceBadge(r.status, !!trialDay(r.activated_at, r.trial_until, d.today))}

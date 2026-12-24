@@ -4,6 +4,7 @@
 	 * Satu kartu selebar penuh: tab dokumen layanan (ke /docs) + "Dokumen Lain" → daftar (judul, "kode · pelanggan · mulai – akhir",
 	 *   jenis, hapus). Unggah Dokumen berupa popup dari tombol di kepala kartu.
 	 */
+	import { slug } from '$lib/tabs';
 	import '$lib/pages/contracts.css';
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -70,7 +71,7 @@
 	{:else if d}
 		<section class="wz-card">
 			<div class="wz-toolrow">
-				<Tabs fit={920} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?status=${k}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l), count: counts[COUNT[k]] })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
+				<Tabs fit={920} bind:value={tab} onchange={(k) => { if (k !== 'OTHER') goto(`${base}/backend/docs?tab=${slug(k)}`); }} items={[...docTabs.map(([k, l]) => ({ key: k, label: t(l), count: counts[COUNT[k]] })), { key: 'OTHER', label: t('Other Documents'), count: d.rows.length }]} />
 				<button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={() => (upOpen = true)}><Icon name="upload" class="wz-icon" />{t('Upload Document')}</button>
 			</div>
 				{#if d.rows.length}

@@ -110,7 +110,7 @@
 	let woOpen = $state(false);
 	async function issueWo() {
 		busy = true;
-		done(await postForm('/backend/spk', { ...wo, ba_id: id, technicians: woTechs }), () => { woOpen = false; woTechs = []; });
+		done(await postForm('/backend/wo', { ...wo, ba_id: id, technicians: woTechs }), () => { woOpen = false; woTechs = []; });
 	}
 	const termsText = (x: string) => ({ STAGED: t('Termin 50% DP · 30% after SAC · 20% after SHC'), DP70: t('DP 70% · 30% on delivery (SHC)'), HALF: t('2 instalments (50/50)'), CUSTOM: `${v('otc_custom')} % · ${v('otc_interval')} ${t('days apart')}` } as Record<string, string>)[x] ?? t('Paid in full');
 	const approver = $derived(isChange && Number(v('new_price') || 0) + Number(v('otc_amount') || 0) >= 10_000_000 ? 'Administrator' : ({ PKS: 'Administrator', BAA: 'NOC Manager / C Level / Administrator' } as Record<string, string>)[doc?.doc_kind ?? ''] ?? 'C Level / Administrator');
@@ -291,7 +291,7 @@
 							<ul class="wz-list">
 								{#each d.work_orders as w (w.id)}
 									{@const b = spkStatus(w.status)}
-									<li><a class="wz-lrow" href="{base}/backend/spk/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p><p class="wz-lrow__meta">{w.executor === 'VENDOR' ? `${w.vendor_name ?? ''} (${t('vendor')})` : w.assignees || '—'}{w.scheduled_at ? ` · ${datetime(w.scheduled_at)}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
+									<li><a class="wz-lrow" href="{base}/backend/wo/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p><p class="wz-lrow__meta">{w.executor === 'VENDOR' ? `${w.vendor_name ?? ''} (${t('vendor')})` : w.assignees || '—'}{w.scheduled_at ? ` · ${datetime(w.scheduled_at)}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
 								{/each}
 							</ul>
 						{:else}<p class="cap" style="margin: 0">{t('No work order yet.')}</p>{/if}

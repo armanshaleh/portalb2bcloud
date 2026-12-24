@@ -4,6 +4,7 @@
 	 * Satu kartu "Pesanan Pembelian": lt-top tab Aktif/Menunggu Persetujuan/Perlu Dibayar/Lunas/Semua + PO Baru → lt-bar
 	 *   Vendor, Laporan Biaya → daftar nomor PO, "vendor · layanan · tanggal · penawaran vendor", nominal + lencana.
 	 */
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/proc.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -19,12 +20,12 @@
 
 	type Po = { id: string; po_number: string | null; vendor_name: string; service_name: string | null; order_date: string; quotation_number: string | null; total: number; status: string };
 	type Data = { pos: Po[]; counts: { open: number; pending: number; unpaid: number; paid: number; all: number } };
-	let status = $state(page.url.searchParams.get('status') ?? 'OPEN');
+	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'PENDING_APPROVAL', 'BILLED', 'PAID'], 'OPEN'));
 	const pd = new PageData<Data>(() => `/backend/procurement?status=${status}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const tone = (s: string) => (['APPROVED', 'PAID', 'SENT', 'BILLED'].includes(s) ? 'success' : s === 'PENDING_APPROVAL' ? 'warning' : ['REJECTED', 'CANCELLED'].includes(s) ? 'danger' : 'neutral');
-	function sw() { goto(`?status=${status}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(); }
+	function sw() { keepTab(status); pd.load(); }
 </script>
 
 <div class="pg-proc" style="display: contents">
@@ -32,7 +33,7 @@
 		<LoadError retry={() => pd.load()} />
 	{:else}
 		<section class="wz-card">
-			<LtTop bind:value={status} onchange={sw} items={[{ key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid'), count: d?.counts.paid }, { key: 'ALL', label: t('All'), count: d?.counts.all }]}>
+			<LtTop bind:value={status} onchange={sw} items={[{ key: 'ALL', label: t('All'), count: d?.counts.all }, { key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid'), count: d?.counts.paid }]}>
 				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/procurement/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New PO')}</a>
 			</LtTop>
 			<div class="lt-bar lt-bar--text"><div class="row">

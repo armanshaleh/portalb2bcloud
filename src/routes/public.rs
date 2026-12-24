@@ -161,7 +161,7 @@ async fn finish_login(state: &AppState, headers: &HeaderMap, id: Uuid, remember:
     let (level, divisions): (Option<String>, Vec<String>) = sqlx::query_as("SELECT staff_level, divisions FROM users WHERE id = $1").bind(id).fetch_one(&state.db).await?;
     let caps = auth::Caps::from_level(level.as_deref(), &divisions);
     let staff = level.is_some();
-    let home = if !staff { "/user/dashboard" } else if caps.dashboard { "/backend/dashboard" } else { "/backend/spk" };
+    let home = if !staff { "/user/dashboard" } else if caps.dashboard { "/backend/dashboard" } else { "/backend/wo" };
     let mut res = redirect(home);
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_str(&auth::session_cookie(&token, remember, state.cfg.cookie_secure)).unwrap());
     res.headers_mut().append(header::SET_COOKIE, HeaderValue::from_static("wc_2fa=; Path=/auth; Max-Age=0; HttpOnly; SameSite=Strict"));

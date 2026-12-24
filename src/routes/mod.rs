@@ -170,7 +170,7 @@ pub fn router(state: AppState) -> Router {
                 .layer(DefaultBodyLimit::max(11 * MB)),
         )
         // Up to 10 photos (3 MB each after compression) plus a report PDF.
-        .merge(Router::new().route("/backend/spk/{id}/files", post(spk::upload)).layer(DefaultBodyLimit::max(45 * MB)))
+        .merge(Router::new().route("/backend/wo/{id}/files", post(spk::upload)).layer(DefaultBodyLimit::max(45 * MB)))
         // An announcement with up to 5 attachments.
         .merge(Router::new().route("/backend/announcements", get(staff::announcements).post(staff::create_announcement)).layer(DefaultBodyLimit::max(52 * MB)));
 
@@ -247,7 +247,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/users/{id}/reset-2fa", post(staff::reset_2fa))
         .route("/backend/invitations", get(staff::invitations_redirect).post(staff::create_invitation))
         .route("/backend/invitations/{id}/revoke", post(staff::revoke_invitation))
-        .route("/backend/spk", get(spk::list).post(spk::create))
+        .route("/backend/wo", get(spk::list).post(spk::create))
         .route("/backend/procurement", get(procurement::list).post(procurement::create))
         .route("/backend/procurement/new", get(procurement::new_form))
         .route("/backend/procurement/report", get(procurement::report_redirect))
@@ -264,10 +264,10 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/customers/{id}/promises", post(collections::add_promise))
         .route("/backend/services/tasks/{id}", post(collections::close_task))
         .route("/backend/sales/followups/{id}/done", post(collections::followup_done))
-        .route("/backend/spk/{id}", get(spk::view))
-        .route("/backend/spk/{id}/status", post(spk::advance))
-        .route("/backend/spk/{id}/report", post(spk::report))
-        .route("/backend/spk/{id}/cancel", post(spk::cancel))
+        .route("/backend/wo/{id}", get(spk::view))
+        .route("/backend/wo/{id}/status", post(spk::advance))
+        .route("/backend/wo/{id}/report", post(spk::report))
+        .route("/backend/wo/{id}/cancel", post(spk::cancel))
         .route("/files/spk/{id}/pdf", get(spk::pdf))
         .route("/files/spk/{id}/f/{fid}", get(spk::file))
         .route("/backend/docs", get(docs::staff_list))

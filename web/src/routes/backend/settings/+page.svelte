@@ -8,6 +8,7 @@
 	 *   cari + Per Halaman, tabel stack Masuk Antrean/Kepada/Subjek/Akun, pager). S&K: komponen QuoteTerms.
 	 * Tablet/HP: semua 1 kolom; alamat kantor textarea 4 baris; nilai panjang membungkus.
 	 */
+	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/settings.css';
 	import '$lib/pages/settings-pay.css';
 	import '$lib/pages/settings-email.css';
@@ -36,7 +37,7 @@
 	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[] };
 
 	const TABS = ['company', 'payments', 'email', 'terms'];
-	let tab = $state(TABS.includes(page.url.hash.slice(1)) ? page.url.hash.slice(1) : page.url.searchParams.has('sk') ? 'terms' : 'company');
+	let tab = $state(tabFrom(page.url, TABS, TABS.includes(page.url.hash.slice(1)) ? page.url.hash.slice(1) : page.url.searchParams.has('sk') ? 'terms' : 'company'));
 	let q = $state('');
 	let qPage = $state(1);
 	let qPer = $state(25);
@@ -44,7 +45,7 @@
 	const d = $derived(pd.data);
 	onMount(() => pd.load());
 	$effect(() => setHead(t('Settings'), t('Letterhead, payment accounts and payment terms')));
-	function pickTab(k: string) { history.replaceState(history.state, '', `#${k}`); }
+	function pickTab(k: string) { keepTab(k); }
 
 	let f = $state<Record<string, string>>({});
 	let phones = $state<string[]>(['']);

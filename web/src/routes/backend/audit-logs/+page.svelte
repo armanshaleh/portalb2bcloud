@@ -5,6 +5,7 @@
 	 *   cari pelaku/target, Terapkan) → Per Halaman → tabel (Waktu, Pelaku, Aksi, Target, Detail JSON) dapat diurutkan;
 	 *   HP: tabel bertumpuk → pager.
 	 */
+	import { slug, tabFrom } from '$lib/tabs';
 	import '$lib/pages/audit.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -24,7 +25,7 @@
 	type L = { id: number; actor_email: string | null; action: string; entity_type: string; entity_id: string | null; details: Record<string, unknown> | null; created_at: string; reference: string | null; doc_type: string | null };
 	type Data = { rows: L[]; actions: string[]; from: string; to: string; kind: string | null; counts: Record<string, number>; search: string; subtitle: string; pager: PagerData & { sort: string; dir: string } };
 	const sp = page.url.searchParams;
-	let kind = $state(sp.get('type') ?? 'ALL');
+	let kind = $state(tabFrom(page.url, ['ALL', 'BILLING', 'TICKET', 'USER'], sp.get('type') ?? 'ALL'));
 	let from = $state(sp.get('from') ?? '');
 	let to = $state(sp.get('to') ?? '');
 	let q = $state(sp.get('q') ?? '');
@@ -38,7 +39,7 @@
 	const d = $derived(pd.data);
 	let init = false;
 	$effect(() => { if (d) { setHead(t('Audit Logs'), d.subtitle); if (!init) { init = true; from = d.from; to = d.to; } } });
-	function reload() { goto(`?${qs()}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
+	function reload() { const u = new URLSearchParams(qs()); u.delete('type'); u.set('tab', slug(kind)); goto(`?${u}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
 	function sortBy(key: string) { dir = d?.pager.sort === key && d.pager.dir === 'desc' ? 'asc' : 'desc'; sort = key; pg = 1; reload(); }
 	const KINDS: Record<string, string> = { billing_document: 'Invoice', service_doc: 'Document', ticket: 'Ticket', purchase_order: 'Purchase Order', work_order: 'Work Order', customer: 'Customer', user: 'User', prospect: 'Prospect', product: 'Product', invitation: 'Invitation', service: 'Service', vendor: 'Vendor', announcement: 'Announcement', network_monitor: 'Monitor', product_category: 'Category', email: 'Email', settings: 'Settings', system: 'System' };
 	const target = (l: L) => ({ kind: l.doc_type === 'QUO' ? 'Quotation' : (KINDS[l.entity_type] ?? label(l.entity_type)), id: l.reference ?? '' });

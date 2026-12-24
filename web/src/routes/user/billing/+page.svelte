@@ -34,10 +34,10 @@
 		pd.load(true);
 	}
 	const items = $derived([
+		{ key: 'all', label: t('All'), count: d?.all_count ?? 0 },
 		{ key: 'unpaid', label: t('Unpaid'), count: d?.unpaid_count ?? 0 },
 		{ key: 'paid', label: t('Paid'), count: d?.paid_count ?? 0 },
 		{ key: 'quotes', label: t('Quotations'), count: d?.quote_count ?? 0 },
-		{ key: 'all', label: t('All'), count: d?.all_count ?? 0 }
 	]);
 	const kind = (x: Doc) => (x.doc_type === 'QUO' ? t('Quotation') : t('Invoice'));
 	const meta = (x: Doc) => [kind(x), `${t('issued')} ${date(x.issue_date)}`, x.due_date ? (x.doc_type === 'QUO' ? `${t('valid until')} ${date(x.due_date)}` : `${t('due')} ${date(x.due_date)}`) : ''].filter(Boolean).join(' · ');

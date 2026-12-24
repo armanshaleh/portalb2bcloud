@@ -37,6 +37,13 @@ pub fn json_page(headers: &HeaderMap, template: &str) -> bool {
 
 /// Alamat lama halaman yang sudah dibangun ulang di Svelte → halaman baru di /app (GET dari browser saja; JSON tetap dilayani).
 pub async fn app_redirect(req: Request, next: Next) -> Response {
+    // Alamat lama Surat Perintah Kerja (/spk) masih ada di notifikasi dan email yang sudah terkirim.
+    if req.method() == axum::http::Method::GET {
+        let uri = req.uri().path_and_query().map(|p| p.as_str()).unwrap_or_default();
+        if uri.starts_with("/backend/spk") || uri.starts_with("/app/backend/spk") {
+            return axum::response::Redirect::to(&uri.replacen("/backend/spk", "/backend/wo", 1)).into_response();
+        }
+    }
     if req.method() == axum::http::Method::GET && !wants_json(req.headers()) {
         let path = req.uri().path();
         let uuid = |p: &str| p.len() == 36 && p.chars().all(|c| c.is_ascii_hexdigit() || c == '-');
@@ -44,13 +51,13 @@ pub async fn app_redirect(req: Request, next: Next) -> Response {
         let moved = match seg.as_slice() {
             ["user", "dashboard" | "services" | "billing" | "contracts" | "tickets" | "network" | "announcements" | "orders" | "verification"] => true,
             ["user", "tickets", "new"] | ["notifications"] | ["account"] => true,
-            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "spk" | "docs" | "billing" | "procurement" | "services" | "audit-logs" | "reports" | "contracts" | "settings" | "quote-terms"] => true,
+            ["backend", "dashboard" | "sales" | "orders" | "products" | "tickets" | "monitors" | "announcements" | "wo" | "docs" | "billing" | "procurement" | "services" | "audit-logs" | "reports" | "contracts" | "settings" | "quote-terms"] => true,
             ["backend", "procurement", "vendors"] | ["backend", "reports", "costs"] => true,
             ["backend", "procurement", "vendors", id] => uuid(id),
             ["backend", "procurement", "new"] | ["backend", "billing", "new"] => true,
             ["backend", "billing", id, "edit"] => uuid(id),
             ["backend", "billing", id] => uuid(id),
-            ["backend", "services", id] | ["backend", "spk", id] | ["backend", "customers", id] | ["backend", "docs", id] | ["backend", "contracts", id] => uuid(id),
+            ["backend", "services", id] | ["backend", "wo", id] | ["backend", "customers", id] | ["backend", "docs", id] | ["backend", "contracts", id] => uuid(id),
             ["backend", "procurement", id] => uuid(id),
             ["backend", "monitors", id] => uuid(id),
             ["backend", "tickets", id] => uuid(id),
@@ -147,7 +154,7 @@ fn nav_for(user: &CurrentUser) -> Vec<NavItem> {
         ("/app/backend/orders", "Orders", "shopping-cart", "Selling", c.sales),
         ("/app/backend/products", "Products & Pricing", "package", "Selling", c.sales),
         ("/app/users?tab=customers", "Customers", "users", "Customers", c.customers),
-        ("/app/backend/spk", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
+        ("/app/backend/wo", "Work Orders (SPK)", "clipboard-check", "Services", c.spk),
         ("/app/backend/services", "Active Services", "server-2", "Services", c.noc),
         ("/app/backend/docs", "Service Documents", "file-text", "Services", c.sales || c.legal || c.approve || c.noc),
         ("/app/backend/billing", "Billing", "receipt-2", "Finance", c.finance || c.sales),
@@ -192,7 +199,7 @@ pub async fn me(State(state): State<AppState>, headers: HeaderMap, user: Current
     Ok(Json(json!({
         "greeting": { "kind": kind, "login": login, "name": name, "position": position, "verification": verification },
         "user": { "id": user.id, "email": user.email, "name": user.full_name, "level": user.level, "divisions": user.divisions, "is_superuser": user.is_superuser, "is_staff": user.is_staff },
-        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/app/backend/spk" },
+        "home": if !user.is_staff { "/app/user/dashboard" } else if user.caps.dashboard { "/app/backend/dashboard" } else { "/app/backend/wo" },
         "caps": user.caps,
         "lang": lang,
         "unread": unread,
