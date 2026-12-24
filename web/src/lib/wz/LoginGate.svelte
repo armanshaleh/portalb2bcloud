@@ -1,9 +1,9 @@
 <script lang="ts">
 	/* Popup "Login untuk melanjutkan": dipakai bila sesi belum ada / habis. Memakai rute masuk yang sama dengan halaman /auth
 	 * (captcha, batas percobaan, 2FA). Setelah berhasil, halaman yang dituju langsung tampil. */
-	import { gate, postForm, signedIn } from '$lib/api.svelte';
+	import { gate, getJson, postForm, signedIn } from '$lib/api.svelte';
+	import { session, type Me } from '$lib/session.svelte';
 	import { t as tr } from '$lib/i18n.svelte';
-	import { session } from '$lib/session.svelte';
 	import WzDialog from './WzDialog.svelte';
 
 	// Sebelum masuk, bahasa akun belum diketahui: popup memakai Bahasa Indonesia.
@@ -25,6 +25,10 @@
 		if (!res.message && res.redirect?.startsWith('/auth/2fa')) { step = 'code'; return; }
 		if (!res.message && res.redirect && !res.redirect.startsWith('/auth')) {
 			password = ''; code = ''; step = 'login'; fresh();
+			// Masuk dengan akun lain: muat ulang, jangan teruskan halaman milik akun sebelumnya.
+			const before = session.me?.user.id;
+			const now = before ? await getJson<Me>('/api/v1/me').catch(() => null) : null;
+			if (now && now.user.id !== before) return location.replace(now.home);
 			signedIn();
 			return;
 		}

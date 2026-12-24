@@ -222,6 +222,8 @@
 				</ul>
 			</section>
 		</div>
+	{:else}
+		<LoadError retry={() => pd.load()} />
 	{/if}
 </div>
 

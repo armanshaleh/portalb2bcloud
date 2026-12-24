@@ -1,3 +1,4 @@
+import { base } from '$app/paths';
 import { getJson } from './api.svelte';
 import { session } from './session.svelte';
 
@@ -29,8 +30,14 @@ export class PageData<T> {
 		if (!silent) this.loading = this.data === null;
 		this.failed = false;
 		try {
-			const res = await getJson<{ page: T; unread: number }>(url);
+			const res = await getJson<{ page?: T; unread: number; redirect?: string }>(url);
 			if (seq !== this.seq) return; // tab sudah diganti lagi
+			if (res.page === undefined) {
+				// Server menolak halaman ini (mis. pelanggan membuka halaman staf): muat penuh halaman tujuan supaya menu ikut akun yang aktif.
+				const to = res.redirect;
+				if (to && /^\/(user|backend)\//.test(to) && base + to.split('?')[0] !== location.pathname) return location.replace(base + to);
+				throw new Error('unavailable');
+			}
 			this.data = res.page;
 			if (LIST.test(url)) cache.set(url, res.page);
 			if (session.me) session.me.unread = res.unread;
