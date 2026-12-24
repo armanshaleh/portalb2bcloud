@@ -210,7 +210,8 @@ pub async fn penalty_on_termination(state: &AppState, service_id: Uuid, actor: &
     }
     let amount = penalty_amount(monthly, months);
     let lines = vec![Line { description: format!("Denda putus kontrak — {name} (50% × {} × {months} bulan)", crate::render::format_idr(monthly)), quantity: Decimal::ONE, unit_price: amount }];
-    let t = calc::compute_totals(&lines, ctype == "ENT");
+    let exempt = if super::billing_pdf::is_kso_quote(&state.db, Some(&line), &[&name]).await? { amount } else { 0 };
+    let t = calc::compute_totals_exempt(&lines, exempt, ctype == "ENT");
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let issue = today(state);
     let due = issue + chrono::Duration::days(company.due_days(Some(&line)));

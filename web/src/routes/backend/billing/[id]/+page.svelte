@@ -44,7 +44,9 @@
 		const s = docStatus(doc.status);
 		setHead(doc.doc_number ?? t(d.label), `${doc.customer_name} ${doc.customer_code ?? ''} · ${date(doc.issue_date)}`, { back: `${base}/backend/billing`, mobileTitle: d.label, badges: [{ tone: s[0], text: s[1] }], acts: [{ href: `/files/billing/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
 	});
-	const kso = $derived(!!doc && doc.customer_type === 'ENT' && doc.doc_type === 'QUO' && doc.service_line === 'NETWORK' && doc.vat === 0 && doc.subtotal > 0);
+	const kso = $derived(!!doc && doc.customer_type === 'ENT' && doc.service_line === 'NETWORK' && doc.vat === 0 && doc.subtotal > 0);
+	// Partnership: PPN hanya atas instalasi.
+	const partial = $derived(!!doc && doc.dpp + 1 < Math.floor((doc.subtotal * 11) / 12));
 	const canCancel = $derived(!!doc && !['PAID', 'CANCELLED'].includes(doc.status));
 	const canEdit = $derived(doc?.status === 'PENDING_APPROVAL');
 	const approved = $derived(!!doc && !['PENDING_APPROVAL', 'REJECTED', 'CANCELLED'].includes(doc.status));
@@ -131,7 +133,7 @@
 					<div class="wz-table-wrap"><table class="wz-table wz-lines"><thead><tr><th>{t('Description')}</th><th class="num c-qty">{t('Qty')}</th><th class="num c-price">{t('Unit Price')}</th><th class="num">{t('Amount')}</th></tr></thead>
 						<tbody>{#each d.items as i, k (k)}<tr><td class="desc"><b>{i.description}</b><small>{i.quantity} × <span class="rp">{idr(i.unit_price)}</span></small><span class="cap">{t(LK[i.line_kind] ?? i.line_kind)}</span></td><td class="num c-qty">{i.quantity}</td><td class="num c-price"><span class="rp">{idr(i.unit_price)}</span></td><td class="num"><span class="rp">{idr(i.amount)}</span></td></tr>{/each}</tbody></table></div>
 					<dl class="wz-totals"><dt>{t('Subtotal')}</dt><dd><span class="rp">{idr(doc.subtotal)}</span></dd>
-						{#if doc.customer_type === 'ENT' && !kso}<dt>{t('DPP (11/12)')}</dt><dd><span class="rp">{idr(doc.dpp)}</span></dd><dt>{t('PPN 12%')}</dt><dd><span class="rp">{idr(doc.vat)}</span></dd>{/if}
+						{#if doc.customer_type === 'ENT' && !kso}<dt>{t(partial ? 'Installation DPP (11/12)' : 'DPP (11/12)')}</dt><dd><span class="rp">{idr(doc.dpp)}</span></dd><dt>{t(partial ? 'Installation PPN 12%' : 'PPN 12%')}</dt><dd><span class="rp">{idr(doc.vat)}</span></dd>{/if}
 						<dt class="grand">{t('Total')}</dt><dd class="grand"><span class="rp">{idr(doc.total)}</span></dd></dl>
 					{#if doc.notes}<p class="cap" style="white-space: pre-wrap">{doc.notes}</p>{/if}
 				</div>

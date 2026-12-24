@@ -342,7 +342,7 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     } else {
         None
     };
-    let t = kso_totals(&state, &f.doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
+    let t = kso_totals(&state, service_line.as_deref(), &lines, ctype == "ENT").await?;
     let mut tx = state.db.begin().await?;
     let issue = local_today(&state);
     // Invoices default to the service line's payment term (Cloud 7, Network 14, Managed 21, merged 7 days).
@@ -638,7 +638,7 @@ pub async fn billing_update(
     };
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
     one_terms_template(&state, &doc_type, &plain, &back).await?;
-    let t = kso_totals(&state, &doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
+    let t = kso_totals(&state, service_line.as_deref(), &lines, ctype == "ENT").await?;
     let extra: Option<i64> = sqlx::query_scalar("SELECT k.extra_fee FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1").bind(id).fetch_optional(&mut *tx).await?;
     if let Some(extra) = extra {
         check_extra_fee(&lines, extra, &back)?;
@@ -1214,16 +1214,16 @@ pub async fn run_lifecycle(state: &AppState) -> AppResult<u32> {
     Ok(applied)
 }
 
-/// KSO quotation (Wise Network): no DPP/PPN — the total is the subtotal (KSO is billed separately).
-async fn kso_totals(state: &AppState, doc_type: &str, line: Option<&str>, plain: &[Line], t: calc::Totals) -> AppResult<calc::Totals> {
-    if doc_type != "QUO" || line != Some("NETWORK") {
-        return Ok(t);
-    }
+/// Internet Partnership: biaya bulanan (MRC) tanpa PPN, instalasi tetap kena PPN. Berlaku untuk penawaran dan faktur.
+async fn kso_totals(state: &AppState, line: Option<&str>, lines: &[(Line, &str)], is_ent: bool) -> AppResult<calc::Totals> {
+    let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
     let descs: Vec<&str> = plain.iter().map(|l| l.description.as_str()).collect();
-    if super::billing_pdf::is_kso_quote(&state.db, line, &descs).await? {
-        return Ok(calc::Totals { subtotal: t.subtotal, dpp: t.subtotal, vat: 0, stamp_duty: t.stamp_duty, total: t.subtotal + t.stamp_duty });
-    }
-    Ok(t)
+    let exempt = if super::billing_pdf::is_kso_quote(&state.db, line, &descs).await? {
+        lines.iter().filter(|(_, k)| *k == "MRC").map(|(l, _)| l.amount()).sum()
+    } else {
+        0
+    };
+    Ok(calc::compute_totals_exempt(&plain, exempt, is_ent))
 }
 
 /// One quotation = one S&K template: catalogue products from categories with different templates go on separate quotations

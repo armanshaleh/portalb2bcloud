@@ -353,7 +353,17 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
                 continue;
             }
             let plain: Vec<Line> = lines.iter().map(|(l, _, _)| l.clone()).collect();
-            let t = calc::compute_totals(&plain, ctype == "ENT");
+            let mut exempt = 0;
+            for (l, sid, kind) in &lines {
+                if *kind == "MRC" {
+                    if let Some(s) = group.iter().find(|s| s.id == *sid) {
+                        if super::billing_pdf::is_kso_quote(&state.db, Some(&s.service_line), &[&s.service_name]).await? {
+                            exempt += l.amount();
+                        }
+                    }
+                }
+            }
+            let t = calc::compute_totals_exempt(&plain, exempt, ctype == "ENT");
             let issue = month.max(today);
             let due = issue + Duration::days(company.due_days(line_key.as_deref()));
             let (doc_id, number): (Uuid, String) = sqlx::query_as(

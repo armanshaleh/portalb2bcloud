@@ -625,7 +625,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         format!("{:02} {} {}", chrono::Datelike::day(&d), m, chrono::Datelike::year(&d))
     };
     let ent = doc.customer_type == "ENT";
-    let no_vat = ent && doc.doc_type == "QUO" && doc.service_line.as_deref() == Some("NETWORK") && doc.vat == 0 && doc.subtotal > 0;
+    let no_vat = ent && doc.service_line.as_deref() == Some("NETWORK") && doc.vat == 0 && doc.subtotal > 0;
     let paid = doc.doc_type == "INV" && doc.status == "PAID";
     let quo = doc.doc_type == "QUO";
     let number = doc.doc_number.clone().unwrap_or_default();
@@ -779,8 +779,10 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     // ── Payment/location (quotation, left) and totals (right)
     let mut rows: Vec<(String, i64)> = vec![(t("Subtotal"), doc.subtotal)];
     if ent && !no_vat {
-        rows.push((t("DPP (11/12)"), doc.dpp));
-        rows.push((t("PPN 12%"), doc.vat));
+        // Partnership: PPN hanya atas instalasi.
+        let partial = doc.dpp + 1 < doc.subtotal * 11 / 12;
+        rows.push((t(if partial { "Installation DPP (11/12)" } else { "DPP (11/12)" }), doc.dpp));
+        rows.push((t(if partial { "Installation PPN 12%" } else { "PPN 12%" }), doc.vat));
     }
     if doc.stamp_duty > 0 {
         rows.push((t("Stamp duty"), doc.stamp_duty));

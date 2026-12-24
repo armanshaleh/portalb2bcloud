@@ -142,7 +142,7 @@
 						</table></div>
 						<dl class="wz-totals">
 							<dt>{t('Subtotal')}</dt><dd><Rp v={doc.subtotal} /></dd>
-							{#if doc.vat > 0}<dt>{t('DPP (11/12)')}</dt><dd><Rp v={doc.dpp} /></dd><dt>{t('PPN 12%')}</dt><dd><Rp v={doc.vat} /></dd>{/if}
+							{#if doc.vat > 0}<dt>{t(doc.dpp + 1 < Math.floor((doc.subtotal * 11) / 12) ? 'Installation DPP (11/12)' : 'DPP (11/12)')}</dt><dd><Rp v={doc.dpp} /></dd><dt>{t(doc.dpp + 1 < Math.floor((doc.subtotal * 11) / 12) ? 'Installation PPN 12%' : 'PPN 12%')}</dt><dd><Rp v={doc.vat} /></dd>{/if}
 							{#if doc.stamp_duty > 0}<dt>{t('Stamp duty')}</dt><dd><Rp v={doc.stamp_duty} /></dd>{/if}
 							<dt class="grand">{t('Total')}</dt><dd class="grand"><Rp v={doc.total} /></dd>
 						</dl>

@@ -48,6 +48,19 @@ pub fn compute_totals(items: &[Line], is_ent: bool) -> Totals {
     Totals { subtotal, dpp, vat, stamp_duty: 0, total: subtotal + vat }
 }
 
+/// Seperti `compute_totals`, tetapi `exempt` rupiah dari subtotal tidak kena PPN (biaya bulanan Internet Partnership).
+/// Instalasi tetap kena PPN.
+pub fn compute_totals_exempt(items: &[Line], exempt: i64, is_ent: bool) -> Totals {
+    let t = compute_totals(items, is_ent);
+    if exempt <= 0 || !is_ent {
+        return t;
+    }
+    let base = (t.subtotal - exempt).max(0);
+    let dpp = div_round(base * 11, 12);
+    let vat = div_round(dpp * VAT_PERCENT, 100);
+    Totals { subtotal: t.subtotal, dpp, vat, stamp_duty: t.stamp_duty, total: t.subtotal + vat + t.stamp_duty }
+}
+
 /// Paid receipts of enterprise customers above Rp 10.000.000 get a stamp box; personal customers never do.
 pub fn receipt_needs_stamp(is_ent: bool, paid: bool, total: i64) -> bool {
     is_ent && paid && total > STAMP_RECEIPT_THRESHOLD
@@ -153,6 +166,15 @@ pub fn report_totals<'a>(docs: impl IntoIterator<Item = (&'a str, &'a str, i64, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn partnership_vat_only_on_installation() {
+        let lines = preorder_lines("Internet Partnership", 6_200_000, 2_500_000, 1, "MONTHLY");
+        let t = compute_totals_exempt(&lines, 6_200_000, true);
+        assert_eq!((t.subtotal, t.dpp, t.vat, t.total), (8_700_000, 2_291_667, 275_000, 8_975_000));
+        let monthly = compute_totals_exempt(&lines[..1], 6_200_000, true);
+        assert_eq!((monthly.vat, monthly.total), (0, 6_200_000));
+    }
 
     fn d(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()

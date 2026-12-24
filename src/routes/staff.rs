@@ -1455,7 +1455,11 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
         }
         "approve" => {
             let lines = calc::preorder_lines(&po.product_name, po.unit_price, po.setup_fee, po.quantity as i64, &po.billing_cycle);
-            let t = calc::compute_totals(&lines, po.customer_type == "ENT");
+            let exempt = match lines.first() {
+                Some(l) if super::billing_pdf::is_kso_quote(&state.db, Some("NETWORK"), &[&po.product_name]).await? => l.amount(),
+                _ => 0,
+            };
+            let t = calc::compute_totals_exempt(&lines, exempt, po.customer_type == "ENT");
             let (doc_id, doc_number): (Uuid, String) = sqlx::query_as(
                 "INSERT INTO billing_documents (doc_type, customer_id, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line)
                  VALUES ('QUO', $1, $2, $3, $4, $5, $6, $7, $8,

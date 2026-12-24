@@ -493,4 +493,4 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - Email aktivasi: judul isi "Aktivasi akun"; subjek tetap.
 - SAC: kalimat hari & tanggal, tabel para pihak, Customer ID, nomor PO pelanggan, Product ID (kode produk · nomor layanan), jenis pekerjaan, media, antarmuka, kapasitas, rute, masa layanan, perangkat dipinjamkan, sinyal perangkat pelanggan, foto & grafik trafik, disetujui otomatis bila tidak dikembalikan 7 (tujuh) hari. Tanpa biaya instalasi/bulanan.
 - SHC: sama untuk kepala dan referensi (plus nomor tiket); pemeriksaan kelayakan (Network); fasilitas yang diserahkan (Cloud); klausul 7 hari. Tanpa halaman baru paksa; bagian mengalir.
-
+- PPN Internet Partnership: biaya bulanan (termasuk upgrade dan denda putus kontrak) tanpa PPN; instalasi tetap kena PPN. Berlaku di penawaran, SOF, dan faktur baru; faktur yang sudah terbit tidak diubah.

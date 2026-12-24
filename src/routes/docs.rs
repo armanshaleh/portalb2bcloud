@@ -989,7 +989,8 @@ async fn apply_changes(state: &AppState, actor: Option<(Uuid, &str)>, with_next_
                 }
                 let desc = format!("Upgrade {} → {} — selisih {} s/d {}", p.service_name, p.pending_name, p.pending_from.format("%d/%m/%Y"), next.pred_opt().unwrap_or(next).format("%d/%m/%Y"));
                 let lines = vec![Line { description: desc.clone(), quantity: Decimal::ONE, unit_price: amount }];
-                let t = calc::compute_totals(&lines, p.customer_type == "ENT");
+                let exempt = if super::billing_pdf::is_kso_quote(&state.db, Some(&p.service_line), &[&p.pending_name]).await? { amount } else { 0 };
+                let t = calc::compute_totals_exempt(&lines, exempt, p.customer_type == "ENT");
                 let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
                 let due = today + Duration::days(company.due_days(Some(&p.service_line)));
                 let (doc_id, number): (Uuid, String) = sqlx::query_as(
@@ -1898,9 +1899,10 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     let mut totals = Vec::new();
     if let Some(q) = &quote {
         totals.push((t("Subtotal"), q.subtotal, false));
-        if ent {
-            totals.push((t("DPP (11/12)"), q.dpp, false));
-            totals.push((t("PPN 12%"), q.vat, false));
+        if ent && q.vat > 0 {
+            let partial = q.dpp + 1 < q.subtotal * 11 / 12;
+            totals.push((t(if partial { "Installation DPP (11/12)" } else { "DPP (11/12)" }), q.dpp, false));
+            totals.push((t(if partial { "Installation PPN 12%" } else { "PPN 12%" }), q.vat, false));
         }
         totals.push((t("Total"), q.total, true));
     }
@@ -2493,7 +2495,7 @@ async fn sof_content(
         b.push(SofBlock::PageBreak);
     }
     // ── Penagihan
-    let no_vat = quote.map(|q| q.vat == 0 && q.subtotal > 0).unwrap_or(false) || !ent;
+    let no_vat = !ent;
     let bill = |rows: Vec<(String, i64)>| -> (Vec<(String, i64)>, i64) {
         let base: i64 = rows.iter().map(|r| r.1).sum();
         let mut out = rows;
@@ -2578,7 +2580,12 @@ async fn sof_content(
                     total: t1,
                 });
             }
-            let (r2, t2) = bill(vec![(bi("Biaya 1 bulan", "1 month fee"), mrc)]);
+            // Biaya bulanan Internet Partnership tanpa PPN.
+            let (mut r2, mut t2) = (vec![(bi("Biaya 1 bulan", "1 month fee"), mrc)], mrc);
+            if ent && mrc >= calc::STAMP_RECEIPT_THRESHOLD {
+                r2.push((bi("Bea meterai", "Stamp duty"), calc::STAMP_DUTY));
+                t2 += calc::STAMP_DUTY;
+            }
             boxes.push(BillBox { title: bi("Tagihan Bulanan (Simulasi)", "Monthly Invoice (Simulation)"), hint: bi("Mulai setelah SPK Internet Partnership ditandatangani", "Starts once the Internet Partnership work order is signed"), rows: r2, total: t2 });
             b.push(SofBlock::Boxes(boxes));
             b.push(SofBlock::Note(bi(&format!("Catatan: tanpa masa uji coba. Penagihan bulanan dimulai sejak SPK Internet Partnership ditandatangani. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note}"), &format!("Note: there is no trial period. Monthly billing starts once the Internet Partnership work order is signed. Each invoice is due {due} days after issue. {stamp_note_en}")), true));
