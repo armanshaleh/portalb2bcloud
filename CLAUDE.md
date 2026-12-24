@@ -388,7 +388,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Baris kategori: tombol edit (pensil) selalu paling kanan; hapus (hanya kategori tanpa produk) di kirinya.
 - Log Audit: kolom Detail rata kiri; baris dibuka hanya ke bawah (posisi atas tidak bergeser).
 - Monitor Jaringan: token Uptime Kuma diisi langsung di portal.
-- Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi **diam** (animasi pada teks gradasi membuat judul berkedip di Safari).
+- Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi **diam** (animasi pada teks gradasi membuat judul berkedip di Safari). Tautan bahasa dan tombol Terang/Gelap di bawah form berukuran dan berwarna sama.
 
 ### Isian form
 - **Semua kolom isian** (sisi pelanggan dan admin) punya contoh dummy abu-abu (placeholder): `John Doe`, `PT Contoh Jaya`, `john.doe@example.com`, `812-0000-0000`, `Jl. Contoh No. 1, Jakarta Selatan`. Jangan pakai data asli. Contoh berupa kalimat mengikuti bahasa (`i18n/id.json`).

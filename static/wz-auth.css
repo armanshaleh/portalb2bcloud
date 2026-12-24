@@ -72,3 +72,4 @@ input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
   input.wz-input[type="datetime-local"][data-empty]::before { content: "dd / mm / yyyy --:--"; }
 }
 input.wz-input::placeholder { text-transform: none; }
+.wz-auth-root a.cap, .wz-auth-root button.cap { font-size: 12.5px; line-height: 20px; color: var(--ink-3); padding: 0; }
