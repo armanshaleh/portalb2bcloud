@@ -154,3 +154,6 @@
 @media (max-width: 767px){@container (max-width:440px){.pg-products .wz-lrow__end{grid-column:1/-1 !important;justify-self:end}}}
 @media (min-width: 1024px){@container (max-width:440px){.pg-products .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child){grid-template-columns:minmax(0,1fr) auto !important}}}
 @media (min-width: 1024px){@container (max-width:440px){.pg-products .wz-lrow:has(>.wz-lrow__end>.wz-badge:only-child)>.wz-lrow__end{grid-column:2 !important;grid-row:1 !important;align-self:center}}}
+
+/* Kolom katalog terlalu sempit untuk 4 tab di 768–1279px: pakai pilihan seperti di HP. */
+@media (min-width:768px) and (max-width:1279px){.wz-app .pg-products .lt-top>.wz-tabs{display:none}.wz-app .pg-products .lt-top>.lt-sel{display:block;flex:1;min-width:0}}

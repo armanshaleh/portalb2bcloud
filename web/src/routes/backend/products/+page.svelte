@@ -12,6 +12,7 @@
 	import { toast } from '$lib/toast.svelte';
 	import { PageData } from '$lib/page.svelte';
 	import Icon from '$lib/components/Icon.svelte';
+	import LtTop from '$lib/wz/LtTop.svelte';
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import MoneyInput from '$lib/wz/MoneyInput.svelte';
@@ -30,6 +31,9 @@
 	const d = $derived(pd.data);
 	const PER: Record<string, string> = { MONTHLY: '/ month', PER_ACTION: '/ action', ONE_TIME: '/ unit' };
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+	let line = $state('all');
+	const lines = $derived([{ key: 'all', label: t('All'), count: d?.products.length }, ...Object.entries({ CLOUD: 'Cloud', NETWORK: 'Network', MANAGED: 'Managed' }).map(([key, label]) => ({ key, label, count: d?.products.filter((p) => p.service_line === key).length }))]);
+	const shown = $derived((d?.products ?? []).filter((p) => line === 'all' || p.service_line === line));
 	let busy = $state(false);
 	async function act(url: string, body: Record<string, string>, after?: () => void) {
 		busy = true;
@@ -58,10 +62,12 @@
 	{:else if d}
 		<div class="g gmain">
 			<section class="wz-card">
-				<div class="row-end"><a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Product')}</a></div>
-				{#if d.products.length}
+				<LtTop bind:value={line} items={lines}>
+					<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/products/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Add Product')}</a>
+				</LtTop>
+				{#if shown.length}
 					<ul class="wz-list">
-						{#each d.products as p (p.id)}
+						{#each shown as p (p.id)}
 							<li><a class="wz-lrow" href="/app/backend/products/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title">{p.code} · {p.name}</p><p class="wz-lrow__meta">{LINE[p.service_line] ?? p.service_line} · {p.category} · {t(p.is_public ? 'public' : 'private')}{#if p.setup_fee}{' · '}{t('setup')} <span class="rp">{idr(p.setup_fee)}</span>{/if}</p></div>
 								<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.unit_price)}</span> {t(PER[p.charge_type] ?? '')}</span><Badge tone={p.is_active ? 'success' : 'neutral'} text={t(p.is_active ? 'Active' : 'Inactive')} /></div></a></li>
 						{/each}

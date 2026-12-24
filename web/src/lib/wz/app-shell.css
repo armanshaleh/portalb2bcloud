@@ -205,6 +205,10 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 /* Kolom cari: satu ukuran di semua daftar, selebar ruang yang ada. */
 .wz-app input.wz-input[type="search"]{box-sizing:border-box;width:100%;min-height:40px;height:40px;font-size:13px}
 .wz-app .lt-bar>input[type="search"],.wz-app .lt-bar>.row:has(>input[type="search"]),.wz-app .lt-bar>.row>input[type="search"]{flex:1 1 auto;min-width:0}
+/* Tombol di baris cari tetap utuh; kolom cari mengisi sisa ruang atau turun baris. */
+.wz-app .lt-bar>.row:has(>input[type="search"]){flex-wrap:wrap}
+.wz-app .lt-bar>.row>.wz-btn{flex:none;white-space:nowrap}
+.wz-app .lt-bar>.row>.wz-btn~input[type="search"]{flex:1 1 220px}
 /* 2. Tab aktif terlihat di mode gelap. */
 .wz-app[data-theme="dark"] .wz-tab[aria-selected="true"]{background:#2d3a75;color:#fff;box-shadow:inset 0 0 0 1px #5b6fc4}
 .wz-app[data-theme="dark"] .wz-tab[aria-selected="true"] .wz-tab__count{background:rgb(255 255 255/.18);color:#fff}
