@@ -60,7 +60,7 @@
 			<div class="wz-stat"><p class="wz-stat__k">{t('Active Customers')}</p><p class="wz-stat__v">{ov.verified}</p><p class="wz-stat__h">{ov.pending} {t('awaiting verification')}</p></div>
 			<div class="wz-stat"><p class="wz-stat__k">{t('Revenue Received')}</p><p class="wz-stat__v"><Rp v={ov.paid_total} /></p><p class="wz-stat__h">{t('Unpaid')} <span class="rp">{idr(ov.outstanding)}</span></p></div>
 			<div class="wz-stat"><p class="wz-stat__k">{t('Open Tickets')}</p><p class="wz-stat__v">{ov.open_tickets}</p><p class="wz-stat__h">{ov.ticket_total} {t('tickets in total')}</p></div>
-			<div class="wz-stat"><p class="wz-stat__k">{t('Network')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '—'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors yet')}</p></div>
+			<div class="wz-stat"><p class="wz-stat__k">{t('Network Status')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '—'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors yet')}</p></div>
 		</div>
 		<div class="g">
 			<section class="wz-card db-chart">
