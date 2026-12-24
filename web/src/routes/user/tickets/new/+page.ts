@@ -1,3 +1,3 @@
 export function load() {
-	return { title: 'New Ticket', subtitle: 'Support & datacenter operations' };
+	return { title: 'New Ticket', subtitle: 'Support & data center operations' };
 }

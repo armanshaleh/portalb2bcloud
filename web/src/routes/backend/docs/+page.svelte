@@ -34,7 +34,7 @@
 		prefetch('/backend/contracts');
 	});
 	const d = $derived(pd.data);
-	const KIND: Record<string, string> = { FAB: 'Subscription Form', BA: 'Order', BAA: 'Activation Report', BAST: 'Handover Report', PKS: 'Cooperation Agreement', SPKM: 'Partnership Work Order' };
+	const KIND: Record<string, string> = { FAB: 'Subscription Form', BA: 'Order', BAA: 'Activation Report', BAST: 'Handover Report', PKS: 'Master Service Agreement', SPKM: 'Partnership Work Order' };
 	const ST: Record<string, string> = { DRAFT: 'To Complete', PENDING_APPROVAL: 'Pending Approval', APPROVED: 'Awaiting Signature', SIGNED: 'Signed', CANCELLED: 'Cancelled', REJECTED: 'Needs Revision' };
 	const tone = (s: string) => (s === 'SIGNED' ? 'success' : s === 'APPROVED' ? 'info' : s === 'PENDING_APPROVAL' ? 'warning' : s === 'CANCELLED' ? 'danger' : 'neutral');
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };

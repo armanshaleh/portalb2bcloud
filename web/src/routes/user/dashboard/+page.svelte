@@ -46,7 +46,7 @@
 	const CYCLE: Record<string, string> = { MONTHLY: 'monthly', QUARTERLY: 'quarterly', ANNUALLY: 'yearly' };
 	const DOC: Record<string, string> = { KTP_DIRECTOR: 'Director KTP', KTP: 'KTP', NPWP: 'NPWP', AKTA: 'Deed of Establishment', AKTA_PERUBAHAN: 'Amendment Deed', SK_KEMENKUMHAM: 'Kemenkumham SK', NIB: 'NIB' };
 	const CONTACT: Record<string, [string, string]> = { BILLING: ['Billing', 'info'], TECHNICAL: ['Technical', 'neutral'], ADMIN: ['Administration', 'neutral'], LEGAL: ['Legal', 'neutral'] };
-	const CAT: Record<string, string> = { GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Datacenter', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing' };
+	const CAT: Record<string, string> = { GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Data Center', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing' };
 	const docTone = (s: string) => (s === 'VERIFIED' ? 'success' : s === 'REJECTED' ? 'danger' : 'warning');
 	const docText = (s: string) => t(s === 'VERIFIED' ? 'Verified' : s === 'REJECTED' ? 'Rejected' : 'Under review');
 

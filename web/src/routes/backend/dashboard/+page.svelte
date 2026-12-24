@@ -33,7 +33,7 @@
 	const ov = $derived(d?.ov);
 	const investor = $derived(!!session.me?.caps?.investor);
 	$effect(() => setHead(t('Overview'), 'PT Arta Teletama Teknologi'));
-	const CAT: Record<string, string> = { GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Datacenter', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing' };
+	const CAT: Record<string, string> = { GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Data Center', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing' };
 	const maxCat = $derived(Math.max(1, ...(ov?.ticket_categories ?? []).map((x) => x[1])));
 	// Nama tab di alamat mengikuti labelnya.
 	const NAMES_URL = { queue: 'verification-queue', users: 'all-customers' };

@@ -194,7 +194,7 @@ pub fn ticket_category_label(c: &str) -> &'static str {
     match c {
         "GENERAL" => "General",
         "TECHNICAL" => "Technical support",
-        "VISIT_DC" => "Visit Datacenter",
+        "VISIT_DC" => "Visit Data Center",
         "GOODS_IN" => "Goods In",
         "GOODS_OUT" => "Goods Out",
         "REACTIVATION" => "Re-activation",

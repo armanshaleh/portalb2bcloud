@@ -579,7 +579,7 @@ pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Client(u
         &headers,
         Some(&user),
         "client/tickets.html",
-        context! { title => "Support Tickets", subtitle => "Support, datacenter visits & goods in/out", rows, labels, verified => c.status == "VERIFIED" },
+        context! { title => "Support Tickets", subtitle => "Support, data center visits & goods in/out", rows, labels, verified => c.status == "VERIFIED" },
     )
     .await
 }
@@ -598,7 +598,7 @@ pub async fn ticket_new(State(state): State<AppState>, headers: HeaderMap, Clien
         &headers,
         Some(&user),
         "client/ticket_new.html",
-        context! { title => "New Ticket", subtitle => "Support & datacenter operations", fields, services, preselect => q.service, verified => c.status == "VERIFIED" },
+        context! { title => "New Ticket", subtitle => "Support & data center operations", fields, services, preselect => q.service, verified => c.status == "VERIFIED" },
     )
     .await
 }

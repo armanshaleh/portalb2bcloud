@@ -466,3 +466,9 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - Kontak gangguan & eskalasi diatur di Pengaturan → Perusahaan ("Penanggung jawab | No. HP | Naik setelah", maks. 6). Kosong: telepon perusahaan + email legal; tabel eskalasi tidak dicetak.
 - Standar tes bawaan (redaman >= -25 dBm, unduh/unggah >= 95%, latensi <= 10 ms, loss <= 0,5%) bisa diubah per dokumen; perlu dikonfirmasi NOC.
 
+
+### Ejaan dan singkatan dokumen di layar (24 Des 2026)
+
+- Singkatan yang tampil: **SOF** (bukan FAB), **SAC** (bukan BAA), **SHC** (bukan BAST), **MSA** (bukan PKS). Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS. Judul cetak Inggris: "MASTER SERVICE AGREEMENT" (bukan Cooperation Agreement).
+- "Berita Acara Aktivasi/Serah Terima" hanya dipakai sebagai nama resmi dokumen; di keterangan cukup SAC dan SHC.
+- Ejaan baku: rak, jika (bukan bila), data center (dua kata), situs web, tandatangani, pindaian (bukan scan), diunggah, diperiksa (bukan direview), ditangguhkan (bukan disuspend), staf, C level (di kalimat). Akun pengirim disebut "Sistem", bukan no-reply.

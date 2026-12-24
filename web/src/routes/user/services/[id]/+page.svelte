@@ -40,7 +40,7 @@
 		});
 	});
 	const d = $derived(pd.data);
-	const DOC: Record<string, string> = { QUO: 'Price Quotation', FAB: 'Subscription Form', BAA: 'Service Activation Certificate', BAST: 'Service Handover Certificate', PKS: 'Cooperation Agreement', BA: 'Order' };
+	const DOC: Record<string, string> = { QUO: 'Price Quotation', FAB: 'Subscription Form', BAA: 'Service Activation Certificate', BAST: 'Service Handover Certificate', PKS: 'Master Service Agreement', BA: 'Order' };
 	const rows = $derived.by(() => {
 		const s = d?.s;
 		if (!s) return [];

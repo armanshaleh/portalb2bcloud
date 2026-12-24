@@ -72,12 +72,12 @@ impl ServiceDoc {
 
 pub fn kind_label(kind: &str) -> &'static str {
     match kind {
-        "FAB" => "Subscription form (FAB)",
+        "FAB" => "Subscription form (SOF)",
         "BA" => "Order",
         "SPK" => "Work order (SPK)",
-        "BAA" => "Activation report (BAA)",
-        "BAST" => "Handover report (BAST)",
-        "PKS" => "Cooperation agreement (PKS)",
+        "BAA" => "Activation report (SAC)",
+        "BAST" => "Handover report (SHC)",
+        "PKS" => "Master service agreement (MSA)",
         "SPKM" => "Partnership work order",
         _ => "Service change agreement",
     }
@@ -673,7 +673,7 @@ async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, c
         "BAA" => ("Activation report to complete", &["direktur", "cto", "manager"]),
         "BAST" => ("Handover report to complete", &["direktur", "cto", "manager"]),
         "SPKM" => ("Partnership work order to complete", &["direktur", "cto", "admin"]),
-        _ => ("Cooperation agreement to complete", &["direktur", "cto", "admin"]),
+        _ => ("Master service agreement to complete", &["direktur", "cto", "admin"]),
     };
     notify_roles(state, roles, title, &number, &format!("/backend/docs/{id}")).await?;
     Ok(Some(id))
@@ -1228,7 +1228,7 @@ pub async fn run_auto_bast(state: &AppState) -> AppResult<u32> {
         let doc = load(state, id).await?;
         bast_signed(state, &doc, None).await?;
         let body = format!(
-            "{} · Masa uji coba selesai tanpa kendala; berita acara serah terima disahkan otomatis per {}. Penagihan bulanan dimulai dari tanggal tersebut.",
+            "{} · Masa uji coba selesai tanpa kendala; SHC disahkan otomatis per {}. Penagihan bulanan dimulai dari tanggal tersebut.",
             doc.doc_number.clone().unwrap_or_default(),
             handover.format("%d/%m/%Y")
         );
@@ -1490,7 +1490,7 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
     let doc = load(&state, id).await?;
     if !can_approve(&user, approval_kind(&doc)) {
         return Err(AppError::flash(back, match approval_kind(&doc) {
-            "PKS" => "The cooperation agreement is approved by the Administrator.",
+            "PKS" => "The master service agreement is approved by the Administrator.",
             "SPKM" => "The partnership work order is approved by the Administrator.",
             "BA_DIREKTUR" => "Changes from Rp 10.000.000 are approved by the Administrator.",
             _ => "Documents are approved by C Level or the Administrator.",
@@ -1938,7 +1938,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         "BA" => t("BERITA ACARA"),
         "BAA" => t("ACTIVATION REPORT"),
         "BAST" => t("HANDOVER REPORT"),
-        "PKS" => t("COOPERATION AGREEMENT"),
+        "PKS" => t("MASTER SERVICE AGREEMENT"),
         "SPKM" => t("PARTNERSHIP WORK ORDER"),
         _ => t("SUBSCRIPTION FORM"),
     };
@@ -2024,9 +2024,9 @@ fn msa_articles(end: &str, end_en: &str) -> Vec<(String, String)> {
         (bi("Pasal 7. Kewajiban Pihak Kedua", "Article 7. Obligations of the Second Party"), bi(&"Membayar tagihan tepat waktu, menyediakan akses lokasi dan daya listrik untuk perangkat, menjaga perangkat milik Pihak Pertama yang dipasang di lokasinya, serta tidak menggunakan layanan untuk kegiatan yang melanggar hukum.".to_string(), &"Pay invoices on time, provide site access and electrical power for the equipment, take care of the First Party's equipment installed at its premises, and not use the services for unlawful activities.".to_string())),
         (bi("Pasal 8. Kerahasiaan", "Article 8. Confidentiality"), bi(&"Para pihak wajib menjaga kerahasiaan informasi yang diperoleh selama kerja sama, termasuk data teknis, harga, dan data pelanggan, selama perjanjian berlaku dan 2 tahun setelah berakhir, kecuali diwajibkan oleh hukum.".to_string(), &"The parties shall keep confidential the information obtained during the cooperation, including technical data, prices and customer data, for the term of this agreement and 2 years after it ends, unless disclosure is required by law.".to_string())),
         (bi("Pasal 9. Keadaan Kahar", "Article 9. Force Majeure"), bi(&"Para pihak dibebaskan dari kewajiban yang tidak dapat dipenuhi akibat keadaan di luar kendali wajar, seperti bencana alam, kebakaran, huru-hara, kebijakan pemerintah, atau gangguan jaringan pihak ketiga berskala luas. Pihak yang terdampak wajib memberi tahu pihak lainnya paling lambat 3 hari sejak kejadian.".to_string(), &"The parties are released from obligations they cannot fulfil due to circumstances beyond reasonable control, such as natural disasters, fire, riots, government policy or large-scale third-party network disruption. The affected party shall notify the other within 3 days of the event.".to_string())),
-        (bi("Pasal 10. Penghentian", "Article 10. Termination"), bi(&"Penghentian layanan oleh Pihak Kedua sebelum masa kontrak berakhir dikenai denda 50% x MRC x sisa bulan kontrak, kecuali penghentian yang disebabkan masalah teknis dari Pihak Pertama. Pihak Pertama dapat menghentikan layanan bila Pihak Kedua tidak membayar tagihan setelah penangguhan, atau menggunakan layanan untuk kegiatan yang melanggar hukum. Perangkat milik Pihak Pertama wajib dikembalikan paling lambat 14 hari setelah penghentian.".to_string(), &"Termination of a service by the Second Party before its contract term ends incurs a penalty of 50% x MRC x remaining contract months, unless the termination is caused by technical problems of the First Party. The First Party may terminate a service if the Second Party does not pay after suspension, or uses the service for unlawful activities. The First Party's equipment must be returned within 14 days after termination.".to_string())),
-        (bi("Pasal 11. Hukum & Penyelesaian Sengketa", "Article 11. Law & Dispute Resolution"), bi(&"Perjanjian ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan secara musyawarah dalam 30 hari; bila tidak tercapai kesepakatan, para pihak memilih Pengadilan Negeri Jakarta Utara.".to_string(), &"This agreement is governed by the law of the Republic of Indonesia. Disputes are settled amicably within 30 days; if no agreement is reached, the parties choose the North Jakarta District Court.".to_string())),
-        (bi("Pasal 12. Lain-lain", "Article 12. Miscellaneous"), bi(&"Perubahan atas perjanjian ini hanya sah bila dibuat tertulis dan ditandatangani kedua pihak. Bila salah satu ketentuan dinyatakan tidak berlaku, ketentuan lainnya tetap berlaku. Perjanjian ini dibuat dalam bentuk elektronik dan memiliki kekuatan hukum yang sama dengan dokumen tertulis. Perjanjian ini dibuat dalam Bahasa Indonesia dan Bahasa Inggris; apabila terdapat perbedaan penafsiran, versi Bahasa Indonesia yang berlaku.".to_string(), &"Amendments to this agreement are valid only if made in writing and signed by both parties. If any provision is held invalid, the remaining provisions stay in force. This agreement is made in electronic form and has the same legal force as a written document. It is made in Indonesian and English; if the two differ in meaning, the Indonesian version prevails.".to_string())),
+        (bi("Pasal 10. Penghentian", "Article 10. Termination"), bi(&"Penghentian layanan oleh Pihak Kedua sebelum masa kontrak berakhir dikenai denda 50% x MRC x sisa bulan kontrak, kecuali penghentian yang disebabkan masalah teknis dari Pihak Pertama. Pihak Pertama dapat menghentikan layanan jika Pihak Kedua tidak membayar tagihan setelah penangguhan, atau menggunakan layanan untuk kegiatan yang melanggar hukum. Perangkat milik Pihak Pertama wajib dikembalikan paling lambat 14 hari setelah penghentian.".to_string(), &"Termination of a service by the Second Party before its contract term ends incurs a penalty of 50% x MRC x remaining contract months, unless the termination is caused by technical problems of the First Party. The First Party may terminate a service if the Second Party does not pay after suspension, or uses the service for unlawful activities. The First Party's equipment must be returned within 14 days after termination.".to_string())),
+        (bi("Pasal 11. Hukum & Penyelesaian Sengketa", "Article 11. Law & Dispute Resolution"), bi(&"Perjanjian ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan secara musyawarah dalam 30 hari; jika tidak tercapai kesepakatan, para pihak memilih Pengadilan Negeri Jakarta Utara.".to_string(), &"This agreement is governed by the law of the Republic of Indonesia. Disputes are settled amicably within 30 days; if no agreement is reached, the parties choose the North Jakarta District Court.".to_string())),
+        (bi("Pasal 12. Lain-lain", "Article 12. Miscellaneous"), bi(&"Perubahan atas perjanjian ini hanya sah jika dibuat tertulis dan ditandatangani kedua pihak. Jika salah satu ketentuan dinyatakan tidak berlaku, ketentuan lainnya tetap berlaku. Perjanjian ini dibuat dalam bentuk elektronik dan memiliki kekuatan hukum yang sama dengan dokumen tertulis. Perjanjian ini dibuat dalam Bahasa Indonesia dan Bahasa Inggris; apabila terdapat perbedaan penafsiran, versi Bahasa Indonesia yang berlaku.".to_string(), &"Amendments to this agreement are valid only if made in writing and signed by both parties. If any provision is held invalid, the remaining provisions stay in force. This agreement is made in electronic form and has the same legal force as a written document. It is made in Indonesian and English; if the two differ in meaning, the Indonesian version prevails.".to_string())),
     ]
 }
 
@@ -2773,14 +2773,14 @@ async fn sof_content(
         } else if variant == "CLOUD" {
             statement.extend([
                 bi("Kami menyiapkan dan mengaktifkan layanan sesuai rincian dalam formulir ini. Aktivasi dicatat dalam Berita Acara Aktivasi (SAC); masa kontrak dan penagihan dimulai sejak SAC.", "We prepare and activate the service as detailed in this form. Activation is recorded in the Service Activation Certificate (SAC); the contract term and billing start from the SAC."),
-                bi("Setelah SAC ditandatangani, para pihak menandatangani Perjanjian Kerja Sama (MSA). Selama MSA belum ditandatangani, formulir ini, penawaran, dan SAC menjadi dasar layanan dan penagihan.", "After the SAC is signed, the parties sign the Cooperation Agreement (MSA). Until it is signed, this form, the quotation and the SAC are the basis of the service and of billing."),
+                bi("Setelah SAC ditandatangani, para pihak menandatangani Perjanjian Kerja Sama (MSA). Selama MSA belum ditandatangani, formulir ini, penawaran, dan SAC menjadi dasar layanan dan penagihan.", "After the SAC is signed, the parties sign the Master Service Agreement (MSA). Until it is signed, this form, the quotation and the SAC are the basis of the service and of billing."),
                 bi("Perangkat milik pelanggan yang ditempatkan di data center menjadi tanggung jawab pelanggan.", "Customer-owned equipment placed in the data center is the customer's responsibility."),
                 bi("Perubahan layanan mengikuti Syarat & Ketentuan, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data perusahaan dan kontak wajib diperbarui melalui sistem.", "Service changes follow the Terms & Conditions, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to company and contact data must be updated through the system."),
             ]);
         } else {
             statement.extend([
                 bi("Kami menyiapkan dan mengaktifkan layanan sesuai rincian dalam formulir ini. Selesainya instalasi dicatat dalam Berita Acara Aktivasi (SAC), dilanjutkan uji coba 7 hari. Setelah uji coba selesai dan layanan sesuai, para pihak menandatangani Berita Acara Serah Terima (SHC); masa kontrak dan penagihan dimulai sejak SHC.", "We prepare and activate the service as detailed in this form. Completion of installation is recorded in the Service Activation Certificate (SAC), followed by a 7-day trial. Once the trial ends and the service is as specified, the parties sign the Service Handover Certificate (SHC); the contract term and billing start from the SHC."),
-                bi("Setelah SHC ditandatangani, para pihak menandatangani Perjanjian Kerja Sama (MSA). Selama MSA belum ditandatangani, formulir ini, penawaran, SAC, dan SHC menjadi dasar layanan dan penagihan.", "After the SHC is signed, the parties sign the Cooperation Agreement (MSA). Until it is signed, this form, the quotation, the SAC and the SHC are the basis of the service and of billing."),
+                bi("Setelah SHC ditandatangani, para pihak menandatangani Perjanjian Kerja Sama (MSA). Selama MSA belum ditandatangani, formulir ini, penawaran, SAC, dan SHC menjadi dasar layanan dan penagihan.", "After the SHC is signed, the parties sign the Master Service Agreement (MSA). Until it is signed, this form, the quotation, the SAC and the SHC are the basis of the service and of billing."),
                 bi("Biaya instalasi yang telah dibayar tidak dapat dikembalikan. Setelah formulir ini ditandatangani, pelanggan wajib melanjutkan proses hingga layanan diterima dengan baik dan SHC ditandatangani; selama masa uji coba, kami menyelesaikan setiap kendala hingga layanan berjalan sesuai rincian formulir ini. Pemutusan setelah SHC dikenakan denda sesuai Syarat & Ketentuan.", "Installation fees already paid are not refundable. After signing this form, the customer must see the process through until the service is properly accepted and the SHC is signed; during the trial we resolve every issue until the service works as detailed in this form. Termination after the SHC is subject to a penalty under the Terms & Conditions."),
                 bi("Perangkat milik pelanggan menjadi tanggung jawab pelanggan.", "Customer-owned equipment is the customer's responsibility."),
                 bi("Gangguan akibat tindakan pemerintah, termasuk undang-undang, peraturan, atau perintah otoritas yang berlaku, berada di luar SLA.", "Disruption caused by government action, including laws, regulations or orders of a competent authority, is outside the SLA."),

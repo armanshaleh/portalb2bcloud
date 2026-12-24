@@ -45,7 +45,7 @@
 					{/each}
 				</ul>
 			{:else}
-				<WzEmpty icon="lifebuoy" title={t('No tickets yet')} text={t('Need technical help, a datacenter visit or to send goods? Create a ticket and our team will respond.')}>
+				<WzEmpty icon="lifebuoy" title={t('No tickets yet')} text={t('Need technical help, a data center visit or to send goods? Create a ticket and our team will respond.')}>
 					<a class="wz-btn wz-btn--primary" href="{base}/user/tickets/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Create Ticket')}</a>
 				</WzEmpty>
 			{/if}

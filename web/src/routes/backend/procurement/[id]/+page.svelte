@@ -37,7 +37,7 @@
 	const d = $derived(pd.data);
 	const po = $derived(d?.po);
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	const FILE_KIND: Record<string, string> = { CONFIRMATION: 'Vendor confirmation', RECEIPT: 'Receipt / BAST vendor', VENDOR_INVOICE: 'Vendor invoice', PAYMENT: 'Payment proof' };
+	const FILE_KIND: Record<string, string> = { CONFIRMATION: 'Vendor confirmation', RECEIPT: 'Receipt / Handover vendor', VENDOR_INVOICE: 'Vendor invoice', PAYMENT: 'Payment proof' };
 	$effect(() => {
 		if (!po) return;
 		const s = poStatus(po.status);
@@ -156,7 +156,7 @@
 						{/if}
 					{:else if po.status === 'CONFIRMED'}
 						<form class="stack-s" onsubmit={(e) => step(e, '/step/receive')}>
-							<label class="wz-field"><span class="wz-label">{t('Receipt / BAST Vendor (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Receipt / Handover Vendor (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" /></label>
 							<label class="wz-field"><span class="wz-label">{t('Note')}</span><input class="wz-input" name="note" maxlength="1000" placeholder={t('e.g. received complete, SN …')} /></label>
 							<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Goods / Service Received')}</button></div>
 						</form>

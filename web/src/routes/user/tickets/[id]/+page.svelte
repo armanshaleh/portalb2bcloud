@@ -60,7 +60,7 @@
 	{:else if pd.loading && !d}
 		<section class="wz-card wz-skel" style="height: 320px"></section>
 	{:else if d && tk}
-		{#if tk.epass_code}<WzBanner tone="success" title={t('E-pass for your visit')}><span class="code">{tk.epass_code}</span> · {t('Show this code at the datacenter reception.')}</WzBanner>{/if}
+		{#if tk.epass_code}<WzBanner tone="success" title={t('E-pass for your visit')}><span class="code">{tk.epass_code}</span> · {t('Show this code at the data center reception.')}</WzBanner>{/if}
 		<div class="g gmain">
 			<div class="stack">
 				<section class="wz-card">

@@ -95,7 +95,7 @@
 			<fieldset class="up-types"><legend class="wz-label">{t('Type')}</legend>
 				{#each TYPES as it, i (it)}<label><input type="radio" name="contract_type" value={it} checked={i === 0} /><span>{it === 'OTHER' ? t('OTHERS') : it === 'ADDENDUM' ? 'Addendum' : it}</span></label>{/each}
 			</fieldset>
-			<label class="wz-field"><span class="wz-label">{t('Title')}</span><input placeholder={t('Example: cooperation agreement 2027')} class="wz-input" name="title" minlength="2" maxlength="200" required /></label>
+			<label class="wz-field"><span class="wz-label">{t('Title')}</span><input placeholder={t('Example: master service agreement 2027')} class="wz-input" name="title" minlength="2" maxlength="200" required /></label>
 			<div class="up-dates">
 				<label class="wz-field"><span class="wz-label">{t('Start')}</span><input data-empty="" class="wz-input" type="date" name="start_date" /></label>
 				<label class="wz-field"><span class="wz-label">{t('End')}</span><input data-empty="" class="wz-input" type="date" name="end_date" /></label>

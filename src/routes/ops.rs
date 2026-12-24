@@ -941,7 +941,7 @@ pub async fn tickets(State(state): State<AppState>, headers: HeaderMap, Staff(us
         &headers,
         Some(&user),
         "staff/tickets.html",
-        context! { title => "Tickets", subtitle => "Support & datacenter operations", shown, labels, filters, filter },
+        context! { title => "Tickets", subtitle => "Support & data center operations", shown, labels, filters, filter },
     )
     .await
 }

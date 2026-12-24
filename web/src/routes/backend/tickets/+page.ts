@@ -1,1 +1,1 @@
-export function load() { return { title: 'Tickets', subtitle: 'Support & datacenter operations' }; }
+export function load() { return { title: 'Tickets', subtitle: 'Support & data center operations' }; }

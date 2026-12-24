@@ -1,9 +1,9 @@
 import { t } from './i18n.svelte';
 
 export const DOC_KIND: Record<string, string> = {
-	FAB: 'Subscription Form (SOF)', BAA: 'Service Activation Certificate (SAC)', BAST: 'Service Handover Certificate (SHC)', PKS: 'Cooperation Agreement (MSA)', SPKM: 'Partnership Work Order', BA: 'Order'
+	FAB: 'Subscription Form (SOF)', BAA: 'Service Activation Certificate (SAC)', BAST: 'Service Handover Certificate (SHC)', PKS: 'Master Service Agreement (MSA)', SPKM: 'Partnership Work Order', BA: 'Order'
 };
-export const DOC_TITLE: Record<string, string> = { FAB: 'SUBSCRIPTION FORM', BAA: 'SERVICE ACTIVATION CERTIFICATE', BAST: 'SERVICE HANDOVER CERTIFICATE', SPKM: 'PARTNERSHIP WORK ORDER', PKS: 'COOPERATION AGREEMENT', BA: 'BERITA ACARA' };
+export const DOC_TITLE: Record<string, string> = { FAB: 'SUBSCRIPTION FORM', BAA: 'SERVICE ACTIVATION CERTIFICATE', BAST: 'SERVICE HANDOVER CERTIFICATE', SPKM: 'PARTNERSHIP WORK ORDER', PKS: 'MASTER SERVICE AGREEMENT', BA: 'BERITA ACARA' };
 
 /** Lencana dokumen layanan untuk pelanggan (kanvas c-contracts): bisa dua lencana (status + "Perlu Tindakan"). */
 export function docBadges(doc: { doc_kind: string; status: string }): [string, string][] {
