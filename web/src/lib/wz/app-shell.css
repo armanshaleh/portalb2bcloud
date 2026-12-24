@@ -224,6 +224,9 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 @media (max-width:767px){.wz-app .lt-bar:has(input[type="search"]),.wz-app .lt-bar>.row:has(>input[type="search"]){flex-wrap:wrap}.wz-app .lt-bar>.row>input[type="search"]{flex-basis:100%;order:-1}.wz-app .wz-toolrow{flex-wrap:wrap}.wz-app .wz-toolrow>.wz-tabsx{flex-basis:100%;order:1}.wz-app .wz-toolrow>.wz-btn{margin-left:auto}}
 
 /* iPhone/iPad: isi kolom tanggal/jam rata tengah, dan beri petunjuk saat kosong */
+/* Safari Mac & iPhone: isi kolom tanggal/jam di tengah kotak */
+input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { display: inline-flex; align-items: center; }
+input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
 @supports (-webkit-touch-callout: none) {
   input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
   input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }

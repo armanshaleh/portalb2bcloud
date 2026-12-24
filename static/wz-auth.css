@@ -56,11 +56,13 @@ html, body { min-height: 100%; }
 @keyframes au1{50%{transform:translate(48%,28%) scale(1.25)}}
 @keyframes au2{50%{transform:translate(-52%,20%) scale(.85)}}
 @keyframes au3{50%{transform:translate(26%,-26%) scale(1.3)}}
-.wz-auth-root .auth__brand h2 em{display:block;font-style:normal;background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8,#2dd4bf,#38bdf8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:au-text 8s linear infinite}
-@keyframes au-text{to{background-position:-300% 0}}
-@media (prefers-reduced-motion:reduce){.au-aurora i,.wz-auth-root .auth__brand h2 em{animation:none}}
+.wz-auth-root .auth__brand h2 em{display:block;font-style:normal;background:linear-gradient(90deg,#38bdf8,#818cf8,#38bdf8,#2dd4bf,#38bdf8);background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+@media (prefers-reduced-motion:reduce){.au-aurora i{animation:none}}
 
 /* iPhone/iPad: isi kolom tanggal/jam rata tengah, dan beri petunjuk saat kosong */
+/* Safari Mac & iPhone: isi kolom tanggal/jam di tengah kotak */
+input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { display: inline-flex; align-items: center; }
+input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
 @supports (-webkit-touch-callout: none) {
   input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
   input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
