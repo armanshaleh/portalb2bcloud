@@ -329,15 +329,17 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
         .bind(until)
         .fetch_all(&mut *tx)
         .await?;
-        let mut groups: Vec<(Option<String>, Vec<&DueService>)> = Vec::new();
+        // Internet Partnership (bulanan tanpa PPN) selalu fakturnya sendiri, walau pelanggan minta faktur digabung.
+        let mut groups: Vec<((bool, Option<String>), Vec<&DueService>)> = Vec::new();
         for s in &services {
-            let key = (!merge).then(|| s.service_line.clone());
+            let partnership = super::billing_pdf::is_kso_quote(&state.db, Some(&s.service_line), &[&s.service_name]).await?;
+            let key = (partnership, (partnership || !merge).then(|| s.service_line.clone()));
             match groups.iter_mut().find(|(k, _)| *k == key) {
                 Some((_, v)) => v.push(s),
                 None => groups.push((key, vec![s])),
             }
         }
-        for (line_key, group) in groups {
+        for ((partnership, line_key), group) in groups {
             let mut lines: Vec<(Line, Uuid, &str)> = Vec::new();
             for s in &group {
                 let (periods, next) = periods_until(&s.service_name, s.unit_price, &s.billing_cycle, s.next_invoice_date, until);
@@ -353,16 +355,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
                 continue;
             }
             let plain: Vec<Line> = lines.iter().map(|(l, _, _)| l.clone()).collect();
-            let mut exempt = 0;
-            for (l, sid, kind) in &lines {
-                if *kind == "MRC" {
-                    if let Some(s) = group.iter().find(|s| s.id == *sid) {
-                        if super::billing_pdf::is_kso_quote(&state.db, Some(&s.service_line), &[&s.service_name]).await? {
-                            exempt += l.amount();
-                        }
-                    }
-                }
-            }
+            let exempt = if partnership { lines.iter().filter(|(_, _, k)| *k == "MRC").map(|(l, _, _)| l.amount()).sum() } else { 0 };
             let t = calc::compute_totals_exempt(&plain, exempt, ctype == "ENT");
             let issue = month.max(today);
             let due = issue + Duration::days(company.due_days(line_key.as_deref()));
