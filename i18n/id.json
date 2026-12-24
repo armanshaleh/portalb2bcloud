@@ -3140,5 +3140,17 @@
  "Example: payment is due within 14 days.": "Contoh: pembayaran jatuh tempo dalam 14 hari.",
  "Example: remove 1 server from rack A-12": "Contoh: keluarkan 1 server dari rak A-12",
  "South Jakarta": "Jakarta Selatan",
- "Example: trading": "Contoh: perdagangan"
+ "Example: trading": "Contoh: perdagangan",
+ "This field is required.": "Kolom ini wajib diisi.",
+ "Images must be at most 2 MB.": "Foto maksimal 2 MB.",
+ "Use letters, not numbers.": "Isi dengan huruf, bukan angka.",
+ "Write it in words, not only numbers.": "Tulis dengan kata, jangan angka saja.",
+ "Enter the full address (street, number, city).": "Isi alamat lengkap (jalan, nomor, kota).",
+ "NIK must be 16 digits, or enter a valid passport number.": "NIK harus 16 digit, atau isi nomor paspor yang benar.",
+ "Mobile numbers start with 8 and have 9 to 12 digits.": "Nomor seluler diawali 8 dan berisi 9 sampai 12 digit.",
+ "Postal code must be 5 digits.": "Kode pos harus 5 digit.",
+ "Write the full address, for example https://www.example.com.": "Tulis alamat lengkap, contoh https://www.example.com.",
+ "NIB must be 13 digits.": "NIB harus 13 digit.",
+ "The person in charge must be at least 17 years old.": "Penanggung jawab minimal berusia 17 tahun.",
+ "The date cannot be in the future.": "Tanggal tidak boleh di masa depan."
 }

@@ -5,6 +5,11 @@ document.querySelectorAll("[data-captcha-refresh]").forEach(function (b) { b.add
 document.querySelector(".wz-auth-root").dataset.theme = document.documentElement.dataset.theme;
 document.querySelectorAll("[data-pw-eye]").forEach(function (b) { b.addEventListener("click", function () { var i = b.parentNode.querySelector("input"); i.type = i.type === "password" ? "text" : "password"; }); });
 document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEventListener("click", function () { b.parentNode.remove(); }); });
+function wzToast(msg) {
+  document.querySelectorAll(".wz-auth-toast").forEach(function (x) { x.remove(); });
+  var d = document.createElement("div"); d.className = "wz-toast wz-auth-toast error"; d.setAttribute("role", "alert"); d.textContent = msg;
+  document.body.appendChild(d); setTimeout(function () { d.remove(); }, 7000);
+}
 (function () {
   var f = document.querySelector("[data-wizard]"); if (!f) return;
   var steps = [].slice.call(f.querySelectorAll("[data-step]")), n = 0, bars = f.querySelectorAll(".rg-hst i");
@@ -19,11 +24,65 @@ document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEven
     if (i === 5) summary();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
+  // Aturan yang sama dengan server, supaya peringatan muncul di langkahnya sendiri, bukan saat kirim.
+  function problem(el) {
+    if (el.type === "checkbox") return "";
+    if (el.type === "file") {
+      var file = el.files[0]; if (!file) return "";
+      var photo = /^(KTP|KTP_DIRECTOR|NPWP)$/.test(el.name);
+      if (!(photo ? /\.(png|jpe?g)$/i : /\.pdf$/i).test(file.name)) return photo ? L.errPhoto : L.errPdf;
+      return file.size > (photo ? 2 : 10) * 1048576 ? (photo ? L.errImageSize : L.errSize) : "";
+    }
+    var raw = el.value, x = raw.trim();
+    if (!x) return raw && el.required ? L.errRequired : "";
+    if (el.name === "password" && !(raw.length >= 8 && /\p{Lu}/u.test(raw) && /\p{Ll}/u.test(raw) && /\d/.test(raw))) return L.errPassword;
+    var bad = content(el.name, x); if (bad) return label(el) + bad;
+    if (/_date$/.test(el.name)) {
+      var now = new Date(), d8 = new Date(x + "T00:00:00");
+      if (el.name === "director_birth_date") { if (d8 > new Date(now.getFullYear() - 17, now.getMonth(), now.getDate()) || d8.getFullYear() < 1900) return label(el) + L.errAge; }
+      else if (d8 > now) return label(el) + L.errFuture;
+    }
+    if (el.name === "npwp_number") { var d = x.replace(/\D/g, "").length; if (d !== 15 && d !== 16) return L.errNpwp; }
+    if (el.type === "tel" && !(x.length >= 6 && /^[0-9 +\-.\/()]+$/.test(x) && x.replace(/\D/g, "").length >= 6)) return L.errPhone;
+    if (el.type === "email" && !/^[^\s@]+@[^\s@.][^\s@]*\.[^\s@.]+$/.test(x)) return L.errEmail;
+    return "";
+  }
+  function label(el) { var w = el.closest(".wz-field"), s = w && w.querySelector(".wz-label"); return s ? s.textContent + ": " : ""; }
+  // Sama dengan util::field_problem di server.
+  function content(n, x) {
+    var letters = (x.match(/\p{L}/gu) || []).length, digits = x.replace(/\D/g, "");
+    if (/^(director_name|full_name|(billing|admin|legal|tech)_name|akta_\w+_notary|director_birth_place|city|province)$/.test(n)) return letters >= 3 && /^[\p{L}\p{M} .,'’\-()]+$/u.test(x) ? "" : L.errLetters;
+    if (/^(company_name|company_group|business_type|(director|billing|admin|legal|tech)_position)$/.test(n)) return letters >= 2 ? "" : L.errWords;
+    if (/^(director_ktp_address|address|billing_address)$/.test(n)) return x.length >= 10 && letters >= 5 && x.split(/\s+/).length >= 2 ? "" : L.errAddress;
+    if (/ktp_number$/.test(n)) return /^\d{16}$/.test(x) || (/^[A-Za-z0-9]{6,9}$/.test(x) && letters >= 1 && digits.length >= 5) ? "" : L.errNik;
+    if (/^((director|billing|admin|legal|tech)_phone|phone)$/.test(n)) {
+      var ok;
+      if (x.charAt(0) === "+" && x.indexOf("+62") !== 0) ok = digits.length >= 8 && digits.length <= 15;
+      else ok = /^8\d{8,11}$/.test((x.indexOf("+62") === 0 ? digits.slice(2) : digits).replace(/^0+/, ""));
+      return ok && /^[0-9 +\-.\/()]+$/.test(x) ? "" : L.errMobile;
+    }
+    if (n === "postal_code") return /^\d{5}$/.test(x) ? "" : L.errPostal;
+    if (n === "website") return /^https?:\/\/([^\s\/.?:]+\.)+\p{L}{2,}([\/?:]\S*)?$/u.test(x) ? "" : L.errWebsite;
+    if (n === "nib_number") return /^\d{13}$/.test(x) ? "" : L.errNib;
+    return "";
+  }
+  function stop(el, msg) { wzToast(msg); el.focus(); return false; }
   function valid(i) {
-    var ok = true;
-    steps[i].querySelectorAll("input,select,textarea").forEach(function (el) { if (ok && !el.disabled && !el.checkValidity()) { el.reportValidity(); ok = false; } });
-    if (ok && i === 0 && v("password") !== v("confirm")) { var c = f.elements.confirm; c.setCustomValidity(L.mismatch); c.reportValidity(); c.setCustomValidity(""); ok = false; }
-    return ok;
+    var els = steps[i].querySelectorAll("input,select,textarea"), k, el, msg;
+    for (k = 0; k < els.length; k++) {
+      el = els[k]; if (el.disabled) continue;
+      if ((msg = problem(el))) return stop(el, msg);
+      if (!el.checkValidity()) { el.reportValidity(); return false; }
+    }
+    if (i === 0 && v("password") !== v("confirm")) return stop(f.elements.confirm, L.mismatch);
+    var deeds = [["AKTA", "akta_pendirian"], ["AKTA_PERUBAHAN", "akta_perubahan"]];
+    for (k = 0; k < deeds.length; k++) {
+      el = steps[i].querySelector('input[name="' + deeds[k][0] + '"]');
+      if (!el || el.disabled || !el.files.length) continue;
+      var empty = ["_no", "_date", "_notary"].map(function (s) { return f.elements[deeds[k][1] + s]; }).filter(function (x) { return !x.value.trim(); })[0];
+      if (empty) return stop(empty, L.errDeed);
+    }
+    return true;
   }
   function summary() {
     var docs = [].slice.call(f.querySelectorAll("input[type=file]")).filter(function (x) { return x.files.length; }).length;
@@ -31,7 +90,7 @@ document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEven
     var box = f.querySelector("[data-summary]"); box.innerHTML = "";
     rows.forEach(function (r, k) { var d = document.createElement("div"); d.className = "rg-sum"; var h = document.createElement("div"); h.className = "h"; h.textContent = r[0]; var a = document.createElement("a"); a.href = "#"; a.textContent = L.change; a.onclick = function (e) { e.preventDefault(); show(k + 1); }; h.appendChild(a); var p = document.createElement("p"); p.textContent = r[1]; d.appendChild(h); d.appendChild(p); box.appendChild(d); });
   }
-  next.addEventListener("click", function () { if (valid(n)) show(n + 1); });
+  next.addEventListener("click", function () { document.querySelectorAll(".wz-auth-toast").forEach(function (x) { x.remove(); }); if (valid(n)) show(n + 1); });
   prev.addEventListener("click", function () { if (n) show(n - 1); });
   var amend = f.querySelector("[data-amend]");
   f.querySelector("[data-no-amend]").addEventListener("change", function () { var on = this.checked; amend.hidden = on; amend.querySelectorAll("input").forEach(function (x) { x.disabled = on; }); });
@@ -54,9 +113,7 @@ document.querySelectorAll("[data-toast-close]").forEach(function (b) { b.addEven
   var f = document.querySelector('form[action^="/register"]'); if (!f) return;
   var busy = false;
   function fail(msg) {
-    document.querySelectorAll(".wz-auth-toast").forEach(function (x) { x.remove(); });
-    var d = document.createElement("div"); d.className = "wz-toast wz-auth-toast error"; d.setAttribute("role", "alert"); d.textContent = msg;
-    document.body.appendChild(d); setTimeout(function () { d.remove(); }, 7000);
+    wzToast(msg);
     var i = document.getElementById("captcha-img"); if (i) i.src = "/captcha.svg?" + Date.now();
     var c = document.getElementById("captcha"); if (c) { c.value = ""; c.focus(); }
   }

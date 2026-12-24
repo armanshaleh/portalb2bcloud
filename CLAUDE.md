@@ -391,6 +391,17 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi **diam** (animasi pada teks gradasi membuat judul berkedip di Safari). Tautan bahasa dan tombol Terang/Gelap di bawah form berukuran dan berwarna sama.
 
 ### Isian form
+
+Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulang (`util::field_problem` dan `static/wz-auth.js`, ubah keduanya sekaligus). Peringatan muncul sebagai toast merah di langkah tempat kolomnya berada, diawali nama kolom.
+
+- Nama, notaris, tempat lahir, kota, provinsi: huruf saja, minimal 3 huruf.
+- Nama perusahaan, grup, jenis usaha, jabatan: harus berisi huruf.
+- Alamat: minimal 10 karakter, 2 kata.
+- NIK: 16 digit, atau nomor paspor 6–9 karakter huruf dan angka. NPWP: 15 atau 16 digit. NIB: 13 digit.
+- Seluler: diawali 8, 9–12 digit; nomor luar negeri diawali +. Kode pos: 5 digit. Website: http(s)://domain.
+- Tanggal lahir: minimal 17 tahun. Tanggal akta dan SK: tidak boleh di masa depan.
+- File: KTP/NPWP foto maks 2 MB; dokumen lain PDF maks 10 MB.
+
 - **Semua kolom isian** (sisi pelanggan dan admin) punya contoh dummy abu-abu (placeholder): `John Doe`, `PT Contoh Jaya`, `john.doe@example.com`, `812-0000-0000`, `Jl. Contoh No. 1, Jakarta Selatan`. Jangan pakai data asli. Contoh berupa kalimat mengikuti bahasa (`i18n/id.json`).
 - No. akta: `01,-` (pendirian), `02,-` (perubahan).
 - Dikecualikan: kata sandi, pilihan (dropdown), unggah file, kolom hanya-baca.

@@ -118,6 +118,48 @@ pub fn valid_phone(s: &str) -> bool {
     (6..=32).contains(&s.chars().count()) && digits >= 6 && s.chars().all(|c| c.is_ascii_digit() || " +-./()".contains(c))
 }
 
+/// Content rules for registration fields (mirrored in static/wz-auth.js). Empty values are left to the
+/// "required" checks. They catch obvious nonsense; they cannot prove that data is real.
+pub fn field_problem(field: &str, value: &str) -> Option<&'static str> {
+    let v = value.trim();
+    if v.is_empty() {
+        return None;
+    }
+    let letters = v.chars().filter(|c| c.is_alphabetic()).count();
+    let digits: String = v.chars().filter(char::is_ascii_digit).collect();
+    let bad = |ok: bool, msg: &'static str| (!ok).then_some(msg);
+    match field {
+        "director_name" | "full_name" | "billing_name" | "admin_name" | "legal_name" | "tech_name" | "akta_pendirian_notary" | "akta_perubahan_notary" | "director_birth_place" | "city" | "province" => {
+            bad(letters >= 3 && v.chars().all(|c| c.is_alphabetic() || " .,'’-()".contains(c)), "Use letters, not numbers.")
+        }
+        "company_name" | "company_group" | "business_type" | "director_position" | "billing_position" | "admin_position" | "legal_position" | "tech_position" => bad(letters >= 2, "Write it in words, not only numbers."),
+        "director_ktp_address" | "address" | "billing_address" => bad(v.chars().count() >= 10 && letters >= 5 && v.split_whitespace().count() >= 2, "Enter the full address (street, number, city)."),
+        "director_ktp_number" | "ktp_number" => {
+            let nik = v.len() == 16 && digits.len() == 16;
+            let passport = (6..=9).contains(&v.len()) && v.chars().all(|c| c.is_ascii_alphanumeric()) && letters >= 1 && digits.len() >= 5;
+            bad(nik || passport, "NIK must be 16 digits, or enter a valid passport number.")
+        }
+        // Mobile: Indonesian numbers start with 8 (after +62 or 0); other countries are written with "+".
+        "director_phone" | "billing_phone" | "admin_phone" | "legal_phone" | "tech_phone" | "phone" => {
+            let ok = if v.starts_with('+') && !v.starts_with("+62") {
+                (8..=15).contains(&digits.len())
+            } else {
+                let d = if v.starts_with("+62") { &digits[2..] } else { digits.as_str() }.trim_start_matches('0');
+                d.starts_with('8') && (9..=12).contains(&d.len())
+            };
+            bad(ok && valid_phone(v), "Mobile numbers start with 8 and have 9 to 12 digits.")
+        }
+        "postal_code" => bad(v.len() == 5 && digits.len() == 5, "Postal code must be 5 digits."),
+        "website" => {
+            let host = v.strip_prefix("https://").or_else(|| v.strip_prefix("http://")).and_then(|r| r.split(['/', '?', ':']).next());
+            let ok = host.is_some_and(|h| h.contains('.') && !v.contains(char::is_whitespace) && h.split('.').all(|p| !p.is_empty()) && h.rsplit('.').next().is_some_and(|t| t.len() >= 2 && t.chars().all(char::is_alphabetic)));
+            bad(ok, "Write the full address, for example https://www.example.com.")
+        }
+        "nib_number" => bad(digits.len() == 13 && v.len() == 13, "NIB must be 13 digits."),
+        _ => None,
+    }
+}
+
 /// Stored form of a phone number: "+62 812-7777-4860". Numbers already written with "+" are kept.
 pub fn intl_phone(s: &str) -> String {
     let s = s.trim();
@@ -176,5 +218,19 @@ mod password_tests {
         assert!(super::password_problem("ABCDEF12").is_some());
         assert!(super::password_problem("Abcdefgh").is_some());
         assert!(super::password_problem("Ab1").is_some());
+    }
+}
+
+#[cfg(test)]
+mod field_tests {
+    use super::field_problem as p;
+    #[test]
+    fn rejects_nonsense_and_keeps_real_values() {
+        for (k, v) in [("director_name", "123123dsdf"), ("city", "345345"), ("director_ktp_address", "sdfsdfsfsdfsdf"), ("address", "34534535354353453"), ("director_ktp_number", "123213123"), ("director_phone", "345-3534-5"), ("website", "http:/1212234.com"), ("business_type", "345345353"), ("postal_code", "1234")] {
+            assert!(p(k, v).is_some(), "{k} {v}");
+        }
+        for (k, v) in [("director_name", "Budi Santoso, S.H."), ("city", "Jakarta Selatan"), ("address", "Jl. Contoh No. 1, Jakarta"), ("director_ktp_number", "3172010101900001"), ("director_ktp_number", "A1234567"), ("director_phone", "812-7777-2222"), ("phone", "+62 0812 7777 2222"), ("phone", "+65 9123 4567"), ("website", "https://www.example.co.id/a"), ("postal_code", "14240"), ("company_name", "PT 3M Indonesia")] {
+            assert!(p(k, v).is_none(), "{k} {v}");
+        }
     }
 }

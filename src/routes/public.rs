@@ -511,6 +511,22 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             return Err(msg.into());
         }
     }
+    let today = chrono::Utc::now().date_naive();
+    for (k, v) in &f.fields {
+        // Contacts copied from the person in charge are not filled in by hand.
+        if k.split_once('_').is_some_and(|(p, _)| f.opt(&format!("{p}_same")).is_some() && ["billing_name", "billing_phone", "billing_position", "admin_name", "admin_phone", "admin_position", "legal_name", "legal_phone", "legal_position", "tech_name", "tech_phone", "tech_position"].contains(&k.as_str())) {
+            continue;
+        }
+        if let Some(m) = crate::util::field_problem(k, v) {
+            return Err(m.into());
+        }
+    }
+    if f.date("director_birth_date").is_some_and(|d| today.years_since(d).is_none_or(|y| y < 17)) {
+        return Err("The person in charge must be at least 17 years old.".into());
+    }
+    if ["akta_pendirian_date", "akta_perubahan_date", "kemenkumham_sk_date"].iter().any(|k| f.date(k).is_some_and(|d| d > today)) {
+        return Err("The date cannot be in the future.".into());
+    }
     let allowed: &[&str] = if ctype == "ENT" { &["AKTA", "AKTA_PERUBAHAN", "KTP_DIRECTOR", "NPWP", "NIB", "SK_KEMENKUMHAM"] } else { &["KTP"] };
     for file in &f.files {
         if !allowed.contains(&file.field.as_str()) {
