@@ -108,8 +108,8 @@
 									{:else}
 										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()}</small></span><span class="kat-pill">{c.products} {t('products')}</span>
 											{#if d.can_edit_terms}
+												{#if c.products === 0}<button class="wz-iconbtn" type="button" aria-label={t('Remove')} style="color: var(--danger); width: 28px; height: 28px" onclick={() => { delCat = c; delCatOpen = true; }}><Icon name="trash" class="wz-icon" /></button>{/if}
 												<button class="wz-iconbtn" type="button" aria-label={t('Edit category')} style="width: 28px; height: 28px" onclick={() => startEdit(c)}><Icon name="pencil" class="wz-icon" /></button>
-												{#if c.products === 0}<button class="wz-iconbtn" type="button" aria-label={t('Remove')} style="color: var(--danger); width: 28px; height: 28px" onclick={() => { delCat = c; delCatOpen = true; }}><Icon name="trash" class="wz-icon" /></button>{:else}<span style="width: 28px"></span>{/if}
 											{/if}
 										</div>
 									{/if}

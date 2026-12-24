@@ -360,6 +360,8 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 
 ## Keputusan 23–24 Des 2026 (menggantikan bagian lama bila bertentangan)
 
+- **Setiap revisi di sistem, perbarui juga CLAUDE.md ini** dalam commit yang sama.
+
 ### Istilah dan teks
 - **Huruf kapital keterangan**: di semua note/keterangan bahasa Indonesia hanya huruf pertama tiap kalimat yang kapital, sisanya kecil semua, termasuk nama dokumen, peran, dan halaman. Pengecualian: singkatan dan nama merek/perusahaan (NPWP, SAC, SHC, PDF, PT, Wise Cloud). Judul, menu, tab, tombol, dan label tidak berubah.
 - **Tidak ada "berita acara" di teks** (note, keterangan): sebut SAC dan SHC. Nama resmi dokumen SAC/SHC tetap "Berita Acara Aktivasi" / "Berita Acara Serah Terima". BA lama sudah dihapus.
@@ -382,6 +384,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Nama file panjang dipotong "…" satu baris.
 - Pengaturan: bilah simpan statis di ujung isi (tidak mengambang), kecuali tab Email yang punya pola sendiri; S&K memakai bilah simpan selebar kartu; Email Legal ada di tab Perusahaan.
 - Edit kategori (Produk & Harga): `Batal`/`Simpan` di kanan bawah. Produk punya tab lini layanan.
+- Baris kategori: tombol edit (pensil) selalu paling kanan; hapus (hanya kategori tanpa produk) di kirinya.
 - Log Audit: kolom Detail rata kiri; baris dibuka hanya ke bawah (posisi atas tidak bergeser).
 - Monitor Jaringan: token Uptime Kuma diisi langsung di portal.
 - Halaman masuk: latar aurora bergerak (hanya transform) dan judul bergradasi.
