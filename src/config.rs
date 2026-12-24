@@ -59,8 +59,8 @@ pub struct Config {
 }
 
 /// Offices as printed on the company KOP (line breaks kept).
-const DEFAULT_OFFICES: &str = "VOffice|Jl. Gading Kirana Tim. No.A-11/15\nRT.001/RW.8, Kel. Kelapa Gading\nBarat Kec. Kelapa Gading, Jakarta\nUtara, DKI Jakarta 14240;;\
-Head Office|Jl. Patriot, RT.001/RW.003\nJakasampurna, Kec. Bekasi Barat\nKota Bekasi, Jawa Barat 17145;;\
+const DEFAULT_OFFICES: &str = "Head Office|Jl. Patriot, RT.001/RW.003\nJakasampurna, Kec. Bekasi Barat\nKota Bekasi, Jawa Barat 17145;;\
+Registered Office|Jl. Gading Kirana Tim. No.A-11/15\nKel. Kelapa Gading Barat\nJakarta Utara, DKI Jakarta 14240;;\
 NOC|Jl. Al-Ikhlas No.4, RT.010/RW.005\nJakasampurna, Kec. Bekasi Barat\nKota Bekasi, Jawa Barat 17145";
 
 /// `Label|Address;;Label|Address` → pairs (empty parts skipped).

@@ -61,7 +61,7 @@
 	{:else}
 		<section class="wz-card">
 			<LtTop bind:value={tab} onchange={() => { pg = 1; reload(); }} items={[{ key: 'all', label: t('All'), count: d?.all_count }, { key: 'pending', label: t('Pending Approval'), count: d?.pending_count }, { key: 'rejected', label: t('Needs Revision'), count: d?.rejected_count }, { key: 'proofs', label: t('Proofs to Verify'), count: d?.proofs_count }]}>
-				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Document')}</a>
+				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('Bill')}</a>
 			</LtTop>
 			<div class="lt-bar">
 				<div class="row">

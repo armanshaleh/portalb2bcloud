@@ -103,8 +103,7 @@
 												{#each line === 'NETWORK' ? [['GENERAL', 'General'], ['TRANSIT', 'Transit'], ['KSO', 'KSO']] : [['GENERAL', 'General']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 												{#each d.sk_choices.filter((x) => x[0] === line) as [, tid, tn] (tid)}<option value={tid}>{tn}</option>{/each}
 											</select>
-											<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (editId = '')}>{t('Cancel')}</button>
-											<button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button>
+											<div class="kat-acts" style="display: flex; gap: 8px; margin-left: auto"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (editId = '')}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 										</form>
 									{:else}
 										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()}</small></span><span class="kat-pill">{c.products} {t('products')}</span>

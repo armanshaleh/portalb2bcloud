@@ -3,7 +3,7 @@
 //! → vendor confirmation → receipt / BAST vendor → vendor invoice matched against the PO → payment recorded.
 //! Every PO line is CAPEX, OPEX (optionally monthly) or HPP, feeding the cost report and project margins.
 
-use super::billing_pdf::{pdf_response, render_form, FormDoc, Letterhead, Signer};
+use super::billing_pdf::{pdf_response, render_form, FormDoc, Letterhead, PoSheet, Signer};
 use super::shared::serve_file;
 use crate::auth::{CurrentUser, Staff};
 use crate::calc::{self, Line};
@@ -809,56 +809,62 @@ async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
     let lang = v.doc_language.clone();
     let t = |s: &str| i18n::tr_in(&lang, s);
     let items = items(state, po.id).await?;
-    let dmy = |d: Option<NaiveDate>| d.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_else(|| "-".into());
-    let sections = vec![
-        (
-            t("To"),
-            vec![
-                (t("Vendor"), v.name.clone()),
-                ("Attn".to_string(), po.attn.clone().or(v.pic_name.clone()).unwrap_or_default()),
-                (t("Address"), v.address.clone().unwrap_or_default().replace('\n', ", ")),
-                ("NPWP".to_string(), v.npwp.clone().unwrap_or_default()),
-                (t("Phone"), v.phone.clone().unwrap_or_default()),
-                ("Email".to_string(), v.email.clone().unwrap_or_default()),
-            ],
-        ),
-        (
-            t("Order"),
-            vec![
-                (t("Order date"), dmy(Some(po.order_date))),
-                (t("Date Required"), dmy(po.delivery_date)),
-                (t("Location"), po.delivery_location.clone().unwrap_or_else(|| "—".into())),
-                (t("Payment"), po.payment_terms.clone().unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))),
-                (t("Currency"), "IDR".into()),
-            ],
-        ),
-    ];
-    let mut totals = vec![(t("Subtotal"), po.subtotal, false)];
-    if po.with_vat {
-        totals.push((t("DPP (11/12)"), po.dpp, false));
-        totals.push((t("PPN 12%"), po.vat, false));
-    }
-    totals.push((t("Total"), po.total, true));
-    // Ketentuan Pesanan Pembelian (keputusan 21 Des 2026, CLAUDE.md).
-    let head_for_terms = Letterhead::load(&state.db, &state.cfg).await?;
+    let head = Letterhead::load(&state.db, &state.cfg).await?;
+    let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    let long_date = |d: NaiveDate| {
+        const M: [&str; 12] = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+        format!("{} {} {}", d.day(), t(M[d.month0() as usize]), d.year())
+    };
     let has_service = items.iter().any(|i| i.item_kind == "SERVICE");
     let has_goods = items.iter().any(|i| i.item_kind == "GOODS");
-    let mut terms = vec![t("Please quote this PO number on your quotation and on your invoice.")];
-    if let (true, Some(m)) = (has_service, po.subscription_months) {
-        terms.push(format!("{} {m} {}", t("Subscription services: minimum"), t("months from activation, as quoted.")));
+    // PPN per baris; selisih pembulatan masuk baris terakhir supaya jumlahnya sama dengan PO.
+    let mut vat_left = if po.with_vat { po.vat } else { 0 };
+    let rows = items
+        .iter()
+        .enumerate()
+        .map(|(n, i)| {
+            let kind = if i.item_kind == "SERVICE" { if i.monthly { t("Subscription service (monthly)") } else { t("Subscription service · paid once up front") } } else { t("Goods") };
+            let share = if !po.with_vat { 0 } else if n + 1 == items.len() || po.subtotal == 0 { vat_left } else { (i.amount as i128 * po.vat as i128 / po.subtotal as i128) as i64 };
+            vat_left -= share;
+            (i.description.clone(), kind, format!("{} {}", i.quantity.normalize(), i.unit), i.unit_price, share, i.amount + share)
+        })
+        .collect();
+    let mut terms: Vec<(String, String)> = vec![(t("Reference"), t("Please quote this PO number on your quotation and on your invoice."))];
+    if let Some(d) = po.delivery_date {
+        terms.push((t("Date Required"), long_date(d)));
     }
+    if let Some(l) = po.delivery_location.clone().filter(|s| !s.is_empty()) {
+        terms.push((t("Delivery / Installation Location"), l));
+    }
+    if let (true, Some(m)) = (has_service, po.subscription_months) {
+        terms.push((t("Subscription Period"), format!("{} {m} {}", t("Subscription services: minimum"), t("months from activation, as quoted."))));
+    }
+    terms.push((t("Payment"), po.payment_terms.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))));
+    let mut billing = Vec::new();
     if has_service {
-        terms.push(t("Subscription services: please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
+        billing.push(t("Subscription services: please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
     }
     if has_goods {
-        terms.push(t("Goods: please issue the invoice after the goods are received."));
+        billing.push(t("Goods: please issue the invoice after the goods are received."));
     }
-    terms.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head_for_terms.finance_email()));
-    terms.push(t("Please return this order signed within 3 working days."));
-    terms.push(t("We may cancel this order if delivery or activation passes the agreed date."));
+    billing.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head.finance_email()));
+    terms.push((t("Invoicing"), billing.join("\n")));
+    terms.push((t("Confirmation"), t("Please return this order signed within 3 working days.")));
+    terms.push((t("Cancellation"), t("We may cancel this order if delivery or activation passes the agreed date.")));
     if let Some(n) = po.notes.clone().filter(|s| !s.is_empty()) {
-        terms.push(format!("{} {n}", t("Note:")));
+        terms.push((t("Notes"), n));
     }
+    let mut facts = Vec::new();
+    if let Some(l) = po.service_line.as_deref() {
+        let name = match l { "CLOUD" => "Wise Cloud", "NETWORK" => "Wise Network", _ => "Wise Managed" };
+        facts.push((t("Service Line"), name.to_string()));
+    }
+    if !company.npwp.trim().is_empty() {
+        facts.push(("NPWP".to_string(), company.npwp.trim().to_string()));
+    }
+    let mut to_lines: Vec<String> = v.address.clone().unwrap_or_default().lines().map(str::to_string).collect();
+    to_lines.extend([v.phone.clone(), v.email.clone()].into_iter().flatten().filter(|s| !s.is_empty()));
+    let sheet = PoSheet { rows, total: po.total, vat_note: po.with_vat.then(|| t("12% VAT is calculated on an 11/12 tax base.")), terms };
     let approved = !matches!(po.status.as_str(), "DRAFT" | "PENDING_APPROVAL");
     let (approver_name, image) = if approved {
         let row: Option<(Option<String>, Option<String>)> =
@@ -875,7 +881,6 @@ async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
     } else {
         (None, None)
     };
-    let head = Letterhead::load(&state.db, &state.cfg).await?;
     let fdoc = FormDoc {
         title: if approved { t("PURCHASE ORDER") } else { t("PURCHASE ORDER (DRAFT)") },
         number: po.po_number.clone().unwrap_or_default(),
@@ -883,16 +888,11 @@ async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
         line: None,
         email: Some(head.procurement_email().to_string()),
         issue_date: po.order_date,
-        sections,
-        items: items
-            .iter()
-            .map(|i| {
-                let kind = if i.item_kind == "SERVICE" { if i.monthly { t("Subscription service (monthly)") } else { t("Subscription service · paid once up front") } } else { t("Goods") };
-                (i.cost_class.clone(), format!("{} ({kind})", i.description), format!("{} {}", i.quantity.normalize(), i.unit), i.unit_price, i.amount)
-            })
-            .collect(),
-        totals,
-        terms,
+        to_lead: po.attn.clone().or(v.pic_name.clone()).filter(|s| !s.is_empty()),
+        to: Some((v.name.clone(), to_lines)),
+        facts,
+        intro: Some(format!("{}\n{}", t("Dear Sir/Madam,"), t("We hereby confirm our order of your products/services with the details and terms below:"))),
+        po: Some(sheet),
         signers: vec![
             Signer { caption: t("Ordered by"), org: BRAND_LEGAL.to_string(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
             Signer { caption: t("Approved and confirmed by"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },

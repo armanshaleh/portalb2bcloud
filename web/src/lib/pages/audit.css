@@ -278,3 +278,4 @@
 .pg-audit .au-raw{margin:0;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word;color:var(--ink-2)}
 /* Lebar kolom tetap: membuka detail tidak menggeser apa pun di atasnya. */
 @media (min-width: 768px){.pg-audit .wz-table{table-layout:fixed;width:100%}.pg-audit thead th:nth-child(1){width:21%}.pg-audit thead th:nth-child(2){width:14%}.pg-audit thead th:nth-child(3){width:28%}.pg-audit thead th:nth-child(4){width:26%}.pg-audit thead th:nth-child(5){width:11%}.pg-audit td{overflow-wrap:anywhere}}
+@media (min-width: 768px){.pg-audit .wz-table th:last-child,.pg-audit .wz-table tr:not(.au-exp) td:last-child{text-align:left}}

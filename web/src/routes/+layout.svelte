@@ -133,13 +133,25 @@
 		const parts = n.split(/[\s@.]+/).filter(Boolean);
 		return ((parts[0]?.[0] ?? '?') + (parts[1]?.[0] ?? '')).toUpperCase();
 	});
+	// Halaman yang alamatnya di luar menu induknya.
+	const menuPath = () => {
+		let p = page.url.pathname
+			.replace(`${base}/backend/contracts`, `${base}/backend/docs`)
+			.replace(`${base}/user/docs`, `${base}/user/contracts`)
+			.replace(`${base}/backend/customers/`, `${base}/users/`);
+		const hasTerms = session.me?.nav?.some((i) => i.href === '/app/backend/quote-terms');
+		if (!hasTerms) p = p.replace(`${base}/backend/quote-terms`, `${base}/backend/settings`);
+		return p;
+	};
 	const isActive = (href: string) => {
 		if (!href.startsWith('/app')) return false;
 		const [path, query] = href.split('?');
-		if (!page.url.pathname.startsWith(path)) return false;
+		if (!menuPath().startsWith(path)) return false;
 		if (!query) return true;
 		const want = new URLSearchParams(query);
-		for (const [k, v] of want) if ((page.url.searchParams.get(k) ?? (k === 'tab' ? 'staff' : '')) !== v) return false;
+		// Detail pelanggan tidak punya ?tab, tetapi tetap bagian menu Pelanggan.
+		const detail = page.url.pathname.startsWith(`${base}/backend/customers/`);
+		for (const [k, v] of want) if ((detail ? 'customers' : page.url.searchParams.get(k) ?? (k === 'tab' ? 'staff' : '')) !== v) return false;
 		return true;
 	};
 

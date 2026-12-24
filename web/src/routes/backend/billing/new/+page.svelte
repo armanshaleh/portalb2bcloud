@@ -26,7 +26,7 @@
 	const pd = new PageData<Data>(() => `/backend/billing/new${page.url.search}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
-	$effect(() => setHead(t('New Document'), t('Invoice or price quotation'), { back: '/app/backend/billing' }));
+	$effect(() => setHead(t('New Bill'), t('Invoice or price quotation'), { back: '/app/backend/billing' }));
 	let f = $state({ doc_type: 'QUO', recipient: '', service_line: 'CLOUD', due_date: '', change_service_id: '', notes: '' });
 	let courier = $state(false);
 	let lines = $state<DocLine[]>([{ kind: 'OTHER', desc: '', qty: '1', price: '' }]);
