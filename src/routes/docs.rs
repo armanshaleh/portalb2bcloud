@@ -1944,7 +1944,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     };
     let fdoc = FormDoc {
         bilingual: true,
-        title: if approved { title_base } else { format!("{title_base} (DRAFT)") },
+        title: if approved { title_base } else { format!("{title_base} {}", bi("(DRAF)", "(DRAFT)")) },
         number: doc.doc_number.clone().unwrap_or_default(),
         line: doc.service_line.clone().or_else(|| Some("NETWORK".into())),
         email: Some(legal_email.clone()),
