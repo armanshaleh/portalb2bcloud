@@ -41,7 +41,7 @@
 	let busy = $state<string | null>(null);
 
 	let tab = $state(page.url.searchParams.get('tab') === 'customers' ? 'customers' : 'staff');
-	let view = $state(['invites', 'archived'].includes(page.url.searchParams.get('view') ?? '') ? (page.url.searchParams.get('view') as string) : 'active');
+	let view = $state(['invites', 'invitations', 'archived'].includes(page.url.searchParams.get('view') ?? '') ? (page.url.searchParams.get('view') === 'archived' ? 'archived' : 'invites') : 'active');
 	// svelte-ignore state_referenced_locally
 	let shown = $state(view);
 
@@ -68,11 +68,15 @@
 	const canStaff = $derived(data?.can.staff ?? false);
 	const canCustomers = $derived(data?.can.customers ?? false);
 	const q = $derived(query.trim().toLowerCase());
-	let sfilter = $state(page.url.searchParams.get('view') === 'disabled' ? 'off' : 'active');
+	// Nama di alamat mengikuti label tab.
+	const VIEW_NAMES: Record<string, string> = { advanced: 'advanced-verification', pending: 'pending-verification', invites: 'invitations' };
+	const raw = page.url.searchParams.get('view') ?? '';
+	const fromUrl = Object.keys(VIEW_NAMES).find((k) => VIEW_NAMES[k] === raw) ?? raw;
+	let sfilter = $state(raw === 'disabled' ? 'off' : 'active');
 	const staffAll = $derived((data?.staff ?? []).filter((s) => !q || `${s.full_name} ${s.email}`.toLowerCase().includes(q)));
 	const staff = $derived(staffAll.filter((s) => (sfilter === 'active' ? !s.disabled : s.disabled)));
 	// Saringan pelanggan aktif (kanvas): Terverifikasi · Verifikasi Lanjutan · Menunggu Verifikasi · Ditangguhkan · Semua.
-	let vfilter = $state(['advanced', 'pending', 'suspended', 'all'].find((k) => k === (page.url.searchParams.get('view') === 'active' ? page.url.searchParams.get('f') : page.url.searchParams.get('view'))) ?? 'verified');
+	let vfilter = $state(['advanced', 'pending', 'suspended', 'all'].find((k) => k === (fromUrl === 'active' ? page.url.searchParams.get('f') : fromUrl)) ?? 'verified');
 	const VF: Record<string, (c: CustomerRow) => boolean> = {
 		verified: (c) => c.status === 'VERIFIED',
 		advanced: (c) => c.advanced_pending,
@@ -145,7 +149,7 @@
 		const u = new URL(page.url);
 		u.searchParams.set('tab', tab);
 		u.searchParams.delete('f');
-		if (tab === 'customers') u.searchParams.set('view', view === 'active' ? vfilter : view);
+		if (tab === 'customers') u.searchParams.set('view', VIEW_NAMES[view === 'active' ? vfilter : view] ?? (view === 'active' ? vfilter : view));
 		else if (sfilter === 'off') u.searchParams.set('view', 'disabled');
 		else u.searchParams.delete('view');
 		goto(u.pathname + u.search, { replaceState: true, keepFocus: true, noScroll: true });

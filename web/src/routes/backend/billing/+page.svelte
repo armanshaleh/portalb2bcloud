@@ -5,6 +5,7 @@
 	 *   lt-bar (Jalankan Tagihan Berulang, Ekspor CSV Coretax — finance; cari) + Per Halaman → daftar nomor, "jenis · lini ·
 	 *   berulang · pelanggan · tanggal · bukti", catatan revisi merah, nominal + lencana → pager.
 	 */
+	import { nameOf, tabFrom } from '$lib/tabs';
 	import '$lib/pages/billing.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -28,7 +29,9 @@
 	type Doc = { id: string; doc_number: string | null; doc_type: string; service_line: string | null; is_recurring: boolean; customer_name: string; customer_code: string | null; issue_date: string; status: string; revision_note: string | null; total: number };
 	type Data = { shown: Doc[]; labels: string[]; proofs: number[]; pending_count: number; all_count: number; proofs_count: number; rejected_count: number; pager: PagerData; total_shown: number };
 	const sp = page.url.searchParams;
-	let tab = $state(sp.get('tab') ?? 'all');
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { pending: 'pending-approval', rejected: 'needs-revision', proofs: 'proofs-to-verify' };
+	let tab = $state(tabFrom(page.url, ['all', 'pending', 'rejected', 'proofs'], 'all', NAMES_URL));
 	let q = $state(sp.get('q') ?? '');
 	let pg = $state(Number(sp.get('page') ?? 1));
 	let per = $state(Number(sp.get('per') ?? 0));
@@ -38,7 +41,7 @@
 	const d = $derived(pd.data);
 	const caps = $derived(session.me?.caps ?? {});
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	function reload() { goto(`?${qs()}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
+	function reload() { const u = new URLSearchParams(qs()); u.set('tab', nameOf(tab, NAMES_URL)); goto(`?${u}`, { replaceState: true, keepFocus: true, noScroll: true }); pd.load(true); }
 	let timer: ReturnType<typeof setTimeout>;
 	let recOpen = $state(false);
 	let busy = $state(false);

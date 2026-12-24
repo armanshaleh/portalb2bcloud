@@ -35,7 +35,9 @@
 	$effect(() => setHead(t('Overview'), 'PT Arta Teletama Teknologi'));
 	const CAT: Record<string, string> = { GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Datacenter', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing' };
 	const maxCat = $derived(Math.max(1, ...(ov?.ticket_categories ?? []).map((x) => x[1])));
-	let tab = $state(tabFrom(page.url, ['queue', 'users'], 'queue'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { queue: 'verification-queue', users: 'all-customers' };
+	let tab = $state(tabFrom(page.url, ['queue', 'users'], 'queue', NAMES_URL));
 	let q = $state('');
 	const list = $derived(
 		(tab === 'queue' ? (d?.pending ?? []) : (d?.filtered ?? [])).filter((c) => !q || `${c.customer_code} ${c.name} ${c.verified_email}`.toLowerCase().includes(q.toLowerCase())).slice(0, 25)
@@ -95,7 +97,7 @@
 			<div class="g gmain eqrow">
 				<section class="wz-card">
 					<CardHead title={t('Customers')} sub="{d.n_verified} {t('verified')} · {d.n_suspended} {t('suspended')}" />
-					<Tabs fit={290} bind:value={tab} onchange={keepTab} items={[{ key: 'queue', label: t('Verification Queue'), count: d.n_pending }, { key: 'users', label: t('All Customers'), count: d.n_verified + d.n_suspended }]} />
+					<Tabs fit={290} bind:value={tab} onchange={(k) => keepTab(k, NAMES_URL)} items={[{ key: 'queue', label: t('Verification Queue'), count: d.n_pending }, { key: 'users', label: t('All Customers'), count: d.n_verified + d.n_suspended }]} />
 					{#if tab === 'users'}<input class="wz-input" type="search" bind:value={q} placeholder={t('Search code, name or email…')} aria-label={t('Search')} />{/if}
 					{#if list.length}
 						<ul class="wz-list">

@@ -27,14 +27,16 @@
 	type O = { id: string; product_name: string; quantity: number; customer_name: string; customer_code: string; billing_cycle: string; created_at: string; notes: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
 	type I = { id: string; service_line: string; need: string; customer_id: string; customer_name: string; customer_code: string; created_at: string; location: string; target: string; attachment_name: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
 	type Data = { rows: O[]; inquiries: I[]; counts: { pending: number; inquiry: number; approved: number; rejected: number } };
-	let tab = $state(tabFrom(page.url, ['PENDING_APPROVAL', 'INQUIRY', 'APPROVED', 'REJECTED'], 'PENDING_APPROVAL'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { PENDING_APPROVAL: 'orders', INQUIRY: 'inquiries' };
+	let tab = $state(tabFrom(page.url, ['PENDING_APPROVAL', 'INQUIRY', 'APPROVED', 'REJECTED'], 'PENDING_APPROVAL', NAMES_URL));
 	const pd = new PageData<Data>(() => `/backend/orders?tab=${tab}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const caps = $derived(session.me?.caps ?? {});
 	const CYCLE: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually' };
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
-	function switchTab() { keepTab(tab); pd.load(); }
+	function switchTab() { keepTab(tab, NAMES_URL); pd.load(); }
 
 	let busy = $state(false);
 	let rejectOrder = $state<O | null>(null);

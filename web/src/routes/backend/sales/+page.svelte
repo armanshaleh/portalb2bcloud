@@ -4,7 +4,7 @@
 	 * [Tindak Lanjut jatuh tempo] → g.gmain: kiri Prospek (tab Aktif/Diundang/Terdaftar/Batal/Semua + cari, daftar + lencana);
 	 *   kanan stack: Prospek Baru (form) + SPH Berjalan. Tablet/HP satu kolom (tab jadi select di bawah 470px).
 	 */
-	import { slug, tabFrom } from '$lib/tabs';
+	import { nameOf, tabFrom } from '$lib/tabs';
 	import '$lib/pages/sales.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -26,13 +26,15 @@
 	type Q = { id: string; doc_number: string | null; customer_name: string; total: number; status: string };
 	type F = { id: string; customer_id: string; customer_name: string; due_date: string; note: string | null };
 	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number; all: number }; open_quotes: Q[]; followups: F[] };
-	let tab = $state(tabFrom(page.url, ['ALL', 'OPEN', 'INVITED', 'CONVERTED', 'LOST'], 'OPEN'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { OPEN: 'active', CONVERTED: 'onboarded' };
+	let tab = $state(tabFrom(page.url, ['ALL', 'OPEN', 'INVITED', 'CONVERTED', 'LOST'], 'OPEN', NAMES_URL));
 	let q = $state(page.url.searchParams.get('q') ?? '');
 	const pd = new PageData<Data>(() => `/backend/sales?tab=${tab}&q=${encodeURIComponent(q)}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	function reload() {
-		goto(`?tab=${slug(tab)}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true });
+		goto(`?tab=${nameOf(tab, NAMES_URL)}${q ? `&q=${encodeURIComponent(q)}` : ''}`, { replaceState: true, keepFocus: true, noScroll: true });
 		pd.load(true);
 	}
 	let timer: ReturnType<typeof setTimeout>;

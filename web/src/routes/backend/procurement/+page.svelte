@@ -20,12 +20,14 @@
 
 	type Po = { id: string; po_number: string | null; vendor_name: string; service_name: string | null; order_date: string; quotation_number: string | null; total: number; status: string };
 	type Data = { pos: Po[]; counts: { open: number; pending: number; unpaid: number; paid: number; all: number } };
-	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'PENDING_APPROVAL', 'BILLED', 'PAID'], 'OPEN'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { OPEN: 'active', BILLED: 'to-pay' };
+	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'PENDING_APPROVAL', 'BILLED', 'PAID'], 'OPEN', NAMES_URL));
 	const pd = new PageData<Data>(() => `/backend/procurement?status=${status}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const tone = (s: string) => (['APPROVED', 'PAID', 'SENT', 'BILLED'].includes(s) ? 'success' : s === 'PENDING_APPROVAL' ? 'warning' : ['REJECTED', 'CANCELLED'].includes(s) ? 'danger' : 'neutral');
-	function sw() { keepTab(status); pd.load(); }
+	function sw() { keepTab(status, NAMES_URL); pd.load(); }
 </script>
 
 <div class="pg-proc" style="display: contents">

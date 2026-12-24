@@ -6,6 +6,7 @@
 	 *   baris: nomor (code) + "Jenis · terbit · jatuh tempo", nominal + lencana kanan. Kosong: wz-empty + Lihat Layanan Saya.
 	 * Teks panjang: nomor & meta truncate; nominal nowrap; baris menumpuk di kartu sempit (container query).
 	 */
+	import { nameOf, tabFrom } from '$lib/tabs';
 	import '$lib/pages/c-billing.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -24,13 +25,13 @@
 
 	type Doc = { id: string; doc_type: string; doc_number: string; issue_date: string; due_date: string | null; total: number; status: string; accepted_at: string | null };
 	type Data = { docs: Doc[]; outstanding: number; unpaid_count: number; next_due: string | null; paid_count: number; quote_count: number; all_count: number };
-	let tab = $state(['paid', 'quotes', 'all'].includes(page.url.searchParams.get('tab') ?? '') ? (page.url.searchParams.get('tab') as string) : 'unpaid');
+	let tab = $state(tabFrom(page.url, ['all', 'unpaid', 'paid', 'quotes'], 'unpaid', { quotes: 'quotations' }));
 	const pd = new PageData<Data>(() => `/user/billing?tab=${tab}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const today = todayWib();
 	function onTab(k: string) {
-		goto(`${base}/user/billing${k === 'unpaid' ? '' : '?tab=' + k}`, { replaceState: true, noScroll: true, keepFocus: true });
+		goto(`${base}/user/billing${k === 'unpaid' ? '' : '?tab=' + nameOf(k, { quotes: 'quotations' })}`, { replaceState: true, noScroll: true, keepFocus: true });
 		pd.load(true);
 	}
 	const items = $derived([

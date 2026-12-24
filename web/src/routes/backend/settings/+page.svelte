@@ -37,7 +37,9 @@
 	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[] };
 
 	const TABS = ['company', 'payments', 'email', 'terms'];
-	let tab = $state(tabFrom(page.url, TABS, TABS.includes(page.url.hash.slice(1)) ? page.url.hash.slice(1) : page.url.searchParams.has('sk') ? 'terms' : 'company'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { terms: 'quotation-terms' };
+	let tab = $state(tabFrom(page.url, TABS, TABS.includes(page.url.hash.slice(1)) ? page.url.hash.slice(1) : page.url.searchParams.has('sk') ? 'terms' : 'company', NAMES_URL));
 	let q = $state('');
 	let qPage = $state(1);
 	let qPer = $state(25);
@@ -45,7 +47,7 @@
 	const d = $derived(pd.data);
 	onMount(() => pd.load());
 	$effect(() => setHead(t('Settings'), t('Letterhead, payment accounts and payment terms')));
-	function pickTab(k: string) { keepTab(k); }
+	function pickTab(k: string) { keepTab(k, NAMES_URL); }
 
 	let f = $state<Record<string, string>>({});
 	let phones = $state<string[]>(['']);

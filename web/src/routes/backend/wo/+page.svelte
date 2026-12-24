@@ -20,7 +20,9 @@
 
 	type W = { id: string; wo_number: string | null; instructions: string | null; customer_name: string; status: string; completed_at: string | null; scheduled_at: string | null; executor: string; vendor_name: string | null; assignees: string | null };
 	type Data = { orders: W[]; counts: { open: number; done: number; cancelled: number; all: number }; all: boolean; subtitle: string };
-	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'DONE', 'CANCELLED'], 'OPEN'));
+	// Nama tab di alamat mengikuti labelnya.
+	const NAMES_URL = { OPEN: 'active' };
+	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'DONE', 'CANCELLED'], 'OPEN', NAMES_URL));
 	const pd = new PageData<Data>(() => `/backend/wo?status=${status}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
@@ -28,7 +30,7 @@
 	const ST: Record<string, string> = { ASSIGNED: 'Scheduled', ON_THE_WAY: 'On the Way', ON_SITE: 'On Site', DONE: 'Done', CANCELLED: 'Cancelled' };
 	const tone = (s: string) => (s === 'DONE' ? 'success' : s === 'CANCELLED' ? 'neutral' : ['ON_THE_WAY', 'ON_SITE'].includes(s) ? 'info' : 'warning');
 	const short = (s: string) => (s.length > 60 ? `${s.slice(0, 59)}…` : s);
-	function sw() { keepTab(status); pd.load(); }
+	function sw() { keepTab(status, NAMES_URL); pd.load(); }
 </script>
 
 <div class="pg-spk" style="display: contents">
