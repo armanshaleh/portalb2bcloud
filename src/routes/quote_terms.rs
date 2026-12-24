@@ -19,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 pub const BUILTIN: [(&str, &str, &str); 5] =
-    [("CLOUD", "CLOUD", "General"), ("NETWORK", "NETWORK", "General"), ("TRANSIT", "NETWORK", "Transit"), ("KSO", "NETWORK", "KSO"), ("MANAGED", "MANAGED", "General")];
+    [("CLOUD", "CLOUD", "General"), ("NETWORK", "NETWORK", "General"), ("TRANSIT", "NETWORK", "Transit"), ("KSO", "NETWORK", "Partnership"), ("MANAGED", "MANAGED", "General")];
 
 pub fn can_edit(u: &CurrentUser) -> bool {
     u.is_superuser || u.caps.approve

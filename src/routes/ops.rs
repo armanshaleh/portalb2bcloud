@@ -133,6 +133,21 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         Some(s) => sqlx::query_scalar("SELECT customer_id FROM user_services WHERE id = $1 AND status = 'ACTIVE'").bind(s).fetch_optional(&state.db).await?,
         None => None,
     };
+    #[derive(Serialize, sqlx::FromRow)]
+    struct Covered {
+        id: Uuid,
+        recipient: String,
+        label: String,
+        extra_fee: i64,
+    }
+    let coverage: Vec<Covered> = sqlx::query_as(
+        "SELECT k.id, CASE WHEN COALESCE(k.customer_id, p.customer_id) IS NOT NULL THEN 'c:' || COALESCE(k.customer_id, p.customer_id) ELSE 'p:' || k.prospect_id END AS recipient,
+                concat_ws(' · ', k.address, NULLIF(k.capacity, ''), to_char(k.created_at, 'DD/MM/YYYY')) AS label, k.extra_fee
+         FROM coverage_checks k LEFT JOIN prospects p ON p.id = k.prospect_id
+         WHERE k.result <> 'NOT_COVERED' ORDER BY k.created_at DESC LIMIT 500",
+    )
+    .fetch_all(&state.db)
+    .await?;
     let selected = match (q.customer.or(change_customer), q.prospect) {
         (Some(c), _) => format!("c:{c}"),
         (None, Some(p)) => format!("p:{p}"),
@@ -149,7 +164,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "staff/billing_new.html",
-        context! { title => "New Document", subtitle => "Invoice or price quotation", recipients, catalog, selected, doc_type, can_invoice, change_services, change_service_id => change_customer.and(q.change), inquiry => q.inquiry, inquiry_info },
+        context! { title => "New Document", subtitle => "Invoice or price quotation", recipients, catalog, selected, doc_type, can_invoice, change_services, change_service_id => change_customer.and(q.change), inquiry => q.inquiry, inquiry_info, coverage },
     )
     .await
 }
@@ -179,6 +194,17 @@ pub struct NewDocForm {
     own_courier: Option<String>,
     /// Service Inquiry yang dijawab dengan SPH ini.
     inquiry_id: Option<Uuid>,
+    /// Hasil cek coverage (wajib untuk penawaran Wise Network).
+    coverage_id: Option<Uuid>,
+}
+
+/// Biaya tambahan hasil cek coverage harus masuk biaya instalasi (baris sekali bayar) penawaran.
+fn check_extra_fee(lines: &[(Line, &str)], extra: i64, back: &str) -> AppResult<()> {
+    let once: i64 = lines.iter().filter(|(_, k)| *k != "MRC").map(|(l, _)| l.amount()).sum();
+    if once < extra {
+        return Err(AppError::flash(back, "Add the additional coverage fee to the one-time installation fee."));
+    }
+    Ok(())
 }
 
 /// Validates line items, due date and notes shared by "new" and "revise".
@@ -299,12 +325,31 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     let (lines, due, notes) = parse_doc_lines(&f.doc_type, &f.kind, &f.desc, &f.qty, &f.price, f.due_date.as_deref(), f.notes, back)?;
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
     one_terms_template(&state, &f.doc_type, &plain, back).await?;
+    // Wise Network: penawaran hanya untuk lokasi yang sudah dicek dan tercover (perubahan layanan yang berjalan dikecualikan).
+    let coverage_id = if f.doc_type == "QUO" && service_line.as_deref() == Some("NETWORK") && f.change_service_id.is_empty() {
+        let extra: Option<i64> = sqlx::query_scalar(
+            "SELECT extra_fee FROM coverage_checks WHERE id = $1 AND result <> 'NOT_COVERED'
+               AND (prospect_id = $2 OR customer_id = $3 OR prospect_id IN (SELECT id FROM prospects WHERE customer_id = $3))",
+        )
+        .bind(f.coverage_id)
+        .bind(prospect_id)
+        .bind(customer_id)
+        .fetch_optional(&state.db)
+        .await?;
+        let Some(extra) = extra else { return Err(AppError::flash(back, "Do a coverage check first and choose a covered location.")) };
+        check_extra_fee(&lines, extra, back)?;
+        f.coverage_id
+    } else {
+        None
+    };
     let t = kso_totals(&state, &f.doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
     let mut tx = state.db.begin().await?;
     let issue = local_today(&state);
     // Invoices default to the service line's payment term (Cloud 7, Network 14, Managed 21, merged 7 days).
     let due = match (due, f.doc_type.as_str()) {
         (None, "INV") => Some(issue + chrono::Duration::days(CompanySettings::load(&state.db, &state.cfg).await?.due_days(service_line.as_deref()))),
+        // Semua penawaran berlaku 14 hari sejak terbit.
+        (_, "QUO") => Some(issue + chrono::Duration::days(super::sales::QUOTE_VALID_DAYS)),
         (d, _) => d,
     };
     let (id, number): (Uuid, String) = sqlx::query_as(
@@ -327,6 +372,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
     .fetch_one(&mut *tx)
     .await?;
     insert_items(&mut tx, id, &lines).await?;
+    if let Some(k) = coverage_id {
+        sqlx::query("UPDATE billing_documents SET coverage_id = $2 WHERE id = $1").bind(id).bind(k).execute(&mut *tx).await?;
+    }
     if f.doc_type == "QUO" {
         sqlx::query("UPDATE billing_documents SET dp70_allowed = $2 WHERE id = $1").bind(id).bind(f.own_courier.is_some()).execute(&mut *tx).await?;
     }
@@ -375,6 +423,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
     let can_approve = super::sales::can_approve(&user, &doc.doc_type, doc.total);
     let approver = if doc.doc_type == "QUO" && doc.total < super::sales::QUOTE_DIREKTUR_THRESHOLD { "C Level or Administrator" } else { "Administrator" };
     let valid_until = super::sales::valid_until(&doc);
+    let options = super::docs::payment_options(&state, id, doc.service_line.as_deref(), doc.dp70_allowed).await?;
     let service_docs: Vec<(Uuid, String, Option<String>, String)> =
         sqlx::query_as("SELECT id, doc_kind, doc_number, status FROM service_docs WHERE quotation_id = $1 AND status <> 'CANCELLED' ORDER BY created_at").bind(id).fetch_all(&state.db).await?;
     page(
@@ -383,7 +432,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
         Some(&user),
         "billing_doc.html",
         context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
-                   can_approve, approver, valid_until, service_docs, tax, can_tax },
+                   can_approve, approver, valid_until, service_docs, tax, can_tax, options },
     )
     .await
 }
@@ -590,10 +639,14 @@ pub async fn billing_update(
     let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
     one_terms_template(&state, &doc_type, &plain, &back).await?;
     let t = kso_totals(&state, &doc_type, service_line.as_deref(), &plain, calc::compute_totals(&plain, ctype == "ENT")).await?;
+    let extra: Option<i64> = sqlx::query_scalar("SELECT k.extra_fee FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1").bind(id).fetch_optional(&mut *tx).await?;
+    if let Some(extra) = extra {
+        check_extra_fee(&lines, extra, &back)?;
+    }
     sqlx::query("DELETE FROM billing_items WHERE document_id = $1").bind(id).execute(&mut *tx).await?;
     insert_items(&mut tx, id, &lines).await?;
     sqlx::query(
-        "UPDATE billing_documents SET due_date = $2, notes = $3, subtotal = $4, dpp = $5, vat = $6, stamp_duty = $7, total = $8,
+        "UPDATE billing_documents SET due_date = CASE WHEN doc_type::text = 'QUO' THEN issue_date + 14 ELSE $2 END, notes = $3, subtotal = $4, dpp = $5, vat = $6, stamp_duty = $7, total = $8,
                 status = 'PENDING_APPROVAL', revision_note = NULL, approved_by = NULL, approved_at = NULL, service_line = $9::service_line WHERE id = $1",
     )
     .bind(id)

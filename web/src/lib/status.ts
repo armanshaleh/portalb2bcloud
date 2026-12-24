@@ -34,7 +34,7 @@ export const announcementBadge = (c: string): [Tone, string] => [
 	L(({ MAINTENANCE: 'Scheduled Maintenance', NETWORK_UPGRADE: 'Network Upgrade', INCIDENT: 'Emergency Incident', GENERAL: 'General Info' } as Record<string, string>)[c] ?? c.replace(/_/g, ' '))
 ];
 export const SERVICE_DOC_KIND: Record<string, string> = {
-	FAB: 'Subscription form (FAB)', BA: 'Order', SPK: 'Work order (SPK)', BAA: 'Activation report (BAA)', BAST: 'Handover report (BAST)', PKS: 'Cooperation agreement (PKS)'
+	FAB: 'Subscription form (FAB)', BA: 'Order', SPK: 'Work order (SPK)', BAA: 'Activation report (BAA)', BAST: 'Handover report (BAST)', PKS: 'Cooperation agreement (PKS)', SPKM: 'Partnership work order'
 };
 export const TICKET_CATEGORY: Record<string, string> = {
 	GENERAL: 'General', TECHNICAL: 'Technical support', VISIT_DC: 'Visit Datacenter', GOODS_IN: 'Goods In', GOODS_OUT: 'Goods Out', REACTIVATION: 'Re-activation', BILLING: 'Billing'

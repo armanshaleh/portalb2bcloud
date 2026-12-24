@@ -64,7 +64,8 @@
 				<label class="wz-field"><span class="wz-label">{t('Type')}</span><input class="wz-input" value={t(d.label)} readonly /></label>
 				<label class="wz-field"><span class="wz-label">{t('Customer')}</span><input class="wz-input" value="{d.doc.customer_code ?? t('Prospect')} · {d.doc.customer_name}" readonly /></label>
 				<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="">{t('Merged (company logo)')}</option>{#each LINES as [v, l] (v)}<option value={v}>{l}</option>{/each}</select></label>
-				<label class="wz-field"><span class="wz-label">{t('Due Date')}</span><input data-empty={f.due_date ? undefined : ''} class="wz-input" type="date" bind:value={f.due_date} />{#if d.doc.doc_type === 'INV'}<p class="wz-hint">{t("Empty: the service line's payment term.")}</p>{/if}</label>
+				{#if d.doc.doc_type === 'INV'}<label class="wz-field"><span class="wz-label">{t('Due Date')}</span><input data-empty={f.due_date ? undefined : ''} class="wz-input" type="date" bind:value={f.due_date} /><p class="wz-hint">{t("Empty: the service line's payment term.")}</p></label>
+				{:else}<label class="wz-field"><span class="wz-label">{t('Valid Until')}</span><input class="wz-input" value={t('14 days from the issue date')} readonly /></label>{/if}
 			</div>
 			<DocLines bind:lines ent={d.doc.customer_type === 'ENT'} {kso} />
 			{#if d.doc.doc_type === 'QUO'}<label class="check"><input type="checkbox" bind:checked={courier} /> {t('Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)')}</label>{/if}

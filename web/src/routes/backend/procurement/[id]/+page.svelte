@@ -30,7 +30,7 @@
 	type Po = Record<string, any> & { id: string; status: string; po_number: string | null; vendor_id: string; vendor_name: string; vendor_email: string | null; total: number; subtotal: number; vat: number; with_vat: boolean; vendor_invoice_amount: number | null };
 	type Item = { description: string; quantity: string | number; unit_price: number; amount: number; cost_class: string; monthly: boolean; item_kind: string; unit: string };
 	type F = { id: string; kind: string; original_name: string; created_at: string; uploaded_by_name: string | null };
-	type Data = { po: Po; items: Item[]; files: F[]; can_approve: boolean; approver: string; mismatch: boolean; vendors: { id: string; vendor_code: string; name: string }[]; quotes: { id: string; label: string }[]; services: { id: string; label: string }[] };
+	type Data = { po: Po; items: Item[]; files: F[]; can_approve: boolean; approver: string; mismatch: boolean; vendors: { id: string; vendor_code: string; name: string; vendor_type: string }[]; quotes: { id: string; label: string }[]; services: { id: string; label: string }[] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/procurement/${id}`);
 	onMount(() => pd.load());

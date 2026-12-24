@@ -670,6 +670,9 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         .bind(note)
         .fetch_one(&state.db)
         .await?;
+        if *note == "Perangkat jaringan" {
+            sqlx::query("UPDATE vendors SET vendor_type = 'GOODS' WHERE id = $1").bind(id).execute(&state.db).await?;
+        }
         vendor_ids.push(id);
     }
     let pos: [(usize, &str, &str, &[(&str, i64, i64, &str, bool, &str)]); 7] = [

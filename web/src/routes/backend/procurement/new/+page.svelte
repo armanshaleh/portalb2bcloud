@@ -19,7 +19,7 @@
 	import PoFields from '$lib/wz/PoFields.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Data = { vendors: { id: string; vendor_code: string; name: string }[]; quotes: { id: string; label: string }[]; services: { id: string; label: string }[] };
+	type Data = { vendors: { id: string; vendor_code: string; name: string; vendor_type: string }[]; quotes: { id: string; label: string }[]; services: { id: string; label: string }[] };
 	const pd = new PageData<Data>(() => '/backend/procurement/new');
 	onMount(() => pd.load());
 	const d = $derived(pd.data);

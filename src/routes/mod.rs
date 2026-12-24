@@ -1,6 +1,7 @@
 pub mod api;
 pub mod api_v1;
 pub mod collections;
+mod coverage;
 pub mod billing_pdf;
 pub mod jobs;
 pub mod client;
@@ -279,6 +280,7 @@ pub fn router(state: AppState) -> Router {
         .route("/files/docs/{id}/signed", get(docs::signed_file))
         .route("/backend/sales", get(sales::sales))
         .route("/backend/sales/prospects", post(sales::create_prospect))
+        .route("/backend/sales/coverage", post(coverage::create))
         .route("/backend/sales/prospects/{id}", get(sales::prospect).post(sales::update_prospect))
         .route("/backend/sales/prospects/{id}/status", post(sales::prospect_status))
         .route("/backend/billing/{id}/send-quote", post(sales::send_quotation))

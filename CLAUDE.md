@@ -233,7 +233,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
     Tagihan pertama = prorata bulan sebelumnya + bulan berjalan; tagihan berikutnya = bulan berjalan saja. Prabayar, tanpa masa kontrak; berhenti dengan pemberitahuan 30 hari.
   - Level layanan (nama sementara Easy/Middle/Hard) menurut jumlah & kompleksitas perangkat, contoh Middle = maks. 10 perangkat; tidak bisa turun level selama lingkup & perusahaan sama; perangkat wajib milik perusahaan pelanggan.
   - Pengiriman barang di luar Jabodetabek dan Jawa Barat wajib lunas di muka. Area pengiriman ditulis di info penawaran.
-- Jatuh tempo default: Cloud 7 hari, Network 14 hari, Managed 7 hari.
+- Jatuh tempo default: Cloud 7 hari, Network 14 hari, Managed 21 hari.
 - Bea meterai (SOP internal): dokumen dengan total ≥ Rp10 juta termasuk PPN.
 
 ### Penomoran dan nama dokumen (UI bahasa Indonesia)
@@ -421,3 +421,35 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 
 ### Belum dicocokkan dengan kanvas
 - PDF Formulir Berlangganan Managed, halaman 2 dan seterusnya, serta varian penawaran KSO/prospek.
+
+## Keputusan 24 Des 2026 (menggantikan bagian lama bila bertentangan)
+
+### Cek coverage (Wise Network)
+- Penawaran Wise Network hanya bisa dibuat untuk lokasi yang sudah dicek dan tercover, termasuk pelanggan lama yang minta lokasi baru atau pindah. Perubahan layanan berjalan dikecualikan.
+- Diisi sales saja, di Detail Prospek dan Detail Pelanggan: alamat, titik peta, layanan, kapasitas, hasil, POP/jalur, media, waktu pasang, catatan.
+- Hasil: Tercover / Tercover dengan biaya tambahan / Tidak tercover (alasan wajib). Biaya tambahan harus masuk biaya instalasi di penawaran.
+
+### Penawaran
+- Semua penawaran berlaku 14 hari sejak terbit, ditulis di poin pertama S&K.
+
+### Cara bayar
+| Jenis | Cara bayar |
+|---|---|
+| Managed jasa sekali bayar | lunas |
+| Managed barang saja | lunas, atau DP 70% + 30% saat dikirim (hanya kurir kami, Jabodetabek dan Jawa Barat) |
+| Managed jasa bulanan | bulanan, jatuh tempo 21 hari |
+| Managed proyek (tanpa biaya bulanan, ada jasa, total > Rp 50 jt termasuk PPN) | lunas, atau 50 · 30 · 20 |
+| Network General | lunas, atau 70 · 30 (30% setelah SHC) |
+| Network Partnership | lunas, atau 50 · 30 · 20 |
+
+### Alur
+- Proyek Managed: Penawaran → SOF → faktur 50% → MSA → SPK → faktur 30% → SHC → faktur 20%. SPK tidak bisa terbit sebelum MSA ditandatangani. Hanya proyek yang memakai MSA.
+- Network General: Penawaran → SOF → faktur instalasi → SPK → SAC → uji coba 7 hari → SHC → tagihan mulai → MSA.
+- Partnership (dulu KSO, survei lebih dulu): Penawaran → SOF → faktur instalasi (50%) → SPK internal (30%) → SAC (20%) → SPK kemitraan → tagihan bulanan mulai. Tanpa uji coba, tanpa SHC.
+- SPK kemitraan (`SPKM-...`): mitra bekerja sebagai agen kita. Isi: area kemitraan, fee mitra, masa kontrak, tanggal mulai; disetujui Administrator. Teks pasalnya masih draf, perlu ditinjau legal.
+
+### Vendor dan PO
+- Vendor punya jenis Barang atau Jasa (daftar terpisah). Satu PO hanya barang atau hanya jasa, mengikuti jenis vendor. Daftar PO punya saringan Semua / Barang / Layanan.
+
+### Belum diputuskan
+- PPN Partnership: penawaran dan SOF tanpa PPN, tetapi faktur instalasi dan bulanan untuk enterprise masih menambah PPN.

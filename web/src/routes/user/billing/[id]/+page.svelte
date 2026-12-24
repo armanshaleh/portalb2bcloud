@@ -30,7 +30,7 @@
 	type Doc = { id: string; doc_type: string; doc_number: string; status: string; issue_date: string; due_date: string | null; subtotal: number; dpp: number; vat: number; stamp_duty: number; total: number; customer_name: string; customer_code: string | null; customer_type: string; service_line: string | null; accepted_at: string | null; accepted_name: string | null; dp70_allowed: boolean; notes: string | null; paid_at: string | null };
 	type Item = { description: string; quantity: string | number; unit_price: number; amount: number; line_kind: string };
 	type Att = { id: string; kind: string; original_name: string; file_size: number; status: string; review_note: string | null; created_at: string };
-	type Data = { doc: Doc; items: Item[]; attachments: Att[]; can_upload: boolean; payment: string[]; has_work: boolean; me_name: string | null; tax: { nsfp: string; file_size: number; created_at: string } | null };
+	type Data = { doc: Doc; items: Item[]; attachments: Att[]; can_upload: boolean; payment: string[]; has_work: boolean; options: string[]; me_name: string | null; tax: { nsfp: string; file_size: number; created_at: string } | null };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/user/billing/${id}`);
 	const today = todayWib();
@@ -99,8 +99,8 @@
 	const options = $derived.by(() => {
 		if (!doc) return [];
 		const o = [{ v: 'FULL', b: t('Paid in full'), c: `${t('before work starts')}`, rp: doc.total }];
-		if (project && d?.has_work) o.push({ v: 'STAGED', b: t('Instalments 50 · 30 · 20'), c: t('DP 50% · 30% after SAC · 20% after SHC'), rp: 0 });
-		if (project && doc.dp70_allowed) o.push({ v: 'DP70', b: t('DP 70% + 30%'), c: t('70% up front · 30% when the goods are shipped'), rp: 0 });
+		if (d?.options?.includes('STAGED')) o.push({ v: 'STAGED', b: t('Instalments 50 · 30 · 20'), c: t('DP 50% · 30% at the work order · 20% after SHC'), rp: 0 });
+		if (d?.options?.includes('DP70')) o.push({ v: 'DP70', b: t('DP 70% + 30%'), c: t('70% up front · 30% when the goods are shipped'), rp: 0 });
 		return o;
 	});
 </script>

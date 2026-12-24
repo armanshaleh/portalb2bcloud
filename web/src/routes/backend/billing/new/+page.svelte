@@ -5,7 +5,7 @@
 	 *   katalog, baris item), 3 Catatan (perubahan layanan, kurir kami, catatan) → ringkasan total → Ajukan Persetujuan.
 	 */
 	import '$lib/pages/billing-new.css';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { t } from '$lib/i18n.svelte';
 	import { idr } from '$lib/format';
@@ -22,7 +22,7 @@
 
 	type Rec = { value: string; label: string; prospect: boolean; customer_type: string };
 	type Prod = { code: string; name: string; service_line: string; unit_price: number; setup_fee: number; charge_type: string; category: string };
-	type Data = { recipients: Rec[]; catalog: Prod[]; selected: string | null; doc_type: string; can_invoice: boolean; change_services: { id: string; label: string }[]; change_service_id: string | null; inquiry: string | null; inquiry_info: [string, string] | null };
+	type Data = { recipients: Rec[]; catalog: Prod[]; selected: string | null; doc_type: string; can_invoice: boolean; change_services: { id: string; label: string }[]; change_service_id: string | null; inquiry: string | null; inquiry_info: [string, string] | null; coverage: { id: string; recipient: string; label: string; extra_fee: number }[] };
 	const pd = new PageData<Data>(() => `/backend/billing/new${page.url.search}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
@@ -34,6 +34,23 @@
 	let init = false;
 	$effect(() => { if (d && !init) { init = true; f.doc_type = d.doc_type; f.recipient = d.selected ?? ''; f.change_service_id = d.change_service_id ?? ''; } });
 	const ent = $derived(d?.recipients.find((r) => r.value === f.recipient)?.customer_type === 'ENT');
+	// Penawaran Wise Network: pilih hasil cek coverage; biaya tambahannya jadi baris sekali bayar.
+	const needsCoverage = $derived(f.doc_type === 'QUO' && f.service_line === 'NETWORK' && !f.change_service_id);
+	const checks = $derived((d?.coverage ?? []).filter((c) => c.recipient === f.recipient));
+	const EXTRA = 'Biaya tambahan instalasi (hasil cek coverage)';
+	let coverageId = $state('');
+	$effect(() => {
+		const list = needsCoverage ? checks : [];
+		if (!list.some((c) => c.id === coverageId)) coverageId = list[0]?.id ?? '';
+	});
+	$effect(() => {
+		const fee = checks.find((c) => c.id === coverageId)?.extra_fee ?? 0;
+		untrack(() => {
+			const rest = lines.filter((l) => l.desc !== EXTRA);
+			if (!fee) { if (rest.length !== lines.length) lines = rest.length ? rest : [{ kind: 'OTHER', desc: '', qty: '1', price: '' }]; return; }
+			lines = [...rest, { kind: 'OTC', desc: EXTRA, qty: '1', price: String(fee) }];
+		});
+	});
 	const kso = $derived(isKso(f.service_line, f.doc_type, lines));
 	const LINES: [string, string][] = [['CLOUD', 'Wise Cloud'], ['NETWORK', 'Wise Network'], ['MANAGED', 'Wise Managed']];
 	const kindOf = (p: Prod) => (p.charge_type === 'MONTHLY' ? 'MRC' : p.category.toLowerCase().includes('perangkat') ? 'PERANGKAT' : p.charge_type === 'PER_ACTION' || p.service_line === 'MANAGED' ? 'JASA' : 'OTC');
@@ -55,7 +72,7 @@
 	async function submit(e: SubmitEvent) {
 		e.preventDefault();
 		busy = true;
-		const res = await postForm('/backend/billing', { ...f, own_courier: courier ? '1' : undefined, inquiry_id: d?.inquiry ?? undefined, kind: lines.map((l) => l.kind), desc: lines.map((l) => l.desc), qty: lines.map((l) => l.qty), price: lines.map((l) => l.price) });
+		const res = await postForm('/backend/billing', { ...f, coverage_id: needsCoverage && coverageId ? coverageId : undefined, own_courier: courier ? '1' : undefined, inquiry_id: d?.inquiry ?? undefined, kind: lines.map((l) => l.kind), desc: lines.map((l) => l.desc), qty: lines.map((l) => l.qty), price: lines.map((l) => l.price) });
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok && res.redirect) follow(res.redirect);
@@ -80,8 +97,16 @@
 					<optgroup label={t('Prospects (quotation only)')}>{#each d.recipients.filter((r) => r.prospect) as r (r.value)}<option value={r.value}>{r.label}</option>{/each}</optgroup>
 				</select></label>
 				<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line} oninput={() => (lineTouched = true)}><option value="">{t('Merged (company logo)')}</option>{#each LINES as [v, l] (v)}<option value={v}>{l}</option>{/each}</select><p class="wz-hint">{t('Sets the logo and the default payment term.')}</p></label>
-				<label class="wz-field"><span class="wz-label">{t('Due Date / Valid Until')}</span><input data-empty={f.due_date ? undefined : ''} class="wz-input" type="date" bind:value={f.due_date} /><p class="wz-hint">{t('Invoice — empty: Cloud 7, Network 14, Managed 21, merged 7 days. Quotation: valid until (empty: 14 days).')}</p></label>
+				{#if f.doc_type === 'INV'}<label class="wz-field"><span class="wz-label">{t('Due Date')}</span><input data-empty={f.due_date ? undefined : ''} class="wz-input" type="date" bind:value={f.due_date} /><p class="wz-hint">{t('Empty: Cloud 7, Network 14, Managed 21, merged 7 days.')}</p></label>
+				{:else}<label class="wz-field"><span class="wz-label">{t('Valid Until')}</span><input class="wz-input" value={t('14 days from the issue date')} readonly /></label>{/if}
 			</div>
+			{#if needsCoverage && f.recipient}
+				{#if checks.length}
+					<label class="wz-field"><span class="wz-label">{t('Coverage Check')}</span><select class="wz-input" bind:value={coverageId} required>{#each checks as c (c.id)}<option value={c.id}>{c.label}{c.extra_fee ? ` · + ${idr(c.extra_fee)}` : ''}</option>{/each}</select></label>
+				{:else}
+					<WzBanner tone="warning" title={t('No covered location yet')}>{t('Do the coverage check on the prospect or customer page first.')}</WzBanner>
+				{/if}
+			{/if}
 			<p class="wz-sec"><span class="wz-sec__num">2</span>{t('Items')}</p>
 			<label class="wz-field"><span class="wz-label">{t('Add from Catalogue')}</span><select class="wz-input" onchange={addFromCatalog}><option value="">{t('Choose a product to add as a line…')}</option>
 				{#each LINES as [v, l] (v)}<optgroup label={l}>{#each d.catalog.filter((p) => p.service_line === v) as p (p.code)}<option value={p.code}>{p.code} · {p.name} · {idr(p.unit_price)}{per(p.charge_type)}</option>{/each}</optgroup>{/each}

@@ -1960,7 +1960,7 @@ pub async fn is_kso_quote(db: &sqlx::PgPool, service_line: Option<&str>, item_na
 pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
     let has = |w: &str| item_names.iter().any(|n| n.to_lowercase().contains(w));
     match service_line.unwrap_or("CLOUD") {
-        "NETWORK" if has("kso") || has("kerja sama operasi") => "KSO",
+        "NETWORK" if has("kso") || has("kerja sama operasi") || has("partnership") || has("kemitraan") => "KSO",
         "NETWORK" if has("transit") => "TRANSIT",
         "NETWORK" => "NETWORK",
         "MANAGED" => "MANAGED",
@@ -1971,7 +1971,7 @@ pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
 /// Isi bawaan template dari docs/SK_PENAWARAN.md.
 pub fn sk_default(key: &str) -> Vec<String> {
     let head = match key {
-        "KSO" => "## Wise Network Partnership / KSO",
+        "KSO" => "## Wise Network Partnership",
         "TRANSIT" => "## Wise Network Transit",
         "NETWORK" => "## Wise Network General",
         "MANAGED" => "## Wise Managed",
@@ -2024,7 +2024,7 @@ pub async fn sk_points_for(db: &sqlx::PgPool, snapshot: Option<Vec<String>>, key
 #[allow(dead_code)]
 pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]) -> Option<Vec<String>> {
     let head = match sk_key(service_line, item_names) {
-        "KSO" => "## Wise Network Partnership / KSO",
+        "KSO" => "## Wise Network Partnership",
         "TRANSIT" => "## Wise Network Transit",
         "NETWORK" => "## Wise Network General",
         "MANAGED" => "## Wise Managed",

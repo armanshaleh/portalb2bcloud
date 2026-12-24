@@ -46,7 +46,7 @@
 	const v = (k: string) => doc?.data?.[k] ?? '';
 	const isBa = $derived(doc?.doc_kind === 'BA');
 	const isChange = $derived(isBa && v('change') === '1');
-	const later = $derived(['BAA', 'BAST', 'PKS'].includes(doc?.doc_kind ?? ''));
+	const later = $derived(['BAA', 'BAST', 'PKS', 'SPKM'].includes(doc?.doc_kind ?? ''));
 	const draft = $derived(doc?.status === 'DRAFT');
 	const otc = $derived((d?.items ?? []).filter((i) => i.line_kind !== 'MRC').reduce((a, i) => a + i.amount, 0));
 	const isOrder = $derived(isBa && v('auto') === '1');
@@ -57,7 +57,7 @@
 	$effect(() => {
 		if (!doc || initFor === `${doc.id}:${doc.status}`) return;
 		initFor = `${doc.id}:${doc.status}`;
-		const keys = ['device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
+		const keys = ['partner_area', 'partner_share', 'flow', 'device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
 		f = { ...Object.fromEntries(keys.map((k) => [k, ''])), otc_terms: doc.doc_kind === 'FAB' ? 'FULL' : '', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', otc_interval: '30', with_install: '1', ...doc.data };
 		if (!f.otc_terms && doc.doc_kind !== 'FAB') f.otc_terms = 'FULL';
 		wo = { ...wo, scheduled_date: doc.data.install_date ?? '', scheduled_time: doc.data.install_time ?? '', site_coords: doc.data.site_coords ?? '' };
@@ -112,8 +112,8 @@
 		busy = true;
 		done(await postForm('/backend/wo', { ...wo, ba_id: id, technicians: woTechs }), () => { woOpen = false; woTechs = []; });
 	}
-	const termsText = (x: string) => ({ STAGED: t('Termin 50% DP · 30% after SAC · 20% after SHC'), DP70: t('DP 70% · 30% on delivery (SHC)'), HALF: t('2 instalments (50/50)'), CUSTOM: `${v('otc_custom')} % · ${v('otc_interval')} ${t('days apart')}` } as Record<string, string>)[x] ?? t('Paid in full');
-	const approver = $derived(isChange && Number(v('new_price') || 0) + Number(v('otc_amount') || 0) >= 10_000_000 ? 'Administrator' : ({ PKS: 'Administrator', BAA: 'NOC Manager / C Level / Administrator' } as Record<string, string>)[doc?.doc_kind ?? ''] ?? 'C Level / Administrator');
+	const termsText = (x: string) => ({ STAGED: v('flow') === 'PARTNERSHIP' ? t('Instalments 50% after SOF · 30% at the internal work order · 20% after SAC') : v('flow') === 'PROJECT' ? t('Instalments 50% after SOF · 30% at the work order · 20% after SHC') : t('Termin 50% DP · 30% after SAC · 20% after SHC'), DP70: t('DP 70% · 30% on delivery (SHC)'), HALF: t('2 instalments (50/50)'), CUSTOM: `${v('otc_custom')} % · ${v('otc_interval')} ${t('days apart')}` } as Record<string, string>)[x] ?? t('Paid in full');
+	const approver = $derived(isChange && Number(v('new_price') || 0) + Number(v('otc_amount') || 0) >= 10_000_000 ? 'Administrator' : ({ PKS: 'Administrator', SPKM: 'Administrator', BAA: 'NOC Manager / C Level / Administrator' } as Record<string, string>)[doc?.doc_kind ?? ''] ?? 'C Level / Administrator');
 	const via: Record<string, string> = { PORTAL: 'in the portal', STAFF: 'uploaded by staff', AUTO: 'automatically' };
 	const canIssue = $derived(!!d && d.technicians != null && doc?.status === 'SIGNED' && !!caps.noc_manage && ((d.technicians?.length ?? 0) > 0 || !(d.work_orders?.length)));
 </script>
@@ -173,6 +173,10 @@
 										<label class="wz-field"><span class="wz-label">{t('Contract Length (Months)')}</span><input placeholder="12" class="wz-input" type="number" min="1" max="120" bind:value={f.contract_months} /></label>
 										<label class="wz-field"><span class="wz-label">{t('Start Date')}</span><input data-empty={f.start_date ? undefined : ''} class="wz-input" type="date" bind:value={f.start_date} /></label>
 									</div>
+									{#if doc.doc_kind === 'SPKM'}
+										<label class="wz-field"><span class="wz-label">{t('Partnership Area')}</span><input placeholder={t('e.g. Kelurahan Sukamaju, Depok')} class="wz-input" maxlength="200" bind:value={f.partner_area} /></label>
+										<label class="wz-field"><span class="wz-label">{t('Partner Fee')}</span><textarea class="wz-input" rows="2" maxlength="500" bind:value={f.partner_share} placeholder={t('e.g. 30% of monthly revenue from end customers')}></textarea></label>
+									{/if}
 								{/if}
 								<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="1000" bind:value={f.notes}></textarea></label>
 								<div class="row-end">
@@ -195,6 +199,7 @@
 								{:else}
 									<dt>{t('Contract Length')}</dt><dd>{v('contract_months') || '—'} {t('months')}</dd>
 									<dt>{t('Start Date')}</dt><dd>{v('start_date') ? date(v('start_date')) : '—'}</dd>
+									{#if doc.doc_kind === 'SPKM'}<dt>{t('Partnership Area')}</dt><dd>{v('partner_area') || '—'}</dd><dt>{t('Partner Fee')}</dt><dd style="white-space: pre-line">{v('partner_share') || '—'}</dd>{/if}
 								{/if}
 								{#if v('notes')}<dt>{t('Notes')}</dt><dd>{v('notes')}</dd>{/if}
 							</dl>
@@ -239,7 +244,7 @@
 							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '—'}</dd>
 							<dt>{t('Phone')}</dt><dd>{v('site_phone') || '—'}</dd>
 							{#if v('install_date')}<dt>{t('Schedule')}</dt><dd>{date(v('install_date'))}{v('install_time') ? ` · ${v('install_time')} WIB` : ''}</dd>{/if}
-							{#if otc > 0 && doc.service_line === 'NETWORK'}<dt>{t('Installation Fee Payment')}</dt><dd>{v('otc_terms') === 'STAGED' ? t('Instalments 50% · 30% · 20%') : t('Paid in full')}</dd>{/if}
+							{#if otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')}<dt>{t('Installation Fee Payment')}</dt><dd>{termsText(v('otc_terms'))}</dd>{/if}
 						</dl>
 					</section>
 				{/if}

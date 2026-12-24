@@ -16,6 +16,7 @@
 	import LtTop from '$lib/wz/LtTop.svelte';
 	import Badge from '$lib/wz/Badge.svelte';
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
+	import Tabs from '$lib/wz/Tabs.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Po = { id: string; po_number: string | null; vendor_name: string; service_name: string | null; order_date: string; quotation_number: string | null; total: number; status: string };
@@ -23,7 +24,8 @@
 	// Nama tab di alamat mengikuti labelnya.
 	const NAMES_URL = { OPEN: 'active', BILLED: 'to-pay' };
 	let status = $state(tabFrom(page.url, ['ALL', 'OPEN', 'PENDING_APPROVAL', 'BILLED', 'PAID'], 'OPEN', NAMES_URL));
-	const pd = new PageData<Data>(() => `/backend/procurement?status=${status}`);
+	let kind = $state('');
+	const pd = new PageData<Data>(() => `/backend/procurement?status=${status}&type=${kind}`);
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	const tone = (s: string) => (['APPROVED', 'PAID', 'SENT', 'BILLED'].includes(s) ? 'success' : s === 'PENDING_APPROVAL' ? 'warning' : ['REJECTED', 'CANCELLED'].includes(s) ? 'danger' : 'neutral');
@@ -38,7 +40,9 @@
 			<LtTop bind:value={status} onchange={sw} items={[{ key: 'ALL', label: t('All'), count: d?.counts.all }, { key: 'OPEN', label: t('Active'), count: d?.counts.open }, { key: 'PENDING_APPROVAL', label: t('Pending Approval'), count: d?.counts.pending }, { key: 'BILLED', label: t('To Pay'), count: d?.counts.unpaid }, { key: 'PAID', label: t('Paid'), count: d?.counts.paid }]}>
 				<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/procurement/new" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New PO')}</a>
 			</LtTop>
-			<div class="lt-bar lt-bar--text"><div class="row">
+			<div class="lt-bar lt-bar--text" style="flex-wrap: wrap; gap: 8px"><div class="row">
+				<Tabs value={kind} onchange={(k) => { kind = k; pd.load(); }} items={[{ key: '', label: t('All') }, { key: 'GOODS', label: t('Goods') }, { key: 'SERVICE', label: t('Services') }]} />
+			</div><div class="row">
 				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/procurement/vendors" aria-label={t('Vendors')}><Icon name="building" class="wz-icon" /><span class="lbl">{t('Vendors')}</span></a>
 				<a class="wz-btn wz-btn--outline wz-btn--sm" href="/app/backend/reports/costs" aria-label={t('Cost Report')}><Icon name="chart-bar" class="wz-icon" /><span class="lbl">{t('Cost Report')}</span></a>
 			</div></div>

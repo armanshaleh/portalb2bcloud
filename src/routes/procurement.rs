@@ -46,10 +46,11 @@ pub struct Vendor {
     pub notes: Option<String>,
     pub archived_at: Option<DateTime<Utc>>,
     pub doc_language: String,
+    pub vendor_type: String,
 }
 
 const VENDOR_SQL: &str = "SELECT id, vendor_code, name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no,
-        payment_terms_days, notes, archived_at, doc_language FROM vendors";
+        payment_terms_days, notes, archived_at, doc_language, vendor_type FROM vendors";
 
 #[derive(Serialize, sqlx::FromRow, Clone)]
 pub struct Po {
@@ -91,13 +92,15 @@ pub struct Po {
     pub created_at: DateTime<Utc>,
     pub delivery_location: Option<String>,
     pub subscription_months: Option<i16>,
+    pub po_type: String,
 }
 
 const PO_SQL: &str = "SELECT p.id, p.po_number, p.vendor_id, v.name AS vendor_name, v.email AS vendor_email, p.status, p.service_line::text AS service_line,
         p.order_date, p.delivery_date, p.payment_terms, p.attn, p.notes, p.quotation_id, q.doc_number AS quotation_number, p.service_id,
         s.service_name, p.with_vat, p.subtotal, p.dpp, p.vat, p.total, p.revision_note, p.approved_name, p.approved_at, p.sent_at,
         p.confirmed_at, p.received_at, p.received_note, p.vendor_invoice_no, p.vendor_invoice_date, p.vendor_invoice_amount,
-        p.invoice_match_note, p.paid_at, p.paid_amount, p.paid_ref, p.created_at, p.delivery_location, p.subscription_months
+        p.invoice_match_note, p.paid_at, p.paid_amount, p.paid_ref, p.created_at, p.delivery_location, p.subscription_months,
+        CASE WHEN EXISTS (SELECT 1 FROM po_items i WHERE i.po_id = p.id AND i.item_kind = 'SERVICE') THEN 'SERVICE' ELSE 'GOODS' END AS po_type
      FROM purchase_orders p JOIN vendors v ON v.id = p.vendor_id LEFT JOIN billing_documents q ON q.id = p.quotation_id
      LEFT JOIN user_services s ON s.id = p.service_id";
 
@@ -177,6 +180,7 @@ pub struct VendorForm {
     payment_terms_days: String,
     notes: String,
     doc_language: String,
+    vendor_type: String,
 }
 
 struct VendorInput {
@@ -192,6 +196,20 @@ struct VendorInput {
     bank_no: Option<String>,
     terms: i16,
     notes: Option<String>,
+}
+
+fn vendor_type(v: &str) -> &'static str {
+    if v == "GOODS" { "GOODS" } else { "SERVICE" }
+}
+
+/// Satu PO hanya satu jenis: semua baris mengikuti jenis vendornya (barang atau jasa).
+async fn check_po_type(state: &AppState, p: &ParsedPo, back: &str) -> AppResult<()> {
+    let kind: Option<String> = sqlx::query_scalar("SELECT vendor_type FROM vendors WHERE id = $1").bind(p.vendor).fetch_optional(&state.db).await?;
+    let kind = kind.ok_or_else(|| AppError::flash(back, "Choose a vendor."))?;
+    if p.lines.iter().any(|(_, _, _, k, _)| *k != kind) {
+        return Err(AppError::flash(back, "One purchase order holds goods or services only, matching the vendor type."));
+    }
+    Ok(())
 }
 
 fn doc_lang(v: &str) -> &'static str {
@@ -248,8 +266,8 @@ pub async fn vendor_create(State(state): State<AppState>, Staff(user): Staff, Fo
     let back = "/backend/procurement/vendors";
     let v = vendor_input(&f, back)?;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO vendors (name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no, payment_terms_days, notes, doc_language)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id",
+        "INSERT INTO vendors (name, npwp, is_pkp, address, pic_name, email, phone, bank_name, bank_account_name, bank_account_no, payment_terms_days, notes, doc_language, vendor_type)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING id",
     )
     .bind(&v.name)
     .bind(&v.npwp)
@@ -264,6 +282,7 @@ pub async fn vendor_create(State(state): State<AppState>, Staff(user): Staff, Fo
     .bind(v.terms)
     .bind(&v.notes)
     .bind(doc_lang(&f.doc_language))
+    .bind(vendor_type(&f.vendor_type))
     .fetch_one(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "vendor.created", "vendor", Some(id), Some(serde_json::json!({ "name": v.name }))).await?;
@@ -282,7 +301,7 @@ pub async fn vendor_update(State(state): State<AppState>, Staff(user): Staff, Pa
     let v = vendor_input(&f, &back)?;
     sqlx::query(
         "UPDATE vendors SET name=$2, npwp=$3, is_pkp=$4, address=$5, pic_name=$6, email=$7, phone=$8, bank_name=$9, bank_account_name=$10,
-                bank_account_no=$11, payment_terms_days=$12, notes=$13, doc_language=$14 WHERE id = $1",
+                bank_account_no=$11, payment_terms_days=$12, notes=$13, doc_language=$14, vendor_type=$15 WHERE id = $1",
     )
     .bind(id)
     .bind(&v.name)
@@ -298,6 +317,7 @@ pub async fn vendor_update(State(state): State<AppState>, Staff(user): Staff, Pa
     .bind(v.terms)
     .bind(&v.notes)
     .bind(doc_lang(&f.doc_language))
+    .bind(vendor_type(&f.vendor_type))
     .execute(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "vendor.updated", "vendor", Some(id), None).await?;
@@ -315,10 +335,16 @@ pub async fn vendor_archive(State(state): State<AppState>, Staff(user): Staff, P
 #[derive(Deserialize)]
 pub struct ListQuery {
     status: Option<String>,
+    /// GOODS atau SERVICE; kosong = semua.
+    #[serde(rename = "type")]
+    kind: Option<String>,
 }
 
 pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<ListQuery>) -> AppResult<Response> {
-    let rows: Vec<Po> = sqlx::query_as(&format!("{PO_SQL} ORDER BY p.created_at DESC LIMIT 500")).fetch_all(&state.db).await?;
+    let mut rows: Vec<Po> = sqlx::query_as(&format!("{PO_SQL} ORDER BY p.created_at DESC LIMIT 500")).fetch_all(&state.db).await?;
+    if let Some(k @ ("GOODS" | "SERVICE")) = q.kind.as_deref() {
+        rows.retain(|p| p.po_type == k);
+    }
     let status = q.status.unwrap_or_else(|| "OPEN".into());
     let open = |p: &&Po| !matches!(p.status.as_str(), "PAID" | "CANCELLED");
     let counts = context! {
@@ -497,6 +523,7 @@ async fn after_save(state: &AppState, id: Uuid, submit: bool, user: &CurrentUser
 pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extra::extract::Form(f): axum_extra::extract::Form<PoForm>) -> AppResult<Response> {
     let back = "/backend/procurement/new";
     let p = parse_po(&f, back)?;
+    check_po_type(&state, &p, back).await?;
     let mut tx = state.db.begin().await?;
     let (id, number): (Uuid, String) = sqlx::query_as(
         "INSERT INTO purchase_orders (vendor_id, service_line, delivery_date, payment_terms, attn, notes, quotation_id, service_id, with_vat, subtotal, dpp, vat, total, created_by)
@@ -549,6 +576,7 @@ pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id):
         return Err(AppError::flash(back, "Only a draft can be changed."));
     }
     let p = parse_po(&f, &back)?;
+    check_po_type(&state, &p, &back).await?;
     let mut tx = state.db.begin().await?;
     sqlx::query(
         "UPDATE purchase_orders SET vendor_id=$2, service_line=$3::service_line, delivery_date=$4, payment_terms=$5, attn=$6, notes=NULLIF($7, ''), quotation_id=$8,

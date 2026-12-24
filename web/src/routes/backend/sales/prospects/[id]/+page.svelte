@@ -22,10 +22,11 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
+	import CoverageCard, { type Check } from '$lib/wz/CoverageCard.svelte';
 
 	type P = { id: string; customer_type: string; name: string; email: string; phone: string; notes: string | null; status: string; customer_id: string | null };
 	type Q = { id: string; doc_number: string | null; service_line: string | null; issue_date: string; sent_at: string | null; accepted_at: string | null; total: number; status: string };
-	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null };
+	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; can_check: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/sales/prospects/${id}`);
 	onMount(() => pd.load());
@@ -37,7 +38,7 @@
 		const inv = d.invitation;
 		const sub = inv ? `${t('Invitation sent')} ${datetime(inv[0])} · ${t(inv[1] ? 'registered' : inv[2] ? 'expired' : 'awaiting sign-up')}` : t('Prospect');
 		setHead(d.p.name, sub, {
-			back: `${base}/backend/sales`, mobileTitle: 'Prospect Details', badges: [{ tone: s[0], text: s[1] }],
+			back: `${base}/backend/sales`, mobileTitle: 'Prospect Details', badges: [{ tone: s[0], text: s[1] }, ...(d.p.status === 'OPEN' && d.coverage[0]?.result === 'NOT_COVERED' ? [{ tone: 'danger' as const, text: 'Not Covered' }] : [])],
 			btns: d.p.customer_id ? [{ href: `/app/backend/customers/${d.p.customer_id}`, icon: 'external-link', label: 'Open Customer' }] : []
 		});
 	});
@@ -76,6 +77,8 @@
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 320px"></section><section class="wz-card wz-skel" style="height: 320px"></section></div>
 	{:else if d}
 		<div class="g gmain">
+			<div class="stack">
+			<CoverageCard checks={d.coverage} prospectId={d.p.id} canAdd={d.can_check && ['OPEN', 'INVITED', 'LOST'].includes(d.p.status)} onsaved={() => pd.load(true)} />
 			<section class="wz-card">
 				<CardHead title={t('Quotations')}>{#if canQuote}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new?prospect={d.p.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Quotation')}</a>{/if}</CardHead>
 				{#if d.quotes.length}
@@ -89,6 +92,7 @@
 					<WzEmpty icon="file-text" title={t('No quotations yet.')} />
 				{/if}
 			</section>
+			</div>
 			<section class="wz-card">
 				<CardHead title={t('Prospect')} />
 				{#if d.p.status === 'OPEN' || d.p.status === 'LOST'}

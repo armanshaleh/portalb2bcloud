@@ -34,11 +34,11 @@
 			<label class="wz-field"><span class="wz-label">{doc.service_line !== 'CLOUD' ? t('Requested Installation Date') : colo ? t('Device Drop-off Date') : t('Preferred Activation Date')}</span><input data-empty={f.install_date ? undefined : ''} class="wz-input" type="date" bind:value={f.install_date} /></label>
 			<label class="wz-field"><span class="wz-label">{t('Time')} ({t('Optional')})</span><input data-empty={f.install_time ? undefined : ''} class="wz-input" type="time" bind:value={f.install_time} /></label>
 		</div>
-		{#if otc > 0 && doc.service_line === 'NETWORK'}
+		{#if otc > 0 && (doc.service_line === 'NETWORK' || f.flow === 'PROJECT')}
 			<div class="wz-field">
 				<span class="wz-label">{t('OTC Payment')}</span>
 				<div style="display: flex; flex-direction: column; gap: 8px" role="radiogroup">
-					{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% after SAC · 20% after SHC')}`]] as [val, b, c] (val)}
+					{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], f.flow === 'PARTNERSHIP' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the internal work order · 20% after SAC')}`] : f.flow === 'PROJECT' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the work order · 20% after SHC')}`] : ['DP70', t('DP 70% + 30%'), `DP ${idr(Math.round(otc * 0.7))} · ${t('30% after SHC')}`]] as [val, b, c] (val)}
 						<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid {(f.otc_terms || 'FULL') === val ? 'var(--primary)' : 'var(--line)'}; background: {(f.otc_terms || 'FULL') === val ? 'var(--primary-soft)' : 'transparent'}">
 							<input type="radio" name="otc" value={val} bind:group={f.otc_terms} style="margin: 0; flex: none" />
 							<span style="min-width: 0"><b style="display: block; font-size: 13.5px">{b}</b><span class="cap">{c}</span></span>

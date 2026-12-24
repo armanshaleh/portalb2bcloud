@@ -524,6 +524,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Clie
     let can_upload = doc.status != "CANCELLED";
     let payment = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.payment_lines(doc.customer_type == "ENT");
     let has_work = items.iter().any(|i| i.line_kind == "JASA");
+    let options = super::docs::payment_options(&state, doc.id, doc.service_line.as_deref(), doc.dp70_allowed).await?;
     let me_name = user.full_name.clone();
     let tax = tax_invoice(&state.db, id).await?;
     page(
@@ -531,7 +532,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Clie
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, me_name, tax },
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, options, me_name, tax },
     )
     .await
 }

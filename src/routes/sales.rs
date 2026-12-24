@@ -54,11 +54,13 @@ struct ProspectRow {
     created_at: DateTime<Utc>,
     quotes: i64,
     accepted: i64,
+    coverage: Option<String>,
 }
 
 const PROSPECT_SELECT: &str = "SELECT p.id, p.customer_type::text AS customer_type, p.name, p.email, p.phone, p.notes, p.status, p.customer_id, p.created_at,
         (SELECT count(*) FROM billing_documents d WHERE d.prospect_id = p.id AND d.status <> 'CANCELLED') AS quotes,
-        (SELECT count(*) FROM billing_documents d WHERE d.prospect_id = p.id AND d.accepted_at IS NOT NULL) AS accepted
+        (SELECT count(*) FROM billing_documents d WHERE d.prospect_id = p.id AND d.accepted_at IS NOT NULL) AS accepted,
+        (SELECT k.result FROM coverage_checks k WHERE k.prospect_id = p.id ORDER BY k.created_at DESC LIMIT 1) AS coverage
      FROM prospects p";
 
 #[derive(Deserialize)]
@@ -166,7 +168,7 @@ pub async fn prospect(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/prospect.html",
-        context! { title, subtitle => "Prospect", p, quotes, invitation },
+        context! { title, subtitle => "Prospect", p, quotes, invitation, coverage => super::coverage::list(&state.db, Some(id), None).await?, can_check => user.caps.sales },
     )
     .await
 }
@@ -335,10 +337,8 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
 /// Records the customer's acceptance; for a prospect, sends the registration invitation.
 /// Returns whether an invitation was emailed.
 async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
-    // Barang: lunas di awal, atau DP 70% + 30% saat dikirim kurir kami. (Termin 50-30-20 untuk proyek instalasi menyusul.)
-    let project: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind::text IN ('JASA', 'OTC'))").bind(doc.id).fetch_one(&state.db).await?;
-    // Termin 50-30-20 khusus proyek instalasi (ada jasa sekali bayar).
-    let terms = terms.filter(|t| t == "FULL" || (t == "DP70" && doc.dp70_allowed) || (t == "STAGED" && project));
+    let allowed = super::docs::payment_options(state, doc.id, doc.service_line.as_deref(), doc.dp70_allowed).await?;
+    let terms = terms.filter(|t| allowed.iter().any(|a| a == t));
     let res = sqlx::query(
         "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3, payment_terms = COALESCE($4, payment_terms),
                 status = CASE WHEN status = 'APPROVED' THEN 'SENT'::billing_doc_status ELSE status END
@@ -487,7 +487,8 @@ pub async fn public_quote(State(state): State<AppState>, headers: HeaderMap, Pat
     let until = valid_until(&doc);
     let expired = until < local_today(&state);
     let open = doc.status == "SENT" && doc.accepted_at.is_none() && !expired;
-    page(&state, &headers, None, "public/quote.html", context! { doc, items, until, expired, open, token, invalid => false }).await
+    let options = super::docs::payment_options(&state, doc.id, doc.service_line.as_deref(), doc.dp70_allowed).await?;
+    page(&state, &headers, None, "public/quote.html", context! { doc, items, until, expired, open, token, options, invalid => false }).await
 }
 
 pub async fn public_quote_pdf(State(state): State<AppState>, Path(token): Path<String>) -> AppResult<Response> {

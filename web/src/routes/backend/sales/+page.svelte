@@ -22,7 +22,7 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type P = { id: string; name: string; customer_type: string; email: string; phone: string; quotes: number; accepted: boolean; created_at: string; status: string };
+	type P = { id: string; name: string; customer_type: string; email: string; phone: string; quotes: number; accepted: boolean; created_at: string; status: string ; coverage: string | null };
 	type Q = { id: string; doc_number: string | null; customer_name: string; total: number; status: string };
 	type F = { id: string; customer_id: string; customer_name: string; due_date: string; note: string | null };
 	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number; all: number }; open_quotes: Q[]; followups: F[] };
@@ -81,7 +81,7 @@
 					<ul class="wz-list">
 						{#each d.prospects as p (p.id)}
 							{@const s = prospectStatus(p.status)}
-							<li><a class="wz-lrow" href="/backend/sales/prospects/{p.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{p.name}</p><p class="wz-lrow__meta">{t(p.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {p.email} · {p.phone}{#if p.quotes}{' · '}{p.quotes} {t('quotation(s)')}{/if}{#if p.accepted}{' · '}{t('accepted')}{/if} · {t('added')} {date(p.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
+							<li><a class="wz-lrow" href="/backend/sales/prospects/{p.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{p.name}</p><p class="wz-lrow__meta">{t(p.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {p.email} · {p.phone}{#if p.quotes}{' · '}{p.quotes} {t('quotation(s)')}{/if}{#if p.accepted}{' · '}{t('accepted')}{/if} · {t('added')} {date(p.created_at)}</p></div><div class="wz-lrow__end">{#if p.status === 'OPEN' && p.coverage === 'NOT_COVERED'}<Badge tone="danger" text={t('Not Covered')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
 						{/each}
 					</ul>
 				{:else}

@@ -267,6 +267,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     if !paid && !user.caps.approve {
         return Err(AppError::flash(back, "Issue the work order once the first invoice (DP or OTC) is paid."));
     }
+    if super::docs::project_msa_missing(&state, f.ba_id).await? {
+        return Err(AppError::flash(back, "For projects, issue the work order after the MSA is signed."));
+    }
     let field = |k: &str| data.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_string();
     let scheduled = if f.scheduled_date.trim().is_empty() {
         local_datetime(&state, &field("install_date"), &field("install_time"))
@@ -334,6 +337,10 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     audit(&mut *tx, Some(user.id), Some(&user.email), "spk.created", "work_order", Some(id), Some(serde_json::json!({ "number": number, "ba": ba_number, "executor": f.executor, "technicians": techs, "vendor": vendor.then_some(&vendor_name), "before_payment": !paid })))
         .await?;
     tx.commit().await?;
+    // Termin kedua (30%) proyek dan Partnership terbit saat SPK dibuat.
+    if let Err(e) = super::docs::on_work_order_issued(&state, f.ba_id, (user.id, &user.email)).await {
+        tracing::error!(error = %e, "could not draft the work order instalment");
+    }
     if !techs.is_empty() {
         notify_users(&state, &techs, "New work order", &format!("{number} · {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/wo/{id}")).await?;
     }

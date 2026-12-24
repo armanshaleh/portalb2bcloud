@@ -29,7 +29,7 @@
 	type Doc = { id: string; doc_number: string | null; doc_type: string; status: string; customer_type: string; customer_name: string; customer_code: string | null; prospect_id: string | null; service_line: string | null; issue_date: string; due_date: string | null; subtotal: number; dpp: number; vat: number; total: number; notes: string | null; revision_note: string | null; accepted_at: string | null; accepted_name: string | null; accepted_via: string | null; sent_at: string | null; paid_at: string | null; created_at: string; dp70_allowed: boolean };
 	type Item = { description: string; quantity: string | number; unit_price: number; amount: number; line_kind: string };
 	type Att = { id: string; kind: string; original_name: string; file_size: number; created_at: string; review_note: string | null; status: string };
-	type Data = { doc: Doc; items: Item[]; attachments: Att[]; label: string; can_approve: boolean; approver: string; can_tax: boolean; tax: { nsfp: string; original_name: string; file_size: number; created_at: string } | null; valid_until: string | null; service_docs: [string, string, string | null, string][] };
+	type Data = { doc: Doc; items: Item[]; attachments: Att[]; label: string; can_approve: boolean; options: string[]; approver: string; can_tax: boolean; tax: { nsfp: string; original_name: string; file_size: number; created_at: string } | null; valid_until: string | null; service_docs: [string, string, string | null, string][] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/billing/${id}`);
 	onMount(() => pd.load());
@@ -45,7 +45,6 @@
 		setHead(doc.doc_number ?? t(d.label), `${doc.customer_name} ${doc.customer_code ?? ''} · ${date(doc.issue_date)}`, { back: `${base}/backend/billing`, mobileTitle: d.label, badges: [{ tone: s[0], text: s[1] }], acts: [{ href: `/files/billing/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
 	});
 	const kso = $derived(!!doc && doc.customer_type === 'ENT' && doc.doc_type === 'QUO' && doc.service_line === 'NETWORK' && doc.vat === 0 && doc.subtotal > 0);
-	const project = $derived(!!d && d.items.some((i) => ['JASA', 'OTC'].includes(i.line_kind)));
 	const canCancel = $derived(!!doc && !['PAID', 'CANCELLED'].includes(doc.status));
 	const canEdit = $derived(doc?.status === 'PENDING_APPROVAL');
 	const approved = $derived(!!doc && !['PENDING_APPROVAL', 'REJECTED', 'CANCELLED'].includes(doc.status));
@@ -123,7 +122,7 @@
 			<div class="stack">
 				<div class="paper">
 					<div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" /><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" />
-						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'KSO (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
+						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'Partnership (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
 					<dl class="kv">
 						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code}{' · '}{doc.customer_code}{:else if doc.prospect_id}{' · '}<a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
 						<dt>{t('Issue Date')}</dt><dd>{date(doc.issue_date)}</dd>
@@ -181,8 +180,8 @@
 						{#if !accOpen}<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" style="width: max-content" onclick={() => (accOpen = true)}><Icon name="upload" class="wz-icon" />{t("Record the Customer's Approval")}</button>
 						{:else}
 							<form class="stack" onsubmit={accept}>
-								{#if doc.service_line === 'MANAGED'}
-									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if project}<option value="STAGED">{t('Project instalments 50% · 30% · 20%')}</option>{/if}{#if doc.dp70_allowed}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
+								{#if d.options.length > 1}
+									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if d.options.includes('STAGED')}<option value="STAGED">{t('Project instalments 50% · 30% · 20%')}</option>{/if}{#if d.options.includes('DP70')}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
 								{/if}
 								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input placeholder="John Doe" class="wz-input" name="name" minlength="2" maxlength="120" required /></label>
 								<label class="wz-field"><span class="wz-label">{t(doc.customer_type === 'ENT' ? 'Signed & Stamped Quotation' : 'Proof of Approval (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required={doc.customer_type === 'ENT'} /></label>

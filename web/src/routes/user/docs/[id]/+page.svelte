@@ -63,12 +63,13 @@
 			case 'FAB': {
 				const out: [string, string][] = [[t('Installation Address'), v('install_address').replace(/\n/g, ', ') || '—'], [t('Coordinates'), v('site_coords') || '—'], [t('Site Contact'), [v('site_pic'), v('site_phone')].filter(Boolean).join(' · ') || '—'], [doc.service_line === 'CLOUD' ? t('Activation Schedule') : t('Installation Schedule'), sched(v('install_date'), v('install_time'))]];
 				if (doc.service_line === 'CLOUD') out.splice(0, 2, [t('Data Center Location'), 'Data Center Wise Cloud'], ...(v('device_list') ? [[t('Device List'), v('device_list').replace(/\n/g, ' · ')] as [string, string]] : []));
-				if (otc > 0 && doc.service_line === 'NETWORK') out.push([t('OTC Payment'), v('otc_terms') === 'STAGED' ? t('Instalments 50% · 30% · 20%') : t('Paid in full')]);
+				if (otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')) out.push([t('OTC Payment'), v('otc_terms') === 'DP70' ? t('DP 70% + 30%') : v('otc_terms') === 'STAGED' ? t('Instalments 50% · 30% · 20%') : t('Paid in full')]);
 				return out;
 			}
 			case 'BAA': return [[t('Activated'), date(v('activation_date'))], ...(Number(v('trial_days')) > 0 ? [[t('Trial Until'), date(v('trial_until'))] as [string, string]] : []), ...(v('device_sn') ? [[t('Device SN'), v('device_sn')] as [string, string]] : [])];
 			case 'BAST': return [[t('Handover Date'), date(v('handover_date'))]];
 			case 'PKS': return [[t('Start'), date(v('start_date'))], [t('Contract'), `${v('contract_months') || 12} ${t('months')}`]];
+			case 'SPKM': return [[t('Partnership Area'), v('partner_area') || '—'], [t('Partner Fee'), v('partner_share') || '—'], [t('Start'), date(v('start_date'))], [t('Contract'), `${v('contract_months') || 12} ${t('months')}`]];
 			default: return [];
 		}
 	});

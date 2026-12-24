@@ -78,6 +78,7 @@ pub fn kind_label(kind: &str) -> &'static str {
         "BAA" => "Activation report (BAA)",
         "BAST" => "Handover report (BAST)",
         "PKS" => "Cooperation agreement (PKS)",
+        "SPKM" => "Partnership work order",
         _ => "Service change agreement",
     }
 }
@@ -113,6 +114,45 @@ async fn notify_roles(state: &AppState, roles: &[&str], title: &str, body: &str,
 
 // ───────────── Automatic creation ─────────────
 
+/// Cara bayar yang boleh dipilih saat menyetujui penawaran. Hanya Wise Managed yang memilih di sini
+/// (Network memilih di Formulir Berlangganan): proyek besar lunas / 50 · 30 · 20, barang saja lunas / DP 70% (kurir kami),
+/// jasa sekali bayar dan jasa bulanan tanpa pilihan lain.
+pub async fn payment_options(state: &AppState, quotation_id: Uuid, line: Option<&str>, dp70_allowed: bool) -> AppResult<Vec<&'static str>> {
+    if line != Some("MANAGED") {
+        return Ok(vec!["FULL"]);
+    }
+    if quote_flow(state, quotation_id).await? == "PROJECT" {
+        return Ok(vec!["FULL", "STAGED"]);
+    }
+    let goods_only: bool = sqlx::query_scalar("SELECT COALESCE(bool_and(line_kind::text = 'PERANGKAT'), false) FROM billing_items WHERE document_id = $1").bind(quotation_id).fetch_one(&state.db).await?;
+    Ok(if goods_only && dp70_allowed { vec!["FULL", "DP70"] } else { vec!["FULL"] })
+}
+
+/// Proyek Wise Managed (pekerjaan jasa di atas nilai ini) memakai SOF, MSA, dan termin 50 · 30 · 20.
+pub const PROJECT_MIN_TOTAL: i64 = 50_000_000;
+
+/// "PARTNERSHIP" (Wise Network kemitraan), "PROJECT" (Wise Managed bernilai besar) or "" for the ordinary flow.
+pub async fn quote_flow(state: &AppState, quotation_id: Uuid) -> AppResult<&'static str> {
+    let row: Option<(Option<String>, i64)> = sqlx::query_as("SELECT service_line::text, total FROM billing_documents WHERE id = $1 AND doc_type = 'QUO'")
+        .bind(quotation_id)
+        .fetch_optional(&state.db)
+        .await?;
+    let Some((line, total)) = row else { return Ok("") };
+    let items = doc_items(&state.db, quotation_id).await?;
+    match line.as_deref() {
+        Some("NETWORK") => {
+            let names: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
+            Ok(if super::billing_pdf::is_kso_quote(&state.db, Some("NETWORK"), &names).await? { "PARTNERSHIP" } else { "" })
+        }
+        Some("MANAGED") => {
+            let monthly = items.iter().any(|i| i.line_kind == "MRC");
+            let job = items.iter().any(|i| matches!(i.line_kind.as_str(), "JASA" | "OTC"));
+            Ok(if !monthly && job && total > PROJECT_MIN_TOTAL { "PROJECT" } else { "" })
+        }
+        _ => Ok(""),
+    }
+}
+
 /// Starts the document flow of an accepted quotation of a verified customer, per service line:
 /// Wise Network → FAB; Wise Managed → project BA (payment terms); Wise Cloud → order (services awaiting approval).
 pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
@@ -133,7 +173,7 @@ pub async fn ensure_fab(state: &AppState, quotation_id: Uuid, actor: Option<(Uui
         Some("MANAGED") => {
             // Wise Managed: jasa berlangganan (baris bulanan) memakai Formulir Berlangganan; barang & jasa sekali bayar tidak.
             let monthly: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM billing_items WHERE document_id = $1 AND line_kind = 'MRC')").bind(quotation_id).fetch_one(&state.db).await?;
-            if monthly {
+            if monthly || quote_flow(state, quotation_id).await? == "PROJECT" {
                 ensure_line_fab(state, quotation_id, "MANAGED", actor).await
             } else {
                 ensure_project_ba(state, quotation_id, actor).await
@@ -271,7 +311,9 @@ async fn ensure_line_fab(state: &AppState, quotation_id: Uuid, line: &str, actor
     .fetch_optional(&state.db)
     .await?;
     let Some((customer_id, address, user_id, quote_no)) = row else { return Ok(None) };
-    let data = serde_json::json!({ "install_address": address.unwrap_or_default(), "site_pic": "", "site_phone": "" });
+    let flow = quote_flow(state, quotation_id).await?;
+    let terms: Option<String> = sqlx::query_scalar("SELECT payment_terms FROM billing_documents WHERE id = $1").bind(quotation_id).fetch_one(&state.db).await?;
+    let data = serde_json::json!({ "install_address": address.unwrap_or_default(), "site_pic": "", "site_phone": "", "flow": flow, "otc_terms": terms.unwrap_or_else(|| "FULL".into()) });
     let inserted: Option<(Uuid, String)> = sqlx::query_as(
         "INSERT INTO service_docs (doc_kind, customer_id, quotation_id, service_line, data, created_by)
          VALUES ('FAB', $1, $2, $5::service_line, $3, $4) ON CONFLICT DO NOTHING RETURNING id, doc_number",
@@ -339,6 +381,10 @@ pub struct DocForm {
     serial_numbers: String,
     contract_months: String,
     start_date: String,
+    #[serde(default)]
+    partner_area: String,
+    #[serde(default)]
+    partner_share: String,
     new_name: String,
     new_price: String,
     effective_date: String,
@@ -413,11 +459,15 @@ pub fn otc_percents(terms: &str, custom: &str) -> Result<Vec<i64>, &'static str>
     }
 }
 
-/// The instalments with the milestone that issues each invoice: "BA" (dated by the BA), "BAA" or "BAST".
-/// Standard termin is 50% DP → 30% after BAA → 20% after BAST; device sales may use DP 70% → 30% on delivery (BAST).
-pub fn termin_plan(terms: &str, custom: &str) -> Vec<(i64, &'static str)> {
+/// The instalments with the milestone that issues each invoice: "BA" (the signed form or order), "SPK" (work order
+/// issued), "BAA" or "BAST". 50 · 30 · 20: Managed projects 30% at the work order and 20% after SHC; Partnership 30% at
+/// the internal work order and 20% after SAC (no handover). Orders made before 24 Des keep 30% after SAC, 20% after SHC.
+/// DP 70% → 30% after SHC (goods: on delivery).
+pub fn termin_plan(terms: &str, custom: &str, flow: &str) -> Vec<(i64, &'static str)> {
     let pcts = otc_percents(terms, custom).unwrap_or_else(|_| vec![100]);
     match terms {
+        "STAGED" if flow == "PROJECT" => vec![(50, "BA"), (30, "SPK"), (20, "BAST")],
+        "STAGED" if flow == "PARTNERSHIP" => vec![(50, "BA"), (30, "SPK"), (20, "BAA")],
         "STAGED" => vec![(50, "BA"), (30, "BAA"), (20, "BAST")],
         "DP70" => vec![(70, "BA"), (30, "BAST")],
         _ => pcts.into_iter().map(|p| (p, "BA")).collect(),
@@ -439,7 +489,7 @@ fn split_amount(amount: i64, pcts: &[i64]) -> Vec<i64> {
 async fn save_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &CurrentUser, back: &str) -> AppResult<bool> {
     match doc.doc_kind.as_str() {
         "FAB" => save_fab(state, doc, f, actor, back).await,
-        "BAA" | "BAST" | "PKS" if actor.is_staff => save_followup_doc(state, doc, f, actor, back).await,
+        "BAA" | "BAST" | "PKS" | "SPKM" if actor.is_staff => save_followup_doc(state, doc, f, actor, back).await,
         _ => Err(AppError::flash(back, "This form can no longer be changed.")),
     }
 }
@@ -465,7 +515,7 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
     if items.is_empty() {
         return Ok(0);
     }
-    let plan = termin_plan(&ba.field("otc_terms"), &ba.field("otc_custom"));
+    let plan = termin_plan(&ba.field("otc_terms"), &ba.field("otc_custom"), &ba.field("flow"));
     let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
     let portions: Vec<Vec<i64>> = items.iter().map(|it| split_amount(it.amount, &pcts)).collect();
     let today = super::staff::local_today(state);
@@ -482,7 +532,6 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
     let n = plan.len();
     let mut created = Vec::new();
     let mut ba_index = 0_i64;
-    // Wise Managed (proyek instalasi, termin 50-30-20): 50% saat penawaran disetujui, 30% saat SPK selesai, 20% saat BAST sah.
     for (ti, (pct, when)) in plan.iter().enumerate() {
         let when: &str = when;
         let dated = when == "BA";
@@ -571,6 +620,23 @@ pub async fn first_instalment_paid(state: &AppState, ba_id: Uuid) -> AppResult<b
     Ok(st.is_none_or(|s| s == "PAID"))
 }
 
+/// The instalment due when the work order is issued (second part of 50 · 30 · 20).
+pub async fn on_work_order_issued(state: &AppState, ba_id: Uuid, actor: (Uuid, &str)) -> AppResult<()> {
+    let ba = load(state, ba_id).await?;
+    create_otc_invoices_by(state, &ba, "SPK", Some(actor)).await?;
+    Ok(())
+}
+
+/// Proyek: SPK terbit setelah MSA ditandatangani.
+pub async fn project_msa_missing(state: &AppState, ba_id: Uuid) -> AppResult<bool> {
+    let ba = load(state, ba_id).await?;
+    if ba.field("flow") != "PROJECT" {
+        return Ok(false);
+    }
+    let signed: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM service_docs WHERE parent_id = $1 AND doc_kind = 'PKS' AND status = 'SIGNED')").bind(ba_id).fetch_one(&state.db).await?;
+    Ok(!signed)
+}
+
 /// A follow-up document (BAA, BAST, PKS) of a root BA, or of a Cloud quotation for the PKS. Site data is copied in.
 #[allow(clippy::too_many_arguments)]
 async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, customer_id: Uuid, quotation_id: Option<Uuid>, line: &str, extra: serde_json::Value, actor: Option<(Uuid, &str)>) -> AppResult<Option<Uuid>> {
@@ -603,6 +669,7 @@ async fn create_child(state: &AppState, kind: &str, root: Option<&ServiceDoc>, c
     let (title, roles): (&str, &[&str]) = match kind {
         "BAA" => ("Activation report to complete", &["direktur", "cto", "manager"]),
         "BAST" => ("Handover report to complete", &["direktur", "cto", "manager"]),
+        "SPKM" => ("Partnership work order to complete", &["direktur", "cto", "admin"]),
         _ => ("Cooperation agreement to complete", &["direktur", "cto", "admin"]),
     };
     notify_roles(state, roles, title, &number, &format!("/backend/docs/{id}")).await?;
@@ -625,7 +692,7 @@ pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
     let extra = serde_json::json!({
         "activation_date": today, "service_detail": "", "device_sn": device_sn.unwrap_or_default(), "device_ip": device_ip.unwrap_or_default(),
-        "trial_days": if line == "NETWORK" { "7" } else { "0" }
+        "trial_days": if line == "NETWORK" && ba.field("flow") != "PARTNERSHIP" { "7" } else { "0" }
     });
     create_child(state, "BAA", Some(&ba), ba.customer_id, ba.quotation_id, &line, extra, Some(actor)).await
 }
@@ -648,7 +715,7 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
         return Err(AppError::flash(back, "This form can no longer be changed."));
     }
     let allowed = match doc.doc_kind.as_str() {
-        "PKS" => actor.caps.legal || actor.caps.approve,
+        "PKS" | "SPKM" => actor.caps.legal || actor.caps.approve,
         _ => actor.caps.noc || actor.caps.approve,
     };
     if !allowed {
@@ -711,6 +778,13 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
                 return Err(AppError::flash(back, "Fill in the contract length and the start date."));
             }
             fields.extend([("contract_months", if months > 0 { months.to_string() } else { String::new() }), ("start_date", d)]);
+            if doc.doc_kind == "SPKM" {
+                let (area, share) = (clip(&f.partner_area, 200), clip(&f.partner_share, 500));
+                if submit && (area.is_empty() || share.is_empty()) {
+                    return Err(AppError::flash(back, "Fill in the partnership area and the partner fee."));
+                }
+                fields.extend([("partner_area", area), ("partner_share", share)]);
+            }
         }
     }
     let mut data = doc.data.0.clone();
@@ -730,7 +804,7 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
     if submit {
         let number = doc.doc_number.clone().unwrap_or_default();
         let roles: &[&str] = match doc.doc_kind.as_str() {
-            "PKS" => &["direktur"],
+            "PKS" | "SPKM" => &["direktur"],
             "BAA" => &["direktur", "cto", "manager"],
             _ => &["direktur", "cto"],
         };
@@ -943,7 +1017,7 @@ pub fn approval_kind(doc: &ServiceDoc) -> &str {
 /// Who approves: BAA the Manager (or CTO/Direktur), PKS the Direktur only, everything else the CTO or Direktur.
 pub fn can_approve(user: &CurrentUser, kind: &str) -> bool {
     match kind {
-        "PKS" | "BA_DIREKTUR" => user.is_superuser,
+        "PKS" | "SPKM" | "BA_DIREKTUR" => user.is_superuser,
         "BAA" => user.caps.noc_manage || user.caps.approve,
         _ => user.caps.approve,
     }
@@ -963,6 +1037,10 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
         "FAB" => {
             // Alur baru: tanpa BA. Biaya instalasi ditagih sesuai cara bayar di SOF; SPK diterbitkan dari SOF.
             create_otc_invoices(state, doc, "BA", actor).await?;
+            // Proyek Managed: MSA ditandatangani sebelum SPK.
+            if doc.field("flow") == "PROJECT" {
+                ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), "MANAGED", Some(a)).await?;
+            }
         }
         "BA" if doc.field("change") == "1" => {
             create_otc_invoices(state, doc, "BA", actor).await?;
@@ -1002,16 +1080,43 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
                 sqlx::query("UPDATE service_docs SET data = jsonb_set(data, '{trial_until}', to_jsonb($2::text)) WHERE id = $1").bind(doc.id).bind(&until).execute(&state.db).await?;
             }
             if let (Some(q), Some(root_id)) = (doc.quotation_id, doc.parent_id) {
+                let root = load(state, root_id).await?;
+                // Partnership: tanpa uji coba dan SHC; setelah SAC lanjut ke SPK kemitraan.
+                if root.field("flow") == "PARTNERSHIP" {
+                    create_otc_invoices(state, &root, "BAA", actor).await?;
+                    let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
+                    let extra = serde_json::json!({ "contract_months": "12", "start_date": today, "partner_area": "", "partner_share": "" });
+                    create_child(state, "SPKM", Some(&root), doc.customer_id, Some(q), &line, extra, Some(a)).await?;
+                    return Ok(());
+                }
                 let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
                 if !exists {
                     create_services(state, doc.customer_id, q, &line, true).await?;
                 }
-                let root = load(state, root_id).await?;
                 create_otc_invoices(state, &root, "BAA", actor).await?;
                 ensure_bast(state, &root, a).await?;
             }
         }
         "BAST" => bast_signed(state, doc, Some(a)).await?,
+        "SPKM" => {
+            // SPK kemitraan sah: layanan aktif dan tagihan mulai.
+            if let Some(q) = doc.quotation_id {
+                let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
+                if !exists {
+                    create_services(state, doc.customer_id, q, &line, true).await?;
+                }
+                let months: i32 = doc.field("contract_months").parse().unwrap_or(12);
+                let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
+                let end = start + chrono::Months::new(months.max(1) as u32);
+                sqlx::query("UPDATE user_services SET next_invoice_date = COALESCE(next_invoice_date, $2), activated_at = COALESCE(activated_at, now()), contract_months = $3, contract_end = $4 WHERE quotation_id = $1")
+                    .bind(q)
+                    .bind(start)
+                    .bind(months as i16)
+                    .bind(end)
+                    .execute(&state.db)
+                    .await?;
+            }
+        }
         "PKS" => {
             let months: i32 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").unwrap_or_else(|_| super::staff::local_today(state));
@@ -1176,10 +1281,19 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     if submit && date.is_empty() {
         return Err(AppError::flash(back, "Choose the preferred installation date."));
     }
-    let terms = if has_otc && f.otc_terms.trim() == "STAGED" && doc.service_line.as_deref() == Some("NETWORK") { "STAGED" } else { "FULL" };
+    // Managed proyek & Partnership: lunas atau 50 · 30 · 20. Network General/Transit: lunas atau DP 70% + 30%.
+    let flow = doc.field("flow");
+    // Proyek: pilihan sudah diambil saat penawaran disetujui; tetap dipakai bila formulir tidak mengirim pilihan.
+    let kept = doc.field("otc_terms");
+    let choice = if f.otc_terms.trim().is_empty() && flow == "PROJECT" { kept.as_str() } else { f.otc_terms.trim() };
+    let terms = match choice {
+        "STAGED" if has_otc && matches!(flow.as_str(), "PROJECT" | "PARTNERSHIP") => "STAGED",
+        "DP70" if has_otc && flow.is_empty() && doc.service_line.as_deref() == Some("NETWORK") => "DP70",
+        _ => "FULL",
+    };
     let mut data = serde_json::json!({
         "install_address": address, "site_pic": pic, "site_phone": phone, "site_coords": coords,
-        "device_list": devices, "install_date": date, "install_time": time, "otc_terms": terms, "otc_custom": "", "otc_interval": "30", "otc_due_date": ""
+        "device_list": devices, "install_date": date, "install_time": time, "otc_terms": terms, "otc_custom": "", "otc_interval": "30", "otc_due_date": "", "flow": flow
     });
     // Isian teknis (pelanggan) dan "Dari Kami" (staf saja; nilai lama tetap bila pelanggan menyimpan).
     if doc.service_line.as_deref() == Some("NETWORK") {
@@ -1327,7 +1441,8 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     let work_orders = super::spk::for_ba(&state, id).await?;
     let installs = doc.field("with_install") != "0";
     let wo_root = doc.doc_kind == "BA" || (doc.doc_kind == "FAB" && doc.service_line.as_deref() != Some("CLOUD"));
-    let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { super::spk::technicians(&state).await? } else { Vec::new() };
+    // None = dokumen ini tidak bisa diterbitkan SPK (mis. SAC, SHC, MSA, SPK kemitraan): tombolnya tidak ditampilkan.
+    let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { Some(super::spk::technicians(&state).await?) } else { None };
     let paid = if wo_root { first_instalment_paid(&state, id).await? } else { true };
     let variant = fab_variant(&state, doc.service_line.as_deref(), &items).await?;
     page(
@@ -1361,6 +1476,7 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
     if !can_approve(&user, approval_kind(&doc)) {
         return Err(AppError::flash(back, match approval_kind(&doc) {
             "PKS" => "The cooperation agreement is approved by the Administrator.",
+            "SPKM" => "The partnership work order is approved by the Administrator.",
             "BA_DIREKTUR" => "Changes from Rp 10.000.000 are approved by the Administrator.",
             _ => "Documents are approved by C Level or the Administrator.",
         }));
@@ -1627,7 +1743,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     }
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
     // SAC/SHC/MSA (kanvas): data pelanggan cukup di blok Kepada.
-    let cert = matches!(kind, "BAA" | "BAST" | "PKS");
+    let cert = matches!(kind, "BAA" | "BAST" | "PKS" | "SPKM");
     let mut sections = Vec::new();
     if !cert {
         sections.push((t("Customer data"), customer_rows));
@@ -1699,6 +1815,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             }
             intro = Some(if trial > 0 {
                 format!("{} {trial} {}", t("The service below has been installed and is active. A trial of"), t("days runs from the activation date."))
+            } else if doc.service_line.as_deref() == Some("NETWORK") {
+                t("The service below has been installed and is active. Monthly billing starts once the partnership work order is signed.")
             } else {
                 t("The service below has been installed and is active. Monthly billing starts from the activation date.")
             });
@@ -1816,6 +1934,19 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             closing = Some(bi("Demikian perjanjian ini dibuat dan disetujui oleh para pihak.", "This agreement is made and approved by the parties."));
             kind_terms = Vec::new();
         }
+        "SPKM" => {
+            // SPK kemitraan (draf, wajib direview legal): mitra bekerja sebagai agen kami.
+            let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
+            let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
+            let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
+            let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
+            facts.push((t("Service line"), format!("{line_name} Partnership")));
+            facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
+            sections.push((t("Partnership"), vec![(t("Partnership area"), doc.field("partner_area")), (t("Partner fee"), doc.field("partner_share").replace('\n', "; ")), (t("Reference"), quote_no.clone())]));
+            articles = spkm_articles();
+            closing = Some(bi("Demikian surat perintah kerja ini dibuat dan disetujui oleh para pihak.", "This work order is made and approved by the parties."));
+            kind_terms = Vec::new();
+        }
         _ => {
             sections.push((t("Service"), vec![(t("Quotation"), quote_no.clone()), (t("Service line"), line_name.to_string())]));
             show_items = true;
@@ -1829,7 +1960,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             }
             let otc_total: i64 = items.iter().filter(|i| i.line_kind != "MRC").map(|i| i.amount).sum();
             if otc_total > 0 {
-                let plan = termin_plan(&doc.field("otc_terms"), "");
+                let plan = termin_plan(&doc.field("otc_terms"), "", &doc.field("flow"));
                 let gross = |v: i64| crate::calc::compute_totals(&[Line { description: String::new(), quantity: Decimal::ONE, unit_price: v }], ent).total;
                 let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
                 let parts = split_amount(gross(otc_total), &pcts);
@@ -1838,6 +1969,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 for (i, ((p, when), part)) in plan.iter().zip(parts.iter()).enumerate() {
                     let due = match *when {
                         "BA" => t("before installation"),
+                        "SPK" => t("when the work order is issued"),
                         "BAA" => t("after the activation report (SAC)"),
                         _ => t("after the handover report (SHC)"),
                     };
@@ -1886,7 +2018,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     let approved = matches!(doc.status.as_str(), "APPROVED" | "SIGNED");
     let (internal_caption, internal_role) = match kind {
         "BAA" => (t("Sincerely,"), "Manager"),
-        "PKS" => (t("Sincerely,"), "Direktur"),
+        "PKS" | "SPKM" => (t("Sincerely,"), "Direktur"),
         _ => (t("Sincerely,"), "CTO"),
     };
     let internal_role = if approval_kind(doc) == "BA_DIREKTUR" { "Direktur" } else { internal_role };
@@ -1902,7 +2034,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 caption: if goods { t("Handed over by") } else { t("First Party") },
                 org: BRAND_LEGAL.to_string(),
                 name: approver_name.clone().unwrap_or_else(|| if auto_note.is_some() { bi("Sistem Wise Zone", "Wise Zone System") } else { String::new() }),
-                role: if kind == "PKS" { bi("Direktur", "Director") } else if auto_note.is_some() && approver_name.is_none() { t("approved automatically") } else { "Chief Technology Officer".into() },
+                role: if matches!(kind, "PKS" | "SPKM") { bi("Direktur", "Director") } else if auto_note.is_some() && approver_name.is_none() { t("approved automatically") } else { "Chief Technology Officer".into() },
                 stamp: false,
                 note: None,
                 image: image.take(),
@@ -1912,7 +2044,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 org: doc.customer_name.clone(),
                 name: doc.signed_name.clone().unwrap_or_else(|| if ent { opt(&c.director_name) } else { opt(&c.full_name) }),
                 role: if ent { t("Director") } else { String::new() },
-                stamp: ent && kind == "PKS",
+                stamp: ent && matches!(kind, "PKS" | "SPKM"),
                 note: auto_note,
                 image: None,
             },
@@ -1933,6 +2065,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         "BAA" => t("ACTIVATION REPORT"),
         "BAST" => t("HANDOVER REPORT"),
         "PKS" => t("COOPERATION AGREEMENT"),
+        "SPKM" => t("PARTNERSHIP WORK ORDER"),
         _ => t("SUBSCRIPTION FORM"),
     };
     let fdoc = FormDoc {
@@ -1952,14 +2085,14 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         tables,
         articles,
         closing,
-        paraf: kind == "PKS",
+        paraf: matches!(kind, "PKS" | "SPKM"),
         signers: if cert { cert_signers } else { vec![
             Signer {
                 caption: t("Customer,"),
                 org: doc.customer_name.clone(),
                 name: doc.signed_name.clone().unwrap_or_else(|| if ent { opt(&c.director_name) } else { opt(&c.full_name) }),
                 role: if ent { t("Director") } else { String::new() },
-                stamp: ent && matches!(kind, "FAB" | "PKS"),
+                stamp: ent && matches!(kind, "FAB" | "PKS" | "SPKM"),
                 note: personal_note,
                 image: None,
             },
@@ -2146,6 +2279,21 @@ pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Cl
 }
 
 /// "lat, lng" in decimal degrees (pin on the map or typed), within valid ranges.
+/// Pasal SPK kemitraan, diturunkan dari S&K Partnership (naskah draf).
+fn spkm_articles() -> Vec<(String, String)> {
+    [
+        (("Pasal 1. Penunjukan", "Article 1. Appointment"), ("Pihak Pertama menunjuk Pihak Kedua sebagai agen untuk memasarkan, memasang, dan memelihara layanan atas nama Pihak Pertama di wilayah kemitraan.", "The First Party appoints the Second Party as its agent to market, install and maintain the service on behalf of the First Party in the partnership area.")),
+        (("Pasal 2. Tugas Agen", "Article 2. Duties of the Agent"), ("Agen memakai merek Pihak Pertama, memasukkan seluruh pelanggan akhir ke sistem billing Pihak Pertama, dan mengerjakan instalasi serta pemeliharaan sesuai standar Pihak Pertama.", "The Agent uses the First Party's brand, records every end customer in the First Party's billing system, and carries out installation and maintenance to the First Party's standards.")),
+        (("Pasal 3. Larangan", "Article 3. Restrictions"), ("Agen tidak boleh menjual layanan internet penyedia lain di wilayah kemitraan, menunjuk agen di bawahnya, atau mengalihkan pelanggan akhir.", "The Agent may not sell another provider's internet service in the partnership area, appoint sub-agents, or move end customers elsewhere.")),
+        (("Pasal 4. Fee dan Setoran", "Article 4. Fee and Remittance"), ("Fee agen sesuai ketentuan di atas, dicairkan paling lambat 7 hari sejak pengajuan. Pajak, BHP, dan USO disetor paling lambat setiap akhir bulan sesuai SOF.", "The agent fee is as stated above and is paid within 7 days of the request. Taxes, BHP and USO are remitted by the end of each month as set out in the SOF.")),
+        (("Pasal 5. Infrastruktur dan Data", "Article 5. Infrastructure and Data"), ("Infrastruktur yang diserahkan agen menjadi milik Pihak Pertama selama kemitraan. Agen wajib menjaga kerahasiaan dan keamanan data pelanggan.", "Infrastructure handed over by the Agent belongs to the First Party during the partnership. The Agent keeps customer data confidential and secure.")),
+        (("Pasal 6. Masa Berlaku dan Pengakhiran", "Article 6. Term and Termination"), ("Berlaku sesuai masa di atas dan dapat diperpanjang berdasarkan evaluasi. Pengakhiran diberitahukan secara tertulis paling lambat 30 hari sebelumnya.", "Valid for the period stated above and renewable after evaluation. Termination requires written notice at least 30 days in advance.")),
+    ]
+    .into_iter()
+    .map(|((h, he), (b, be))| (bi(h, he), bi(b, be)))
+    .collect()
+}
+
 pub fn parse_coords(s: &str) -> Option<(f64, f64)> {
     let mut it = s.split(|c| c == ',' || c == ';').map(str::trim).filter(|p| !p.is_empty());
     let lat: f64 = it.next()?.parse().ok()?;
@@ -2170,6 +2318,9 @@ async fn sof_content(
     let money = crate::render::format_idr;
     let variant = fab_variant(state, doc.service_line.as_deref(), items).await?;
     let network = matches!(variant, "NETWORK" | "TRANSIT");
+    let project = doc.field("flow") == "PROJECT";
+    let partnership = doc.field("flow") == "PARTNERSHIP";
+    let subscription = variant == "MANAGED" && !project;
     let months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
     let long = |d: NaiveDate| format!("{} {} {}", d.day(), months[d.month0() as usize], d.year());
     let long_en = |d: NaiveDate| format!("{} {} {}", d.day(), ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.month0() as usize], d.year());
@@ -2463,6 +2614,18 @@ async fn sof_content(
             ]));
             b.push(SofBlock::Note(bi(&format!("Catatan: jika layanan aktif tepat tanggal 1, tagihan pertama terbit di hari yang sama tanpa prorata. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note} Angka di atas adalah simulasi; jumlah pasti tercantum di faktur tagihan."), &format!("Note: if the service starts exactly on the 1st, the first invoice is issued the same day with no pro-rata. Each invoice is due {due} days after issue. {stamp_note_en} The figures above are a simulation; exact amounts are stated on the invoice.")), true));
         }
+        "MANAGED" if project => {
+            // Proyek: tidak ada tagihan bulanan; nilai proyek dibayar sesuai termin.
+            let staged = doc.field("otc_terms") == "STAGED";
+            let (r1, t1) = bill(vec![(bi("Nilai proyek", "Project value"), otc)]);
+            b.push(SofBlock::Boxes(vec![BillBox {
+                title: if staged { bi("Tagihan Proyek (Termin)", "Project Invoice (Instalments)") } else { bi("Tagihan Proyek (Lunas)", "Project Invoice (Paid in Full)") },
+                hint: if staged { bi("50% setelah SOF · 30% setelah SPK terbit · 20% setelah SHC", "50% after SOF · 30% when the work order is issued · 20% after SHC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
+                rows: r1,
+                total: t1,
+            }]));
+            b.push(SofBlock::Note(bi(&format!("Catatan: pekerjaan dimulai setelah tagihan{} lunas dan MSA ditandatangani. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note}", if staged { " termin 1" } else { "" }), &format!("Note: work starts after the {}invoice is paid and the MSA is signed. Each invoice is due {due} days after issue. {stamp_note_en}", if staged { "first " } else { "" })), true));
+        }
         "MANAGED" => {
             let half = mrc * 17 / 31;
             let (r1, t1) = bill(vec![(bi("Prorata 15–31", "Pro-rata 15–31"), half), (bi("Periode bulan berikutnya", "Next month's period"), mrc)]);
@@ -2480,14 +2643,32 @@ async fn sof_content(
             ]));
             b.push(SofBlock::Note(bi(&format!("Catatan: mulai tepat tanggal 1 berarti tanpa prorata. Jatuh tempo {due} hari; tagihan belum dibayar 1 bulan dapat mengakibatkan penangguhan layanan. Angka di atas simulasi; jumlah pasti tercantum di faktur tagihan."), &format!("Note: starting exactly on the 1st means no pro-rata. Due in {due} days; an invoice unpaid for 1 month may result in suspension of the service. The figures above are a simulation; exact amounts are stated on the invoice.")), true));
         }
-        _ => {
+        _ if partnership => {
             let staged = doc.field("otc_terms") == "STAGED";
             let mut boxes = Vec::new();
             if otc > 0 {
                 let (r1, t1) = bill(vec![(bi("Biaya sekali bayar", "One-time fee"), otc)]);
                 boxes.push(BillBox {
-                    title: if staged { bi("Tagihan Instalasi (Termin)", "Installation Invoice (Instalments)") } else { bi("Tagihan Instalasi (Dibayar di Awal)", "Installation Invoice (Paid Up Front)") },
-                    hint: if staged { bi("50% sebelum instalasi · 30% setelah SAC · 20% setelah SHC", "50% before installation · 30% after SAC · 20% after SHC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
+                    title: if staged { bi("Tagihan Instalasi (Termin)", "Installation Invoice (Instalments)") } else { bi("Tagihan Instalasi (Lunas)", "Installation Invoice (Paid in Full)") },
+                    hint: if staged { bi("50% setelah SOF · 30% setelah SPK internal · 20% setelah SAC", "50% after SOF · 30% after the internal work order · 20% after SAC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
+                    rows: r1,
+                    total: t1,
+                });
+            }
+            let (r2, t2) = bill(vec![(bi("Biaya 1 bulan", "1 month fee"), mrc)]);
+            boxes.push(BillBox { title: bi("Tagihan Bulanan (Simulasi)", "Monthly Invoice (Simulation)"), hint: bi("Mulai setelah SPK kemitraan ditandatangani", "Starts once the partnership work order is signed"), rows: r2, total: t2 });
+            b.push(SofBlock::Boxes(boxes));
+            b.push(SofBlock::Note(bi(&format!("Catatan: tanpa masa uji coba. Penagihan bulanan dimulai sejak SPK kemitraan ditandatangani. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note}"), &format!("Note: there is no trial period. Monthly billing starts once the partnership work order is signed. Each invoice is due {due} days after issue. {stamp_note_en}")), true));
+        }
+        _ => {
+            let staged = doc.field("otc_terms") == "STAGED";
+            let dp70 = doc.field("otc_terms") == "DP70";
+            let mut boxes = Vec::new();
+            if otc > 0 {
+                let (r1, t1) = bill(vec![(bi("Biaya sekali bayar", "One-time fee"), otc)]);
+                boxes.push(BillBox {
+                    title: if staged || dp70 { bi("Tagihan Instalasi (Termin)", "Installation Invoice (Instalments)") } else { bi("Tagihan Instalasi (Dibayar di Awal)", "Installation Invoice (Paid Up Front)") },
+                    hint: if staged { bi("50% sebelum instalasi · 30% setelah SAC · 20% setelah SHC", "50% before installation · 30% after SAC · 20% after SHC") } else if dp70 { bi("70% sebelum instalasi · 30% setelah SHC", "70% before installation · 30% after SHC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
                     rows: r1,
                     total: t1,
                 });
@@ -2497,13 +2678,13 @@ async fn sof_content(
             b.push(SofBlock::Boxes(boxes));
             b.push(SofBlock::Sub(bi("Cara Penagihan", "Billing Cycle"), Some(bi("contoh SHC tanggal 15 Des", "example: SHC on 15 Dec"))));
             b.push(SofBlock::Steps(vec![
-                (bi("Formulir ditandatangani", "Form signed"), if staged { bi("Tagihan termin 1 (50%) terbit. Instalasi dimulai setelah pembayaran diterima.", "Instalment 1 (50%) invoiced. Installation starts after payment is received.") } else { bi("Tagihan instalasi terbit. Instalasi dimulai setelah pembayaran diterima.", "Installation invoiced. Installation starts after payment is received.") }),
+                (bi("Formulir ditandatangani", "Form signed"), if staged { bi("Tagihan termin 1 (50%) terbit. Instalasi dimulai setelah pembayaran diterima.", "Instalment 1 (50%) invoiced. Installation starts after payment is received.") } else if dp70 { bi("Tagihan DP (70%) terbit. Instalasi dimulai setelah pembayaran diterima.", "The 70% down payment is invoiced. Installation starts after payment is received.") } else { bi("Tagihan instalasi terbit. Instalasi dimulai setelah pembayaran diterima.", "Installation invoiced. Installation starts after payment is received.") }),
                 (bi("Instalasi selesai · SAC", "Installation done · SAC"), bi("SAC ditandatangani, dilanjutkan uji coba 7 hari tanpa biaya.", "SAC signed, followed by a free 7-day trial.")),
                 (bi("15 Des · SHC", "15 Dec · SHC"), bi("Uji coba selesai dan layanan sesuai; SHC ditandatangani, perhitungan biaya dimulai.", "Trial complete and service as specified; SHC signed, charges start.")),
                 (bi("1 Jan · dan seterusnya", "1 Jan · and so on"), bi("Tagihan pertama: prorata 15–31 Des + periode 1–31 Jan. Berikutnya setiap tanggal 1.", "First invoice: pro-rata 15–31 Dec + period 1–31 Jan. Then on every 1st.")),
             ]));
             b.push(SofBlock::Note(bi(
-                &format!("Catatan: instalasi dikerjakan setelah tagihan instalasi{} lunas. Masa uji coba berlaku untuk sambungan baru dan tidak ditagihkan. Masa kontrak dan penagihan dimulai sejak SHC; jika SHC ditandatangani tepat tanggal 1, tagihan pertama terbit di hari yang sama tanpa prorata. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note} Angka di atas adalah simulasi; jumlah pasti tercantum di faktur tagihan.", if staged { " termin 1" } else { "" }),
+                &format!("Catatan: instalasi dikerjakan setelah tagihan instalasi{} lunas. Masa uji coba berlaku untuk sambungan baru dan tidak ditagihkan. Masa kontrak dan penagihan dimulai sejak SHC; jika SHC ditandatangani tepat tanggal 1, tagihan pertama terbit di hari yang sama tanpa prorata. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note} Angka di atas adalah simulasi; jumlah pasti tercantum di faktur tagihan.", if staged { " termin 1" } else if dp70 { " DP" } else { "" }),
                 &format!("Note: installation is carried out after the {}installation invoice is paid. The trial applies to new connections and is not billed. The contract term and billing start from the SHC; if the SHC is signed exactly on the 1st, the first invoice is issued the same day with no pro-rata. Each invoice is due {due} days after issue. {stamp_note_en} The figures above are a simulation; exact amounts are stated on the invoice.", if staged { "first " } else { "" }),
             ), true));
         }
@@ -2523,7 +2704,7 @@ async fn sof_content(
         (bi("Kuitansi & Faktur Pajak", "Receipt & Tax Invoice"), bi(&format!("Terbit setelah lunas, dikirim dari {}", company.finance_email()), &format!("Issued after payment, sent from {}", company.finance_email()))),
         (bi("Keterlambatan", "Late Payment"), bi("Dapat mengakibatkan penangguhan layanan sesuai S&K", "May result in suspension of service per the Terms")),
     ];
-    if variant == "MANAGED" {
+    if subscription {
         n += 1;
         b.push(SofBlock::Bar(bi(&format!("{n}. PEMBAYARAN"), &format!("{n}. PAYMENT")), None));
         b.push(SofBlock::Kv(payment.clone()));
@@ -2546,6 +2727,21 @@ async fn sof_content(
             (bi("Akses Data Center", "Data Center Access"), bi("Hanya orang yang terdaftar di sistem", "Only people registered in the system")),
             (bi("Masa Kontrak", "Contract Term"), bi("12 bulan sejak SAC, diperpanjang otomatis setiap 12 bulan", "12 months from SAC, renewed automatically every 12 months")),
             ("SLA".into(), bi("Ketersediaan 99,5% per bulan, di luar pemeliharaan terjadwal", "99.5% availability per month, excluding scheduled maintenance")),
+            (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
+        ],
+        "MANAGED" if project => vec![
+            (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
+            (bi("Lingkup Pekerjaan", "Scope of Work"), items.iter().map(|i| i.description.clone()).collect::<Vec<_>>().join(", ")),
+            (bi("Pelaksanaan", "Execution"), bi("Sesuai SPK, setelah MSA ditandatangani", "Per the work order, after the MSA is signed")),
+            (bi("Serah Terima", "Handover"), bi("SHC ditandatangani setelah pekerjaan selesai", "SHC signed once the work is complete")),
+            (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
+        ],
+        _ if partnership => vec![
+            (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
+            (bi("Waktu Instalasi", "Installation Time"), bi("1–30 hari kerja, paling lambat 60 hari kerja, sejak instalasi dibayar", "1–30 working days, at most 60 working days, after installation is paid")),
+            (bi("Aktivasi", "Activation"), bi("Dicatat dalam SAC, dilanjutkan SPK kemitraan", "Recorded in the SAC, followed by the partnership work order")),
+            (bi("Masa Kemitraan", "Partnership Term"), bi("12 bulan sejak SPK kemitraan, diperpanjang berdasarkan evaluasi", "12 months from the partnership work order, renewed after evaluation")),
+            ("SLA".into(), bi("Ketersediaan 99% per bulan, di luar pemeliharaan terjadwal", "99% availability per month, excluding scheduled maintenance")),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
         "MANAGED" => vec![
@@ -2663,14 +2859,14 @@ async fn sof_content(
     }
     let statement_common = vec![
         bi(
-            &format!("Data dalam formulir ini dibuat otomatis oleh sistem sesuai data yang diinput pelanggan secara sadar pada saat registrasi. Pelanggan menyatakan bahwa seluruh data dan dokumen yang diberikan adalah benar dan sah, serta telah membaca, memahami, dan menyetujui Syarat & Ketentuan pada penawaran yang menjadi referensi formulir ini{}.", if variant == "MANAGED" { format!(" serta Ketentuan Layanan pada poin {}", n + 1) } else { String::new() }),
-            &format!("The data in this form is generated by the system from data knowingly entered by the customer at registration. The customer declares that all data and documents provided are true and valid, and has read, understood and agreed to the Terms & Conditions in the quotation this form refers to{}.", if variant == "MANAGED" { format!(" and the Service Terms in section {}", n + 1) } else { String::new() }),
+            &format!("Data dalam formulir ini dibuat otomatis oleh sistem sesuai data yang diinput pelanggan secara sadar pada saat registrasi. Pelanggan menyatakan bahwa seluruh data dan dokumen yang diberikan adalah benar dan sah, serta telah membaca, memahami, dan menyetujui Syarat & Ketentuan pada penawaran yang menjadi referensi formulir ini{}.", if subscription { format!(" serta Ketentuan Layanan pada poin {}", n + 1) } else { String::new() }),
+            &format!("The data in this form is generated by the system from data knowingly entered by the customer at registration. The customer declares that all data and documents provided are true and valid, and has read, understood and agreed to the Terms & Conditions in the quotation this form refers to{}.", if subscription { format!(" and the Service Terms in section {}", n + 1) } else { String::new() }),
         ),
         bi("Formulir ini ditandatangani oleh penanggung jawab yang berwenang mewakili perusahaan atau oleh penerima kuasanya.", "This form is signed by a person authorised to represent the company, or by their attorney-in-fact."),
         bi("Formulir ini berlaku sampai dengan masa berlaku penawaran yang menjadi referensinya. Apabila sampai tanggal tersebut belum ditandatangani, formulir dinyatakan batal dan akan diterbitkan ulang.", "This form is valid for as long as the quotation it refers to. If it has not been signed by that date, it is void and will be reissued."),
     ];
     let mut statement = statement_common;
-    if variant == "MANAGED" {
+    if subscription {
         n += 1;
         b.push(SofBlock::Bar(format!("{n}. KETENTUAN LAYANAN"), None));
         b.push(SofBlock::Numbered(vec![
@@ -2689,7 +2885,15 @@ async fn sof_content(
         n += 1;
         b.push(SofBlock::Bar(bi(&format!("{n}. PEMBAYARAN"), &format!("{n}. PAYMENT")), None));
         b.push(SofBlock::Kv(payment));
-        if variant == "CLOUD" {
+        if project {
+            statement.extend([
+                bi("Pekerjaan proyek dikerjakan berdasarkan formulir ini, MSA, dan SPK. Selesainya pekerjaan dicatat dalam SHC.", "The project is carried out under this form, the MSA and the work order. Completion is recorded in the SHC."),
+            ]);
+        } else if partnership {
+            statement.extend([
+                bi("Aktivasi dicatat dalam SAC. Setelah itu para pihak menandatangani SPK kemitraan; penagihan dimulai sejak SPK kemitraan ditandatangani.", "Activation is recorded in the SAC. The parties then sign the partnership work order; billing starts once it is signed."),
+            ]);
+        } else if variant == "CLOUD" {
             statement.extend([
                 bi("Kami menyiapkan dan mengaktifkan layanan sesuai rincian dalam formulir ini. Aktivasi dicatat dalam Berita Acara Aktivasi (SAC); masa kontrak dan penagihan dimulai sejak SAC.", "We prepare and activate the service as detailed in this form. Activation is recorded in the Service Activation Certificate (SAC); the contract term and billing start from the SAC."),
                 bi("Setelah SAC ditandatangani, para pihak menandatangani Perjanjian Kerja Sama (MSA). Selama MSA belum ditandatangani, formulir ini, penawaran, dan SAC menjadi dasar layanan dan penagihan.", "After the SAC is signed, the parties sign the Cooperation Agreement (MSA). Until it is signed, this form, the quotation and the SAC are the basis of the service and of billing."),
