@@ -31,7 +31,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 	import QuoteTerms, { type Tpl } from '$lib/wz/QuoteTerms.svelte';
 
-	type S = { phone: string; email_billing: string; email_sales: string; email_finance: string; email_procurement: string; email_legal: string; website: string; npwp: string; payment_info: string; payment_info_personal: string; due_cloud: number; due_network: number; due_managed: number; due_merged: number };
+	type S = { phone: string; email_billing: string; email_sales: string; email_finance: string; email_procurement: string; email_legal: string; website: string; npwp: string; noc_phone: string; noc_email: string; escalation: string; payment_info: string; payment_info_personal: string; due_cloud: number; due_network: number; due_managed: number; due_merged: number };
 	type Mb = { key: string; address: string; enabled: boolean; host: string; port: number; security: string; username: string; saved_pw: boolean; active: boolean };
 	type Q = { to_addr: string; subject: string; mailbox: string | null; via: string | null; status: string; attempts: number; last_error: string | null; created_at: string };
 	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[] };
@@ -62,7 +62,7 @@
 		if (initKey === k) return;
 		initKey = k;
 		const s = d.s;
-		f = { website: s.website, npwp: s.npwp, email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
+		f = { website: s.website, npwp: s.npwp, noc_phone: s.noc_phone ?? '', noc_email: s.noc_email ?? '', escalation: s.escalation ?? '', email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
 		phones = d.phones.length ? [...d.phones] : [''];
 		offices = d.offices.map((o) => ({ ...o }));
 		mbs = Object.fromEntries(d.mailboxes.map((m) => [m.key, { enabled: m.enabled, host: m.host, port: String(m.port), security: m.security, username: m.username, password: '', clear_password: false }]));
@@ -133,6 +133,14 @@
 						{#each [['email_sales', 'Sales Email', 'Sender and letterhead of quotations; customer replies arrive here.'], ['email_billing', 'Billing Email', 'Sender and letterhead of invoices and due-date reminders.'], ['email_finance', 'Finance Email', 'Sender and letterhead of receipts and tax invoices.'], ['email_procurement', 'Procurement Email', 'Sender and letterhead of purchase orders to vendors.'], ['email_legal', 'Legal Email', 'Sender and letterhead of subscription forms, work orders, certificates and agreements.']] as [k, l, h] (k)}
 							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? 'billing@example.com' : f.email_billing || 'billing@example.com'} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>
 						{/each}
+					</div>
+					<div class="of-wrap">
+						<div><p class="wz-label">{t('Fault Contacts & Escalation')}</p><p class="cap">{t('Printed on the handover certificate (SHC). Empty phone and email fall back to the company phone and legal email.')}</p></div>
+						<div class="set-g" style="padding: 0">
+							<label class="set-f"><span class="wz-label">{t('24-Hour Fault Phone')}</span><input class="wz-input" maxlength="60" placeholder="0800-000-000" bind:value={f.noc_phone} /></label>
+							<label class="set-f"><span class="wz-label">{t('Fault Email')}</span><input class="wz-input" type="email" maxlength="120" placeholder="noc@example.com" bind:value={f.noc_email} /></label>
+						</div>
+						<label class="set-f"><span class="wz-label">{t('Escalation Levels')}</span><textarea class="wz-input" rows="4" maxlength="800" placeholder={t('One level per line: Person in charge | Mobile number | Escalate after')} bind:value={f.escalation}></textarea><p class="cap">{t('Max 6 levels, e.g. NOC helpdesk | 0812-0000-0000 | 15 minutes.')}</p></label>
 					</div>
 					<div class="of-wrap">
 						<div><p class="wz-label">{t('Office Addresses')}</p><p class="cap">{t('Max 3 offices. Every address is printed in the footer of each document exactly as typed (up to 4 lines per address). Office names can be changed; leave an address empty to hide that office.')}</p></div>

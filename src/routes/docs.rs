@@ -65,7 +65,7 @@ const DOC_SQL: &str = "SELECT s.id, s.doc_kind, s.doc_number, s.customer_id, s.q
      LEFT JOIN service_docs p ON p.id = s.parent_id";
 
 impl ServiceDoc {
-    fn field(&self, k: &str) -> String {
+    pub(crate) fn field(&self, k: &str) -> String {
         self.data.0.get(k).and_then(|v| v.as_str()).unwrap_or_default().to_string()
     }
 }
@@ -391,6 +391,9 @@ pub struct DocForm {
     otc_amount: String,
     otc_desc: String,
     submit: Option<String>,
+    /// Isian SAC/SHC lain (titik A/B, rack, standar & status tes); disaring `cert_docs::EXTRA_KEYS`.
+    #[serde(flatten)]
+    extra: std::collections::HashMap<String, String>,
     // Formulir Berlangganan: kelengkapan teknis & titik terminasi (pelanggan) dan "Dari Kami" (staf).
     tech_ip_mode: String,
     tech_jumbo: String,
@@ -724,7 +727,8 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
     let submit = f.submit.is_some();
     let clip = |s: &str, n: usize| s.trim().chars().take(n).collect::<String>();
     let date_ok = |d: &str| d.is_empty() || NaiveDate::parse_from_str(d, "%Y-%m-%d").is_ok();
-    let mut fields: Vec<(&str, String)> = vec![("notes", clip(&f.notes, 1000))];
+    let mut fields: Vec<(String, String)> = Vec::new();
+    let mut base: Vec<(&str, String)> = vec![("notes", clip(&f.notes, 1000))];
     match doc.doc_kind.as_str() {
         "BAA" => {
             let d = f.activation_date.trim().to_string();
@@ -734,10 +738,15 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
             if submit && d.is_empty() {
                 return Err(AppError::flash(back, "Fill in the activation date."));
             }
-            fields.extend([("activation_date", d), ("service_detail", clip(&f.service_detail, 1000)), ("device_sn", clip(&f.device_sn, 200)), ("device_ip", clip(&f.device_ip, 200))]);
+            base.extend([("activation_date", d), ("service_detail", clip(&f.service_detail, 1000)), ("device_sn", clip(&f.device_sn, 200)), ("device_ip", clip(&f.device_ip, 200))]);
             // Spesifikasi & hasil tes aktivasi (kanvas SAC); kosong = tidak dicetak.
             for (k, v) in [("bandwidth", &f.bandwidth), ("public_ip", &f.public_ip), ("vlan", &f.vlan), ("test_optic", &f.test_optic), ("test_down", &f.test_down), ("test_up", &f.test_up), ("test_latency", &f.test_latency), ("test_loss", &f.test_loss)] {
-                fields.push((k, clip(v, 80)));
+                base.push((k, clip(v, 80)));
+            }
+            for k in super::cert_docs::extra_keys() {
+                if let Some(v) = f.extra.get(&k) {
+                    fields.push((k, clip(v, 500)));
+                }
             }
         }
         "BAST" => {
@@ -766,7 +775,12 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
                     }
                 }
             }
-            fields.extend([("handover_date", d), ("trial_notes", clip(&f.trial_notes, 2000)), ("serial_numbers", clip(&f.serial_numbers, 2000))]);
+            base.extend([("handover_date", d), ("trial_notes", clip(&f.trial_notes, 2000)), ("serial_numbers", clip(&f.serial_numbers, 2000))]);
+            for k in ["trial_issue", "trial_uptime"] {
+                if let Some(v) = f.extra.get(k) {
+                    fields.push((k.to_string(), clip(v, 200)));
+                }
+            }
         }
         _ => {
             let months: i64 = f.contract_months.trim().parse().unwrap_or(0);
@@ -777,20 +791,21 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
             if submit && (d.is_empty() || months == 0) {
                 return Err(AppError::flash(back, "Fill in the contract length and the start date."));
             }
-            fields.extend([("contract_months", if months > 0 { months.to_string() } else { String::new() }), ("start_date", d)]);
+            base.extend([("contract_months", if months > 0 { months.to_string() } else { String::new() }), ("start_date", d)]);
             if doc.doc_kind == "SPKM" {
                 let (area, share) = (clip(&f.partner_area, 200), clip(&f.partner_share, 500));
                 if submit && (area.is_empty() || share.is_empty()) {
                     return Err(AppError::flash(back, "Fill in the partnership area and the partner fee."));
                 }
-                fields.extend([("partner_area", area), ("partner_share", share)]);
+                base.extend([("partner_area", area), ("partner_share", share)]);
             }
         }
     }
+    fields.extend(base.into_iter().map(|(k, v)| (k.to_string(), v)));
     let mut data = doc.data.0.clone();
     if let Some(o) = data.as_object_mut() {
         for (k, v) in fields {
-            o.insert(k.to_string(), serde_json::Value::String(v));
+            o.insert(k, serde_json::Value::String(v));
         }
     }
     sqlx::query("UPDATE service_docs SET data = $2, status = $3, revision_note = CASE WHEN $4 THEN NULL ELSE revision_note END WHERE id = $1 AND status = 'DRAFT'")
@@ -1765,11 +1780,11 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         Some("MANAGED") => "Wise Managed",
         _ => "Wise Network",
     };
-    let mut kind_terms: Vec<String>;
+    let kind_terms: Vec<String>;
     let mut show_items = false;
     let mut facts: Vec<(String, String)> = Vec::new();
-    let mut intro: Option<String> = None;
-    let mut tables: Vec<FormTable> = Vec::new();
+    let intro: Option<String> = None;
+    let tables: Vec<FormTable> = Vec::new();
     let mut articles: Vec<(String, String)> = Vec::new();
     let mut closing: Option<String> = None;
     const MON_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -1777,151 +1792,10 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     let parse = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok();
     let dmy_long = |d: &str| parse(d).map(|d| format!("{:02} {} {}", d.day(), i18n::tr_in("id", MON_EN[d.month0() as usize]), d.year())).unwrap_or_else(|| "-".into());
     let dmy_bi = |d: &str| parse(d).map(|d| bi(&format!("{:02} {} {}", d.day(), i18n::tr_in("id", MON_EN[d.month0() as usize]), d.year()), &format!("{:02} {} {}", d.day(), MON_EN[d.month0() as usize], d.year()))).unwrap_or_else(|| "-".into());
-    // Layanan, SPK dan lampiran hasil tes dari BA induk (untuk SAC/SHC).
-    let root = doc.parent_id.unwrap_or(doc.id);
-    let svc: Option<(String, String)> = sqlx::query_as("SELECT service_name, service_code FROM user_services WHERE quotation_id = $1 ORDER BY created_at LIMIT 1")
-        .bind(doc.quotation_id)
-        .fetch_optional(&state.db)
-        .await?;
-    let service_label = svc
-        .map(|(n, c)| format!("{n} · {c}"))
-        .unwrap_or_else(|| items.iter().find(|i| i.line_kind == "MRC").map(|i| i.description.clone()).unwrap_or_else(|| line_name.to_string()));
-    let wo_numbers: String = sqlx::query_scalar("SELECT COALESCE(string_agg(wo_number, ' · ' ORDER BY created_at), '') FROM work_orders WHERE ba_id = $1 AND status <> 'CANCELLED'")
-        .bind(root)
-        .fetch_one(&state.db)
-        .await?;
-    let attachments: Vec<String> = sqlx::query_scalar(
-        "SELECT f.original_name FROM work_order_files f JOIN work_orders w ON w.id = f.work_order_id WHERE w.ba_id = $1 AND f.kind <> 'PHOTO' ORDER BY f.created_at LIMIT 8",
-    )
-    .bind(root)
-    .fetch_all(&state.db)
-    .await?;
-    let sac_number: String = sqlx::query_scalar("SELECT COALESCE(max(doc_number), '') FROM service_docs WHERE parent_id = $1 AND doc_kind = 'BAA'")
-        .bind(root)
-        .fetch_one(&state.db)
-        .await?;
     let change = kind == "BA" && doc.field("change") == "1";
     match kind {
-        "BAA" => {
-            // Kanvas BERITA ACARA AKTIVASI: Lini + Uji Coba di kanan, kalimat pembuka, spesifikasi, tabel hasil tes, lampiran.
-            let trial: i64 = doc.field("trial_days").parse().unwrap_or(0);
-            let act = doc.field("activation_date");
-            let until = doc.field("trial_until");
-            facts.push((t("Service line"), line_name.to_string()));
-            if trial > 0 {
-                facts.push((t("Trial"), format!("{} – {}", dmy_long(&act), dmy_long(&until))));
-            } else {
-                facts.push((t("Activated"), dmy_long(&act)));
-            }
-            intro = Some(if trial > 0 {
-                format!("{} {trial} {}", t("The service below has been installed and is active. A trial of"), t("days runs from the activation date."))
-            } else if doc.service_line.as_deref() == Some("NETWORK") {
-                t("The service below has been installed and is active. Monthly billing starts once the partnership work order is signed.")
-            } else {
-                t("The service below has been installed and is active. Monthly billing starts from the activation date.")
-            });
-            let mut rows = vec![(t("Service"), service_label.clone()), (t("Activated"), dmy_long(&act))];
-            if !wo_numbers.is_empty() {
-                rows.push((t("Reference"), wo_numbers.clone()));
-            }
-            for (k, label) in [("bandwidth", "Bandwidth"), ("public_ip", "Public IP"), ("vlan", "VLAN")] {
-                if !doc.field(k).is_empty() {
-                    rows.push((t(label), doc.field(k)));
-                }
-            }
-            if !doc.field("device_sn").is_empty() {
-                rows.push((t("Device"), format!("SN {}", doc.field("device_sn"))));
-            }
-            if !doc.field("device_ip").is_empty() {
-                rows.push((t("Device IP"), doc.field("device_ip")));
-            }
-            if !doc.field("service_detail").is_empty() {
-                rows.push((t("Service details"), doc.field("service_detail").replace('\n', "; ")));
-            }
-            sections.push((t("Activation"), rows));
-            let tests: Vec<Vec<String>> = [
-                ("test_optic", "Optical attenuation", ">= -25 dBm"),
-                ("test_down", "Download speed", ">= 95%"),
-                ("test_up", "Upload speed", ">= 95%"),
-                ("test_latency", "Latency to IIX", "<= 10 ms"),
-                ("test_loss", "Packet loss", "<= 0,5%"),
-            ]
-            .iter()
-            .filter(|(k, _, _)| !doc.field(k).is_empty())
-            .map(|(k, label, std)| vec![t(label), doc.field(k), std.to_string(), t("Pass")])
-            .collect();
-            if !tests.is_empty() {
-                tables.push(FormTable { title: None, cols: vec![(t("Test parameter"), 0.0, false), (t("Result"), 34.0, false), (t("Standard"), 34.0, false), ("Status".into(), 20.0, false)], rows: tests });
-            }
-            if !attachments.is_empty() {
-                sections.push((t("Test result attachments"), vec![(t("Files"), attachments.join(" · "))]));
-            }
-            kind_terms = Vec::new();
-            if !doc.field("notes").is_empty() {
-                kind_terms.push(doc.field("notes"));
-            }
-        }
-        "BAST" => {
-            let hd = doc.field("handover_date");
-            facts.push((t("Service line"), line_name.to_string()));
-            let goods = doc.service_line.as_deref() == Some("MANAGED");
-            if goods {
-                // Kanvas SHC barang & pekerjaan: tanggal serah terima, tabel barang (SN · garansi) dan pekerjaan.
-                facts.push((t("Handover date"), dmy_long(&hd)));
-                intro = Some(t("The goods and work below have been handed over in good, working condition."));
-                let refs = [quote_no.clone(), wo_numbers.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
-                let mut rows = vec![(t("Reference"), refs)];
-                if !doc.field("install_address").is_empty() {
-                    rows.push((t("Location"), doc.field("install_address").replace('\n', ", ")));
-                }
-                sections.push((t("Handover"), rows));
-                let goods_rows: Vec<Vec<String>> = doc
-                    .field("serial_numbers")
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .map(|l| {
-                        let p: Vec<&str> = l.split('|').map(str::trim).collect();
-                        let get = |i: usize, d: &str| p.get(i).copied().filter(|v| !v.is_empty()).unwrap_or(d).to_string();
-                        vec![get(0, "-"), get(1, "1"), get(2, "-"), get(3, "-")]
-                    })
-                    .collect();
-                if !goods_rows.is_empty() {
-                    tables.push(FormTable { title: None, cols: vec![(t("Goods"), 0.0, false), (t("Qty"), 14.0, true), ("SN".into(), 38.0, false), (t("Warranty"), 44.0, false)], rows: goods_rows });
-                }
-                let work_rows: Vec<Vec<String>> = doc
-                    .field("trial_notes")
-                    .lines()
-                    .map(str::trim)
-                    .filter(|l| !l.is_empty())
-                    .map(|l| {
-                        let (a, b) = l.split_once('|').unwrap_or((l, ""));
-                        vec![a.trim().to_string(), b.trim().to_string()]
-                    })
-                    .collect();
-                if !work_rows.is_empty() {
-                    tables.push(FormTable { title: None, cols: vec![(t("Work"), 0.0, false), (t("Result"), 74.0, false)], rows: work_rows });
-                }
-                closing = Some(t("Ownership of the goods passes to the customer once all invoices for the goods and work are paid. Warranty follows the principal's terms."));
-                kind_terms = Vec::new();
-            } else {
-                // Kanvas SHC layanan: tagihan bulanan mulai dari tanggal serah terima.
-                facts.push((t("Monthly billing starts"), dmy_long(&hd)));
-                intro = Some(format!("{} {}.", t("With this handover report the service is accepted and monthly billing applies from"), dmy_bi(&hd)));
-                let mut rows = vec![(t("Service"), service_label.clone())];
-                if !sac_number.is_empty() {
-                    rows.push((t("Reference"), sac_number.clone()));
-                }
-                if !doc.field("trial_notes").is_empty() {
-                    rows.push((t("Trial notes"), doc.field("trial_notes").replace('\n', "; ")));
-                }
-                if !doc.field("serial_numbers").is_empty() {
-                    rows.push((t("Serial numbers & warranty"), doc.field("serial_numbers").replace('\n', "; ")));
-                }
-                sections.push((t("Handover"), rows));
-                kind_terms = Vec::new();
-            }
-        }
+        // SAC & SHC disusun di `cert_docs` (blok bernomor).
+        "BAA" | "BAST" => kind_terms = Vec::new(),
         "PKS" => {
             // Kanvas PERJANJIAN KERJA SAMA: 12 pasal, kotak paraf di setiap halaman.
             let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
@@ -2121,6 +1995,9 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             c.caption = bi("Pihak Kedua", "Second Party");
         }
         fdoc.signers = [ours, theirs].into_iter().flatten().collect();
+    }
+    if matches!(kind, "BAA" | "BAST") {
+        super::cert_docs::build(state, doc, &items, &c.address, c.npwp_number.as_deref().filter(|_| ent), &mut fdoc).await?;
     }
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang = lang.to_string();

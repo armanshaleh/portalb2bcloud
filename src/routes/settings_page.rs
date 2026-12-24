@@ -132,6 +132,12 @@ pub struct SettingsForm {
     #[serde(default)]
     npwp: String,
     #[serde(default)]
+    noc_phone: String,
+    #[serde(default)]
+    noc_email: String,
+    #[serde(default)]
+    escalation: String,
+    #[serde(default)]
     office_label: Vec<String>,
     #[serde(default)]
     office_address: Vec<String>,
@@ -199,6 +205,10 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     else {
         return Err(bad("Payment terms must be between 1 and 90 days."));
     };
+    let (noc_phone, escalation) = (f.noc_phone.trim().to_string(), tidy(&f.escalation));
+    if !optional_email(&f.noc_email) || noc_phone.chars().count() > 60 || escalation.chars().count() > 800 || escalation.lines().count() > 6 {
+        return Err(bad("Check the fault contacts: a valid email and at most six escalation levels."));
+    }
     let new = CompanySettings {
         phone: f.phone.trim().to_string(),
         email_billing: f.email_billing.trim().to_lowercase(),
@@ -208,6 +218,9 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         email_legal: f.email_legal.trim().to_lowercase(),
         website: f.website.trim().to_string(),
         npwp,
+        noc_phone,
+        noc_email: f.noc_email.trim().to_lowercase(),
+        escalation,
         offices,
         payment_info,
         payment_info_personal,
@@ -222,6 +235,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     let changed: Vec<&str> = [
         ("contacts", old.phone != new.phone || old.email_billing != new.email_billing || old.email_sales != new.email_sales || old.email_finance != new.email_finance || old.email_procurement != new.email_procurement || old.email_legal != new.email_legal || old.website != new.website),
         ("npwp", old.npwp != new.npwp),
+        ("fault_contacts", old.noc_phone != new.noc_phone || old.noc_email != new.noc_email || old.escalation != new.escalation),
         ("offices", old.offices != new.offices),
         ("payment_company", old.payment_info != new.payment_info),
         ("payment_personal", old.payment_info_personal != new.payment_info_personal),

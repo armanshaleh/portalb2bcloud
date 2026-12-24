@@ -37,6 +37,7 @@
 	type Inv = { id: string; number: string; due: string | null; total: number; status: string };
 	type Wo = { id: string; wo_number: string; executor: string; vendor_name: string | null; assignees: string | null; scheduled_at: string | null; status: string };
 	type Tech = { id: string; name: string; email: string };
+	import SacFields, { SAC_KEYS } from '$lib/wz/SacFields.svelte';
 	type Data = { doc: Doc; items: Item[]; variant: string; children?: Child[]; invoices?: Inv[]; work_orders?: Wo[]; technicians?: Tech[] | null; can_approve: boolean; paid: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/docs/${id}`);
@@ -57,7 +58,7 @@
 	$effect(() => {
 		if (!doc || initFor === `${doc.id}:${doc.status}`) return;
 		initFor = `${doc.id}:${doc.status}`;
-		const keys = ['partner_area', 'partner_share', 'flow', 'device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
+		const keys = ['partner_area', 'partner_share', 'flow', 'device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix', 'otc_due_date', 'otc_custom', 'notes', 'activation_date', 'service_detail', 'device_sn', 'device_ip', 'bandwidth', 'public_ip', 'vlan', 'test_optic', 'test_down', 'test_up', 'test_latency', 'test_loss', ...SAC_KEYS, 'trial_issue', 'trial_uptime', 'handover_date', 'trial_notes', 'serial_numbers', 'contract_months', 'start_date', 'new_name', 'new_price', 'effective_date', 'otc_amount', 'otc_desc'];
 		f = { ...Object.fromEntries(keys.map((k) => [k, ''])), otc_terms: doc.doc_kind === 'FAB' ? 'FULL' : '', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', otc_interval: '30', with_install: '1', ...doc.data };
 		if (!f.otc_terms && doc.doc_kind !== 'FAB') f.otc_terms = 'FULL';
 		wo = { ...wo, scheduled_date: doc.data.install_date ?? '', scheduled_time: doc.data.install_time ?? '', site_coords: doc.data.site_coords ?? '' };
@@ -150,22 +151,20 @@
 										<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input placeholder="SN123456789" class="wz-input" maxlength="200" bind:value={f.device_sn} /></label>
 										<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input placeholder="103.0.2.10" class="wz-input" maxlength="200" bind:value={f.device_ip} /></label>
 									</div>
-									<div class="f3">
+									<div class="g g3">
 										<label class="wz-field"><span class="wz-label">{t('Bandwidth')}</span><input class="wz-input" maxlength="80" bind:value={f.bandwidth} placeholder="100 Mbps (1:1)" /></label>
 										<label class="wz-field"><span class="wz-label">{t('Public IP')}</span><input placeholder="103.0.2.10/29" class="wz-input" maxlength="80" bind:value={f.public_ip} /></label>
 										<label class="wz-field"><span class="wz-label">{t('VLAN')}</span><input placeholder="100" class="wz-input" maxlength="80" bind:value={f.vlan} /></label>
 									</div>
-									<div class="wz-field">
-										<span class="wz-label">{t('Activation Test Results (Optional)')}</span>
-										<div class="f3">
-											{#each [['test_optic', 'Optical attenuation', '-18,6 dBm'], ['test_down', 'Download speed', '100,4 Mbps'], ['test_up', 'Upload speed', '99,8 Mbps'], ['test_latency', 'Latency to IIX', '3 ms'], ['test_loss', 'Packet loss', '0%']] as [k, l, ph] (k)}
-												<input class="wz-input" maxlength="80" bind:value={f[k]} placeholder="{t(l)} · {ph}" aria-label={t(l)} />
-											{/each}
-										</div>
-										<p class="wz-hint">{t('Printed on the activation report. Leave empty if not tested.')}</p>
-									</div>
+									<SacFields bind:f cloud={doc.service_line === 'CLOUD'} />
 								{:else if doc.doc_kind === 'BAST'}
 									<label class="wz-field"><span class="wz-label">{t('Handover Date')}</span><input data-empty={f.handover_date ? undefined : ''} class="wz-input" type="date" bind:value={f.handover_date} /><span class="wz-hint">{t('Monthly billing starts from this date.')}</span></label>
+									{#if doc.service_line !== 'MANAGED'}
+										<div class="f2">
+											<label class="wz-field"><span class="wz-label">{t('Disruptions During Trial')}</span><input class="wz-input" maxlength="200" placeholder={t('e.g. none')} bind:value={f.trial_issue} /></label>
+											<label class="wz-field"><span class="wz-label">{t('Uptime During Trial')}</span><input class="wz-input" maxlength="200" placeholder="100%" bind:value={f.trial_uptime} /></label>
+										</div>
+									{/if}
 									<label class="wz-field"><span class="wz-label">{t('Trial Notes')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.trial_notes} placeholder={t('Adjustments made during the trial')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For work: one per line, Work | Result.')}</span>{/if}</label>
 									<label class="wz-field"><span class="wz-label">{t('Serial Numbers & Warranty')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.serial_numbers} placeholder={t('One per line: device — SN — warranty')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For goods: one per line, Name | Qty | SN | Warranty.')}</span>{/if}</label>
 								{:else}

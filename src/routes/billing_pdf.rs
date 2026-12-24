@@ -1075,6 +1075,8 @@ pub struct FormDoc {
     pub summary: Option<(Vec<(String, String)>, (String, String))>,
     /// Formulir Berlangganan: isi bernomor (bilah navy, isian dua kolom, biaya, simulasi tagihan…).
     pub blocks: Vec<SofBlock>,
+    /// Anak judul (nama Inggris) di bawah judul, SAC/SHC.
+    pub subtitle: Option<String>,
 }
 
 pub struct PoSheet {
@@ -1115,6 +1117,12 @@ pub enum SofBlock {
     Numbered(Vec<String>),
     /// Halaman baru (mengikuti pembagian halaman kanvas).
     PageBreak,
+    /// Kotak hijau hasil (SHC): judul besar + keterangan.
+    Verdict(String, String),
+    /// Foto bukti dua kolom (keterangan, gambar).
+    Photos(Vec<(String, crate::signature::SigImage)>),
+    /// Kotak tanda tangan di posisi ini; lampiran boleh mengikuti di halaman berikutnya.
+    Signatures,
 }
 
 pub struct BillBox {
@@ -1142,6 +1150,89 @@ pub struct Signer {
     pub note: Option<String>,
     /// Signature template of the approver, printed once the document is approved.
     pub image: Option<crate::signature::SigImage>,
+}
+
+/// Blok tanda tangan (maksimal tiga pihak) dengan garis atas di `sy`.
+fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, columns: bool, lang: &str) {
+    let two = doc.bilingual;
+    let t = |s: &str| if two { bi(&i18n::tr_in("id", s), s) } else { i18n::tr_in(lang, s) };
+    let (left, right) = (18.0_f32, 191.0_f32);
+        let n = doc.signers.len().min(3) as f32;
+        let col = (right - left) / n;
+        for (i, s) in doc.signers.iter().take(3).enumerate() {
+            // First signer left-aligned, last right-aligned, a middle one centred.
+            let (anchor, align) = match (i, doc.signers.len()) {
+                (0, _) => (left, 0),
+                (i, n) if i + 1 == n => (right, 2),
+                _ => (left + col * i as f32 + col / 2.0, 1),
+            };
+            let put = |txt: &str, size: f32, yy: f32, b: bool| match align {
+                0 => pen.text(txt, size, anchor, yy, b),
+                2 => pen.right(txt, size, anchor, yy, b),
+                _ => pen.text(txt, size, anchor - width_mm(&ascii(txt), size, b) / 2.0, yy, b),
+            };
+            pen.color(NAVY);
+            put(&s.caption, 7.6, sy, true);
+            pen.color(INK);
+            put(&s.org, 7.6, sy - 4.1, false);
+            if s.stamp {
+                // Formulir Berlangganan (kanvas): kotak meterai di tengah, di antara kedua pihak.
+                let bx = if !doc.blocks.is_empty() { (left + right) / 2.0 - 13.0 } else { match align { 0 => anchor, 2 => anchor - 26.0, _ => anchor - 13.0 } };
+                pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
+                pen.color(MUTED);
+                if doc.blocks.is_empty() {
+                    pen.text(&t("Stamp duty"), if columns { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
+                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 1.5, sy - 22.5, false);
+                } else {
+                    let stamp: &[&str] = if columns { &["Stamp duty & seal", "Meterai & cap"] } else if lang == "en" { &["Stamp duty", "& company seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
+                    for (j, l) in stamp.iter().enumerate() {
+                        pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
+                    }
+                }
+            }
+            if let Some(img) = &s.image {
+                // Fit within 46 × 18 mm above the name line.
+                let h = 18.0_f32.min(46.0 * img.height as f32 / img.width as f32);
+                let w = h * img.width as f32 / img.height as f32;
+                let x = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
+                pen.raw_rgb(img, x, sy - 33.0, h);
+            }
+            match &s.note {
+                Some(note) => {
+                    let lines = runs(note, 6.6, 54.0);
+                    let bh = lines.len() as f32 * 3.2 + 4.0;
+                    let bx = match align { 0 => anchor, 2 => anchor - 58.0, _ => anchor - 29.0 };
+                    pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.38, 0.72, 0.55, None)));
+                    pen.layer.set_outline_thickness(0.4);
+                    pen.layer.set_line_dash_pattern(printpdf::LineDashPattern { dash_1: Some(2), gap_1: Some(1), ..Default::default() });
+                    pen.layer.add_rect(Rect::new(Mm(bx), Mm(sy - 10.0 - bh), Mm(bx + 58.0), Mm(sy - 10.0)).with_mode(PaintMode::Stroke));
+                    pen.layer.set_line_dash_pattern(printpdf::LineDashPattern::default());
+                    pen.runs(&lines, 6.6, bx + 2.0, sy - 13.6, 3.2, (0.07, 0.50, 0.36), false);
+                    pen.line(bx, sy - 33.6, bx + 58.0, sy - 33.6, 0.25, 0.4);
+                    pen.color(INK);
+                    if !s.name.is_empty() {
+                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
+                        pen.text(&s.name, 7.3, bx, sy - 37.6, true);
+                        pen.text(&role, 7.3, bx + width_mm(&ascii(&s.name), 7.3, true), sy - 37.6, false);
+                    }
+                }
+                None => {
+                    // Kanvas: garis lalu "Nama · Jabatan" satu baris.
+                    let half = if doc.signers.len() > 2 { 25.0 } else { 29.0 };
+                    let (lx0, lx1) = match align { 0 => (anchor, anchor + half * 2.0), 2 => (anchor - half * 2.0, anchor), _ => (anchor - half, anchor + half) };
+                    pen.line(lx0, sy - 33.6, lx1, sy - 33.6, 0.25, 0.4);
+                    pen.color(INK);
+                    if !s.name.is_empty() {
+                        // "Nama · Jabatan": nama tebal (kanvas).
+                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
+                        let w = width_mm(&ascii(&s.name), 7.3, true) + width_mm(&ascii(&role), 7.3, false);
+                        let x0 = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
+                        pen.text(&s.name, 7.3, x0, sy - 37.6, true);
+                        pen.text(&role, 7.3, x0 + width_mm(&ascii(&s.name), 7.3, true), sy - 37.6, false);
+                    }
+                }
+            }
+        }
 }
 
 pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u8>, printpdf::Error> {
@@ -1497,6 +1588,39 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 2.0;
             }
+            SofBlock::Verdict(title, note) => {
+                let green = (0.08_f32, 0.34, 0.17);
+                room!(18.0);
+                pen.fill(left, y - 10.0, right - left, 14.0, (0.92, 0.96, 0.93));
+                pen.color(green);
+                let (title, note) = (ascii(title), ascii(note));
+                pen.text(&title, 11.0, (left + right - width_mm(&title, 11.0, true)) / 2.0, y - 2.0, true);
+                pen.text(&note, 7.4, (left + right - width_mm(&note, 7.4, false)) / 2.0, y - 7.2, false);
+                y -= 17.0;
+            }
+            SofBlock::Photos(photos) => {
+                let w = (right - left - 4.0) / 2.0;
+                for pair in photos.chunks(2) {
+                    room!(38.0);
+                    for (col, (label, img)) in pair.iter().enumerate() {
+                        let x = left + col as f32 * (w + 4.0);
+                        let h = 29.0_f32.min(w * img.height as f32 / img.width.max(1) as f32);
+                        let iw = h * img.width as f32 / img.height.max(1) as f32;
+                        pen.frame(x, y - 27.0, w, 30.0, 0.82);
+                        pen.raw_rgb(img, x + (w - iw) / 2.0, y - 26.5 + (29.0 - h) / 2.0, h);
+                        pen.color(MUTED);
+                        if let Some(l) = wrap_mm(label, 6.4, w).first() {
+                            pen.text(l, 6.4, x, y - 30.4, false);
+                        }
+                    }
+                    y -= 36.0;
+                }
+            }
+            SofBlock::Signatures => {
+                room!(54.0);
+                draw_signers(&pen, doc, y - 4.0, columns, lang);
+                y -= 48.0;
+            }
             SofBlock::Table(tb) => {
                 let fixed: f32 = tb.cols.iter().map(|c| c.1).sum();
                 let flex = (right - left - fixed).max(20.0);
@@ -1518,9 +1642,14 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "—" } else { v }, 6.8, xs.get(i).map(|x| x.1 - x.0 - 3.6).unwrap_or(30.0))).collect();
                     let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
                     room!(n * 3.3 + 3.0);
-                    pen.color(INK);
                     for (i, lines) in cells.iter().enumerate() {
                         let Some(&(x0, x1)) = xs.get(i) else { continue };
+                        // Status hasil tes: Lulus hijau, Tidak lulus merah.
+                        pen.color(match lines.first().map(String::as_str) {
+                            Some("Lulus" | "Pass") => (0.07, 0.50, 0.36),
+                            Some("Tidak lulus" | "Fail") => (0.70, 0.13, 0.13),
+                            _ => INK,
+                        });
                         let ra = tb.cols.get(i).map(|c| c.2).unwrap_or(false);
                         for (j, l) in lines.iter().enumerate() {
                             if ra { pen.right(l, 6.8, x1 - 1.8, y - j as f32 * 3.3, false) } else { pen.text(l, 6.8, x0 + 1.8, y - j as f32 * 3.3, false) }
@@ -1797,85 +1926,10 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         para!(c, 7.6, 4.0);
         y -= 2.0;
     }
-    if !doc.signers.is_empty() {
+    if !doc.signers.is_empty() && !doc.blocks.iter().any(|b| matches!(b, SofBlock::Signatures)) {
         // The signature block must stay above the swoosh on the right (≥ 46 mm).
         room!(54.0);
-        let sy = y - 4.0;
-        let n = doc.signers.len().min(3) as f32;
-        let col = (right - left) / n;
-        for (i, s) in doc.signers.iter().take(3).enumerate() {
-            // First signer left-aligned, last right-aligned, a middle one centred.
-            let (anchor, align) = match (i, doc.signers.len()) {
-                (0, _) => (left, 0),
-                (i, n) if i + 1 == n => (right, 2),
-                _ => (left + col * i as f32 + col / 2.0, 1),
-            };
-            let put = |txt: &str, size: f32, yy: f32, b: bool| match align {
-                0 => pen.text(txt, size, anchor, yy, b),
-                2 => pen.right(txt, size, anchor, yy, b),
-                _ => pen.text(txt, size, anchor - width_mm(&ascii(txt), size, b) / 2.0, yy, b),
-            };
-            pen.color(NAVY);
-            put(&s.caption, 7.6, sy, true);
-            pen.color(INK);
-            put(&s.org, 7.6, sy - 4.1, false);
-            if s.stamp {
-                // Formulir Berlangganan (kanvas): kotak meterai di tengah, di antara kedua pihak.
-                let bx = if !doc.blocks.is_empty() { (left + right) / 2.0 - 13.0 } else { match align { 0 => anchor, 2 => anchor - 26.0, _ => anchor - 13.0 } };
-                pen.frame(bx, sy - 30.0, 26.0, 19.0, 0.62);
-                pen.color(MUTED);
-                if doc.blocks.is_empty() {
-                    pen.text(&t("Stamp duty"), if columns { 5.4 } else { 6.8 }, bx + 1.5, sy - 19.0, false);
-                    pen.text(&format_idr(calc::STAMP_DUTY), 6.8, bx + 1.5, sy - 22.5, false);
-                } else {
-                    let stamp: &[&str] = if columns { &["Stamp duty & seal", "Meterai & cap"] } else if lang == "en" { &["Stamp duty", "& company seal"] } else { &["Tempat meterai", "& cap perusahaan"] };
-                    for (j, l) in stamp.iter().enumerate() {
-                        pen.text(l, 6.0, bx + 13.0 - width_mm(l, 6.0, false) / 2.0, sy - 19.0 - j as f32 * 3.0, false);
-                    }
-                }
-            }
-            if let Some(img) = &s.image {
-                // Fit within 46 × 18 mm above the name line.
-                let h = 18.0_f32.min(46.0 * img.height as f32 / img.width as f32);
-                let w = h * img.width as f32 / img.height as f32;
-                let x = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
-                pen.raw_rgb(img, x, sy - 33.0, h);
-            }
-            match &s.note {
-                Some(note) => {
-                    let lines = runs(note, 6.6, 54.0);
-                    let bh = lines.len() as f32 * 3.2 + 4.0;
-                    let bx = match align { 0 => anchor, 2 => anchor - 58.0, _ => anchor - 29.0 };
-                    pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.38, 0.72, 0.55, None)));
-                    pen.layer.set_outline_thickness(0.4);
-                    pen.layer.set_line_dash_pattern(printpdf::LineDashPattern { dash_1: Some(2), gap_1: Some(1), ..Default::default() });
-                    pen.layer.add_rect(Rect::new(Mm(bx), Mm(sy - 10.0 - bh), Mm(bx + 58.0), Mm(sy - 10.0)).with_mode(PaintMode::Stroke));
-                    pen.layer.set_line_dash_pattern(printpdf::LineDashPattern::default());
-                    pen.runs(&lines, 6.6, bx + 2.0, sy - 13.6, 3.2, (0.07, 0.50, 0.36), false);
-                    pen.line(bx, sy - 33.6, bx + 58.0, sy - 33.6, 0.25, 0.4);
-                    pen.color(INK);
-                    if !s.name.is_empty() {
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
-                        pen.text(&s.name, 7.3, bx, sy - 37.6, true);
-                        pen.text(&role, 7.3, bx + width_mm(&ascii(&s.name), 7.3, true), sy - 37.6, false);
-                    }
-                }
-                None => {
-                    // Kanvas: garis lalu "Nama · Jabatan" satu baris.
-                    let (lx0, lx1) = match align { 0 => (anchor, anchor + 58.0), 2 => (anchor - 58.0, anchor), _ => (anchor - 29.0, anchor + 29.0) };
-                    pen.line(lx0, sy - 33.6, lx1, sy - 33.6, 0.25, 0.4);
-                    pen.color(INK);
-                    if !s.name.is_empty() {
-                        // "Nama · Jabatan": nama tebal (kanvas).
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
-                        let w = width_mm(&ascii(&s.name), 7.3, true) + width_mm(&ascii(&role), 7.3, false);
-                        let x0 = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
-                        pen.text(&s.name, 7.3, x0, sy - 37.6, true);
-                        pen.text(&role, 7.3, x0 + width_mm(&ascii(&s.name), 7.3, true), sy - 37.6, false);
-                    }
-                }
-            }
-        }
+        draw_signers(&pen, doc, y - 4.0, columns, lang);
     }
     // Setiap halaman: kop, judul, "No.", "Tanggal · Halaman X dari Y", footer (kanvas).
     let n = pages.len();
@@ -1883,13 +1937,17 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         let pg = Pen { layer: pdf.get_page(*p).get_layer(*l), regular: &regular, bold: &bold, italic: &italic };
         draw_letterhead(&pg, head, doc.line.as_deref(), doc.email.as_deref().unwrap_or(&head.email_billing), right);
         let (title, title_en) = split_langs(&doc.title);
-        let shift = if title != title_en { 1.6 } else { 0.0 };
+        let shift = if title != title_en || doc.subtitle.is_some() { 1.6 } else { 0.0 };
         pg.color(NAVY);
         pg.right(&title, 13.5, right, 263.0 + shift, true);
         pg.color(MUTED);
         if title != title_en {
             let en = ascii(&title_en);
             pg.layer.use_text(en.clone(), 8.0, Mm(right - width_mm(&en, 8.0, false)), Mm(260.0), &italic);
+        }
+        if let Some(sub) = doc.subtitle.as_ref().filter(|_| title == title_en) {
+            let sub = ascii(sub);
+            pg.layer.use_text(sub.clone(), 8.0, Mm(right - width_mm(&sub, 8.0, false)), Mm(260.0), &italic);
         }
         pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
         let date = if n > 1 { format!("{} {} · {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };

@@ -1,5 +1,6 @@
 pub mod api;
 pub mod api_v1;
+pub mod cert_docs;
 pub mod collections;
 mod coverage;
 pub mod billing_pdf;

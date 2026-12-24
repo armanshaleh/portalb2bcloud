@@ -36,6 +36,14 @@ pub struct CompanySettings {
     pub email_legal: String,
     pub website: String,
     pub npwp: String,
+    /// Kontak gangguan 24 jam, dicetak di SHC. Kosong = telepon / email legal.
+    #[serde(default)]
+    pub noc_phone: String,
+    #[serde(default)]
+    pub noc_email: String,
+    /// Tingkat eskalasi: satu per baris "Penanggung jawab | No. HP | Naik setelah".
+    #[serde(default)]
+    pub escalation: String,
     pub offices: Vec<Office>,
     /// Enterprise (berfaktur) invoices: company bank accounts, one per line.
     pub payment_info: String,
@@ -58,6 +66,9 @@ impl CompanySettings {
             email_legal: String::new(),
             website: cfg.company_website.clone(),
             npwp: cfg.company_npwp.clone(),
+            noc_phone: String::new(),
+            noc_email: String::new(),
+            escalation: String::new(),
             offices: cfg.company_offices.iter().map(|(l, a)| Office { label: l.clone(), address: a.clone() }).collect(),
             payment_info: lines(&cfg.payment_info),
             payment_info_personal: lines(&cfg.payment_info_personal),
@@ -364,6 +375,9 @@ mod tests {
             email_legal: String::new(),
             website: "w".into(),
             npwp: String::new(),
+            noc_phone: String::new(),
+            noc_email: String::new(),
+            escalation: String::new(),
             offices: vec![],
             payment_info: "BCA 1\nBRI 2\n\n".into(),
             payment_info_personal: String::new(),

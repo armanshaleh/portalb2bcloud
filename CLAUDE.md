@@ -453,3 +453,16 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 
 ### Belum diputuskan
 - PPN Partnership: penawaran dan SOF tanpa PPN, tetapi faktur instalasi dan bulanan untuk enterprise masih menambah PPN.
+
+## Cetakan SAC & SHC (keputusan 24 Des 2026)
+
+Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert_docs.rs`; isian: `web/src/lib/wz/SacFields.svelte`.
+
+- Kop dan footer tetap; judul + anak judul Inggris; isi berupa bilah navy bernomor seperti Formulir Berlangganan. Baris kosong tidak dicetak.
+- **SAC, 2 halaman**: (1) para pihak, referensi, data layanan, aktivasi, detail teknis; (2) pelaksanaan (teknisi, jam, checklist dari SPK), hasil tes (standar · hasil · status dipilih NOC), foto bukti (maks. 4 foto SPK), pernyataan, TTD Teknisi | Pihak Pertama | Pihak Kedua.
+- Detail teknis Network: tabel **Titik A / Titik B** (alamat, koordinat, gedung/ruang, perangkat, SN, port, konektor, ODP/core, IP, PIC) + bandwidth, VLAN, IP publik, panjang kabel. **Tanpa gambar jalur.**
+- Detail teknis Cloud: data center, ruang/row, **nomor rack, posisi U**, sisi, daya, uplink, akses, perangkat dititipkan; tes daya A/B, uplink, suhu, ping.
+- **SHC, 2 halaman**: (1) kotak **LULUS UJI COBA** (Network dengan uji coba) atau **BERFUNGSI DENGAN BAIK**, para pihak, referensi, layanan, hasil uji coba, serah terima, pernyataan "berfungsi sebagaimana mestinya", TTD; (2) kontak gangguan 24 jam, tingkat eskalasi, cara melapor.
+- Kontak gangguan & eskalasi diatur di Pengaturan → Perusahaan ("Penanggung jawab | No. HP | Naik setelah", maks. 6). Kosong: telepon perusahaan + email legal; tabel eskalasi tidak dicetak.
+- Standar tes bawaan (redaman >= -25 dBm, unduh/unggah >= 95%, latensi <= 10 ms, loss <= 0,5%) bisa diubah per dokumen; perlu dikonfirmasi NOC.
+
