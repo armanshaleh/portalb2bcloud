@@ -11,7 +11,7 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
-	import { PageData } from '$lib/page.svelte';
+	import { PageData, prefetch } from '$lib/page.svelte';
 	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
@@ -24,7 +24,12 @@
 	let status = $state(page.url.searchParams.get('status') ?? 'ALL');
 	let q = $state(page.url.searchParams.get('q') ?? '');
 	const pd = new PageData<Data>(() => `/backend/docs?status=${status}&q=${encodeURIComponent(q)}`);
-	onMount(() => pd.load());
+	// Sesudah tampil, siapkan tab status lain dan Dokumen Lain.
+	onMount(async () => {
+		await pd.load();
+		for (const s of ['ALL', 'DRAFT', 'PENDING_APPROVAL', 'APPROVED', 'SIGNED']) prefetch(`/backend/docs?status=${s}&q=`);
+		prefetch('/backend/contracts');
+	});
 	const d = $derived(pd.data);
 	const KIND: Record<string, string> = { FAB: 'Subscription Form', BA: 'Order', BAA: 'Activation Report', BAST: 'Handover Report', PKS: 'Cooperation Agreement' };
 	const ST: Record<string, string> = { DRAFT: 'To Complete', PENDING_APPROVAL: 'Pending Approval', APPROVED: 'Awaiting Signature', SIGNED: 'Signed', CANCELLED: 'Cancelled', REJECTED: 'Needs Revision' };

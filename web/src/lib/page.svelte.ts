@@ -14,6 +14,16 @@ const LIST = /^\/(?:(?:backend|user)\/(?:dashboard|sales|orders|billing|docs|ser
 const cache = new Map<string, unknown>();
 export const clearPageCache = () => cache.clear();
 
+/** Ambil lebih dulu daftar tab lain supaya pindah tab langsung tampil. */
+export const peek = <T>(url: string) => cache.get(url) as T | undefined;
+export async function prefetch(url: string) {
+	if (cache.has(url) || !LIST.test(url)) return;
+	try {
+		const res = await getJson<{ page?: unknown }>(url);
+		if (res.page !== undefined) cache.set(url, res.page);
+	} catch { /* diambil lagi saat tabnya dibuka */ }
+}
+
 /** Loads a portal page's data as JSON (`{page, unread}`) from its usual address. */
 export class PageData<T> {
 	data = $state<T | null>(null);

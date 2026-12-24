@@ -10,9 +10,9 @@
 	import { base } from '$app/paths';
 	import { t } from '$lib/i18n.svelte';
 	import { date } from '$lib/format';
-	import { getJson, postForm, postMultipart } from '$lib/api.svelte';
+	import { postForm, postMultipart } from '$lib/api.svelte';
 	import { toast } from '$lib/toast.svelte';
-	import { PageData } from '$lib/page.svelte';
+	import { PageData, peek, prefetch } from '$lib/page.svelte';
 	import { session } from '$lib/session.svelte';
 	import Icon from '$lib/components/Icon.svelte';
 	import Tabs from '$lib/wz/Tabs.svelte';
@@ -23,10 +23,13 @@
 	type C = { id: string; title: string; customer_code: string; customer_name: string; start_date: string | null; end_date: string | null; contract_type: string };
 	type Data = { rows: C[]; customers: { id: string; customer_code: string; name: string }[] };
 	const pd = new PageData<Data>(() => '/backend/contracts');
-	let counts = $state<Record<string, number>>({});
-	onMount(() => {
+	const DOCS = '/backend/docs?status=ALL&q=';
+	type Counts = { counts: Record<string, number> };
+	let counts = $state<Record<string, number>>(peek<Counts>(DOCS)?.counts ?? {});
+	onMount(async () => {
 		pd.load();
-		getJson<{ page: { counts: Record<string, number> } }>('/backend/docs').then((r) => (counts = r.page.counts)).catch(() => {});
+		await prefetch(DOCS);
+		counts = peek<Counts>(DOCS)?.counts ?? counts;
 	});
 	const d = $derived(pd.data);
 	const caps = $derived(session.me?.caps ?? {});

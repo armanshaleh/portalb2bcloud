@@ -42,6 +42,8 @@
 
 	let tab = $state(page.url.searchParams.get('tab') === 'customers' ? 'customers' : 'staff');
 	let view = $state(['invites', 'archived'].includes(page.url.searchParams.get('view') ?? '') ? (page.url.searchParams.get('view') as string) : 'active');
+	// svelte-ignore state_referenced_locally
+	let shown = $state(view);
 
 	// dialogs
 	let pwFor = $state<{ userId: string; email: string; totp: boolean; back: string } | null>(null);
@@ -79,7 +81,7 @@
 		all: () => true
 	};
 	const allCustomers = $derived((data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
-	const customers = $derived(view === 'active' ? allCustomers.filter(VF[vfilter] ?? VF.all) : allCustomers);
+	const customers = $derived(shown === 'active' ? allCustomers.filter(VF[vfilter] ?? VF.all) : allCustomers);
 	const activeCustomers = $derived((data?.active_customers ?? data?.customers ?? []).filter((c) => !q || `${c.name} ${c.verified_email} ${c.customer_code}`.toLowerCase().includes(q)));
 	const vfOptions = $derived([
 		{ value: 'verified', label: t('Verified'), count: activeCustomers.filter(VF.verified).length },
@@ -103,25 +105,41 @@
 	$effect(() => { custTab = view === 'active' ? vfilter : view; });
 	$effect(() => setHead(t(tab === 'staff' ? 'Staff Accounts' : 'Customers'), t(tab === 'staff' ? 'Staff, levels & divisions' : 'Customers, verification & invitations')));
 	function pickCust(k: string) { if (k === 'invites' || k === 'archived') { view = k; } else { vfilter = k; if (view !== 'active') view = 'active'; else return; } onView(); }
-	const count = $derived(tab === 'staff' ? staff.length : view === 'invites' ? invitations.length : customers.length);
+	const count = $derived(tab === 'staff' ? staff.length : shown === 'invites' ? invitations.length : customers.length);
 	const levelOptions = $derived((data?.levels ?? []).filter((l) => data?.grantable.includes(l.code)));
 	const isSuper = $derived(data?.can.superuser ?? false);
 
 	// ---------- data ----------
+	// Daftar yang tampil baru berganti setelah datanya ada, supaya pindah tab tidak memperlihatkan data tab sebelumnya sekejap.
+	const cache = new Map<string, UsersPayload>();
+	let seq = 0;
 	async function load(silent = false) {
 		if (!silent && !data) loading = true;
+		if (silent) cache.clear(); // sesudah ada perubahan
 		failed = false;
+		const want = view;
+		const n = ++seq;
+		const kept = cache.get(want);
+		if (kept) { data = kept; shown = want; }
 		try {
-			data = await getJson<UsersPayload>(`/api/v1/users?view=${view}`);
+			const res = await getJson<UsersPayload>(`/api/v1/users?view=${want}`);
+			if (n !== seq) return;
+			cache.set(want, res);
+			data = res;
+			shown = want;
 			if (tab === 'staff' && !data.can.staff) tab = 'customers';
 			if (tab === 'customers' && !data.can.customers) tab = 'staff';
 		} catch {
-			failed = true;
+			if (n === seq) failed = true;
 		} finally {
-			loading = false;
+			if (n === seq) loading = false;
 		}
 	}
-	onMount(() => load());
+	onMount(async () => {
+		await load();
+		// Siapkan tab lain supaya pindah tab langsung tampil.
+		for (const v of ['active', 'archived', 'invites']) if (!cache.has(v)) getJson<UsersPayload>(`/api/v1/users?view=${v}`).then((r) => cache.set(v, r)).catch(() => {});
+	});
 
 	function syncUrl() {
 		const u = new URL(page.url);
@@ -226,7 +244,7 @@
 						{/each}
 					</div>
 				{/if}
-			{:else if view === 'invites'}
+			{:else if shown === 'invites'}
 				{#if invitations.length === 0}
 					<WzEmpty icon={q ? 'search' : 'mail'} title={q ? t('No invitations match your search') : t('No invitations yet')} text={q ? '' : t('Invite a client to register on the portal.')} />
 				{:else}
@@ -239,7 +257,7 @@
 				{/if}
 			{:else}
 				{#if customers.length === 0}
-					<WzEmpty icon={q ? 'search' : view === 'archived' ? 'archive' : 'users'} title={q ? t('No customers match your search') : view === 'archived' ? t('No archived customers') : t('No customers yet')} text={q || view === 'archived' ? '' : t('Customers appear here after they register.')} />
+					<WzEmpty icon={q ? 'search' : shown === 'archived' ? 'archive' : 'users'} title={q ? t('No customers match your search') : shown === 'archived' ? t('No archived customers') : t('No customers yet')} text={q || shown === 'archived' ? '' : t('Customers appear here after they register.')} />
 				{:else}
 					<ul class="wz-list">
 						{#each customers as c (c.id)}
