@@ -136,6 +136,10 @@ pub struct SettingsForm {
     #[serde(default)]
     peering_asn: String,
     #[serde(default)]
+    partner_bhp_pct: String,
+    #[serde(default)]
+    partner_uso_pct: String,
+    #[serde(default)]
     noc_phone: String,
     #[serde(default)]
     noc_email: String,
@@ -185,6 +189,10 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     if legal_name.chars().count() > 120 || peering_asn.chars().count() > 60 {
         return Err(bad("The company name or peering ASN is too long."));
     }
+    let (partner_bhp_pct, partner_uso_pct) = (f.partner_bhp_pct.trim().to_string(), f.partner_uso_pct.trim().to_string());
+    if !crate::settings::valid_pct(&partner_bhp_pct) || !crate::settings::valid_pct(&partner_uso_pct) {
+        return Err(bad("BHP and USO are percentages from 0 to 100."));
+    }
     let mut offices = Vec::new();
     for (label, address) in f.office_label.iter().zip(f.office_address.iter()).take(3) {
         // Keep the line breaks typed by the user (they are printed as is), at most four lines.
@@ -228,6 +236,8 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         npwp,
         legal_name,
         peering_asn,
+        partner_bhp_pct,
+        partner_uso_pct,
         noc_phone,
         noc_email: f.noc_email.trim().to_lowercase(),
         escalation,

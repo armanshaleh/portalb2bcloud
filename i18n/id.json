@@ -3328,5 +3328,12 @@
  "Service level (SLA) %": "Tingkat layanan (SLA) %",
  "Contract length is 1 to 120 months.": "Masa kontrak 1 sampai 120 bulan.",
  "Installation DPP (11/12)": "DPP instalasi (11/12)",
- "Installation PPN 12%": "PPN 12% instalasi"
+ "Installation PPN 12%": "PPN 12% instalasi",
+ "BHP and USO are percentages from 0 to 100.": "BHP dan USO diisi persentase 0 sampai 100.",
+ "From Settings": "Dari pengaturan",
+ "BHP %": "BHP %",
+ "USO %": "USO %",
+ "BHP Remittance (%)": "Setoran BHP (%)",
+ "USO Remittance (%)": "Setoran USO (%)",
+ "Printed on Internet Partnership subscription forms.": "Dicetak di formulir berlangganan internet partnership."
 }

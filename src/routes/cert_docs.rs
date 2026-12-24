@@ -157,7 +157,7 @@ pub async fn build(
         .bind(doc.quotation_id)
         .fetch_optional(&state.db)
         .await?;
-    let (svc_name, svc_code) = svc.unwrap_or_else(|| (items.iter().find(|i| i.line_kind == "MRC").map(|i| i.description.clone()).unwrap_or_default(), String::new()));
+    let (svc_name, svc_code) = svc.unwrap_or_else(|| (items.iter().find(|i| i.line_kind == "MRC").or(items.first()).map(|i| i.description.clone()).unwrap_or_default(), String::new()));
     let wos: Vec<(String, Option<chrono::DateTime<chrono::Utc>>, Option<chrono::DateTime<chrono::Utc>>, Vec<String>, Option<String>)> = sqlx::query_as(
         "SELECT COALESCE(w.wo_number, ''), COALESCE(w.arrived_at, w.started_at), w.completed_at, w.checklist,
                 (SELECT string_agg(u.full_name, ', ' ORDER BY u.full_name) FROM work_order_assignees a JOIN users u ON u.id = a.user_id WHERE a.work_order_id = w.id)

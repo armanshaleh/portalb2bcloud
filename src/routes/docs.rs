@@ -427,6 +427,10 @@ pub struct DocForm {
     term_path: String,
     term_ix: String,
     term_port: String,
+    #[serde(default)]
+    bhp_pct: String,
+    #[serde(default)]
+    uso_pct: String,
 }
 
 /// Varian Formulir Berlangganan (kanvas): CLOUD, MANAGED, NETWORK (umum) atau TRANSIT.
@@ -1354,7 +1358,11 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
             ("tech_type", &f.tech_type), ("tech_routing", &f.tech_routing), ("tech_capacity", &f.tech_capacity), ("tech_media", &f.tech_media),
             ("tech_p2p", &f.tech_p2p), ("tech_public", &f.tech_public), ("tech_vlan", &f.tech_vlan), ("tech_port", &f.tech_port),
             ("tech_iface", &f.tech_iface), ("sla", &f.sla), ("term_pop", &f.term_pop), ("term_path", &f.term_path), ("term_ix", &f.term_ix), ("term_port", &f.term_port),
+            ("bhp_pct", &f.bhp_pct), ("uso_pct", &f.uso_pct),
         ];
+        if actor.is_staff && [&f.bhp_pct, &f.uso_pct].iter().any(|v| !crate::settings::valid_pct(v)) {
+            return Err(AppError::flash(back, "BHP and USO are percentages from 0 to 100."));
+        }
         for (k, v) in staff_keys {
             let val = if actor.is_staff { clip(v, 120) } else { doc.field(k) };
             map.insert(k.into(), val.into());
@@ -2468,7 +2476,10 @@ async fn sof_content(
     let otc: i64 = otc_rows.iter().map(|r| r.3).sum();
     let mrc: i64 = mrc_rows.iter().map(|r| r.3).sum();
     b.push(SofBlock::Bar(bi(&format!("{n}. BIAYA LAYANAN"), &format!("{n}. SERVICE FEES")), None));
-    if variant == "MANAGED" {
+    if project {
+        b.push(SofBlock::Sub(bi("Biaya Proyek (Sekali Bayar)", "Project Fee (One-time)"), Some(bi("tanpa biaya bulanan", "no monthly fee"))));
+        b.push(SofBlock::Fees(otc_rows, bi("Subtotal proyek", "Project subtotal"), otc));
+    } else if variant == "MANAGED" {
         b.push(SofBlock::Sub(bi("Jasa Berlangganan (Bulanan)", "Subscription Services (Monthly)"), Some(bi("prabayar setiap bulan, tanpa masa kontrak", "prepaid monthly, no contract term"))));
         b.push(SofBlock::Fees(mrc_rows, bi("Subtotal per bulan", "Monthly subtotal"), mrc));
     } else {
@@ -2811,7 +2822,20 @@ async fn sof_content(
             bi(&format!("Penambahan perangkat dan perubahan level layanan mengikuti Ketentuan Layanan pada poin {n}, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data perusahaan dan kontak wajib diperbarui melalui sistem."), &format!("Added devices and service level changes follow the Service Terms in section {n}, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to company and contact data must be updated through the system.")),
         ]);
     } else {
-        b.push(SofBlock::PageBreak);
+        if !project {
+            b.push(SofBlock::PageBreak);
+        }
+        if partnership {
+            let co = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+            let pct = |key: &str, fallback: &str| {
+                let own = doc.field(key);
+                let v = if own.trim().is_empty() { fallback.to_string() } else { own };
+                if v.trim().is_empty() { bi("Belum diisi", "Not set yet") } else { format!("{}%", v.trim()) }
+            };
+            n += 1;
+            b.push(SofBlock::Bar(bi(&format!("{n}. SETORAN KEMITRAAN"), &format!("{n}. PARTNERSHIP REMITTANCE")), Some(bi("disetor paling lambat setiap akhir bulan", "remitted by the end of each month"))));
+            b.push(SofBlock::Kv(vec![("BHP".to_string(), pct("bhp_pct", &co.partner_bhp_pct)), ("USO".to_string(), pct("uso_pct", &co.partner_uso_pct))]));
+        }
         n += 1;
         b.push(SofBlock::Bar(bi(&format!("{n}. PEMBAYARAN"), &format!("{n}. PAYMENT")), None));
         b.push(SofBlock::Kv(payment));

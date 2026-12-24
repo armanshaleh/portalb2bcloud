@@ -1373,7 +1373,19 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y -= h + 3.0;
     }
     let money = |v: i64| format_idr(v);
-    for b in &doc.blocks {
+    let sign_below = !doc.signers.is_empty() && !doc.blocks.iter().any(|b| matches!(b, SofBlock::Signatures));
+    let last_bar = doc.blocks.iter().rposition(|b| matches!(b, SofBlock::Bar(..)));
+    for (index, b) in doc.blocks.iter().enumerate() {
+        // Tanda tangan tidak boleh sendirian di halaman baru: bagian teks terakhir ikut pindah bersamanya.
+        if sign_below && Some(index) == last_bar {
+            let tail: Option<f32> = doc.blocks[index + 1..].iter().try_fold(0.0, |sum, b| match b {
+                SofBlock::Note(text, _) => Some(sum + runs(text, 7.0, right - left).len() as f32 * 3.6 + 3.0),
+                _ => None,
+            });
+            if let Some(tail) = tail {
+                room!(7.6 + tail + 54.0);
+            }
+        }
         match b {
             SofBlock::PageBreak => {
                 let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");

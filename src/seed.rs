@@ -435,6 +435,10 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 let m = data.as_object_mut().expect("object");
                 m.insert("flow".into(), if partnership { "PARTNERSHIP" } else { "PROJECT" }.into());
                 m.insert("contract_months".into(), "12".into());
+                if partnership {
+                    m.insert("bhp_pct".into(), "0,5".into());
+                    m.insert("uso_pct".into(), "1,25".into());
+                }
                 if project {
                     m.insert("otc_terms".into(), "STAGED".into());
                 }
@@ -525,6 +529,11 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 let shc_data = json!({ "handover_date": shc_day.format("%Y-%m-%d").to_string(), "trial_notes": "", "serial_numbers": "", "auto_signed": if (ci % 2) == 0 { "1" } else { "" },
                     "customer_po": format!("PO-DEMO-{:04}", ci + 1), "ticket_no": format!("TKT-DEMO-{:04}", ci + 1), "capacity_ok": "PASS", "device_ok": "PASS", "cable_ok": "PASS",
                     "facilities": "Rak U1-U4\nListrik A dan B\nPort fiber\nKartu akses" });
+                let mut shc_data = shc_data;
+                if project {
+                    shc_data["serial_numbers"] = "Router inti|1|SN-DEMO-RTR1|12 bulan\nSwitch akses 24 port|4|SN-DEMO-SW4|12 bulan\nAccess point|8|SN-DEMO-AP8|12 bulan".into();
+                    shc_data["trial_notes"] = "Penggelaran kabel dan penataan rak|Selesai\nKonfigurasi jaringan dan uji sambungan|Selesai".into();
+                }
                 insert_doc(state, "BAST", customer_id, Some(qid), line, if live { "SIGNED" } else { "DRAFT" }, &shc_data, Some(fab), admin, live.then_some((user_id, signer.as_str())), shc_day).await?;
             }
             // Services: active from the activation (Cloud/Managed) or handover (Network) date.

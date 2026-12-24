@@ -42,6 +42,11 @@ pub struct CompanySettings {
     /// ASN kita untuk peering, dicetak di SOF dan SAC IP Transit.
     #[serde(default)]
     pub peering_asn: String,
+    /// Persentase setoran BHP dan USO bawaan, dicetak di SOF Internet Partnership (bisa diganti per SOF).
+    #[serde(default)]
+    pub partner_bhp_pct: String,
+    #[serde(default)]
+    pub partner_uso_pct: String,
     /// Kontak gangguan 24 jam, dicetak di SHC. Kosong = telepon / email legal.
     #[serde(default)]
     pub noc_phone: String,
@@ -61,6 +66,12 @@ pub struct CompanySettings {
     pub due_merged: i64,
 }
 
+/// Empty, or a percentage from 0 to 100 ("1,25" and "1.25" are both accepted).
+pub fn valid_pct(v: &str) -> bool {
+    let v = v.trim();
+    v.is_empty() || v.replace(',', ".").parse::<f64>().is_ok_and(|n| (0.0..=100.0).contains(&n))
+}
+
 impl CompanySettings {
     pub fn from_config(cfg: &Config) -> Self {
         Self {
@@ -74,6 +85,8 @@ impl CompanySettings {
             npwp: cfg.company_npwp.clone(),
             legal_name: String::new(),
             peering_asn: String::new(),
+            partner_bhp_pct: String::new(),
+            partner_uso_pct: String::new(),
             noc_phone: String::new(),
             noc_email: String::new(),
             escalation: String::new(),
@@ -389,6 +402,8 @@ mod tests {
             npwp: String::new(),
             legal_name: String::new(),
             peering_asn: String::new(),
+            partner_bhp_pct: String::new(),
+            partner_uso_pct: String::new(),
             noc_phone: String::new(),
             noc_email: String::new(),
             escalation: String::new(),

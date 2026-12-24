@@ -500,3 +500,9 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 ## Data demo (`seed-demo`)
 
 Data demo harus punya contoh untuk semua alur: General (penawaran sampai MSA), Cloud, Managed jasa, proyek Managed bertermin 50-30-20 (SOF, faktur termin, MSA, SHC, tanpa SAC), dan Internet Partnership (SOF, faktur instalasi ber-PPN, SPK internal, SAC tanpa uji coba, SPK Partnership, faktur bulanan terpisah tanpa PPN; satu aktif, satu masih instalasi). Isian teknis SAC dan SHC terisi nilai contoh (IP 192.0.2.0/24, serial `SN-DEMO`). `seed-demo --remove` hanya menghapus data demo.
+
+## SOF proyek, SHC, dan setoran kemitraan
+
+- SOF proyek Managed: bagian biaya berisi "Biaya Proyek (Sekali Bayar)", tanpa jasa bulanan; bagian pembayaran tidak dipaksa pindah halaman.
+- SAC/SHC: bagian teks terakhir ikut pindah halaman bersama tanda tangan (tanda tangan tidak sendirian). Layanan tanpa biaya bulanan memakai nama item penawaran.
+- SOF Internet Partnership: bagian "Setoran Kemitraan" (BHP, USO). Nilai dari isian SOF oleh staf; kosong = dari Pengaturan › Perusahaan; keduanya kosong = "Belum diisi".
