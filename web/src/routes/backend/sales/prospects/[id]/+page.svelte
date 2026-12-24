@@ -102,7 +102,7 @@
 					</form>
 					<div class="wz-danger">
 						<span class="wz-danger__label">{t(d.p.status === 'OPEN' ? 'Prospect no longer interested?' : 'Interested again?')}</span>
-						{#if d.p.status === 'OPEN'}<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => (lostOpen = true)}>{t('Mark as Lost')}</button>
+						{#if d.p.status === 'OPEN'}<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => (lostOpen = true)}>{t('Mark as Cancelled')}</button>
 						{:else}<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" disabled={busy} onclick={() => setStatus('OPEN')}>{t('Reopen')}</button>{/if}
 					</div>
 				{:else}
@@ -118,4 +118,4 @@
 	{/if}
 </div>
 
-<WzDialog bind:open={lostOpen} danger title={t('Mark this prospect as lost?')} yes={t('Mark as Lost')} busy={busy} onconfirm={() => setStatus('LOST')} />
+<WzDialog bind:open={lostOpen} danger title={t('Mark this prospect as cancelled?')} yes={t('Mark as Cancelled')} busy={busy} onconfirm={() => setStatus('LOST')} />

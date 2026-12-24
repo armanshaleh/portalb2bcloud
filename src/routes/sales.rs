@@ -208,7 +208,7 @@ pub async fn prospect_status(State(state): State<AppState>, Staff(user): Staff, 
         return Err(AppError::flash(back, "The prospect changed; refresh and try again."));
     }
     audit(&state.db, Some(user.id), Some(&user.email), "prospect.status", "prospect", Some(id), Some(serde_json::json!({ "status": to }))).await?;
-    Ok(redirect_ok(&back, if to == "LOST" { "Prospect marked as lost." } else { "Prospect reopened." }))
+    Ok(redirect_ok(&back, if to == "LOST" { "Prospect marked as cancelled." } else { "Prospect reopened." }))
 }
 
 // ───────────── Sending a quotation ─────────────

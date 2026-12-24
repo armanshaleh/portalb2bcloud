@@ -3092,5 +3092,8 @@
  "Maintenance": "Pemeliharaan",
  "Awaiting data": "Menunggu data",
  "Line": "Baris",
- "PIC": "PIC"
+ "PIC": "PIC",
+ "Mark as Cancelled": "Tandai Dibatalkan",
+ "Mark this prospect as cancelled?": "Tandai prospek ini dibatalkan?",
+ "Prospect marked as cancelled.": "Prospek ditandai dibatalkan."
 }
