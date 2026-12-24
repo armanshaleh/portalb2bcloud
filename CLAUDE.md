@@ -496,3 +496,7 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - PPN Internet Partnership: biaya bulanan (termasuk upgrade dan denda putus kontrak) tanpa PPN; instalasi tetap kena PPN. Berlaku di penawaran, SOF, dan faktur baru; faktur yang sudah terbit tidak diubah.
 - Faktur bulanan Internet Partnership selalu terpisah dari layanan lain, termasuk untuk pelanggan yang memilih gabung faktur.
 - Pengaturan › Perusahaan: isian berpasangan tanpa area kosong (nama badan hukum | NPWP, situs web | ASN, telepon | email penjualan, penagihan | keuangan, pengadaan | legal).
+
+## Data demo (`seed-demo`)
+
+Data demo harus punya contoh untuk semua alur: General (penawaran sampai MSA), Cloud, Managed jasa, proyek Managed bertermin 50-30-20 (SOF, faktur termin, MSA, SHC, tanpa SAC), dan Internet Partnership (SOF, faktur instalasi ber-PPN, SPK internal, SAC tanpa uji coba, SPK Partnership, faktur bulanan terpisah tanpa PPN; satu aktif, satu masih instalasi). Isian teknis SAC dan SHC terisi nilai contoh (IP 192.0.2.0/24, serial `SN-DEMO`). `seed-demo --remove` hanya menghapus data demo.

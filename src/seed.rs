@@ -52,6 +52,8 @@ const PRODUCTS: &[(&str, &str, &str, &str, i64, &str)] = &[
     ("DMO-IPT1G", "IP Transit 1 Gbps", "NETWORK", "MRC", 9_000_000, "Sesi BGP IPv4 & IPv6, port SFP/SFP+, rasio 1:1."),
     ("DMO-L2-100", "Metro Ethernet 100 Mbps", "NETWORK", "MRC", 4_200_000, "Layanan L2 point-to-point antarlokasi."),
     ("DMO-INS", "Instalasi serat optik + perangkat", "NETWORK", "OTC", 2_500_000, "Penarikan kabel serat optik ke lokasi pelanggan dan pemasangan perangkat."),
+    ("DMO-PTN200", "Internet Partnership 200 Mbps", "NETWORK", "MRC", 6_200_000, "Kemitraan agen: media transmisi sampai lokasi mitra."),
+    ("DMO-INSPTN", "Instalasi Internet Partnership", "NETWORK", "OTC", 2_500_000, "Penarikan serat optik dan pemasangan perangkat di lokasi mitra."),
     ("DMO-XC", "Interkoneksi port", "NETWORK", "OTC", 1_500_000, "Penyambungan port di titik interkoneksi."),
     ("DMO-VPS4", "VPS 4 vCPU / 8 GB", "CLOUD", "MRC", 1_200_000, "SSD 160 GB, 1 IP publik."),
     ("DMO-VPS8", "VPS 8 vCPU / 16 GB", "CLOUD", "MRC", 2_300_000, "SSD 320 GB, 1 IP publik."),
@@ -60,6 +62,7 @@ const PRODUCTS: &[(&str, &str, &str, &str, i64, &str)] = &[
     ("DMO-INSRAK", "Instalasi perangkat ke rak", "CLOUD", "OTC", 250_000, "Pemasangan server pelanggan ke rak, per unit."),
     ("DMO-MNG-M", "Jasa Pengelolaan Jaringan · Level Middle", "MANAGED", "MRC", 2_000_000, "Maks. 10 perangkat."),
     ("DMO-MNG-L", "Jasa Pengelolaan Jaringan · Level Large", "MANAGED", "MRC", 4_500_000, "Maks. 25 perangkat."),
+    ("DMO-PRJ", "Proyek implementasi jaringan kantor", "MANAGED", "OTC", 75_000_000, "Desain, penggelaran kabel, perangkat, dan konfigurasi sampai serah terima."),
 ];
 
 /// One subscription of a demo customer: products (code, qty) and how far the order has come.
@@ -115,6 +118,13 @@ const COMPANIES: &[Company] = &[
     // Verifikasi Dasar (KTP + NPWP saja), terdaftar baru: hanya bisa memesan Wise Managed.
     Company { name: "DEMO PT Prospek Jaya", ent: true, city: "Jakarta Timur", province: "DKI Jakarta", business: "Konsultan", status: "VERIFIED", orders: &[] },
     Company { name: "DEMO PT Harapan Baru Manufaktur", ent: true, city: "Cikarang", province: "Jawa Barat", business: "Manufaktur", status: "PENDING_VERIFICATION", orders: &[] },
+    // Internet Partnership (satu sudah aktif, satu masih instalasi) dan proyek Wise Managed bertermin 50-30-20.
+    Company { name: "DEMO PT Mandiri Akses Warga", ent: true, city: "Bekasi", province: "Jawa Barat", business: "Penyedia Jasa Internet", status: "VERIFIED",
+        orders: &[(&[("DMO-PTN200", 1), ("DMO-INSPTN", 1)], Stage::Live, -3)] },
+    Company { name: "DEMO PT Sahabat Net Lokal", ent: true, city: "Bogor", province: "Jawa Barat", business: "Penyedia Jasa Internet", status: "VERIFIED",
+        orders: &[(&[("DMO-PTN200", 1), ("DMO-INSPTN", 1)], Stage::Installing, 0)] },
+    Company { name: "DEMO PT Graha Industri Terpadu", ent: true, city: "Karawang", province: "Jawa Barat", business: "Manufaktur", status: "VERIFIED",
+        orders: &[(&[("DMO-PRJ", 1)], Stage::Live, -4)] },
     Company { name: "DEMO Budi Santoso", ent: false, city: "Jakarta Timur", province: "DKI Jakarta", business: "", status: "VERIFIED",
         orders: &[(&[("DMO-VPS4", 1)], Stage::Live, -6)] },
     Company { name: "DEMO Sari Wulandari", ent: false, city: "Bogor", province: "Jawa Barat", business: "", status: "VERIFIED",
@@ -341,7 +351,10 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 })
                 .collect();
             let plain: Vec<Line> = items.iter().map(|(d, q, p, _)| Line { description: d.to_string(), quantity: *q, unit_price: *p }).collect();
-            let t = calc::compute_totals(&plain, co.ent);
+            let partnership = lines[0].0 == "DMO-PTN200";
+            let project = lines[0].0 == "DMO-PRJ";
+            let exempt = if partnership { items.iter().filter(|i| i.3 == "MRC").map(|(_, q, p, _)| Line { description: String::new(), quantity: *q, unit_price: *p }.amount()).sum() } else { 0 };
+            let t = calc::compute_totals_exempt(&plain, exempt, co.ent);
             let quote_status = match stage {
                 Stage::QuotePending => "PENDING_APPROVAL",
                 _ => "SENT",
@@ -412,6 +425,14 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                     m.insert("term_ix".into(), "CYBER1, Jakarta Selatan".into());
                 }
             }
+            if partnership || project {
+                let m = data.as_object_mut().expect("object");
+                m.insert("flow".into(), if partnership { "PARTNERSHIP" } else { "PROJECT" }.into());
+                m.insert("contract_months".into(), "12".into());
+                if project {
+                    m.insert("otc_terms".into(), "STAGED".into());
+                }
+            }
             let form_status = match stage {
                 Stage::FormDraft => "DRAFT",
                 Stage::FormPending => "PENDING_APPROVAL",
@@ -427,10 +448,21 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
             // Installation invoice (one-time fees), paid unless the order is still installing.
             let otc: Vec<Line> = items.iter().filter(|i| i.3 != "MRC").map(|(d, q, p, _)| Line { description: d.to_string(), quantity: *q, unit_price: *p }).collect();
             let fab_no: String = sqlx::query_scalar("SELECT doc_number FROM service_docs WHERE id = $1").bind(fab).fetch_one(&state.db).await?;
-            if !otc.is_empty() {
+            if project {
+                // Termin 50-30-20: setelah SOF, setelah SPK terbit, setelah SHC.
+                let total: i64 = otc.iter().map(Line::amount).sum();
+                for (n, pct) in [(1i16, 50i64), (2, 30), (3, 20)] {
+                    let issue = quote_date + Duration::days(4 + (n as i64 - 1) * 12);
+                    let l = [Line { description: format!("{} — termin {n}/3 ({pct}%)", items[0].0), quantity: Decimal::ONE, unit_price: total * pct / 100 }];
+                    insert_invoice(state, customer_id, co.ent, line, &l, issue, issue + Duration::days(14), &format!("OTC {fab_no}."), (n < 3).then(|| issue + Duration::days(rng.range(2, 8))), finance, Some((fab, n)), false, false).await?;
+                    counts.3 += 1;
+                }
+                let msa = json!({ "contract_months": "12", "start_date": start.format("%Y-%m-%d").to_string() });
+                insert_doc(state, "PKS", customer_id, Some(qid), line, "SIGNED", &msa, Some(fab), admin, Some((user_id, signer.as_str())), quote_date + Duration::days(6)).await?;
+            } else if !otc.is_empty() {
                 let issue = quote_date + Duration::days(4);
                 let paid = *stage != Stage::Installing;
-                insert_invoice(state, customer_id, co.ent, line, &otc, issue, issue + Duration::days(14), &format!("OTC {fab_no}."), paid.then(|| issue + Duration::days(rng.range(2, 10))), finance, Some((fab, 1)), false).await?;
+                insert_invoice(state, customer_id, co.ent, line, &otc, issue, issue + Duration::days(14), &format!("OTC {fab_no}."), paid.then(|| issue + Duration::days(rng.range(2, 10))), finance, Some((fab, 1)), false, false).await?;
                 counts.3 += 1;
             }
             // Work order (not for Wise Cloud, which is activated without one).
@@ -468,14 +500,25 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 continue;
             }
             // Activation report (SAC) and, after the trial, handover report (SHC).
-            let trial = if line == "NETWORK" { 7 } else { 0 };
-            let sac_data = json!({ "activation_date": start.format("%Y-%m-%d").to_string(), "trial_days": trial.to_string(), "trial_until": (start + Duration::days(trial)).format("%Y-%m-%d").to_string(),
+            let trial = if line == "NETWORK" && !partnership { 7 } else { 0 };
+            let mut sac_data = json!({ "activation_date": start.format("%Y-%m-%d").to_string(), "trial_days": trial.to_string(), "trial_until": (start + Duration::days(trial)).format("%Y-%m-%d").to_string(),
                 "service_detail": "", "device_sn": "", "device_ip": "", "bandwidth": "", "public_ip": "", "vlan": "" });
-            insert_doc(state, "BAA", customer_id, Some(qid), line, "SIGNED", &sac_data, Some(fab), admin, Some((user_id, signer.as_str())), start).await?;
+            if partnership {
+                sac_data["flow"] = "PARTNERSHIP".into();
+            }
+            for (k, v) in sac_fields(line, items[0].0, &address, &coords, site_pic, ci) {
+                sac_data[k] = v.into();
+            }
+            // Proyek tidak memakai SAC: langsung serah terima (SHC).
+            if !project {
+                insert_doc(state, "BAA", customer_id, Some(qid), line, "SIGNED", &sac_data, Some(fab), admin, Some((user_id, signer.as_str())), start).await?;
+            }
             let live = *stage == Stage::Live;
             let shc_day = start + Duration::days(trial);
-            if line == "NETWORK" {
-                let shc_data = json!({ "handover_date": shc_day.format("%Y-%m-%d").to_string(), "trial_notes": "", "serial_numbers": "", "auto_signed": if (ci % 2) == 0 { "1" } else { "" } });
+            if (line == "NETWORK" && !partnership) || project {
+                let shc_data = json!({ "handover_date": shc_day.format("%Y-%m-%d").to_string(), "trial_notes": "", "serial_numbers": "", "auto_signed": if (ci % 2) == 0 { "1" } else { "" },
+                    "customer_po": format!("PO-DEMO-{:04}", ci + 1), "ticket_no": format!("TKT-DEMO-{:04}", ci + 1), "capacity_ok": "PASS", "device_ok": "PASS", "cable_ok": "PASS",
+                    "facilities": "Rak U1-U4\nListrik A dan B\nPort fiber\nKartu akses" });
                 insert_doc(state, "BAST", customer_id, Some(qid), line, if live { "SIGNED" } else { "DRAFT" }, &shc_data, Some(fab), admin, live.then_some((user_id, signer.as_str())), shc_day).await?;
             }
             // Services: active from the activation (Cloud/Managed) or handover (Network) date.
@@ -530,14 +573,19 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                             _ => 14,
                         };
                         let paid = (!open).then(|| m + Duration::days(rng.range(1, due_days)));
-                        let inv = insert_invoice(state, customer_id, co.ent, line, &lines_inv, m, m + Duration::days(due_days), &format!("Tagihan bulanan {}.", m.format("%m/%Y")), paid, finance, None, true).await?;
+                        let inv = insert_invoice(state, customer_id, co.ent, line, &lines_inv, m, m + Duration::days(due_days), &format!("Tagihan bulanan {}.", m.format("%m/%Y")), paid, finance, None, true, partnership).await?;
                         sqlx::query("UPDATE billing_items SET service_id = $2 WHERE document_id = $1").bind(inv).bind(sid).execute(&state.db).await?;
                         counts.3 += 1;
                         m = add_months(m, 1);
                     }
                 }
             }
-            if live {
+            if partnership && live {
+                let spk = json!({ "flow": "PARTNERSHIP", "contract_months": "12", "start_date": billing_from.format("%Y-%m-%d").to_string(),
+                    "partner_area": format!("Kec. {} Barat dan sekitarnya", co.city), "partner_share": "Contoh: Rp 25.000 per pelanggan akhir aktif per bulan" });
+                insert_doc(state, "SPKM", customer_id, Some(qid), line, "SIGNED", &spk, Some(fab), admin, Some((user_id, signer.as_str())), billing_from).await?;
+            }
+            if live && !partnership && !project {
                 let msa = json!({ "contract_months": "12", "start_date": billing_from.format("%Y-%m-%d").to_string() });
                 insert_doc(state, "PKS", customer_id, Some(qid), line, if ci % 3 == 0 { "APPROVED" } else { "SIGNED" }, &msa, Some(fab), admin, (ci % 3 != 0).then_some((user_id, signer.as_str())), billing_from + Duration::days(3)).await?;
             }
@@ -871,8 +919,10 @@ async fn insert_invoice(
     finance: Uuid,
     source: Option<(Uuid, i16)>,
     recurring: bool,
+    vat_free: bool,
 ) -> Result<Uuid> {
-    let t = calc::compute_totals(lines, ent);
+    let exempt = if vat_free { lines.iter().map(Line::amount).sum() } else { 0 };
+    let t = calc::compute_totals_exempt(lines, exempt, ent);
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO billing_documents (doc_type, customer_id, status, issue_date, due_date, subtotal, dpp, vat, stamp_duty, total, notes, created_by, approved_by, approved_at,
             created_at, paid_at, is_recurring, service_line, source_doc_id, source_termin)
@@ -910,6 +960,47 @@ async fn insert_invoice(
             .await?;
     }
     Ok(id)
+}
+
+/// Isian teknis SAC contoh supaya dokumennya lengkap (alamat dokumentasi 192.0.2.0/24, serial contoh).
+fn sac_fields(line: &str, service: &str, address: &str, coords: &str, pic: &str, n: usize) -> Vec<(&'static str, String)> {
+    let mut v: Vec<(&'static str, String)> = vec![
+        ("work_type", "Pasang baru".into()),
+        ("customer_po", format!("PO-DEMO-{:04}", n + 1)),
+        ("work_note", "Penarikan kabel, terminasi, konfigurasi perangkat, dan uji sambungan.".into()),
+    ];
+    match line {
+        "NETWORK" => {
+            v.extend([
+                ("media", "Serat optik".to_string()), ("interface", "1000BASE-LX".into()), ("capacity", service.to_string()), ("route", "POP Wise Zone - lokasi pelanggan".into()),
+                ("cpe_signal", "-19,2 dBm".into()), ("cable_length", "850 m".into()), ("loaned_devices", format!("Modem ONT|SN-DEMO-{n:04}|1|Ruang server")),
+                ("a_address", address.to_string()), ("a_coords", coords.to_string()), ("a_room", "Ruang server Lt. 2".into()), ("a_device", "ONT".into()), ("a_sn", format!("SN-DEMO-{n:04}")),
+                ("a_port", "GE1".into()), ("a_connector", "SC/UPC".into()), ("a_odp", "ODP-DEMO-01".into()), ("a_ip", format!("192.0.2.{}/30", n % 60 * 4 + 2)), ("a_pic", pic.to_string()),
+                ("b_address", "POP Wise Zone Jakarta".into()), ("b_coords", "-6.210000, 106.820000".into()), ("b_room", "Rak POP".into()), ("b_device", "Switch agregasi".into()),
+                ("b_sn", "SN-DEMO-POP".into()), ("b_port", "XG-0/1".into()), ("b_connector", "LC/UPC".into()), ("b_ip", format!("192.0.2.{}/30", n % 60 * 4 + 1)), ("b_pic", "NOC".into()),
+            ]);
+        }
+        "CLOUD" => {
+            v.extend([
+                ("rack_dc", "DC Contoh Jakarta".to_string()), ("rack_room", "Data hall 1".into()), ("rack_no", "R05".into()), ("rack_u", "U12-U13".into()), ("rack_side", "Depan".into()),
+                ("power_port", "PDU A12 / B12".into()), ("power_capacity", "2 x 16 A".into()), ("uplink", "1 Gbps".into()), ("access_list", pic.to_string()),
+                ("rack_devices", format!("Server 1U - SN-DEMO-{n:04}")),
+            ]);
+        }
+        _ => {}
+    }
+    for (value, std, ok, val, limit) in [
+        ("test_optic", "test_optic_std", "test_optic_ok", "-18 dBm", ">= -25 dBm"),
+        ("test_down", "test_down_std", "test_down_ok", "Sesuai kapasitas", ">= 95% kapasitas"),
+        ("test_up", "test_up_std", "test_up_ok", "Sesuai kapasitas", ">= 95% kapasitas"),
+        ("test_latency", "test_latency_std", "test_latency_ok", "3 ms", "<= 10 ms"),
+        ("test_loss", "test_loss_std", "test_loss_ok", "0 %", "<= 0,1 %"),
+    ] {
+        if line == "NETWORK" {
+            v.extend([(value, val.to_string()), (std, limit.to_string()), (ok, "PASS".to_string())]);
+        }
+    }
+    v
 }
 
 /// Deletes every demo record (see the module comment for how they are recognised).
