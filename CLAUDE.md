@@ -402,6 +402,7 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 - Tanggal lahir: minimal 17 tahun. Tanggal akta dan SK: tidak boleh di masa depan.
 - File: KTP/NPWP foto maks 2 MB; dokumen lain PDF maks 10 MB.
 
+- Aturan yang sama berlaku di form dalam portal (`util::check_field`, pesan diawali nama kolom): kontak pelanggan, alamat pelanggan, nama staf dan profil, undangan, prospek, vendor, vendor di surat perintah kerja, kontak dan alamat instalasi di Formulir Berlangganan (saat diajukan), Verifikasi Lanjutan (notaris, NIB, tanggal; saat dikirim, bukan draf). Telepon kantor, prospek, dan vendor boleh nomor tetap.
 - **Semua kolom isian** (sisi pelanggan dan admin) punya contoh dummy abu-abu (placeholder): `John Doe`, `PT Contoh Jaya`, `john.doe@example.com`, `812-0000-0000`, `Jl. Contoh No. 1, Jakarta Selatan`. Jangan pakai data asli. Contoh berupa kalimat mengikuti bahasa (`i18n/id.json`).
 - No. akta: `01,-` (pendirian), `02,-` (perubahan).
 - Dikecualikan: kata sandi, pilihan (dropdown), unggah file, kolom hanya-baca.

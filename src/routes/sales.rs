@@ -113,6 +113,8 @@ fn check_prospect(f: &ProspectForm, back: &str) -> AppResult<(String, String, St
     if !matches!(f.customer_type.as_str(), "ENT" | "IND") || !len_between(&name, 2, 200) || !valid_email(&email) {
         return Err(AppError::flash(back, "Enter the type, name and a valid email."));
     }
+    let key = if f.customer_type == "ENT" { "company_name" } else { "full_name" };
+    crate::util::check_field("Name", key, &name).map_err(|m| AppError::flash(back, m))?;
     if !valid_phone(&f.phone) {
         return Err(AppError::flash(back, "Enter a valid phone number."));
     }

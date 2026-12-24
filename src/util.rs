@@ -160,6 +160,14 @@ pub fn field_problem(field: &str, value: &str) -> Option<&'static str> {
     }
 }
 
+/// `field_problem` for forms inside the portal: the message starts with the field label, already translated.
+pub fn check_field(label: &str, field: &str, value: &str) -> Result<(), String> {
+    match field_problem(field, value) {
+        Some(m) => Err(format!("{}: {}", crate::i18n::tr(label), crate::i18n::tr(m))),
+        None => Ok(()),
+    }
+}
+
 /// Stored form of a phone number: "+62 812-7777-4860". Numbers already written with "+" are kept.
 pub fn intl_phone(s: &str) -> String {
     let s = s.trim();

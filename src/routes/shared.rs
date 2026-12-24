@@ -868,6 +868,7 @@ pub async fn account_profile(State(state): State<AppState>, user: CurrentUser, F
     if name.is_empty() || name.chars().count() > 100 || name.chars().any(char::is_control) {
         return Err(AppError::flash("/account", "Enter your name (up to 100 characters)."));
     }
+    crate::util::check_field("Name", "full_name", name).map_err(|m| AppError::flash("/account", m))?;
     sqlx::query("UPDATE users SET full_name = $2 WHERE id = $1").bind(user.id).bind(name).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "account.name_changed", "user", Some(user.id), None).await?;
     Ok(redirect_ok("/account", "Name saved."))

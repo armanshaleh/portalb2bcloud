@@ -163,6 +163,12 @@ pub async fn save_contacts(State(state): State<AppState>, Client(user): Client, 
             return Err(AppError::flash(back, format!("{t}: enter a name, a valid email and a valid phone.")));
         }
     }
+    for (t, name, _, phone, pos) in rows.iter().chain(optional.iter().filter(|r| !r.1.trim().is_empty())) {
+        let who = crate::i18n::tr(match *t { "BILLING" => "Billing", "TECHNICAL" => "Technical", "ADMIN" => "Administration", _ => "Legal" });
+        for (label, key, value) in [("Name", "billing_name", name), ("Position", "billing_position", pos), ("Mobile", "billing_phone", phone)] {
+            crate::util::check_field(label, key, value).map_err(|m| AppError::flash(back, format!("{who} · {m}")))?;
+        }
+    }
     let mut tx = state.db.begin().await?;
     for (t, name, ..) in &optional {
         if name.trim().is_empty() {
@@ -888,6 +894,17 @@ pub async fn advanced_verification(State(state): State<AppState>, Client(user): 
     }
     if !draft && files.is_empty() && drafts.is_empty() && !no_amend {
         return Err(AppError::flash(back, "Choose at least one document."));
+    }
+    if !draft {
+        for (label, key) in [("Notary Name", "akta_pendirian_notary"), ("Notary Name", "akta_perubahan_notary"), ("NIB Number", "nib_number")] {
+            if !(no_amend && key == "akta_perubahan_notary") {
+                crate::util::check_field(label, key, &f.text(key)).map_err(|m| AppError::flash(back, m))?;
+            }
+        }
+        let today = chrono::Utc::now().date_naive();
+        if ["akta_pendirian_date", "akta_perubahan_date", "kemenkumham_sk_date"].iter().any(|k| f.date(k).is_some_and(|d| d > today)) {
+            return Err(AppError::flash(back, "The date cannot be in the future."));
+        }
     }
     let mut saved = Vec::new();
     for (field, file) in &files {

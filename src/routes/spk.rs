@@ -298,6 +298,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
             if !len_between(&vendor_name, 2, 120) || vendor_pic.chars().count() > 120 || (!vendor_phone.is_empty() && !valid_phone(&vendor_phone)) {
                 return Err(AppError::flash(back, "Fill in the vendor name (and a valid phone number, if any)."));
             }
+            for (label, key, value) in [("Vendor name", "company_name", &vendor_name), ("Contact name", "billing_name", &vendor_pic)] {
+                crate::util::check_field(label, key, value).map_err(|m| AppError::flash(&back, m))?;
+            }
             techs.clear();
         }
         _ => return Err(AppError::BadRequest("executor".into())),

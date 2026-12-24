@@ -1145,6 +1145,10 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     if submit && !cloud && (!len_between(&address, 10, 400) || !len_between(&pic, 2, 120) || !valid_phone(&phone)) {
         return Err(AppError::flash(back, "Fill in the installation address, the site contact and a valid phone number."));
     }
+    if submit {
+        crate::util::check_field("Site contact", "billing_name", &pic).map_err(|m| AppError::flash(back, m))?;
+        crate::util::check_field("Installation address", "address", &address.replace('\n', " ")).map_err(|m| AppError::flash(back, m))?;
+    }
     if address.chars().count() > 400 || pic.chars().count() > 120 || phone.chars().count() > 32 {
         return Err(AppError::flash(back, "Some fields are too long."));
     }

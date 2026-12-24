@@ -125,6 +125,7 @@ pub async fn customer_address(State(state): State<AppState>, Staff(user): Staff,
     let Some(address) = crate::util::clean_address(&f.address) else {
         return Err(AppError::flash(&back, "Enter the full address (up to four lines)."));
     };
+    crate::util::check_field("Address", "address", &address.replace('\n', " ")).map_err(|m| AppError::flash(&back, m))?;
     if !crate::util::valid_phone(&f.phone) {
         return Err(AppError::flash(&back, "Enter a valid phone number."));
     }
@@ -517,6 +518,7 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
     if !len_between(&f.name, 2, 100) || !valid_email(&email) {
         return Err(AppError::flash(back, "Enter a name and a valid email."));
     }
+    crate::util::check_field("Name", "full_name", &f.name).map_err(|m| AppError::flash(back, m))?;
     let (level, divisions) = checked_level(&user, &f.level, &f.divisions, back)?;
     if let Some(m) = crate::util::password_problem(&f.password) {
         return Err(AppError::flash(back, m));
@@ -724,6 +726,8 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
     if !valid_email(&email) || !len_between(&f.display_name, 1, 200) || !matches!(f.customer_type.as_str(), "ENT" | "IND") {
         return Err(AppError::flash(back, "Enter a name, a valid email and the account type."));
     }
+    let key = if f.customer_type == "ENT" { "company_name" } else { "full_name" };
+    crate::util::check_field("Name", key, &f.display_name).map_err(|m| AppError::flash(back, m))?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM users WHERE email = $1) OR EXISTS (SELECT 1 FROM customers WHERE verified_email = $1)")
         .bind(&email)
         .fetch_one(&state.db)

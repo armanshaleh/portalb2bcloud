@@ -215,6 +215,13 @@ fn vendor_input(f: &VendorForm, back: &str) -> AppResult<VendorInput> {
     if !(0..=180).contains(&terms) {
         return Err(AppError::flash(back, "Payment terms must be 0–180 days."));
     }
+    let npwp = f.npwp.trim();
+    if !npwp.is_empty() && crate::util::clean_npwp(npwp).is_none() {
+        return Err(AppError::flash(back, "NPWP must be 15 or 16 digits."));
+    }
+    for (label, key, value) in [("Vendor name", "company_name", name.as_str()), ("Contact name", "billing_name", f.pic_name.as_str()), ("Address", "address", f.address.as_str())] {
+        crate::util::check_field(label, key, &value.split_whitespace().collect::<Vec<_>>().join(" ")).map_err(|m| AppError::flash(back, m))?;
+    }
     let address: String = f.address.lines().map(|l| l.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n").chars().take(400).collect();
     Ok(VendorInput {
         name,
