@@ -200,7 +200,11 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
     // ── Catalogue
     let mut categories = std::collections::HashMap::new();
     for (line, name) in [("NETWORK", "DEMO Internet & Transit"), ("CLOUD", "DEMO Cloud & Colocation"), ("MANAGED", "DEMO Managed Service")] {
-        let id: Uuid = sqlx::query_scalar("INSERT INTO product_categories (service_line, name) VALUES ($1::service_line, $2) RETURNING id").bind(line).bind(name).fetch_one(&state.db).await?;
+        let kept: Option<Uuid> = sqlx::query_scalar("SELECT id FROM product_categories WHERE service_line = $1::service_line AND name = $2").bind(line).bind(name).fetch_optional(&state.db).await?;
+        let id: Uuid = match kept {
+            Some(id) => id,
+            None => sqlx::query_scalar("INSERT INTO product_categories (service_line, name) VALUES ($1::service_line, $2) RETURNING id").bind(line).bind(name).fetch_one(&state.db).await?,
+        };
         categories.insert(line, id);
     }
     let mut products = std::collections::HashMap::new();
@@ -214,7 +218,9 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         let charge = if *kind == "MRC" { "MONTHLY" } else { "ONE_TIME" };
         let id: Uuid = sqlx::query_scalar(
             "INSERT INTO products (code, name, category, description, unit_price, setup_fee, is_active, service_line, category_id, charge_type, is_public)
-             VALUES ($1, $2, $3::product_category, $4, $5, 0, true, $6::service_line, $7, $8::charge_type, true) RETURNING id",
+             VALUES ($1, $2, $3::product_category, $4, $5, 0, true, $6::service_line, $7, $8::charge_type, true)
+             ON CONFLICT (code) DO UPDATE SET name = EXCLUDED.name, unit_price = EXCLUDED.unit_price, category_id = EXCLUDED.category_id, is_active = true, is_public = true
+             RETURNING id",
         )
         .bind(code)
         .bind(name)
@@ -1029,7 +1035,12 @@ pub async fn remove(state: &AppState) -> Result<i64> {
         "DELETE FROM pre_orders WHERE customer_id = ANY($1)",
         "UPDATE prospects SET invitation_id = NULL WHERE id = ANY($2)",
         "DELETE FROM client_invitations WHERE prospect_id = ANY($2)",
+        // Catatan di luar data demo yang menunjuk penawaran demo dilepas tautannya.
+        "UPDATE purchase_orders SET quotation_id = NULL WHERE quotation_id IN (SELECT id FROM billing_documents WHERE customer_id = ANY($1) OR prospect_id = ANY($2))",
+        "UPDATE pre_orders SET quotation_id = NULL WHERE quotation_id IN (SELECT id FROM billing_documents WHERE customer_id = ANY($1) OR prospect_id = ANY($2))",
+        "UPDATE service_inquiries SET quotation_id = NULL WHERE quotation_id IN (SELECT id FROM billing_documents WHERE customer_id = ANY($1) OR prospect_id = ANY($2))",
         "DELETE FROM billing_documents WHERE customer_id = ANY($1) OR prospect_id = ANY($2)",
+        "DELETE FROM coverage_checks WHERE customer_id = ANY($1) OR prospect_id = ANY($2)",
         "DELETE FROM prospects WHERE id = ANY($2) OR customer_id = ANY($1)",
         "DELETE FROM user_services WHERE customer_id = ANY($1)",
         "DELETE FROM customers WHERE id = ANY($1)",
@@ -1037,7 +1048,14 @@ pub async fn remove(state: &AppState) -> Result<i64> {
         sqlx::query(q).bind(&customers).bind(&prospects).bind(&vendors).execute(&mut *tx).await?;
     }
     sqlx::query("DELETE FROM network_monitors WHERE name LIKE 'DEMO %' AND kuma_monitor_id IS NULL").execute(&mut *tx).await?;
-    sqlx::query("DELETE FROM products WHERE code LIKE 'DMO-%' AND NOT EXISTS (SELECT 1 FROM user_services s WHERE s.product_id = products.id)").execute(&mut *tx).await?;
+    // Produk demo yang dipakai pelanggan di luar data demo tidak bisa dihapus: dinonaktifkan saja.
+    sqlx::query(
+        "DELETE FROM products WHERE code LIKE 'DMO-%' AND NOT EXISTS (SELECT 1 FROM user_services s WHERE s.product_id = products.id)
+           AND NOT EXISTS (SELECT 1 FROM pre_orders o WHERE o.product_id = products.id)",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("UPDATE products SET is_active = false, is_public = false WHERE code LIKE 'DMO-%'").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM product_categories WHERE name LIKE 'DEMO %' AND NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = product_categories.id)").execute(&mut *tx).await?;
     // Demo staff: anything they created or approved on real records keeps working (their ids stay referenced) — disable instead.
     let users: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE email LIKE $1").bind(&like).fetch_all(&mut *tx).await?;
