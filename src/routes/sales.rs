@@ -301,7 +301,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         );
         let body = crate::mail::bilingual(&body, &en);
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
-        let (pdf, file) = build_pdf(&state, doc).await?;
+        let (pdf, file) = build_pdf(&state, doc, None).await?;
         let subject = { let tail = if line.is_empty() { number.to_string() } else { format!("{number} · {line}") }; crate::mail::bilingual(&format!("Penawaran Harga {tail}"), &format!("Quotation {tail}")) };
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Sales),
@@ -498,7 +498,7 @@ pub async fn public_quote(State(state): State<AppState>, headers: HeaderMap, Pat
 
 pub async fn public_quote_pdf(State(state): State<AppState>, Path(token): Path<String>) -> AppResult<Response> {
     let doc = doc_by_token(&state, &token).await?.filter(|d| d.status != "CANCELLED").ok_or(AppError::NotFound)?;
-    let (bytes, name) = build_pdf(&state, doc).await?;
+    let (bytes, name) = build_pdf(&state, doc, None).await?;
     Ok(pdf_response(bytes, &name))
 }
 

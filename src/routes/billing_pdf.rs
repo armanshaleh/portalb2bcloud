@@ -62,7 +62,7 @@ pub async fn billing_pdf(State(state): State<AppState>, user: CurrentUser, Path(
             return Err(AppError::NotFound);
         }
     }
-    let (bytes, name) = build_pdf(&state, doc).await?;
+    let (bytes, name) = build_pdf(&state, doc, Some(&user.language)).await?;
     Ok(pdf_response(bytes, &name))
 }
 
@@ -80,7 +80,8 @@ pub fn pdf_response(bytes: Vec<u8>, name: &str) -> Response {
 
 /// Renders a document to PDF bytes (with its file name, without extension). The recipient block comes from the
 /// customer, or — for a quotation to a prospect — from the prospect (name, phone, email only).
-pub async fn build_pdf(state: &AppState, doc: BillingDoc) -> AppResult<(Vec<u8>, String)> {
+/// `viewer`: bahasa akun pengunduh. `None` (email, tautan publik) = bahasa akun pelanggan.
+pub async fn build_pdf(state: &AppState, doc: BillingDoc, viewer: Option<&str>) -> AppResult<(Vec<u8>, String)> {
     let id = doc.id;
     let items = doc_items(&state.db, id).await?;
     let bill_to = match (doc.customer_id, doc.prospect_id) {
@@ -107,10 +108,11 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc) -> AppResult<(Vec<u8>,
         }
         (None, None) => return Err(AppError::NotFound),
     };
-    // Bahasa dokumen mengikuti setelan pelanggan; penawaran ke prospek berbahasa Indonesia.
-    let lang: String = match doc.customer_id {
-        Some(cid) => sqlx::query_scalar("SELECT u.language FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = $1").bind(cid).fetch_one(&state.db).await?,
-        None => "id".into(),
+    // Unduhan mengikuti akun pengunduh; kiriman ke pelanggan mengikuti akunnya, penawaran ke prospek berbahasa Indonesia.
+    let lang: String = match (viewer, doc.customer_id) {
+        (Some(v), _) => v.to_string(),
+        (None, Some(cid)) => sqlx::query_scalar("SELECT u.language FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = $1").bind(cid).fetch_one(&state.db).await?,
+        (None, None) => "id".into(),
     };
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let name: String = doc_number_file(&doc);

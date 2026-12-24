@@ -356,7 +356,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 
 - UI portal (template lama dan Svelte) bawaan **bahasa Inggris** untuk semua: pengunjung yang belum login, akun baru, dan semua akun lama (migrasi 0040). Pengguna bebas pindah ke Bahasa Indonesia lewat pilihan bahasa (cookie / Akun Saya); pilihan itu tersimpan.
 - Terjemahan Indonesia tetap lengkap di i18n/id.json (teks baru wajib ditambah di sana).
-- Dokumen cetak (PDF) dan email mengikuti **bahasa akun** penerima (PO mengikuti bahasa dokumen vendor). Perjanjian Kerja Sama (MSA) selalu dua bahasa berdampingan: kiri Inggris, kanan Indonesia.
+- PDF yang **diunduh** mengikuti bahasa akun **pengunduh** (keputusan 25 Des 2026). Lampiran email dan tautan publik mengikuti bahasa akun penerima (PO mengikuti bahasa dokumen vendor, prospek Indonesia). Perjanjian Kerja Sama (MSA) selalu dua bahasa berdampingan: kiri Inggris, kanan Indonesia.
 
 ## Keputusan 23–24 Des 2026 (menggantikan bagian lama bila bertentangan)
 
@@ -495,3 +495,4 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - SHC: sama untuk kepala dan referensi (plus nomor tiket); pemeriksaan kelayakan (Network); fasilitas yang diserahkan (Cloud); klausul 7 hari. Tanpa halaman baru paksa; bagian mengalir.
 - PPN Internet Partnership: biaya bulanan (termasuk upgrade dan denda putus kontrak) tanpa PPN; instalasi tetap kena PPN. Berlaku di penawaran, SOF, dan faktur baru; faktur yang sudah terbit tidak diubah.
 - Faktur bulanan Internet Partnership selalu terpisah dari layanan lain, termasuk untuk pelanggan yang memilih gabung faktur.
+- Pengaturan › Perusahaan: isian berpasangan tanpa area kosong (nama badan hukum | NPWP, situs web | ASN, telepon | email penjualan, penagihan | keuangan, pengadaan | legal).

@@ -516,7 +516,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         return Err(AppError::NotFound);
     }
     let (wo, _) = load_for(&state, &user, id).await?;
-    let lang: String = sqlx::query_scalar("SELECT u.language FROM work_orders w JOIN customers c ON c.id = w.customer_id JOIN users u ON u.id = c.user_id WHERE w.id = $1").bind(id).fetch_one(&state.db).await?;
+    let lang = user.language.clone();
     let t = |s: &str| bi(&i18n::tr_in("id", s), s);
     let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
     let when = wo.scheduled_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_else(|| "-".into());

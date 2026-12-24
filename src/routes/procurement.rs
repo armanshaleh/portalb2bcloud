@@ -655,7 +655,7 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
     let number = po.po_number.clone().unwrap_or_default();
     let mut emailed = false;
     if let Some(to) = po.vendor_email.clone() {
-        let (pdf, file) = build_pdf(&state, &po).await?;
+        let (pdf, file) = build_pdf(&state, &po, None).await?;
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
         let legal = company.legal_name();
@@ -836,13 +836,13 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         return Err(AppError::NotFound);
     }
     let po = load(&state, id).await?;
-    let (bytes, name) = build_pdf(&state, &po).await?;
+    let (bytes, name) = build_pdf(&state, &po, Some(&user.language)).await?;
     Ok(pdf_response(bytes, &name))
 }
 
-async fn build_pdf(state: &AppState, po: &Po) -> AppResult<(Vec<u8>, String)> {
+async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult<(Vec<u8>, String)> {
     let v: Vendor = sqlx::query_as(&format!("{VENDOR_SQL} WHERE id = $1")).bind(po.vendor_id).fetch_one(&state.db).await?;
-    let lang = v.doc_language.clone();
+    let lang = viewer.map(str::to_string).unwrap_or_else(|| v.doc_language.clone());
     let t = |s: &str| i18n::tr_in(&lang, s);
     let items = items(state, po.id).await?;
     let head = Letterhead::load(&state.db, &state.cfg).await?;

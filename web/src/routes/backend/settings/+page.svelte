@@ -113,6 +113,10 @@
 			{#if tab === 'company'}
 				<form onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>
 					<div class="set-g">
+						<label class="set-f"><span class="wz-label">{t('Company Legal Name')}</span><input placeholder="PT Arta Teletama Teknologi" class="wz-input" maxlength="120" bind:value={f.legal_name} /><p class="cap">{t('Printed on every document and email.')}</p></label>
+						<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Printed on enterprise invoices, subscription forms and purchase orders.')}</p></label>
+						<label class="set-f"><span class="wz-label">{t('Website')}</span><input placeholder="www.example.com" class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
+						<label class="set-f"><span class="wz-label">{t('Our Peering ASN')}</span><input placeholder="AS64500" class="wz-input" maxlength="60" bind:value={f.peering_asn} /><p class="cap">{t('Printed on IP Transit subscription forms and activation certificates.')}</p></label>
 						<div class="set-f">
 							<p class="wz-label">{t('Phone')}</p>
 							<div style="display: flex; flex-direction: column; gap: 8px">
@@ -125,12 +129,6 @@
 								{#if phones.length < 4}<div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (phones = [...phones, ''])}><Icon name="plus" class="wz-icon" />{t('Number')}</button></div>{/if}
 							</div>
 							<p class="cap">{t('Max 4 numbers. All numbers are printed on the letterhead, separated by “ / ”.')}</p>
-						</div>
-						<div class="set-col">
-							<label class="set-f"><span class="wz-label">{t('Company Legal Name')}</span><input placeholder="PT Arta Teletama Teknologi" class="wz-input" maxlength="120" bind:value={f.legal_name} /><p class="cap">{t('Printed on every document and email.')}</p></label>
-							<label class="set-f"><span class="wz-label">{t('Website')}</span><input placeholder="www.example.com" class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
-							<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Printed on enterprise invoices, subscription forms and purchase orders.')}</p></label>
-							<label class="set-f"><span class="wz-label">{t('Our Peering ASN')}</span><input placeholder="AS64500" class="wz-input" maxlength="60" bind:value={f.peering_asn} /><p class="cap">{t('Printed on IP Transit subscription forms and activation certificates.')}</p></label>
 						</div>
 						{#each [['email_sales', 'Sales Email', 'Sender and letterhead of quotations; customer replies arrive here.'], ['email_billing', 'Billing Email', 'Sender and letterhead of invoices and due-date reminders.'], ['email_finance', 'Finance Email', 'Sender and letterhead of receipts and tax invoices.'], ['email_procurement', 'Procurement Email', 'Sender and letterhead of purchase orders to vendors.'], ['email_legal', 'Legal Email', 'Sender and letterhead of subscription forms, work orders, certificates and agreements.']] as [k, l, h] (k)}
 							<label class="set-f"><span class="wz-label">{t(l)}</span><input class="wz-input" type="email" maxlength="120" required={k === 'email_billing'} placeholder={k === 'email_billing' ? 'billing@example.com' : f.email_billing || 'billing@example.com'} bind:value={f[k]} /><p class="cap">{t(h)}</p></label>

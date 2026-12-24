@@ -1635,18 +1635,13 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     if !allowed || doc.doc_kind == "BA" {
         return Err(AppError::NotFound);
     }
-    // Satu bahasa mengikuti akun pelanggan; MSA selalu dua kolom (Inggris | Indonesia).
-    let lang = customer_lang(&state.db, doc.customer_id).await?;
-    let bytes = build_doc_pdf(&state, &doc, &lang).await?;
+    // Satu bahasa mengikuti akun pengunduh; MSA selalu dua kolom (Inggris | Indonesia).
+    let bytes = build_doc_pdf(&state, &doc, &user.language).await?;
     let name = super::billing_pdf::pdf_file_name(doc.doc_number.as_deref(), "document", &doc.customer_name);
     Ok(pdf_response(bytes, &name))
 }
 
 /// Language of the customer's account, followed by every printed document.
-pub async fn customer_lang(db: &sqlx::PgPool, customer_id: Uuid) -> AppResult<String> {
-    Ok(sqlx::query_scalar("SELECT u.language FROM customers c JOIN users u ON u.id = c.user_id WHERE c.id = $1").bind(customer_id).fetch_one(db).await?)
-}
-
 /// The signed scan uploaded by the customer (or by staff on their behalf).
 pub async fn signed_file(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let doc = load(&state, id).await?;
@@ -1814,7 +1809,6 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     const MON_EN: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
     // Tanggal di isian memakai bulan Indonesia; `dmy_bi` untuk kalimat dua bahasa.
     let parse = |d: &str| NaiveDate::parse_from_str(d, "%Y-%m-%d").ok();
-    let dmy_long = |d: &str| parse(d).map(|d| format!("{:02} {} {}", d.day(), i18n::tr_in("id", MON_EN[d.month0() as usize]), d.year())).unwrap_or_else(|| "-".into());
     let dmy_bi = |d: &str| parse(d).map(|d| bi(&format!("{:02} {} {}", d.day(), i18n::tr_in("id", MON_EN[d.month0() as usize]), d.year()), &format!("{:02} {} {}", d.day(), MON_EN[d.month0() as usize], d.year()))).unwrap_or_else(|| "-".into());
     let change = kind == "BA" && doc.field("change") == "1";
     match kind {
@@ -1825,7 +1819,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
             let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
-            let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
+            let long = |d: Option<NaiveDate>| d.map(|d| dmy_bi(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
             facts.push((t("Service line"), line_name.to_string()));
             facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
             let head = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
@@ -1845,7 +1839,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             let months: i64 = doc.field("contract_months").parse().unwrap_or(12);
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
             let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
-            let long = |d: Option<NaiveDate>| d.map(|d| dmy_long(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
+            let long = |d: Option<NaiveDate>| d.map(|d| dmy_bi(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
             facts.push((t("Service line"), format!("{line_name} · Internet Partnership")));
             facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
             sections.push((t("Internet Partnership"), vec![(t("Partnership area"), doc.field("partner_area")), (t("Partner fee"), doc.field("partner_share").replace('\n', "; ")), (t("Reference"), quote_no.clone())]));
@@ -2249,6 +2243,7 @@ async fn sof_content(
     let months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
     let long = |d: NaiveDate| format!("{} {} {}", d.day(), months[d.month0() as usize], d.year());
     let long_en = |d: NaiveDate| format!("{} {} {}", d.day(), ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.month0() as usize], d.year());
+    let long_bi = |d: NaiveDate| bi(&long(d), &long_en(d));
     let dash = |v: String| if v.trim().is_empty() { "—".to_string() } else { v };
     #[derive(sqlx::FromRow)]
     struct C {
@@ -2322,7 +2317,7 @@ async fn sof_content(
     let mut b: Vec<SofBlock> = Vec::new();
     // ── 1. Penanggung jawab
     b.push(SofBlock::Bar(bi("1. PENANGGUNG JAWAB", "1. PERSON IN CHARGE"), Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)"))));
-    let birth = [o(&c.director_birth_place), c.director_birth_date.map(long).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+    let birth = [o(&c.director_birth_place), c.director_birth_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let mut pj = if ent {
         vec![
             (bi("NIK / No. Paspor", "ID / Passport No."), dash(o(&c.director_ktp_number))),
@@ -2368,14 +2363,14 @@ async fn sof_content(
                     parts.push(format!("No. {no}"));
                 }
                 if let Some(d) = d {
-                    parts.push(long(d));
+                    parts.push(long_bi(d));
                 }
                 if let Some(n) = n.clone().filter(|s| !s.is_empty()) {
                     parts.push(format!("{} {n}", bi("Notaris", "Notary")));
                 }
                 dash(parts.join(" · "))
             };
-            let sk = [o(&c.kemenkumham_sk), c.kemenkumham_sk_date.map(long).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            let sk = [o(&c.kemenkumham_sk), c.kemenkumham_sk_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
             b.push(SofBlock::Wide(vec![
                 (bi("Akta Pendirian", "Deed of Establishment"), deed(&c.akta_pendirian_no, c.akta_pendirian_date, &c.akta_pendirian_notary)),
                 (
@@ -2645,7 +2640,7 @@ async fn sof_content(
     }
     // ── Rincian layanan
     let start = NaiveDate::parse_from_str(&doc.field("install_date"), "%Y-%m-%d").ok();
-    let est = start.map(|d| format!("{} – {}", long(d), long(d + Duration::days(18)))).unwrap_or_else(|| bi("Sesuai jadwal yang disepakati", "Per the agreed schedule"));
+    let est = start.map(|d| format!("{} – {}", long_bi(d), long_bi(d + Duration::days(18)))).unwrap_or_else(|| bi("Sesuai jadwal yang disepakati", "Per the agreed schedule"));
     n += 1;
     b.push(SofBlock::Bar(bi(&format!("{n}. RINCIAN LAYANAN"), &format!("{n}. SERVICE DETAILS")), None));
     let sla = sla_for(doc.service_line.as_deref(), variant == "TRANSIT", &doc.field("sla")).unwrap_or_default();
