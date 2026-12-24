@@ -91,7 +91,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 |---|---|---|
 | Surat Penawaran Harga (SPH) | QUOTATION | `QUO-ENT/ATT/26/XII/0001` |
 | Formulir Akses Berlangganan (FAB) | SERVICE ORDER FORM | `SOF-ENT/ATT/...` |
-| Faktur Tagihan (Faktur) | INVOICE / PAID INVOICE | `INV-ENT/ATT/...` |
+| Faktur Tagihan (Faktur) | INVOICE / KUITANSI (lunas) | `INV-ENT/ATT/...` |
 | Surat Perintah Kerja (SPK) | WORK ORDER | `WO/ATT/26/XII/0001` |
 | Berita Acara Aktivasi (BAA) | SERVICE ACTIVATION CERTIFICATE | `SAC-ENT/ATT/...` |
 | Berita Acara Serah Terima (BAST) | SERVICE HANDOVER CERTIFICATE | `SHC-ENT/ATT/...` |
@@ -136,7 +136,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 ## Halaman tambahan di canvas (Des 2026)
 - Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti kata sandi, 2FA, preferensi).
 - Auth: Atur Kata Sandi Baru (reset) dengan bar kekuatan kata sandi.
-- Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, PAID INVOICE, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
+- Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, KUITANSI, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
 - Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.
 - Service Inquiry: permintaan klien TERDAFTAR untuk kebutuhan yang belum ada di katalog. Klien: tab "Service Inquiry" di Pesan Layanan (Lini, Kebutuhan, Lokasi, Target aktif, Lampiran) + daftar "Inquiry Saya". Staf: tab "Inquiry" di Penjualan → Pesanan (Tolak / Buat SPH). Tanpa nomor dokumen, tanpa cetak. Prospek (belum terdaftar) TIDAK punya tahap Inquiry.
 - PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
@@ -479,3 +479,4 @@ Menggantikan susunan SAC/SHC lama (daftar label–nilai). Kode: `src/routes/cert
 - HP: tombol di dialog konfirmasi mengikuti panjang teksnya, tidak dibagi sama lebar.
 - Penawaran: halaman tanda tangan tidak boleh berisi tanda tangan saja; tiga poin S&K terakhir ikut pindah bersamanya.
 - SHC: kontak gangguan 24 jam dan cara melapor ditaruh sebelum pernyataan, tanda tangan menutup dokumen (2 halaman).
+- Judul faktur lunas: "KUITANSI" untuk akun bahasa Indonesia, "PAID INVOICE" untuk akun bahasa Inggris (keputusan 24 Des 2026). Nama file unduhan tetap PAID-INV-….
