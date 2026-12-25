@@ -157,7 +157,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   INV & PAID INV: Periode + Referensi (SVC · SOF) di kepala, terbilang, TTD Finance; cap LUNAS di kiri.
   SOF: Subtotal/DPP/PPN/Total + terbilang, tabel termin OTC (50% sebelum pemasangan · 30% setelah BAA · 20% setelah BAST, dalam Rp termasuk PPN), Masa Kontrak 12 bln sejak BAST, SLA 99,5%.
   WO: tabel perangkat/material + SN, checklist pekerjaan, jam mulai/selesai, TTD Teknisi + PIC Lokasi.
-  SAC: spesifikasi (bandwidth, IP publik, VLAN, perangkat+SN) + tabel hasil tes (redaman, unduh, unggah, latensi IIX, packet loss · standar · Lulus) + lampiran.
+  SAC: spesifikasi (bandwidth, IP publik, VLAN, perangkat+SN) + tabel hasil tes (redaman, unduh, unggah, latensi ke CPE, packet loss · standar · Lulus) + lampiran.
   MSA: 2 halaman A4, 12 pasal (definisi, lingkup, masa berlaku, tagihan, SLA & kredit, kewajiban, kerahasiaan, kahar, penghentian, hukum PN Jakarta Utara, lain-lain); nomor halaman di bawah tanggal. Naskah contoh — wajib direview legal.
 - **Penawaran Harga (QUO, judul cetak "PENAWARAN HARGA")** — 2 versi, nomor sama formatnya:
   calon pelanggan → Kepada: nama PIC, nama PT, no HP, email; pelanggan terdaftar → + alamat & NPWP.
@@ -506,3 +506,5 @@ Data demo harus punya contoh untuk semua alur: General (penawaran sampai MSA), C
 - SOF proyek Managed: bagian biaya berisi "Biaya Proyek (Sekali Bayar)", tanpa jasa bulanan; bagian pembayaran tidak dipaksa pindah halaman.
 - SAC/SHC: bagian teks terakhir ikut pindah halaman bersama tanda tangan (tanda tangan tidak sendirian). Layanan tanpa biaya bulanan memakai nama item penawaran.
 - SOF Internet Partnership: bagian "Setoran Kemitraan" (BHP, USO). Nilai dari isian SOF oleh staf; kosong = dari Pengaturan › Perusahaan; keduanya kosong = "Belum diisi".
+
+SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo mengikuti. Tes latensi diukur ke CPE.

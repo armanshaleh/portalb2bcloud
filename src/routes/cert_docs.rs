@@ -29,7 +29,7 @@ pub const TESTS: [(&str, &str, &str, bool); 9] = [
     ("test_optic", "Optical attenuation", ">= -25 dBm", false),
     ("test_down", "Download speed", ">= 95%", false),
     ("test_up", "Upload speed", ">= 95%", false),
-    ("test_latency", "Latency to IIX", "<= 10 ms", false),
+    ("test_latency", "Latency to CPE", "<= 10 ms", false),
     ("test_loss", "Packet loss", "<= 0,5%", false),
     ("test_power", "Power A and B", "On", true),
     ("test_link", "Uplink", "Up", true),

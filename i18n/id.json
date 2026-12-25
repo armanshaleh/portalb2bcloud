@@ -2253,7 +2253,6 @@
  "Optical attenuation": "Redaman optik",
  "Download speed": "Kecepatan unduh",
  "Upload speed": "Kecepatan unggah",
- "Latency to IIX": "Latensi ke IIX",
  "Packet loss": "Packet loss",
  "Pass": "Lulus",
  "Test parameter": "Parameter Tes",
@@ -3335,5 +3334,6 @@
  "USO %": "USO %",
  "BHP Remittance (%)": "Setoran BHP (%)",
  "USO Remittance (%)": "Setoran USO (%)",
- "Printed on Internet Partnership subscription forms.": "Dicetak di formulir berlangganan internet partnership."
+ "Printed on Internet Partnership subscription forms.": "Dicetak di formulir berlangganan internet partnership.",
+ "Latency to CPE": "Latensi ke CPE"
 }

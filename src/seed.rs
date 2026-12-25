@@ -989,10 +989,10 @@ fn sac_fields(line: &str, service: &str, address: &str, coords: &str, pic: &str,
             v.extend([
                 ("media", "Serat optik".to_string()), ("interface", "1000BASE-LX".into()), ("capacity", service.to_string()), ("route", "POP Wise Zone - lokasi pelanggan".into()),
                 ("cpe_signal", "-19,2 dBm".into()), ("cable_length", "850 m".into()), ("loaned_devices", format!("Modem ONT|SN-DEMO-{n:04}|1|Ruang server")),
-                ("a_address", address.to_string()), ("a_coords", coords.to_string()), ("a_room", "Ruang server Lt. 2".into()), ("a_device", "ONT".into()), ("a_sn", format!("SN-DEMO-{n:04}")),
-                ("a_port", "GE1".into()), ("a_connector", "SC/UPC".into()), ("a_odp", "ODP-DEMO-01".into()), ("a_ip", format!("192.0.2.{}/30", n % 60 * 4 + 2)), ("a_pic", pic.to_string()),
-                ("b_address", "POP Wise Zone Jakarta".into()), ("b_coords", "-6.210000, 106.820000".into()), ("b_room", "Rak POP".into()), ("b_device", "Switch agregasi".into()),
-                ("b_sn", "SN-DEMO-POP".into()), ("b_port", "XG-0/1".into()), ("b_connector", "LC/UPC".into()), ("b_ip", format!("192.0.2.{}/30", n % 60 * 4 + 1)), ("b_pic", "NOC".into()),
+                ("b_address", address.to_string()), ("b_coords", coords.to_string()), ("b_room", "Ruang server Lt. 2".into()), ("b_device", "ONT".into()), ("b_sn", format!("SN-DEMO-{n:04}")),
+                ("b_port", "GE1".into()), ("b_connector", "SC/UPC".into()), ("b_odp", "ODP-DEMO-01".into()), ("b_ip", format!("192.0.2.{}/30", n % 60 * 4 + 2)), ("b_pic", pic.to_string()),
+                ("a_address", "POP Wise Zone Jakarta".into()), ("a_coords", "-6.210000, 106.820000".into()), ("a_room", "Rak POP".into()), ("a_device", "Switch agregasi".into()),
+                ("a_sn", "SN-DEMO-POP".into()), ("a_port", "XG-0/1".into()), ("a_connector", "LC/UPC".into()), ("a_ip", format!("192.0.2.{}/30", n % 60 * 4 + 1)), ("a_pic", "NOC".into()),
             ]);
         }
         "CLOUD" => {
