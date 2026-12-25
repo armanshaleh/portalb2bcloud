@@ -205,7 +205,11 @@ pub async fn build(
     };
     let text = |v: &serde_json::Value, k: &str| v.get(k).and_then(|x| x.as_str()).unwrap_or_default().to_string();
     let empty = || (String::new(), sqlx::types::Json(serde_json::Value::Null));
-    let (sof_no, sof) = data(root, "BA").await?.unwrap_or_else(empty);
+    // Alur baru: akarnya Formulir Berlangganan (FAB); data lama (BA) hanya dipakai untuk isian lokasi.
+    let (sof_no, sof) = match data(root, "FAB").await? {
+        Some(f) => f,
+        None => (String::new(), data(root, "BA").await?.unwrap_or_else(empty).1),
+    };
     let (sac_no, sac_data) = data(root, "BAA").await?.unwrap_or_else(empty);
     let (msa_no, msa) = data(root, "PKS").await?.unwrap_or_else(empty);
     // Data teknis selalu dari SAC (SHC memakai isian SAC).

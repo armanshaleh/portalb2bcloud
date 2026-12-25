@@ -2436,7 +2436,9 @@ async fn sof_content(
     let docs: Vec<String> = sqlx::query_scalar("SELECT doc_type::text FROM legal_documents WHERE customer_id = $1 AND status <> 'REJECTED'").bind(doc.customer_id).fetch_all(&state.db).await?;
     let has = |k: &str| docs.iter().any(|d| d == k);
     let n4 = n3 + 1;
-    let (title4, checks) = if variant == "MANAGED" {
+    let (title4, checks) = if variant == "MANAGED" && !ent {
+        (bi("(diunggah melalui sistem)", "(uploaded through the system)"), vec![("KTP".to_string(), has("KTP"))])
+    } else if variant == "MANAGED" {
         (
             bi("(diunggah melalui sistem)", "(uploaded through the system)"),
             vec![
