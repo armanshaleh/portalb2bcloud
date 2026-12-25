@@ -315,7 +315,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     .await?;
     let level: Option<String> = sqlx::query_scalar("SELECT customer_verification_level($1)").bind(c.id).fetch_one(&state.db).await?;
     // Same rule as the database guard (migration 0028): Wise Cloud & Network need Advanced Verification for newer customers.
-    let needs_advanced: bool = sqlx::query_scalar("SELECT created_at >= timestamptz '2026-12-22 00:00:00+07' AND customer_verification_level(id) <> 'ADVANCED' FROM customers WHERE id = $1")
+    let needs_advanced: bool = sqlx::query_scalar("SELECT customer_type = 'ENT' AND created_at >= timestamptz '2026-12-22 00:00:00+07' AND customer_verification_level(id) <> 'ADVANCED' FROM customers WHERE id = $1")
         .bind(c.id)
         .fetch_one(&state.db)
         .await?;

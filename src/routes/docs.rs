@@ -195,7 +195,7 @@ async fn ensure_project_ba(state: &AppState, quotation_id: Uuid, actor: Option<(
     .await?;
     let Some((customer_id, address, phone, name)) = row else { return Ok(None) };
     // Keputusan 21 Des 2026: cara bayar dipilih saat penawaran disetujui; tanpa Berita Acara proyek yang harus diisi/ditandatangani.
-    // Catatan termin tetap disimpan sebagai dokumen internal yang langsung sah, lalu faktur termin pertama dibuat.
+    // Catatan termin tetap disimpan sebagai dokumen internal yang langsung sah, lalu faktur tagihan termin pertama dibuat.
     let (terms, has_job): (Option<String>, bool) = sqlx::query_as(
         "SELECT payment_terms, EXISTS (SELECT 1 FROM billing_items i WHERE i.document_id = q.id AND i.line_kind::text IN ('JASA', 'OTC'))
          FROM billing_documents q WHERE q.id = $1",
@@ -1065,14 +1065,9 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
     let a = (actor.id, actor.email.as_str());
     let line = doc.service_line.clone().unwrap_or_else(|| "NETWORK".into());
     match doc.doc_kind.as_str() {
-        "FAB" if line == "CLOUD" => {
-            // Cloud: one-time fees invoiced once the form is signed; the activation report follows (no work order, no trial).
-            create_otc_invoices(state, doc, "BA", actor).await?;
-            let extra = serde_json::json!({ "activation_date": "", "service_detail": "", "device_sn": "", "device_ip": "", "trial_days": "0" });
-            create_child(state, "BAA", Some(doc), doc.customer_id, doc.quotation_id, "CLOUD", extra, Some(a)).await?;
-        }
         "FAB" => {
-            // Alur baru: tanpa BA. Biaya instalasi ditagih sesuai cara bayar di SOF; SPK diterbitkan dari SOF.
+            // Alur baru: tanpa BA. Biaya instalasi ditagih sesuai cara bayar di SOF; SPK diterbitkan dari SOF
+            // (semua lini, termasuk colocation), dan SAC dibuat saat SPK selesai.
             create_otc_invoices(state, doc, "BA", actor).await?;
             // Proyek Managed: MSA ditandatangani sebelum SPK.
             if doc.field("flow") == "PROJECT" {
@@ -1486,7 +1481,7 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     let invoices: Vec<_> = invoices.into_iter().map(|(id, number, status, total, due)| context! { id, number, status, total, due }).collect();
     let work_orders = super::spk::for_ba(&state, id).await?;
     let installs = doc.field("with_install") != "0";
-    let wo_root = doc.doc_kind == "BA" || (doc.doc_kind == "FAB" && doc.service_line.as_deref() != Some("CLOUD"));
+    let wo_root = matches!(doc.doc_kind.as_str(), "BA" | "FAB");
     // None = dokumen ini tidak bisa diterbitkan SPK (mis. SAC, SHC, MSA, SPK Internet Partnership): tombolnya tidak ditampilkan.
     let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { Some(super::spk::technicians(&state).await?) } else { None };
     let paid = if wo_root { first_instalment_paid(&state, id).await? } else { true };
@@ -1941,7 +1936,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         vec![
             Signer {
                 caption: if goods { t("Handed over by") } else { t("First Party") },
-                org: company.legal_name(),
+                org: company.seller_name(ent),
                 name: approver_name.clone().unwrap_or_else(|| if auto_note.is_some() { bi("Sistem Wise Zone", "Wise Zone System") } else { String::new() }),
                 role: if matches!(kind, "PKS" | "SPKM") { bi("Direktur", "Director") } else if auto_note.is_some() && approver_name.is_none() { t("approved automatically") } else { "Chief Technology Officer".into() },
                 stamp: false,
@@ -1971,11 +1966,11 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     let title_base = match kind {
         "BA" if change => t("SERVICE CHANGE AGREEMENT"),
         "BA" => t("BERITA ACARA"),
-        "BAA" => t("ACTIVATION REPORT"),
-        "BAST" => t("HANDOVER REPORT"),
-        "PKS" => t("MASTER SERVICE AGREEMENT"),
-        "SPKM" => t("INTERNET PARTNERSHIP WORK ORDER"),
-        _ => t("SUBSCRIPTION FORM"),
+        "BAA" => "SERVICE ACTIVATION CERTIFICATE".into(),
+        "BAST" => "SERVICE HANDOVER CERTIFICATE".into(),
+        "PKS" => "MASTER SERVICE AGREEMENT".into(),
+        "SPKM" => "INTERNET PARTNERSHIP WORK ORDER".into(),
+        _ => "SERVICE ORDER FORM".into(),
     };
     let fdoc = FormDoc {
         bilingual: true,
@@ -2005,7 +2000,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 note: personal_note,
                 image: None,
             },
-            Signer { caption: internal_caption, org: company.legal_name(), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
+            Signer { caption: internal_caption, org: company.seller_name(ent), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
         ] },
         ..Default::default()
     };
@@ -2030,6 +2025,14 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             c.caption = bi("Pihak Kedua", "Second Party");
         }
         fdoc.signers = [ours, theirs].into_iter().flatten().collect();
+        // Nama dan jabatan kami di "Para pihak" sama dengan blok tanda tangan.
+        if let (true, Some(SofBlock::Table(tb)), Some(o)) = (ent, fdoc.blocks.get_mut(1), fdoc.signers.first()) {
+            for (row, value) in tb.rows.iter_mut().zip([&o.name, &o.role]) {
+                if let Some(cell) = row.get_mut(1) {
+                    cell.clone_from(value);
+                }
+            }
+        }
     }
     if matches!(kind, "BAA" | "BAST") {
         super::cert_docs::build(state, doc, &items, &c.address, c.npwp_number.as_deref().filter(|_| ent), &mut fdoc).await?;
@@ -2065,7 +2068,7 @@ fn msa_articles(end: &str, end_en: &str, due: (i64, i64, i64), sla: Option<&str>
         (bi("Pasal 1. Definisi", "Article 1. Definitions"), bi(&"\"Layanan\" adalah layanan Wise Cloud, Wise Network, dan Wise Managed yang disediakan Pihak Pertama. \"Formulir Berlangganan\" (SOF) adalah formulir pesanan yang mengikat untuk setiap layanan. \"MRC\" adalah biaya bulanan berulang; \"OTC\" adalah biaya sekali bayar. \"SHC\" adalah berita acara serah terima layanan.".to_string(), &"\"Services\" means the Wise Cloud, Wise Network and Wise Managed services provided by the First Party. \"Subscription Form\" (SOF) is the binding order form for each service. \"MRC\" is the recurring monthly fee; \"OTC\" is the one-time fee. \"SHC\" is the service handover certificate.".to_string())),
         (bi("Pasal 2. Ruang Lingkup", "Article 2. Scope"), bi(&"Perjanjian ini menjadi dasar seluruh pemesanan layanan oleh Pihak Kedua. Rincian layanan, harga, dan jadwal untuk setiap pesanan diatur dalam Surat Penawaran Harga dan SOF yang disetujui, yang merupakan bagian tidak terpisahkan dari perjanjian ini.".to_string(), &"This agreement is the basis of all service orders by the Second Party. The service details, prices and schedule of each order are set out in the approved Quotation and SOF, which form an integral part of this agreement.".to_string())),
         (bi("Pasal 3. Masa Berlaku", "Article 3. Term"), bi(&format!("Perjanjian berlaku sejak tanggal penandatanganan sampai {end} dan diperpanjang otomatis untuk periode {months} bulan berikutnya, kecuali salah satu pihak memberitahukan secara tertulis paling lambat 30 hari sebelum masa berlaku berakhir. Masa kontrak setiap layanan dihitung sejak tanggal SHC."), &en("This agreement is effective from the date of signature until {end} and renews automatically for further periods of {months} months, unless either party gives written notice at least 30 days before the term ends. The contract term of each service is counted from the SHC date."))),
-        (bi("Pasal 4. Tagihan & Pembayaran", "Article 4. Invoicing & Payment"), bi(&format!("Faktur MRC diterbitkan tanggal 1 setiap periode. Jatuh tempo: Wise Cloud {d0} hari, Wise Network {d1} hari, Wise Managed {d2} hari sejak faktur terbit. OTC ditagihkan sesuai termin pada SOF. Pembayaran ditransfer ke rekening perusahaan Pihak Pertama dengan mencantumkan nomor faktur. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.", d0 = due.0, d1 = due.1, d2 = due.2), &format!("MRC invoices are issued on the 1st of each period. Due dates: Wise Cloud {d0} days, Wise Network {d1} days, Wise Managed {d2} days after the invoice is issued. OTC is billed per the instalments in the SOF. Payment is transferred to the First Party's company account, quoting the invoice number. Invoices unpaid for 3 consecutive months may result in suspension of the service.", d0 = due.0, d1 = due.1, d2 = due.2))),
+        (bi("Pasal 4. Tagihan & Pembayaran", "Article 4. Invoicing & Payment"), bi(&format!("Faktur tagihan MRC diterbitkan tanggal 1 setiap periode. Jatuh tempo: Wise Cloud {d0} hari, Wise Network {d1} hari, Wise Managed {d2} hari sejak faktur tagihan terbit. OTC ditagihkan sesuai termin pada SOF. Pembayaran ditransfer ke rekening perusahaan Pihak Pertama dengan mencantumkan nomor faktur tagihan. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.", d0 = due.0, d1 = due.1, d2 = due.2), &format!("MRC invoices are issued on the 1st of each period. Due dates: Wise Cloud {d0} days, Wise Network {d1} days, Wise Managed {d2} days after the invoice is issued. OTC is billed per the instalments in the SOF. Payment is transferred to the First Party's company account, quoting the invoice number. Invoices unpaid for 3 consecutive months may result in suspension of the service.", d0 = due.0, d1 = due.1, d2 = due.2))),
         match sla {
             Some(v) => (bi("Pasal 5. Tingkat Layanan (SLA)", "Article 5. Service Level (SLA)"), bi(&format!("Pihak Pertama menjamin ketersediaan layanan {v}% per bulan sebagaimana tercantum di SOF, di luar pemeliharaan terjadwal yang diumumkan paling lambat 3 hari sebelumnya. Untuk setiap 0,5% di bawah target, Pihak Kedua berhak atas kredit 5% dari MRC layanan terkait, maksimal 30% per bulan. Klaim kredit diajukan melalui tiket paling lambat 14 hari setelah bulan berjalan."), &format!("The First Party guarantees {}% service availability per month as stated in the SOF, excluding scheduled maintenance announced at least 3 days in advance. For every 0.5% below target, the Second Party is entitled to a credit of 5% of the MRC of the affected service, up to 30% per month. Credit claims are submitted by ticket within 14 days after the month concerned.", v.replace(',', ".")))),
             None => (bi("Pasal 5. Tingkat Layanan", "Article 5. Service Level"), bi("Wise Managed tidak memiliki SLA ketersediaan. Penanganan gangguan dilakukan sesuai ketentuan layanan di SOF.", "Wise Managed carries no availability SLA. Faults are handled per the service terms in the SOF.")),
@@ -2313,18 +2316,33 @@ async fn sof_content(
     };
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
     let valid = quote.and_then(|q| q.due_date).map(|d| bi(&format!(" (berlaku s.d. {})", long(d)), &format!(" (valid until {})", long_en(d)))).unwrap_or_default();
-    let summary = Some((
-        vec![
-            (bi("ID Pelanggan", "Customer ID"), c.customer_code.clone()),
-            (bi("Lini Layanan", "Service Line"), line_name.to_string()),
-            (bi("Jenis Pesanan", "Order Type"), bi("Baru", "New")),
-            (bi("Manajer Akun", "Account Manager"), manager.map(|m| format!("{m} · {}", bi("Penjualan", "Sales"))).unwrap_or_else(|| "—".into())),
-        ],
-        (bi("Referensi Penawaran", "Quotation Reference"), format!("{quote_no}{valid}")),
-    ));
+    let co = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    let summary = super::cert_docs::summary(&c.customer_code, line_name, (bi("Jenis Pesanan", "Order Type"), bi("Baru", "New")), manager.unwrap_or_default());
     let mut b: Vec<SofBlock> = Vec::new();
+    let pic = [doc.field("site_pic"), doc.field("site_phone")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    b.push(SofBlock::Bar(bi("1. Para pihak", "1. Parties"), None));
+    b.push(SofBlock::Table(super::cert_docs::parties(
+        super::cert_docs::Party { company: co.seller_name(ent), address: super::cert_docs::head_office(&co), npwp: if ent { co.npwp.clone() } else { String::new() }, ..Default::default() },
+        super::cert_docs::Party {
+            name: if ent { o(&c.director_name) } else { o(&c.full_name) },
+            role: if ent { o(&c.director_position) } else { String::new() },
+            company: if ent { o(&c.company_name) } else { String::new() },
+            address: o(&c.address).replace('\n', ", "),
+            npwp: if ent { o(&c.npwp_number) } else { String::new() },
+            contact: pic.clone(),
+        },
+    )));
+    b.push(SofBlock::Bar(bi("2. Referensi", "2. References"), None));
+    b.push(SofBlock::Kv(vec![(bi("Penawaran", "Quotation"), format!("{quote_no}{valid}")), (bi("Formulir", "Order form"), dash(doc.doc_number.clone().unwrap_or_default()))]));
+    b.push(SofBlock::Bar(bi("3. Data layanan", "3. Service data"), None));
+    b.push(SofBlock::Kv(vec![
+        (bi("Layanan", "Service"), items.iter().map(|i| i.description.clone()).collect::<Vec<_>>().join(", ")),
+        (bi("Lini Layanan", "Service Line"), line_name.to_string()),
+        (bi("Lokasi", "Location"), if variant == "CLOUD" { "Data Center Wise Cloud".to_string() } else { dash(doc.field("install_address").replace('\n', ", ")) }),
+        (bi("Kontak di Lokasi", "On-site Contact"), dash(pic)),
+    ]));
     // ── 1. Penanggung jawab
-    b.push(SofBlock::Bar(bi("1. PENANGGUNG JAWAB", "1. PERSON IN CHARGE"), Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)"))));
+    b.push(SofBlock::Bar(bi("4. Penanggung jawab", "4. Person in charge"), Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)"))));
     let birth = [o(&c.director_birth_place), c.director_birth_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let mut pj = if ent {
         vec![
@@ -2349,7 +2367,7 @@ async fn sof_content(
     }
     // ── 2. Informasi perusahaan
     if ent {
-        b.push(SofBlock::Bar(bi("2. INFORMASI PERUSAHAAN", "2. COMPANY INFORMATION"), None));
+        b.push(SofBlock::Bar(bi("5. Informasi perusahaan", "5. Company information"), None));
         b.push(SofBlock::Kv(vec![
             (bi("Nama Perusahaan", "Company Name"), dash(o(&c.company_name))),
             ("NPWP".into(), dash(o(&c.npwp_number))),
@@ -2390,8 +2408,8 @@ async fn sof_content(
         }
     }
     // ── 3. Kontak pelanggan
-    let n3 = if ent { 3 } else { 2 };
-    b.push(SofBlock::Bar(bi(&format!("{n3}. KONTAK PELANGGAN"), &format!("{n3}. CUSTOMER CONTACTS")), None));
+    let n3 = if ent { 6 } else { 5 };
+    b.push(SofBlock::Bar(bi(&format!("{n3}. Kontak pelanggan"), &format!("{n3}. Customer contacts")), None));
     let contacts: Vec<(String, String, String, Option<String>, Option<String>)> =
         sqlx::query_as("SELECT contact_type::text, name, email, phone, position FROM customer_contacts WHERE customer_id = $1").bind(doc.customer_id).fetch_all(&state.db).await?;
     let groups = [("BILLING", bi("Keuangan / Penagihan", "Finance / Billing")), ("ADMIN", bi("Administrasi", "Administration")), ("LEGAL", "Legal".to_string()), ("TECHNICAL", bi("Teknis", "Technical"))];
@@ -2441,9 +2459,9 @@ async fn sof_content(
             ],
         )
     } else {
-        (bi("(diunggah saat pendaftaran akun)", "(uploaded at account registration)"), vec![("KTP".to_string(), has("KTP")), ("NPWP".to_string(), has("NPWP"))])
+        (bi("(diunggah saat pendaftaran akun)", "(uploaded at account registration)"), vec![("KTP".to_string(), has("KTP"))])
     };
-    b.push(SofBlock::Bar(bi(&format!("{n4}. KELENGKAPAN DOKUMEN"), &format!("{n4}. SUPPORTING DOCUMENTS")), Some(title4)));
+    b.push(SofBlock::Bar(bi(&format!("{n4}. Kelengkapan dokumen"), &format!("{n4}. Supporting documents")), Some(title4)));
     b.push(SofBlock::Checks(checks));
     b.push(SofBlock::PageBreak);
     // ── 5. Biaya layanan
@@ -2475,7 +2493,7 @@ async fn sof_content(
     let mrc_rows = fee_rows(true);
     let otc: i64 = otc_rows.iter().map(|r| r.3).sum();
     let mrc: i64 = mrc_rows.iter().map(|r| r.3).sum();
-    b.push(SofBlock::Bar(bi(&format!("{n}. BIAYA LAYANAN"), &format!("{n}. SERVICE FEES")), None));
+    b.push(SofBlock::Bar(bi(&format!("{n}. Biaya layanan"), &format!("{n}. Service fees")), None));
     if project {
         b.push(SofBlock::Sub(bi("Biaya Proyek (Sekali Bayar)", "Project Fee (One-time)"), Some(bi("tanpa biaya bulanan", "no monthly fee"))));
         b.push(SofBlock::Fees(otc_rows, bi("Subtotal proyek", "Project subtotal"), otc));
@@ -2495,9 +2513,10 @@ async fn sof_content(
     let colo = variant == "CLOUD" && items.iter().any(|i| i.description.to_lowercase().contains("colocation"));
     if colo {
         n += 1;
-        b.push(SofBlock::Bar(bi(&format!("{n}. BIAYA LAINNYA"), &format!("{n}. OTHER FEES")), None));
-        b.push(SofBlock::Wide(vec![(bi("Kelebihan listrik", "Excess power"), bi("Rp 700.000 per kelipatan 1 A di atas 220 W (1 A) per perangkat, belum termasuk PPN", "Rp 700,000 per additional 1 A above 220 W (1 A) per device, excluding VAT"))]));
-        b.push(SofBlock::Note(bi("Setiap perangkat colocation mendapat daya sebesar 220 W (1 A). Pemakaian di atas daya tersebut dikenakan biaya sebesar Rp 700.000 (tujuh ratus ribu rupiah) per kelipatan 1 A (belum termasuk PPN), berdasarkan pemakaian tertinggi (peak usage) setiap bulan yang tercatat di data center. Biaya kelebihan listrik ditagihkan melalui faktur tagihan terpisah setiap 3 bulan, terbit tanggal 1 bersamaan dengan tagihan periode berikutnya.", "Each colocation device is allotted 220 W (1 A) of power. Usage above that allotment is charged at Rp 700,000 (seven hundred thousand rupiah) per additional 1 A (excluding VAT), based on the monthly peak usage recorded by the data center. Excess power is billed on a separate invoice every 3 months, issued on the 1st together with the invoice for the following period."), false));
+        b.push(SofBlock::Bar(bi(&format!("{n}. Biaya lainnya"), &format!("{n}. Other fees")), None));
+        b.push(SofBlock::Wide(vec![(bi("Kelebihan listrik", "Excess power"), if ent { bi("Rp 700.000 per kelipatan 1 A di atas 220 W (1 A) per perangkat, belum termasuk PPN", "Rp 700,000 per additional 1 A above 220 W (1 A) per device, excluding VAT") } else { bi("Rp 700.000 per kelipatan 1 A di atas 220 W (1 A) per perangkat", "Rp 700,000 per additional 1 A above 220 W (1 A) per device") })]));
+        let power = bi("Setiap perangkat colocation mendapat daya sebesar 220 W (1 A). Pemakaian di atas daya tersebut dikenakan biaya sebesar Rp 700.000 (tujuh ratus ribu rupiah) per kelipatan 1 A (belum termasuk PPN), berdasarkan pemakaian tertinggi (peak usage) setiap bulan yang tercatat di data center. Biaya kelebihan listrik ditagihkan melalui faktur tagihan terpisah setiap 3 bulan, terbit tanggal 1 bersamaan dengan tagihan periode berikutnya.", "Each colocation device is allotted 220 W (1 A) of power. Usage above that allotment is charged at Rp 700,000 (seven hundred thousand rupiah) per additional 1 A (excluding VAT), based on the monthly peak usage recorded by the data center. Excess power is billed on a separate invoice every 3 months, issued on the 1st together with the invoice for the following period.");
+        b.push(SofBlock::Note(if ent { power } else { power.replace(" (belum termasuk PPN)", "").replace(" (excluding VAT)", "") }, false));
         b.push(SofBlock::PageBreak);
     }
     // ── Penagihan
@@ -2519,10 +2538,10 @@ async fn sof_content(
         (out, total)
     };
     n += 1;
-    b.push(SofBlock::Bar(bi(&format!("{n}. PENAGIHAN"), &format!("{n}. BILLING")), None));
+    b.push(SofBlock::Bar(bi(&format!("{n}. Penagihan"), &format!("{n}. Billing")), None));
     let due = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.due_days(doc.service_line.as_deref());
-    let stamp_note = "Bea meterai sebesar Rp 10.000 (sepuluh ribu rupiah) dikenakan jika total tagihan (termasuk PPN) sebesar Rp 10.000.000 (sepuluh juta rupiah) atau lebih.";
-    let stamp_note_en = "Stamp duty of Rp 10,000 (ten thousand rupiah) applies when the invoice total (including VAT) is Rp 10,000,000 (ten million rupiah) or more.";
+    let stamp_note = if !ent { "" } else { "Bea meterai sebesar Rp 10.000 (sepuluh ribu rupiah) dikenakan jika total tagihan (termasuk PPN) sebesar Rp 10.000.000 (sepuluh juta rupiah) atau lebih." };
+    let stamp_note_en = if !ent { "" } else { "Stamp duty of Rp 10,000 (ten thousand rupiah) applies when the invoice total (including VAT) is Rp 10,000,000 (ten million rupiah) or more." };
     match variant {
         "CLOUD" => {
             let mut first = Vec::new();
@@ -2540,7 +2559,7 @@ async fn sof_content(
             b.push(SofBlock::Steps(vec![
                 (bi("15 Des · Layanan aktif", "15 Dec · Service active"), bi("SAC ditandatangani, perhitungan biaya dimulai.", "SAC signed, charges start.")),
                 (bi("1 Jan · Tagihan pertama", "1 Jan · First invoice"), bi("Biaya sekali bayar + prorata 15–31 Des + periode berikutnya.", "One-time fee + pro-rata 15–31 Dec + next period.")),
-                (bi("1 Feb · Tagihan kedua", "1 Feb · Second invoice"), bi("Periode berikutnya, ditambah faktur terpisah kelebihan listrik (jika ada).", "Next period, plus a separate excess power invoice (if any).")),
+                (bi("1 Feb · Tagihan kedua", "1 Feb · Second invoice"), bi("Periode berikutnya, ditambah faktur tagihan terpisah kelebihan listrik (jika ada).", "Next period, plus a separate excess power invoice (if any).")),
                 (bi("Dan seterusnya", "And so on"), bi("Berulang setiap periode selama masa kontrak.", "Repeats each period for the contract term.")),
             ]));
             b.push(SofBlock::Note(bi(&format!("Catatan: jika layanan aktif tepat tanggal 1, tagihan pertama terbit di hari yang sama tanpa prorata. Setiap tagihan jatuh tempo {due} hari sejak terbit. {stamp_note} Angka di atas adalah simulasi; jumlah pasti tercantum di faktur tagihan."), &format!("Note: if the service starts exactly on the 1st, the first invoice is issued the same day with no pro-rata. Each invoice is due {due} days after issue. {stamp_note_en} The figures above are a simulation; exact amounts are stated on the invoice.")), true));
@@ -2628,21 +2647,29 @@ async fn sof_content(
     // ── Pembayaran (Managed: sebelum rincian layanan)
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let pay_lines = company.payment_lines(ent);
-    let payment = vec![
+    let mut payment = vec![
         (bi("Metode Pembayaran", "Payment Method"), bi("Transfer bank, hanya ke rekening resmi. Kami tidak bertanggung jawab atas pembayaran ke rekening lain.", "Bank transfer, to the official account only. We are not liable for payments to any other account.")),
         (bi("Rekening Resmi", "Official Account"), if pay_lines.is_empty() { "[BANK] [NOMOR REKENING]".into() } else { pay_lines.join("\n") }),
         ("NPWP".to_string(), dash(company.npwp.clone())),
         (bi("Jatuh Tempo", "Due Date"), bi(&format!("{due} hari sejak faktur tagihan terbit"), &format!("{due} days after the invoice is issued"))),
         (bi("Biaya Transfer", "Transfer Fee"), bi("Ditanggung pelanggan", "Borne by the customer")),
-        (bi("Berita Transfer", "Transfer Remarks"), bi("Nomor faktur tagihan dan nama perusahaan", "Invoice number and company name")),
+        (bi("Berita Transfer", "Transfer Remarks"), if ent { bi("Nomor faktur tagihan dan nama perusahaan", "Invoice number and company name") } else { bi("Nomor faktur tagihan dan nama pelanggan", "Invoice number and customer name") }),
         (bi("Konfirmasi", "Confirmation"), bi(&format!("Unggah bukti transfer di sistem atau kirim ke {}", company.finance_email()), &format!("Upload proof of transfer in the system or send it to {}", company.finance_email()))),
         (bi("Faktur Tagihan", "Invoice"), bi(&format!("Dikirim dari {} ke kontak Keuangan dan tersedia di sistem", company.email_billing), &format!("Sent from {} to the Finance contact and available in the system", company.email_billing))),
         (bi("Kuitansi & Faktur Pajak", "Receipt & Tax Invoice"), bi(&format!("Terbit setelah lunas, dikirim dari {}", company.finance_email()), &format!("Issued after payment, sent from {}", company.finance_email()))),
         (bi("Keterlambatan", "Late Payment"), bi("Dapat mengakibatkan penangguhan layanan sesuai S&K", "May result in suspension of service per the Terms")),
     ];
+    // Perorangan: tanpa NPWP dan faktur pajak.
+    if !ent {
+        let (npwp, tax) = ("NPWP".to_string(), bi("Kuitansi & Faktur Pajak", "Receipt & Tax Invoice"));
+        payment.retain(|(k, _)| *k != npwp);
+        for row in payment.iter_mut().filter(|(k, _)| *k == tax) {
+            row.0 = bi("Kuitansi", "Receipt");
+        }
+    }
     if subscription {
         n += 1;
-        b.push(SofBlock::Bar(bi(&format!("{n}. PEMBAYARAN"), &format!("{n}. PAYMENT")), None));
+        b.push(SofBlock::Bar(bi(&format!("{n}. Pembayaran"), &format!("{n}. Payment")), None));
         b.push(SofBlock::Kv(payment.clone()));
     }
     // Kanvas Cloud dengan colocation: Penagihan dan Rincian Layanan satu halaman.
@@ -2653,7 +2680,7 @@ async fn sof_content(
     let start = NaiveDate::parse_from_str(&doc.field("install_date"), "%Y-%m-%d").ok();
     let est = start.map(|d| format!("{} – {}", long_bi(d), long_bi(d + Duration::days(18)))).unwrap_or_else(|| bi("Sesuai jadwal yang disepakati", "Per the agreed schedule"));
     n += 1;
-    b.push(SofBlock::Bar(bi(&format!("{n}. RINCIAN LAYANAN"), &format!("{n}. SERVICE DETAILS")), None));
+    b.push(SofBlock::Bar(bi(&format!("{n}. Rincian layanan"), &format!("{n}. Service details")), None));
     let sla = sla_for(doc.service_line.as_deref(), variant == "TRANSIT", &doc.field("sla")).unwrap_or_default();
     let term: i64 = doc.field("contract_months").parse().unwrap_or(12);
     let sla_text = bi(&format!("Ketersediaan {sla}% per bulan, di luar pemeliharaan terjadwal"), &format!("{}% availability per month, excluding scheduled maintenance", sla.replace(',', ".")));
@@ -2731,7 +2758,7 @@ async fn sof_content(
         let or = |k: &str, d: String| if f(k).is_empty() { d } else { f(k) };
         let mrc_name = items.iter().find(|i| i.line_kind == "MRC").map(|i| i.description.clone()).unwrap_or_default();
         n += 1;
-        b.push(SofBlock::Bar(bi(&format!("{n}. INFORMASI TEKNIS"), &format!("{n}. TECHNICAL INFORMATION")), None));
+        b.push(SofBlock::Bar(bi(&format!("{n}. Informasi teknis"), &format!("{n}. Technical information")), None));
         b.push(SofBlock::Sub(bi("Dari Kami", "From Us"), Some(bi("ditetapkan sesuai paket", "set by the package"))));
         b.push(SofBlock::Kv(vec![
             (bi("Jenis Layanan", "Service Type"), or("tech_type", if transit { "IP Transit".into() } else { bi("Fiber Optik Internet", "Fibre Optic Internet") })),
@@ -2771,7 +2798,7 @@ async fn sof_content(
             b.push(SofBlock::Wide(vec![("Reverse DNS (PTR)".into(), list)]));
         }
         n += 1;
-        b.push(SofBlock::Bar(bi(&format!("{n}. TITIK TERMINASI"), &format!("{n}. TERMINATION POINTS")), None));
+        b.push(SofBlock::Bar(bi(&format!("{n}. Titik terminasi"), &format!("{n}. Termination points")), None));
         if transit {
             b.push(SofBlock::Wide(vec![(bi("Titik Interkoneksi", "Interconnection Point"), or("term_ix", bi("Ditentukan saat aktivasi", "Set at activation"))), ("Port".into(), or("term_port", sac()))]));
         } else {
@@ -2803,13 +2830,13 @@ async fn sof_content(
             &format!("Data dalam formulir ini dibuat otomatis oleh sistem sesuai data yang diinput pelanggan secara sadar pada saat registrasi. Pelanggan menyatakan bahwa seluruh data dan dokumen yang diberikan adalah benar dan sah, serta telah membaca, memahami, dan menyetujui Syarat & Ketentuan pada penawaran yang menjadi referensi formulir ini{}.", if subscription { format!(" serta Ketentuan Layanan pada poin {}", n + 1) } else { String::new() }),
             &format!("The data in this form is generated by the system from data knowingly entered by the customer at registration. The customer declares that all data and documents provided are true and valid, and has read, understood and agreed to the Terms & Conditions in the quotation this form refers to{}.", if subscription { format!(" and the Service Terms in section {}", n + 1) } else { String::new() }),
         ),
-        bi("Formulir ini ditandatangani oleh penanggung jawab yang berwenang mewakili perusahaan atau oleh penerima kuasanya.", "This form is signed by a person authorised to represent the company, or by their attorney-in-fact."),
+        if ent { bi("Formulir ini ditandatangani oleh penanggung jawab yang berwenang mewakili perusahaan atau oleh penerima kuasanya.", "This form is signed by a person authorised to represent the company, or by their attorney-in-fact.") } else { bi("Formulir ini ditandatangani oleh pelanggan sendiri atau oleh penerima kuasanya.", "This form is signed by the customer, or by their attorney-in-fact.") },
         bi("Formulir ini berlaku sampai dengan masa berlaku penawaran yang menjadi referensinya. Apabila sampai tanggal tersebut belum ditandatangani, formulir dinyatakan batal dan akan diterbitkan ulang.", "This form is valid for as long as the quotation it refers to. If it has not been signed by that date, it is void and will be reissued."),
     ];
     let mut statement = statement_common;
     if subscription {
         n += 1;
-        b.push(SofBlock::Bar(format!("{n}. KETENTUAN LAYANAN"), None));
+        b.push(SofBlock::Bar(format!("{n}. Ketentuan layanan"), None));
         b.push(SofBlock::Numbered(vec![
             bi("Biaya jasa pengelolaan dihitung per level layanan sesuai jumlah dan kompleksitas perangkat. Penambahan perangkat dalam batas kuota tidak mengubah biaya bulanan; apabila melebihi kuota, level dinaikkan sesuai penawaran baru. Penurunan level tidak dapat dilakukan selama lingkup pekerjaan dan perusahaan pelanggan masih sama.", "The management fee is set per service level according to the number and complexity of devices. Adding devices within the quota does not change the monthly fee; beyond the quota, the level is raised under a new quotation. The level cannot be lowered while the scope of work and the customer company remain the same."),
             bi("Perangkat yang dikelola wajib milik perusahaan pelanggan yang tercantum di formulir ini; perangkat milik perusahaan lain tidak dapat dimasukkan dan wajib dipesan sendiri oleh perusahaan tersebut.", "Managed devices must be owned by the customer company named in this form; devices owned by another company cannot be included and must be ordered by that company itself."),
@@ -2819,7 +2846,7 @@ async fn sof_content(
         statement.extend([
             bi("Pengelolaan dimulai berdasarkan SPK setelah data dan akses perangkat diterima. Tagihan pertama terbit tanggal 1 bulan berikutnya, berisi prorata sejak tanggal mulai dan bulan berjalan; tagihan selanjutnya berisi bulan berjalan dan terbit tanggal 1 setiap bulan.", "Management starts under a work order once device data and access are received. The first invoice is issued on the 1st of the following month, covering the pro-rata period from the start date plus the current month; later invoices cover the current month and are issued on the 1st of each month."),
             bi("Formulir ini, penawaran, dan SPK menjadi dasar layanan dan penagihan.", "This form, the quotation and the work order are the basis of the service and of billing."),
-            bi(&format!("Penambahan perangkat dan perubahan level layanan mengikuti Ketentuan Layanan pada poin {n}, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data perusahaan dan kontak wajib diperbarui melalui sistem."), &format!("Added devices and service level changes follow the Service Terms in section {n}, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to company and contact data must be updated through the system.")),
+            if ent { bi(&format!("Penambahan perangkat dan perubahan level layanan mengikuti Ketentuan Layanan pada poin {n}, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data perusahaan dan kontak wajib diperbarui melalui sistem."), &format!("Added devices and service level changes follow the Service Terms in section {n}, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to company and contact data must be updated through the system.")) } else { bi(&format!("Penambahan perangkat dan perubahan level layanan mengikuti Ketentuan Layanan pada poin {n}, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data dan kontak wajib diperbarui melalui sistem."), &format!("Added devices and service level changes follow the Service Terms in section {n}, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to personal and contact data must be updated through the system.")) },
         ]);
     } else {
         if !project {
@@ -2833,11 +2860,11 @@ async fn sof_content(
                 if v.trim().is_empty() { bi("Belum diisi", "Not set yet") } else { format!("{}%", v.trim()) }
             };
             n += 1;
-            b.push(SofBlock::Bar(bi(&format!("{n}. SETORAN KEMITRAAN"), &format!("{n}. PARTNERSHIP REMITTANCE")), Some(bi("disetor paling lambat setiap akhir bulan", "remitted by the end of each month"))));
+            b.push(SofBlock::Bar(bi(&format!("{n}. Setoran Internet Partnership"), &format!("{n}. Internet Partnership remittance")), Some(bi("disetor paling lambat setiap akhir bulan", "remitted by the end of each month"))));
             b.push(SofBlock::Kv(vec![("BHP".to_string(), pct("bhp_pct", &co.partner_bhp_pct)), ("USO".to_string(), pct("uso_pct", &co.partner_uso_pct))]));
         }
         n += 1;
-        b.push(SofBlock::Bar(bi(&format!("{n}. PEMBAYARAN"), &format!("{n}. PAYMENT")), None));
+        b.push(SofBlock::Bar(bi(&format!("{n}. Pembayaran"), &format!("{n}. Payment")), None));
         b.push(SofBlock::Kv(payment));
         if project {
             statement.extend([
@@ -2863,6 +2890,11 @@ async fn sof_content(
                 bi("Gangguan akibat tindakan pemerintah, termasuk undang-undang, peraturan, atau perintah otoritas yang berlaku, berada di luar SLA.", "Disruption caused by government action, including laws, regulations or orders of a competent authority, is outside the SLA."),
                 bi("Perubahan layanan (naik atau turun kapasitas, maupun pindah lokasi) mengikuti Syarat & Ketentuan, diajukan melalui sistem atau tim sales, dan dicatat sebagai revisi formulir ini. Perubahan data perusahaan dan kontak wajib diperbarui melalui sistem.", "Service changes (capacity upgrade or downgrade, or relocation) follow the Terms & Conditions, are requested through the system or the sales team, and are recorded as a revision of this form. Changes to company and contact data must be updated through the system."),
             ]);
+        }
+    }
+    if !ent {
+        for x in statement.iter_mut() {
+            *x = x.replace("data perusahaan dan kontak", "data dan kontak").replace("company and contact data", "personal and contact data");
         }
     }
     Ok((summary, b, statement))

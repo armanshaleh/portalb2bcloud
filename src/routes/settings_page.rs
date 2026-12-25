@@ -153,6 +153,8 @@ pub struct SettingsForm {
     payment_info: String,
     #[serde(default)]
     payment_info_personal: String,
+    #[serde(default)]
+    director_name: String,
     due_cloud: String,
     due_network: String,
     due_managed: String,
@@ -244,6 +246,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         offices,
         payment_info,
         payment_info_personal,
+        director_name: f.director_name.trim().chars().take(120).collect(),
         due_cloud,
         due_network,
         due_managed,
@@ -259,6 +262,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         ("offices", old.offices != new.offices),
         ("payment_company", old.payment_info != new.payment_info),
         ("payment_personal", old.payment_info_personal != new.payment_info_personal),
+        ("director_name", old.director_name != new.director_name),
         ("payment_terms", old.due_days(Some("CLOUD")) != due_cloud || old.due_days(Some("NETWORK")) != due_network || old.due_days(Some("MANAGED")) != due_managed || old.due_days(None) != due_merged),
     ]
     .into_iter()

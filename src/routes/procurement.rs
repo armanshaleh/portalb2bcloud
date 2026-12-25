@@ -884,7 +884,7 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         billing.push(t("Please issue the invoice after the goods are received."));
     }
     billing.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head.finance_email()));
-    terms.push((t("Invoicing"), billing.join("\n")));
+    terms.push((t("Invoicing"), billing.join(" ")));
     terms.push((t("Confirmation"), t("Please return this order signed within 3 working days.")));
     terms.push((t("Cancellation"), t("We may cancel this order if delivery or activation passes the agreed date.")));
     if let Some(n) = po.notes.clone().filter(|s| !s.is_empty()) {
@@ -895,12 +895,20 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         let name = match l { "CLOUD" => "Wise Cloud", "NETWORK" => "Wise Network", _ => "Wise Managed" };
         facts.push((t("Service Line"), name.to_string()));
     }
+    if let Some(d) = po.delivery_date {
+        facts.push((t("Date Required"), long_date(d)));
+    }
     if !company.npwp.trim().is_empty() {
         facts.push(("NPWP".to_string(), company.npwp.trim().to_string()));
     }
     let mut to_lines: Vec<String> = v.address.clone().unwrap_or_default().lines().map(str::to_string).collect();
     to_lines.extend([v.phone.clone(), v.email.clone()].into_iter().flatten().filter(|s| !s.is_empty()));
-    let sheet = PoSheet { rows, total: po.total, vat_note: po.with_vat.then(|| t("12% VAT is calculated on an 11/12 tax base.")), terms };
+    // Daftar bernomor "Syarat & Ketentuan" seperti penawaran.
+    let mut numbered: Vec<String> = terms.iter().map(|(k, v)| format!("{k}: {v}")).collect();
+    if po.with_vat {
+        numbered.push(t("12% VAT is calculated on an 11/12 tax base."));
+    }
+    let sheet = PoSheet { rows, total: po.total };
     let approved = !matches!(po.status.as_str(), "DRAFT" | "PENDING_APPROVAL");
     let (approver_name, image) = if approved {
         let row: Option<(Option<String>, Option<String>)> =
@@ -918,10 +926,10 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         (None, None)
     };
     let fdoc = FormDoc {
-        title: if approved { t("PURCHASE ORDER") } else { t("PURCHASE ORDER (DRAFT)") },
+        title: if approved { "PURCHASE ORDER".into() } else { "PURCHASE ORDER (DRAFT)".into() },
         number: po.po_number.clone().unwrap_or_default(),
-        // Vendor POs carry the Wise + tagline logo.
-        line: None,
+        // Logo lini seperti dokumen lain.
+        line: po.service_line.clone().or_else(|| Some("NETWORK".into())),
         email: Some(head.procurement_email().to_string()),
         issue_date: po.order_date,
         to_lead: po.attn.clone().or(v.pic_name.clone()).filter(|s| !s.is_empty()),
@@ -929,9 +937,10 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         facts,
         intro: Some(format!("{}\n{}", t("Dear Sir/Madam,"), t("We hereby confirm our order of your products/services with the details and terms below:"))),
         po: Some(sheet),
+        terms: numbered,
         signers: vec![
-            Signer { caption: t("Ordered by"), org: head.legal_name(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
-            Signer { caption: t("Approved and confirmed by"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
+            Signer { caption: t("Approved by,"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
+            Signer { caption: t("Sincerely,"), org: head.legal_name(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
         ],
         ..Default::default()
     };

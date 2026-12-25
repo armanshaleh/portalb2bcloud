@@ -2,7 +2,7 @@
 //! SAC: data & detail teknis (titik A/B atau rack), lalu pelaksanaan, hasil tes, foto, tanda tangan.
 //! SHC: hasil & serah terima + tanda tangan, lalu lampiran kontak gangguan dan eskalasi.
 
-use super::billing_pdf::{bi, FormDoc, FormTable, Signer, SofBlock};
+use super::billing_pdf::{bi, FormDoc, FormTable, SofBlock};
 use crate::error::AppResult;
 use crate::i18n;
 use crate::signature::SigImage;
@@ -71,6 +71,63 @@ fn day(d: &str) -> Option<String> {
 /// Baris yang kosong tidak dicetak.
 fn filled(rows: Vec<(String, String)>) -> Vec<(String, String)> {
     rows.into_iter().filter(|(_, v)| !v.trim().is_empty()).collect()
+}
+
+/// Kotak 4 sel di atas semua dokumen layanan.
+pub fn summary(customer_id: &str, line: &str, third: (String, String), manager: String) -> Option<(Vec<(String, String)>, (String, String))> {
+    let dash = |v: String| if v.trim().is_empty() { "—".to_string() } else { v };
+    Some((
+        vec![(t("Customer ID"), dash(customer_id.to_string())), (t("Service line"), line.to_string()), (third.0, dash(third.1)), (t("Account manager"), dash(manager))],
+        (String::new(), String::new()),
+    ))
+}
+
+/// Manajer akun = pembuat penawaran.
+pub async fn account_manager(state: &AppState, quotation_id: Option<uuid::Uuid>) -> AppResult<String> {
+    let Some(q) = quotation_id else { return Ok(String::new()) };
+    Ok(sqlx::query_scalar("SELECT NULLIF(u.full_name, '') FROM billing_documents d JOIN users u ON u.id = d.created_by WHERE d.id = $1")
+        .bind(q)
+        .fetch_optional(&state.db)
+        .await?
+        .flatten()
+        .unwrap_or_default())
+}
+
+/// Satu pihak di tabel "Para pihak".
+#[derive(Default)]
+pub struct Party {
+    pub name: String,
+    pub role: String,
+    pub company: String,
+    pub address: String,
+    pub npwp: String,
+    pub contact: String,
+}
+
+pub fn parties(mut ours: Party, theirs: Party) -> FormTable {
+    // Pelanggan perorangan (tanpa perusahaan): kami diwakili Direktur atas nama pribadi, tanpa nama PT.
+    if theirs.company.is_empty() && !ours.company.is_empty() {
+        ours.name = std::mem::take(&mut ours.company);
+        ours.role = t("Director");
+    }
+    let rows = [
+        (t("Name"), ours.name, theirs.name),
+        (t("Position"), ours.role, theirs.role),
+        (t("Company"), ours.company, theirs.company),
+        (t("Address"), ours.address, theirs.address),
+        ("NPWP".into(), ours.npwp, theirs.npwp),
+        (t("Site contact"), ours.contact, theirs.contact),
+    ]
+    .into_iter()
+    .filter(|(_, a, b)| !a.is_empty() || !b.is_empty())
+    .map(|(k, a, b)| vec![k, a, b])
+    .collect();
+    FormTable { title: None, cols: vec![(String::new(), 33.0, false), (t("Provider"), 70.0, false), (t("Customer"), 70.0, false)], rows }
+}
+
+/// Alamat kantor pusat dari Pengaturan.
+pub fn head_office(c: &crate::settings::CompanySettings) -> String {
+    c.offices.iter().find(|o| o.label.to_lowercase().contains("head")).or(c.offices.first()).map(|o| o.address.replace('\n', ", ")).unwrap_or_default()
 }
 
 struct Sections {
@@ -184,11 +241,6 @@ pub async fn build(
 
     let c = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let mut s = Sections { n: 0, blocks: Vec::new() };
-    if !sac && !goods {
-        let trial = !sac_data.0.get("trial_until").and_then(|x| x.as_str()).unwrap_or_default().is_empty();
-        let title = if trial && !cloud { t("TRIAL PASSED") } else { t("WORKING PROPERLY") };
-        s.blocks.push(SofBlock::Verdict(title, t("The service works properly as it should.")));
-    }
     // Kalimat pembuka: hari dan tanggal aktivasi (SAC) atau serah terima (SHC).
     let when = if sac { doc.field("activation_date") } else { doc.field("handover_date") };
     if let Ok(d) = NaiveDate::parse_from_str(&when, "%Y-%m-%d") {
@@ -201,29 +253,21 @@ pub async fn build(
         ), false));
     }
     // Para pihak: nama dan jabatan sama dengan blok tanda tangan; data kami dari Pengaturan.
-    let office = c.offices.iter().find(|o| o.label.to_lowercase().contains("head")).or(c.offices.first()).map(|o| o.address.replace('\n', ", ")).unwrap_or_default();
+    // Perorangan: tanpa nama PT, penjualnya Direktur.
+    let ent = npwp.is_some();
     let who = |i: usize| out.signers.get(i).map(|x| (x.name.clone(), x.role.clone())).unwrap_or_default();
     let ((our_name, our_role), (their_name, their_role)) = (who(0), who(1));
-    let parties: Vec<Vec<String>> = [
-        (t("Name"), our_name, their_name),
-        (t("Position"), our_role, their_role),
-        (t("Company"), c.legal_name(), doc.customer_name.clone()),
-        (t("Address"), office, address.clone().unwrap_or_default().replace('\n', ", ")),
-        ("NPWP".into(), c.npwp.clone(), npwp.unwrap_or_default().to_string()),
-        (t("Site contact"), String::new(), pic),
-    ]
-    .into_iter()
-    .filter(|(_, a, b)| !a.is_empty() || !b.is_empty())
-    .map(|(k, a, b)| vec![k, a, b])
-    .collect();
+    let table = parties(
+        Party { name: our_name, role: our_role, company: if ent { c.legal_name() } else { c.seller_name(false) }, address: head_office(&c), npwp: if ent { c.npwp.clone() } else { String::new() }, contact: String::new() },
+        Party { name: their_name, role: their_role, company: if ent { doc.customer_name.clone() } else { String::new() }, address: address.clone().unwrap_or_default().replace('\n', ", "), npwp: npwp.unwrap_or_default().to_string(), contact: pic },
+    );
     s.bar("Parties");
-    s.table(&[("", 33.0), ("Provider", 70.0), ("Customer", 70.0)], parties);
+    s.blocks.push(SofBlock::Table(table));
     let refs = vec![
         (t("Quotation"), quote_no.clone()),
         (t("Subscription form"), sof_no),
         (t("Work order"), wo_numbers),
         (t("Activation certificate"), if sac { String::new() } else { sac_no }),
-        (t("Customer ID"), customer_code),
         (t("Customer PO number"), doc.field("customer_po")),
         (t("Product ID"), product_id),
         (t("Ticket number"), doc.field("ticket_no")),
@@ -329,11 +373,10 @@ pub async fn build(
         s.table(&[("Device", 75.0), ("SN", 45.0), ("Qty", 18.0), ("Location", 35.0)], loaned);
     }
 
-    let mut technicians = String::new();
     if sac {
         let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).or_else(|| chrono::FixedOffset::east_opt(7 * 3600)).expect("offset");
         let clock = |d: Option<chrono::DateTime<chrono::Utc>>| d.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_default();
-        technicians = wos.iter().filter_map(|w| w.4.clone()).collect::<Vec<_>>().join(", ");
+        let technicians = wos.iter().filter_map(|w| w.4.clone()).collect::<Vec<_>>().join(", ");
         let checklist: Vec<String> = wos.iter().flat_map(|w| w.3.iter().cloned()).collect();
         s.kv("Work carried out", vec![
             (t("Technician"), technicians.clone()),
@@ -472,10 +515,27 @@ pub async fn build(
         s.note("Notes", doc.field("notes"));
     }
 
-    if sac {
-        // Teknisi | Pihak Pertama | Pihak Kedua.
-        out.signers.insert(0, Signer { caption: t("Technician"), org: c.legal_name(), name: technicians.split(", ").next().unwrap_or_default().to_string(), role: String::new(), stamp: false, note: None, image: None });
+    if !ent {
+        for x in out.signers.iter_mut().take(1) {
+            x.org = c.seller_name(false);
+        }
     }
+    if !sac && !goods {
+        let trial = trial_days > 0 && !cloud;
+        let period = match (day(&act), day(&until)) {
+            (Some(a), Some(b)) if trial => format!(" {a} - {b}"),
+            _ => String::new(),
+        };
+        let note = if trial {
+            format!("{}{period} {}", t("The service has worked well, as it should, during the trial"), t("and is handed over."))
+        } else {
+            t("The service has worked well, as it should, and is handed over.")
+        };
+        s.blocks.push(SofBlock::Verdict(if trial { t("TRIAL PASSED") } else { t("WORKING PROPERLY") }, note));
+    }
+    let manager = account_manager(state, doc.quotation_id).await?;
+    let date = if sac { day(&act) } else { day(&doc.field("handover_date")) }.unwrap_or_default();
+    out.summary = summary(&customer_code, line_name, (if sac { t("Activation date") } else { t("Handover date") }, date), manager);
     s.blocks.push(SofBlock::Signatures);
 
     out.to = None;
@@ -486,6 +546,5 @@ pub async fn build(
     out.terms = Vec::new();
     out.closing = None;
     out.blocks = s.blocks;
-    out.subtitle = Some(if sac { "Service activation certificate" } else { "Service handover certificate" }.into());
     Ok(())
 }

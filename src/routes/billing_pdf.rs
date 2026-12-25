@@ -1,6 +1,6 @@
 //! Server-side PDF for billing documents: logo of the service line (Wise Cloud / Network / Managed, or the
 //! company logo for merged documents), letterhead with the three offices, line kinds (MRC/OTC/Biaya Jasa/
-//! Harga Perangkat), Coretax totals, payment block (berfaktur → company accounts, non-faktur → personal
+//! Harga Perangkat), Coretax totals, payment block (berfaktur → company accounts, non-faktur tagihan → personal
 //! accounts), PAID mark and a stamp box on paid enterprise receipts above Rp 5 juta.
 
 use super::shared::{doc_items, doc_label, my_customer, BillingDoc, BillingItem, DOC_SELECT};
@@ -43,6 +43,8 @@ pub use crate::settings::CompanySettings as Letterhead;
 
 #[allow(dead_code)]
 struct BillTo {
+    /// Pelanggan perorangan: NIK, bukan NPWP.
+    nik: Option<String>,
     npwp: Option<String>,
     address: Option<String>,
     phone: Option<String>,
@@ -93,7 +95,9 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, viewer: Option<&str>) 
                     .bind(cid)
                     .fetch_optional(&state.db)
                     .await?;
+            let nik: Option<String> = sqlx::query_scalar("SELECT NULLIF(ktp_number, '') FROM customers WHERE id = $1 AND customer_type = 'IND'").bind(cid).fetch_optional(&state.db).await?.flatten();
             BillTo {
+                nik,
                 npwp,
                 address,
                 phone,
@@ -104,7 +108,7 @@ pub async fn build_pdf(state: &AppState, doc: BillingDoc, viewer: Option<&str>) 
         }
         (None, Some(pid)) => {
             let (email, phone, pic): (String, String, String) = sqlx::query_as("SELECT email, phone, pic_name FROM prospects WHERE id = $1").bind(pid).fetch_one(&state.db).await?;
-            BillTo { npwp: None, address: None, phone: Some(phone), contact_name: Some(pic.clone()).filter(|p| !p.is_empty()), contact_email: Some(email), contact_phone: None }
+            BillTo { nik: None, npwp: None, address: None, phone: Some(phone), contact_name: Some(pic.clone()).filter(|p| !p.is_empty()), contact_email: Some(email), contact_phone: None }
         }
         (None, None) => return Err(AppError::NotFound),
     };
@@ -284,7 +288,7 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
         dp70_allowed: false,
     };
     let items = vec![BillingItem { description: desc.into(), quantity: rust_decimal::Decimal::ONE, unit_price: price, amount: price, line_kind: "MRC".into() }];
-    let bill = BillTo { npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
+    let bill = BillTo { nik: None, npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
     let sk = if points.is_empty() { None } else { Some(points) };
     let extra = BillExtra { rows: vec![("SKU".into(), String::new(), String::new())], contact_name: Some("Nama PIC".into()), ..Default::default() };
     let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill, "id", &head, sk, &extra))
@@ -641,9 +645,10 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let bottom = 47.0_f32;
     let top = 246.0_f32;
     let label = match doc.doc_type.as_str() {
-        "QUO" => t("QUOTATION"),
-        "INV" if paid => t("PAID INVOICE"),
-        "INV" => t("INVOICE"),
+        // Judul dan nama dokumen selalu bahasa Inggris (keputusan 25 Des 2026).
+        "QUO" => "QUOTATION".to_string(),
+        "INV" if paid => "PAID INVOICE".to_string(),
+        "INV" => "INVOICE".to_string(),
         _ => doc_label(&doc.doc_type).to_uppercase(),
     };
     macro_rules! new_page {
@@ -667,7 +672,10 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         ly -= 4.1;
     };
     if let Some(n) = x.contact_name.as_deref().filter(|n| !n.is_empty()) {
-        line(&pen, n, false);
+        // Perorangan: kontak = pelanggan sendiri, jangan dicetak dua kali.
+        if n != doc.customer_name {
+            line(&pen, n, false);
+        }
     }
     line(&pen, &doc.customer_name, true);
     if let Some(code) = doc.customer_code.as_deref() {
@@ -682,6 +690,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         if let Some(n) = bill.npwp.as_deref().filter(|n| !n.is_empty()) {
             line(&pen, &format!("NPWP {n}"), false);
         }
+    } else if let Some(n) = bill.nik.as_deref() {
+        line(&pen, &format!("NIK {n}"), false);
     }
     if let Some(p) = bill.phone.as_deref().or(bill.contact_phone.as_deref()).filter(|p| !p.is_empty()) {
         line(&pen, p, false);
@@ -721,16 +731,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     }
     y = ly.min(fy + 1.3) - 4.0;
 
-    // ── Item table (navy head)
-    // Kolom SKU melebar mengikuti SKU terpanjang supaya tidak menabrak deskripsi.
-    let sku_w = x.rows.iter().map(|r| width_mm(&r.0, 6.8, false) + 3.5).fold(13.2, f32::max).min(30.0);
-    let (c_sku, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 1.8 + sku_w, 131.0, 156.0, 168.5, right - 1.8);
+    // ── Item table (navy head): No | Deskripsi (SKU kecil di bawah) | Jml | Harga Satuan | Disc | Jumlah
+    let (c_no, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 11.0, 131.0, 156.0, 168.5, right - 1.8);
     let desc_w = c_qty - 10.0 - c_desc;
     let table_head = |pen: &Pen, y: f32| {
         pen.fill(left, y - 7.6, right - left, 7.6, NAVY);
         pen.color((1.0, 1.0, 1.0));
         let by = y - 5.0;
-        pen.text("SKU", 7.3, c_sku, by, true);
+        pen.text("No", 7.3, c_no, by, true);
         pen.text(&t("Description"), 7.3, c_desc, by, true);
         pen.right(&t("Qty"), 7.3, c_qty, by, true);
         pen.right(&t("Unit price"), 7.3, c_unit, by, true);
@@ -742,16 +750,21 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     for (n, item) in items.iter().enumerate() {
         let (sku, pdesc, meta) = x.rows.get(n).cloned().unwrap_or_default();
         let desc = wrap_mm(&item.description, 7.6, desc_w);
-        let sub: Vec<String> = if pdesc.is_empty() { Vec::new() } else { wrap_mm(&pdesc, 6.6, desc_w) };
-        let h = desc.len() as f32 * 3.8 + sub.len() as f32 * 3.3 + if meta.is_empty() { 0.0 } else { 3.3 } + 4.0;
+        let mut sub: Vec<String> = if matches!(sku.as_str(), "" | "MRC" | "OTC" | "JASA" | "BRG") { Vec::new() } else { vec![sku] };
+        if !pdesc.is_empty() {
+            sub.extend(wrap_mm(&pdesc, 6.6, desc_w));
+        }
+        if !meta.is_empty() {
+            sub.push(meta);
+        }
+        let h = desc.len() as f32 * 3.8 + sub.len() as f32 * 3.3 + 4.0;
         if y - h < bottom + 4.0 {
             y = new_page!();
             table_head(&pen, y);
             y -= 7.6 + 5.4;
         }
-        pen.color(MUTED);
-        pen.text(&sku, 6.8, c_sku, y, false);
         pen.color(INK);
+        pen.text(&(n + 1).to_string(), 7.6, c_no, y, false);
         let mut ry = y;
         for l in &desc {
             pen.text(l, 7.6, c_desc, ry, false);
@@ -760,10 +773,6 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(MUTED);
         for l in &sub {
             pen.text(l, 6.6, c_desc, ry + 0.4, false);
-            ry -= 3.3;
-        }
-        if !meta.is_empty() {
-            pen.text(&meta, 6.6, c_desc, ry + 0.4, false);
             ry -= 3.3;
         }
         pen.color(INK);
@@ -850,7 +859,10 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                     v.push("The terms below are given in Indonesian, the governing language of this quotation.".into());
                 }
                 let valid_days = (valid_until - doc.issue_date).num_days();
-                v.extend(p.iter().map(|x| fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()))))
+                v.extend(p.iter().map(|x| {
+                    let x = fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()));
+                    if ent { x } else { personal_terms(&x) }
+                }))
             }
             None => v.push(t(if ent { "This quotation becomes binding once signed by both parties." } else { "This quotation becomes binding once you approve it in the Wise Zone portal." })),
         }
@@ -879,6 +891,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     } else {
         Vec::new()
     };
+    let terms: Vec<String> = if ent || quo { terms } else { terms.iter().map(|x| personal_terms(x)).collect() };
     if !terms.is_empty() {
         if y - 14.0 < bottom {
             y = new_page!();
@@ -950,8 +963,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     };
     let (sname, srole, simg) = x.signer.as_ref().map(|(n, r, i)| (n.clone(), r.clone(), i.as_ref())).unwrap_or_default();
     if quo {
-        sign(&pen, left, y, &t("Sincerely,"), &head.legal_name(), &sname, &srole, simg);
-        sign(&pen, right - sw, y, &t("Approved by,"), &doc.customer_name, doc.accepted_name.as_deref().unwrap_or(""), "", None);
+        sign(&pen, left, y, &t("Approved by,"), &doc.customer_name, doc.accepted_name.as_deref().unwrap_or(""), "", None);
+        sign(&pen, right - sw, y, &t("Sincerely,"), &head.seller_name(ent), &sname, &srole, simg);
     } else {
         let payment = head.payment_lines(ent);
         if !payment.is_empty() {
@@ -978,7 +991,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             pen.text(&t("Stamp"), 6.0, bx + 6.0, by + 8.6, false);
             pen.text(&t("duty"), 6.0, bx + 7.0, by + 5.4, false);
         }
-        sign(&pen, right - sw, y, &t("Sincerely,"), &head.legal_name(), &sname, &srole, simg);
+        sign(&pen, right - sw, y, &t("Sincerely,"), &head.seller_name(ent), &sname, &srole, simg);
     }
 
     // ── Every page: letterhead, title, number, date · page x of y, footer.
@@ -1107,9 +1120,6 @@ pub struct PoSheet {
     /// (deskripsi, keterangan jenis, jumlah, harga satuan, PPN, total)
     pub rows: Vec<(String, String, String, i64, i64, i64)>,
     pub total: i64,
-    pub vat_note: Option<String>,
-    /// Ketentuan berlabel: (label, isi; baris dipisah "\n").
-    pub terms: Vec<(String, String)>,
 }
 
 /// Blok isi Formulir Berlangganan (kanvas p-sof, p-sofn, p-sofnt, p-sofm).
@@ -1351,35 +1361,36 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         let values: Vec<Vec<(String, bool)>> = cells.iter().map(|(_, v)| runs(v, 7.0, cw - 4.0)).collect();
         let vn = values.iter().map(|v| v.len()).max().unwrap_or(1) as f32;
         let refs = runs(rv, 7.0, right - left - 4.0);
-        let split = 9.6 + (vn - 1.0) * 3.2 + 2.0;
-        let h = split + 6.0 + refs.len() as f32 * 3.2 + 1.5;
+        let split = 7.4 + (vn - 1.0) * 3.2 + 2.0;
+        let h = if rk.is_empty() { split + 2.0 } else { split + 6.0 + refs.len() as f32 * 3.2 + 1.5 };
         pen.frame(left, y - h + 2.0, right - left, h, 0.80);
-        pen.color(MUTED);
-        pen.text(&t("Order summary"), 6.4, left + 2.0, y - 1.6, false);
-        pen.line(left, y - 2.6, right, y - 2.6, 0.86, 0.3);
         for (i, ((k, _), v)) in cells.iter().zip(values.iter()).enumerate() {
             let x = left + i as f32 * cw;
             if i > 0 {
-                pen.line(x, y - 2.6, x, y - split, 0.86, 0.3);
+                pen.line(x, y + 2.0, x, y - split, 0.86, 0.3);
             }
             pen.color(MUTED);
-            pen.text(k, 6.2, x + 2.0, y - 5.6, false);
-            pen.runs(v, 7.0, x + 2.0, y - 9.6, 3.2, INK, false);
+            pen.text(k, 6.2, x + 2.0, y - 2.4, false);
+            pen.runs(v, 7.0, x + 2.0, y - 6.6, 3.2, INK, false);
         }
-        pen.line(left, y - split, right, y - split, 0.86, 0.3);
-        pen.color(MUTED);
-        pen.text(rk, 6.2, left + 2.0, y - split - 2.8, false);
-        pen.runs(&refs, 7.0, left + 2.0, y - split - 6.0, 3.2, INK, false);
-        y -= h + 3.0;
+        if !rk.is_empty() {
+            pen.line(left, y - split, right, y - split, 0.86, 0.3);
+            pen.color(MUTED);
+            pen.text(rk, 6.2, left + 2.0, y - split - 2.8, false);
+            pen.runs(&refs, 7.0, left + 2.0, y - split - 6.0, 3.2, INK, false);
+        }
+        y -= h + 4.0;
     }
     let money = |v: i64| format_idr(v);
-    let sign_below = !doc.signers.is_empty() && !doc.blocks.iter().any(|b| matches!(b, SofBlock::Signatures));
+    let sign_below = !doc.signers.is_empty();
     let last_bar = doc.blocks.iter().rposition(|b| matches!(b, SofBlock::Bar(..)));
     for (index, b) in doc.blocks.iter().enumerate() {
         // Tanda tangan tidak boleh sendirian di halaman baru: bagian teks terakhir ikut pindah bersamanya.
         if sign_below && Some(index) == last_bar {
             let tail: Option<f32> = doc.blocks[index + 1..].iter().try_fold(0.0, |sum, b| match b {
                 SofBlock::Note(text, _) => Some(sum + runs(text, 7.0, right - left).len() as f32 * 3.6 + 3.0),
+                SofBlock::Verdict(..) => Some(sum + 18.0),
+                SofBlock::Signatures => Some(sum),
                 _ => None,
             });
             if let Some(tail) = tail {
@@ -1393,6 +1404,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold, italic: &italic };
                 y = 246.0;
             }
+            // Bilah tepat di atas tabel menyatu dengan kepala tabelnya (tidak ada tabel dobel).
+            SofBlock::Bar(..) if matches!(doc.blocks.get(index + 1), Some(SofBlock::Table(_))) => {}
             SofBlock::Bar(title, hint) => {
                 room!(14.0);
                 pen.fill(left, y - 2.0, right - left, 5.8, NAVY);
@@ -1618,15 +1631,23 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 2.0;
             }
+            // Kotak hijau "✓ LULUS UJI COBA" + kalimat, tepat sebelum tanda tangan (tidak boleh terpisah halaman).
             SofBlock::Verdict(title, note) => {
                 let green = (0.08_f32, 0.34, 0.17);
-                room!(18.0);
-                pen.fill(left, y - 10.0, right - left, 14.0, (0.92, 0.96, 0.93));
+                let tw = width_mm(&ascii(title), 10.0, true) + 16.0;
+                let lines = runs(note, 7.2, right - left - tw - 4.0);
+                let h = (lines.len() as f32 * 3.4 + 6.0).max(13.0);
+                room!(h + 4.0 + 54.0);
+                let top = y + 2.0;
+                pen.fill(left, top - h, right - left, h, (0.92, 0.96, 0.93));
+                let cy = top - h / 2.0;
+                pen.layer.set_outline_color(Color::Rgb(Rgb::new(green.0, green.1, green.2, None)));
+                pen.layer.set_outline_thickness(1.6);
+                pen.layer.add_line(Line { points: [(left + 4.0, cy), (left + 5.4, cy - 1.4), (left + 8.4, cy + 1.8)].iter().map(|(a, b)| (Point::new(Mm(*a), Mm(*b)), false)).collect(), is_closed: false });
                 pen.color(green);
-                let (title, note) = (ascii(title), ascii(note));
-                pen.text(&title, 11.0, (left + right - width_mm(&title, 11.0, true)) / 2.0, y - 2.0, true);
-                pen.text(&note, 7.4, (left + right - width_mm(&note, 7.4, false)) / 2.0, y - 7.2, false);
-                y -= 17.0;
+                pen.text(&ascii(title), 10.0, left + 11.0, cy - 1.2, true);
+                pen.runs(&lines, 7.2, left + tw, cy + (lines.len() as f32 - 1.0) * 1.7 - 1.0, 3.4, INK, false);
+                y -= h + 3.0;
             }
             SofBlock::Photos(photos) => {
                 let w = (right - left - 4.0) / 2.0;
@@ -1647,7 +1668,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
             }
             SofBlock::Signatures => {
-                room!(54.0);
+                room!(46.0);
                 draw_signers(&pen, doc, y - 4.0, columns, lang);
                 y -= 48.0;
             }
@@ -1661,11 +1682,19 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     xs.push((x, x + w));
                     x += w;
                 }
-                room!(14.0);
+                room!(16.0);
                 pen.fill(left, y - 2.2, right - left, 6.0, NAVY);
                 pen.color((1.0, 1.0, 1.0));
+                let bar = index.checked_sub(1).and_then(|i| match &doc.blocks[i] {
+                    SofBlock::Bar(title, _) => Some(title),
+                    _ => None,
+                });
                 for (i, c) in tb.cols.iter().enumerate() {
-                    if c.2 { pen.right(&c.0, 6.6, xs[i].1 - 1.8, y, true) } else { pen.text(&c.0, 6.6, xs[i].0 + 1.8, y, true) }
+                    let label = match bar {
+                        Some(title) if i == 0 => title,
+                        _ => &c.0,
+                    };
+                    if c.2 { pen.right(label, 6.6, xs[i].1 - 1.8, y, true) } else { pen.text(label, if i == 0 && bar.is_some() { 7.0 } else { 6.6 }, xs[i].0 + 1.8, y, true) }
                 }
                 y -= 7.0;
                 for row in &tb.rows {
@@ -1858,67 +1887,68 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y -= 3.0;
     }
     if let Some(po) = &doc.po {
-        // No | Deskripsi | Jumlah | Harga Satuan | PPN | Total
-        let (c_desc, c_qty, c_unit, c_vat) = (left + 11.0, 111.0, 138.0, 163.0);
+        // Sama dengan penawaran: No | Deskripsi | Jml | Harga Satuan | Disc | Jumlah, lalu Subtotal/DPP/PPN/Total.
+        let (c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 11.0, 131.0, 156.0, 168.5, right - 1.8);
+        y -= 2.0;
         room!(20.0);
         pen.fill(left, y - 2.6, right - left, 7.4, NAVY);
         pen.color((1.0, 1.0, 1.0));
-        pen.text(&t("No."), 7.3, left + 2.0, y, true);
-        pen.text(&t("Description of goods/services"), 7.3, c_desc, y, true);
-        pen.right(&t("Quantity"), 7.3, c_qty, y, true);
+        pen.text("No", 7.3, left + 1.8, y, true);
+        pen.text(&t("Description"), 7.3, c_desc, y, true);
+        pen.right(&t("Qty"), 7.3, c_qty, y, true);
         pen.right(&t("Unit price"), 7.3, c_unit, y, true);
-        pen.right(&t("VAT"), 7.3, c_vat, y, true);
-        pen.right(&t("Total"), 7.3, right - 2.0, y, true);
+        pen.right("Disc", 7.3, c_disc, y, true);
+        pen.right(&t("Amount"), 7.3, c_amt, y, true);
         y -= 8.2;
         for (i, (desc, kind, qty, unit, vat, total)) in po.rows.iter().enumerate() {
             let lines = wrap_mm(desc, 7.6, c_qty - c_desc - 18.0);
             let h = lines.len() as f32 * 3.8;
             room!(h + 8.0);
             pen.color(INK);
-            pen.text(&(i + 1).to_string(), 7.6, left + 2.0, y, false);
+            pen.text(&(i + 1).to_string(), 7.6, left + 1.8, y, false);
             for (j, l) in lines.iter().enumerate() {
                 pen.text(l, 7.6, c_desc, y - j as f32 * 3.8, false);
             }
             pen.right(qty, 7.6, c_qty, y, false);
             pen.right(&format_idr(*unit), 7.6, c_unit, y, false);
-            pen.right(&format_idr(*vat), 7.6, c_vat, y, false);
-            pen.right(&format_idr(*total), 7.6, right - 2.0, y, false);
+            pen.color(MUTED);
+            pen.right("-", 7.6, c_disc, y, false);
+            pen.color(INK);
+            pen.right(&format_idr(*total - *vat), 7.6, c_amt, y, false);
             pen.color(MUTED);
             pen.text(kind, 6.6, c_desc, y - h, false);
             let sep = y - h - 2.4;
             pen.line(left, sep, right, sep, RULE, 0.3);
-            y = sep - 4.6;
+            y = sep - 5.2;
         }
-        room!(16.0);
+        let vat: i64 = po.rows.iter().map(|r| r.4).sum();
+        let subtotal = po.total - vat;
+        let mut rows = vec![(t("Subtotal"), subtotal)];
+        if vat > 0 {
+            rows.push((t("DPP (11/12)"), crate::calc::compute_totals(&[crate::calc::Line { description: String::new(), quantity: rust_decimal::Decimal::ONE, unit_price: subtotal }], true).dpp));
+            rows.push((t("PPN 12%"), vat));
+        }
+        room!(rows.len() as f32 * 4.4 + 16.0);
+        let tl = 128.0;
+        for (k, v) in &rows {
+            pen.color(INK);
+            pen.text(k, 7.6, tl, y, false);
+            pen.right(&format_idr(*v), 7.6, right - 1.8, y, false);
+            y -= 4.4;
+        }
+        pen.line(tl - 1.5, y + 2.6, right, y + 2.6, 0.2, 0.4);
+        y -= 0.6;
         pen.color(NAVY);
-        pen.text(&t("Grand Total"), 7.8, c_desc, y, true);
-        pen.right(&format_idr(po.total), 7.8, right - 2.0, y, true);
-        y -= 6.4;
+        pen.text(&t("Total"), 7.8, tl, y, true);
+        pen.right(&format_idr(po.total), 7.8, right - 1.8, y, true);
+        y -= 5.6;
         pen.color(MUTED);
         let words = format!("{}: {}", t("In words"), words_of(po.total));
-        for (l, _) in runs(&words, 7.0, right - left) {
-            pen.layer.use_text(ascii(&l), 7.0, Mm(right - width_mm(&l, 7.0, false)), Mm(y), &italic);
-            y -= 3.6;
-        }
-        if let Some(n) = &po.vat_note {
-            y -= 1.2;
-            pen.color(MUTED);
-            pen.right(n, 6.4, right, y, false);
-            y -= 3.2;
+        for (l, _) in runs(&words, 6.8, right - left) {
+            pen.layer.use_text(ascii(&l), 6.8, Mm(right - width_mm(&l, 6.8, false) - 1.0), Mm(y), &italic);
+            y -= 3.4;
         }
         y -= 4.0;
-        for (label, body) in &po.terms {
-            let lines: Vec<String> = body.lines().flat_map(|l| wrap_mm(l, 7.2, right - left - 43.0)).collect();
-            room!(lines.len() as f32 * 3.6 + 1.6);
-            pen.color(MUTED);
-            pen.text(label, 7.2, left, y, false);
-            pen.color(INK);
-            for (j, l) in lines.iter().enumerate() {
-                pen.text(l, 7.2, left + 43.0, y - j as f32 * 3.6, false);
-            }
-            y -= lines.len() as f32 * 3.6 + 1.4;
-        }
-        y -= 3.0;
     }
     if !doc.terms.is_empty() {
         room!(12.0);
@@ -2061,6 +2091,22 @@ pub fn sk_key(service_line: Option<&str>, item_names: &[&str]) -> &'static str {
     }
 }
 
+/// Dokumen pelanggan perorangan: tanpa PPN, bea meterai, faktur pajak, dan data perusahaan.
+pub fn personal_terms(point: &str) -> String {
+    [
+        ("belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan", "belum termasuk biaya layanan"),
+        ("data perusahaan dan dokumen KYC", "data diri dan dokumen KYC"),
+        ("rekening resmi perusahaan yang tercantum", "rekening yang tercantum"),
+        ("nama pelanggan dan perusahaan", "nama pelanggan"),
+        ("Kuitansi dan faktur pajak diterbitkan", "Kuitansi diterbitkan"),
+        ("the company's official account stated", "the account stated"),
+        ("the customer and company name", "the customer name"),
+        ("The receipt and tax invoice are", "The receipt is"),
+    ]
+    .iter()
+    .fold(point.to_string(), |s, (a, b)| s.replace(a, b))
+}
+
 /// Angka di S&K yang mengikuti portal: `{masa_berlaku}` (hari, dari tanggal penawaran) dan `{jatuh_tempo}` (Pengaturan).
 pub fn fill_terms(point: &str, valid_days: i64, due_days: i64) -> String {
     let words = |n: i64| format!("{n} ({})", in_words("id", n).trim_end_matches(" rupiah"));
@@ -2154,6 +2200,12 @@ pub fn sk_points(service_line: Option<&str>, prospect: bool, item_names: &[&str]
 
 #[cfg(test)]
 mod file_name_tests {
+    #[test]
+    fn personal_terms_drop_vat_and_company() {
+        let terms: Vec<String> = ["CLOUD", "MANAGED"].iter().flat_map(|k| super::sk_default(k)).map(|x| super::personal_terms(&x)).collect();
+        assert!(terms.iter().all(|x| !x.contains("PPN 12%") && !x.contains("meterai")), "{terms:?}");
+    }
+
     #[test]
     fn number_then_company() {
         assert_eq!(super::pdf_file_name(Some("INV-ENT/ATT/26/12/0002"), "document", "PT Nusantara Data Prima"), "INV-ENT-ATT-26-12-0002_PTNusantaraDataPrima");

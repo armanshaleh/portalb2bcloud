@@ -508,3 +508,23 @@ Data demo harus punya contoh untuk semua alur: General (penawaran sampai MSA), C
 - SOF Internet Partnership: bagian "Setoran Kemitraan" (BHP, USO). Nilai dari isian SOF oleh staf; kosong = dari Pengaturan › Perusahaan; keduanya kosong = "Belum diisi".
 
 SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo mengikuti. Tes latensi diukur ke CPE.
+
+## Keputusan 25 Des 2026, format dokumen dan perorangan (menggantikan bagian lama bila bertentangan)
+
+### Format cetakan
+- Judul dan nama dokumen bahasa Inggris: QUOTATION, SERVICE ORDER FORM (SOF), INVOICE, PAID INVOICE, WORK ORDER (WO, dulu SPK), SERVICE ACTIVATION CERTIFICATE (SAC), SERVICE HANDOVER CERTIFICATE (SHC), PURCHASE ORDER. Isi dokumen tetap mengikuti bahasa akun. Menggantikan catatan judul cetak bahasa Indonesia dan "KUITANSI".
+- QUOTATION, INVOICE, PAID INVOICE, PURCHASE ORDER satu format: kop logo lini, "Kepada" kiri dan fakta kanan, satu tabel No · Deskripsi (SKU kecil di bawah) · Jml · Harga Satuan · Disc · Jumlah, Subtotal · DPP · PPN · Total · Terbilang, "Syarat & Ketentuan" bernomor.
+- Tanda tangan: QUOTATION dan PURCHASE ORDER dua pihak (kiri "Disetujui oleh," pelanggan/vendor; kanan "Hormat kami," kami). INVOICE dan PAID INVOICE hanya kami; PAID INVOICE dengan cap LUNAS.
+- SOF, WO, SAC, SHC satu format: kotak 4 sel (ID Pelanggan, Lini Layanan, Jenis Pesanan/Jadwal/Tanggal Aktivasi/Serah Terima, Manajer Akun), lalu 1. Para pihak, 2. Referensi, 3. Data layanan, lalu bagian khusus per dokumen, tanda tangan dua pihak di bawah. SAC tanpa kolom tanda tangan teknisi.
+- Judul bagian huruf kalimat. Bilah di atas tabel menyatu jadi kepala tabel (tidak ada tabel dobel).
+- SHC: kotak hijau "LULUS UJI COBA" (atau "BERFUNGSI DENGAN BAIK" tanpa uji coba / Cloud) tepat sebelum tanda tangan.
+- Tanda tangan tidak boleh sendirian di halaman baru.
+- Tulis **"faktur tagihan"** lengkap di semua teks Indonesia; "faktur" saja terbaca faktur pajak.
+
+### Pelanggan perorangan
+- Hanya Wise Cloud (colocation) dan Wise Managed; **Wise Network khusus perusahaan**. Total penawaran harus **di bawah Rp10 juta**. Dijaga di database (migrasi 0050).
+- Verifikasi Dasar (KTP) cukup untuk memesan.
+- Dokumen: tanpa nama PT, NPWP, PPN/DPP, bea meterai, dan faktur pajak; identitas NIK; pembayaran ke rekening Direktur (Pengaturan › Pembayaran). Penjual dan pihak kami = **nama Direktur** (Pengaturan › Pembayaran › Nama direktur, `CompanySettings.director_name`).
+
+### Alur Cloud
+- Colocation/Cloud: Penawaran → SOF → faktur tagihan → **WO** → SAC → MSA. SAC dibuat saat WO selesai, bukan otomatis saat SOF ditandatangani.

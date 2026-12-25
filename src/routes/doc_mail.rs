@@ -21,7 +21,7 @@ fn badge(doc: &BillingDoc) -> String {
     }
 }
 
-/// Faktur tagihan disetujui → email ke kontak Keuangan pelanggan dengan PDF faktur.
+/// Faktur tagihan disetujui → email ke kontak Keuangan pelanggan dengan PDF faktur tagihan.
 pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<()> {
     let Some(doc) = load(state, id).await? else { return Ok(()) };
     if doc.doc_type != "INV" || doc.customer_id.is_none() {
@@ -43,8 +43,8 @@ pub async fn invoice_issued(state: &AppState, id: Uuid, actor: Option<(Uuid, &st
     let account = accounts.first().map(|a| one_line(a)).unwrap_or_else(|| "[NOMOR REKENING]".into());
     let body = format!(
         "{}# Faktur tagihan terbit\n\nYth. {},\n\n| Nomor: {number}\n{period}| Total: {}\n| Jatuh Tempo: {due}\n\n\
-         ~ Transfer ke rekening perusahaan {account} dan cantumkan nomor faktur di berita transfer.\n\n\
-         [[Lihat Faktur]] {}/user/billing/{id}",
+         ~ Transfer ke rekening perusahaan {account} dan cantumkan nomor faktur tagihan di berita transfer.\n\n\
+         [[Lihat Faktur Tagihan]] {}/user/billing/{id}",
         badge(&doc),
         one_line(&doc.customer_name),
         format_idr(doc.total),
@@ -94,7 +94,7 @@ pub async fn invoice_paid(state: &AppState, id: Uuid, actor: Option<(Uuid, &str)
         .unwrap_or_else(|| "-".into());
     let paid_en = doc.paid_at.map(|t| date_en((t + chrono::Duration::hours(state.cfg.tz_offset_hours.into())).date_naive())).unwrap_or_else(|| "-".into());
     let body = format!(
-        "{}# Terima kasih, pembayaran diterima\n\nYth. {},\n\n| Faktur: {number}\n| Dibayar: {paid}\n| Jumlah: {}\n| Status: LUNAS\n\n\
+        "{}# Terima kasih, pembayaran diterima\n\nYth. {},\n\n| Faktur tagihan: {number}\n| Dibayar: {paid}\n| Jumlah: {}\n| Status: LUNAS\n\n\
          [[Lihat Tagihan]] {}/user/billing/{id}\n\n~ Faktur pajak dikirim terpisah setelah terbit.",
         badge(&doc),
         one_line(&doc.customer_name),

@@ -755,7 +755,7 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         let po: Uuid = sqlx::query_scalar(
             "INSERT INTO purchase_orders (vendor_id, status, service_line, order_date, delivery_date, payment_terms, attn, with_vat, subtotal, dpp, vat, total, approved_by, approved_name, approved_at,
                 sent_at, received_at, vendor_invoice_no, vendor_invoice_date, vendor_invoice_amount, paid_at, paid_amount, created_by, delivery_location)
-             VALUES ($1, $2, $3::service_line, $4, $5, '30 hari setelah faktur diterima', $6, true, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id",
+             VALUES ($1, $2, $3::service_line, $4, $5, '30 hari setelah faktur tagihan diterima', $6, true, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) RETURNING id",
         )
         .bind(vendor_ids[*v])
         .bind(status)

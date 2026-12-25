@@ -329,7 +329,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
         .bind(until)
         .fetch_all(&mut *tx)
         .await?;
-        // Internet Partnership (bulanan tanpa PPN) selalu fakturnya sendiri, walau pelanggan minta faktur digabung.
+        // Internet Partnership (bulanan tanpa PPN) selalu faktur tagihannya sendiri, walau pelanggan minta faktur tagihan digabung.
         let mut groups: Vec<((bool, Option<String>), Vec<&DueService>)> = Vec::new();
         for s in &services {
             let partnership = super::billing_pdf::is_kso_quote(&state.db, Some(&s.service_line), &[&s.service_name]).await?;

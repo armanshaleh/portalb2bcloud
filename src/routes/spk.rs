@@ -3,7 +3,8 @@
 //! move them ASSIGNED → ON_THE_WAY → ON_SITE → DONE and upload at least three photos before finishing. For vendor
 //! work NOC records the vendor, the photos and the report. Every step is audited and NOC/sales are notified on completion.
 
-use super::billing_pdf::{bi, pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
+use super::billing_pdf::{bi, pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer, SofBlock};
+use super::cert_docs;
 use super::shared::serve_file;
 use crate::auth::{CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
@@ -321,7 +322,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     .bind(vendor.then_some(&vendor_pic).filter(|s| !s.is_empty()))
     .bind(vendor.then_some(&vendor_phone).filter(|s| !s.is_empty()))
     .bind(scheduled)
-    .bind(field("install_address"))
+    .bind(Some(field("install_address")).filter(|a| !a.is_empty()).unwrap_or_else(|| "Data Center Wise Cloud".into()))
     .bind(field("site_pic"))
     .bind(field("site_phone"))
     .bind(Some(&instructions).filter(|s| !s.is_empty()))
@@ -528,7 +529,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     // Kanvas "SURAT PERINTAH KERJA": Kepada + Lini/Jadwal, data kerja, perangkat + SN, checklist, jam, TTD Teknisi + PIC Lokasi.
     let extra: (serde_json::Value, Vec<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
         "SELECT w.materials, w.checklist, w.site_coords, c.address, c.npwp_number, s.service_line::text,
-                (SELECT string_agg(DISTINCT sd.doc_number, ' · ') FROM service_docs sd WHERE sd.doc_kind = 'FAB' AND sd.id = s.parent_id),
+                (SELECT string_agg(DISTINCT sd.doc_number, ' · ') FROM service_docs sd WHERE sd.doc_kind = 'FAB' AND sd.id = COALESCE(s.parent_id, s.id)),
                 q.doc_number
          FROM work_orders w JOIN customers c ON c.id = w.customer_id LEFT JOIN service_docs s ON s.id = w.ba_id
          LEFT JOIN billing_documents q ON q.id = s.quotation_id WHERE w.id = $1",
@@ -536,81 +537,102 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     .bind(id)
     .fetch_one(&state.db)
     .await?;
-    let (materials, checklist, coords, address, npwp, line, sof_no, quo_no) = extra;
+    let (materials, checklist, coords, _address, _npwp, line, sof_no, quo_no) = extra;
     let line_name = match line.as_deref() {
         Some("CLOUD") => "Wise Cloud",
         Some("MANAGED") => "Wise Managed",
         _ => "Wise Network",
     };
-    let mut to_lines: Vec<String> = address.unwrap_or_default().lines().map(str::to_string).collect();
-    if let Some(n) = npwp.filter(|n| !n.is_empty()) {
-        to_lines.push(format!("NPWP {n}"));
-    }
-    let reference = [sof_no, quo_no, wo.ba_number.clone().filter(|_| false)].into_iter().flatten().collect::<Vec<_>>().join(" · ");
-    let mut rows = vec![
-        (t("Reference"), reference),
-        (if wo.executor == "VENDOR" { t("Vendor") } else { bi("Teknisi", "Technician") }, executor.clone()),
-        (t("Location"), wo.site_address.replace('\n', ", ")),
+    // Perorangan (tanpa NPWP): tanpa nama PT, penjualnya Direktur.
+    let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
+    let (ent, customer_code, qid): (bool, String, Option<Uuid>) = sqlx::query_as(
+        "SELECT c.customer_type = 'ENT', c.customer_code, s.quotation_id FROM work_orders w JOIN customers c ON c.id = w.customer_id LEFT JOIN service_docs s ON s.id = w.ba_id WHERE w.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await?;
+    let services: Option<String> = sqlx::query_scalar("SELECT string_agg(description, ', ' ORDER BY sort_order) FROM billing_items WHERE document_id = $1").bind(qid).fetch_one(&state.db).await?;
+    let vendor = wo.executor == "VENDOR";
+    let executor_org = if vendor { wo.vendor_name.clone().unwrap_or_default() } else { company.seller_name(ent) };
+    let executor_name = if vendor { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
+    let executor_role = if vendor { t("Vendor") } else { t("Field technician") };
+    let clock = |d: Option<chrono::DateTime<chrono::Utc>>| d.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string());
+    let location = wo.site_address.replace('\n', ", ");
+    let pic = [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+
+    // Susunan sama dengan SOF/SAC/SHC: ringkasan, 1 para pihak, 2 referensi, 3 data layanan, lalu bagian SPK.
+    let mut b: Vec<SofBlock> = vec![
+        SofBlock::Bar(format!("1. {}", t("Parties")), None),
+        SofBlock::Table(cert_docs::parties(
+            cert_docs::Party { name: executor_name.clone(), role: executor_role.clone(), company: executor_org.clone(), ..Default::default() },
+            cert_docs::Party {
+                name: wo.site_pic.clone(),
+                role: t("Site contact"),
+                company: if ent { wo.customer_name.clone() } else { String::new() },
+                // WO internal: tanpa alamat, NPWP, dan PIC lokasi (alamat dan PIC ada di data layanan).
+                ..Default::default()
+            },
+        )),
+        SofBlock::Bar(format!("2. {}", t("References")), None),
+        SofBlock::Kv(vec![(t("Quotation"), quo_no.unwrap_or_else(|| "—".into())), (t("Subscription form"), sof_no.unwrap_or_else(|| "—".into()))]),
+        SofBlock::Bar(format!("3. {}", t("Service data")), None),
+        SofBlock::Kv(vec![(t("Service"), services.unwrap_or_else(|| "—".into())), (t("Service line"), line_name.to_string()), (t("Location"), location), (t("Site contact"), pic)]),
+    ];
+    let mut tasks = vec![
+        (if vendor { t("Vendor") } else { bi("Teknisi", "Technician") }, executor.clone()),
+        (t("Start time"), clock(wo.arrived_at.or(wo.started_at)).unwrap_or_else(|| "........ : ........ WIB".into())),
+        (t("Finish time"), clock(wo.completed_at).unwrap_or_else(|| "........ : ........ WIB".into())),
     ];
     if let Some(c) = coords.filter(|c| !c.is_empty()) {
-        rows.push((t("Coordinates"), c));
+        tasks.push((t("Coordinates"), c));
     }
-    rows.push((t("Site contact"), [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")));
+    b.push(SofBlock::Bar(format!("4. {}", t("Technician tasks")), None));
+    b.push(SofBlock::Kv(tasks));
     if let Some(i) = wo.instructions.clone().filter(|s| !s.is_empty()) {
-        rows.push((t("Instructions"), i.replace('\n', " ")));
+        b.push(SofBlock::Wide(vec![(t("Instructions"), i.replace('\n', " "))]));
     }
-    let mut sections = vec![(t("Work order"), rows)];
-    if wo.status == "DONE" {
-        sections.push((
-            t("Completion report"),
-            vec![
-                (t("Completed"), wo.completed_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default()),
-                (t("Photos"), wo.photo_count.to_string()),
-                (t("Device serial number"), wo.device_sn.clone().unwrap_or_default()),
-                (t("Device IP"), wo.device_ip.clone().unwrap_or_default()),
-            ],
-        ));
-    }
+    let mut n = 4;
     let mat_rows: Vec<Vec<String>> = materials
         .as_array()
-        .map(|a| a.iter().map(|m| ["name", "qty", "sn"].iter().map(|k| m.get(*k).and_then(|v| v.as_str()).unwrap_or_default().to_string()).map(|v| if v.is_empty() { "—".into() } else { v }).collect()).collect())
+        .map(|a| a.iter().map(|m| ["name", "qty", "sn"].iter().map(|k| m.get(*k).and_then(|v| v.as_str()).unwrap_or_default().to_string()).collect()).collect())
         .unwrap_or_default();
-    let tables = if mat_rows.is_empty() {
-        Vec::new()
-    } else {
-        vec![FormTable { title: None, cols: vec![(t("Devices / materials"), 0.0, false), (t("Qty"), 22.0, true), ("SN".into(), 48.0, false)], rows: mat_rows }]
-    };
-    let mut terms = Vec::new();
-    if let Some(n) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
-        terms.push(format!("{} {n}", t("Report:")));
+    if !mat_rows.is_empty() {
+        n += 1;
+        b.push(SofBlock::Bar(format!("{n}. {}", t("Devices / materials")), None));
+        b.push(SofBlock::Table(FormTable { title: None, cols: vec![(t("Devices / materials"), 0.0, false), (t("Qty"), 22.0, true), ("SN".into(), 48.0, false)], rows: mat_rows }));
     }
-    let executor_org = if wo.executor == "VENDOR" { wo.vendor_name.clone().unwrap_or_default() } else { crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.legal_name() };
-    let executor_name = if wo.executor == "VENDOR" { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
+    n += 1;
+    b.push(SofBlock::Bar(format!("{n}. {}", t("Checklist & results")), None));
+    let done = wo.status == "DONE";
+    let checklist = if checklist.is_empty() {
+        vec![t("Install and terminate the device"), t("Test the service with the site contact"), t("Tidy and label the cabling"), t("Take photos and upload the report")]
+    } else {
+        checklist
+    };
+    b.push(SofBlock::Checks(checklist.into_iter().map(|c| (c, done)).collect()));
+    if done {
+        b.push(SofBlock::Kv(vec![
+            (t("Photos"), wo.photo_count.to_string()),
+            (t("Device serial number"), wo.device_sn.clone().unwrap_or_default()),
+            (t("Device IP"), wo.device_ip.clone().unwrap_or_default()),
+        ]));
+    }
+    if let Some(note) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
+        b.push(SofBlock::Wide(vec![(t("Report:"), note)]));
+    }
+    b.push(SofBlock::Signatures);
+    let manager = cert_docs::account_manager(&state, qid).await?;
     let fdoc = FormDoc {
         bilingual: true,
-        title: t("WORK ORDER"),
+        title: "WORK ORDER".into(),
         number: wo.wo_number.clone().unwrap_or_default(),
         line: line.clone().or_else(|| Some("NETWORK".into())),
         email: Some(head_email_legal(&state).await?),
         issue_date: wo.created_at.with_timezone(&offset).date_naive(),
-        to: Some((wo.customer_name.clone(), to_lines)),
-        facts: vec![(t("Service line"), line_name.to_string()), (t("Schedule"), when.replace(" WIB", "").replacen(' ', " · ", 1))],
-        sections,
-        tables,
-        checklist: if checklist.is_empty() {
-            vec![t("Install and terminate the device"), t("Test the service with the site contact"), t("Tidy and label the cabling"), t("Take photos and upload the report")]
-        } else {
-            checklist
-        },
-        times: true,
-        time_values: (
-            wo.arrived_at.or(wo.started_at).map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()),
-            wo.completed_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()),
-        ),
-        terms_title: Some(t("Notes")),
-        terms,
+        summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', " · ", 1)), manager),
+        blocks: b,
         signers: vec![
-            Signer { caption: if wo.executor == "VENDOR" { t("Vendor") } else { bi("Teknisi", "Technician") }, org: executor_org, name: executor_name, role: if wo.executor == "VENDOR" { t("Vendor") } else { t("Field technician") }, stamp: false, note: None, image: None },
+            Signer { caption: if vendor { t("Vendor") } else { bi("Teknisi", "Technician") }, org: executor_org, name: executor_name, role: executor_role, stamp: false, note: None, image: None },
             Signer { caption: t("Site contact"), org: wo.customer_name.clone(), name: wo.site_pic.clone(), role: t("Site contact"), stamp: false, note: None, image: None },
         ],
         ..Default::default()
