@@ -2007,7 +2007,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     // Formulir Berlangganan (kanvas p-sof*): isi lengkap bernomor, Pernyataan Pelanggan, Pihak Pertama | meterai | Pihak Kedua.
     let mut fdoc = fdoc;
     if kind == "FAB" {
-        let (summary, blocks, statement) = sof_content(state, doc, quote.as_ref(), &items, ent).await?;
+        let (summary, blocks, statement) = sof_content(state, doc, &items, ent).await?;
         fdoc.summary = summary;
         fdoc.blocks = blocks;
         fdoc.sections = Vec::new();
@@ -2025,14 +2025,6 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             c.caption = bi("Pihak Kedua", "Second Party");
         }
         fdoc.signers = [ours, theirs].into_iter().flatten().collect();
-        // Nama dan jabatan kami di "Para pihak" sama dengan blok tanda tangan.
-        if let (true, Some(SofBlock::Table(tb)), Some(o)) = (ent, fdoc.blocks.get_mut(1), fdoc.signers.first()) {
-            for (row, value) in tb.rows.iter_mut().zip([&o.name, &o.role]) {
-                if let Some(cell) = row.get_mut(1) {
-                    cell.clone_from(value);
-                }
-            }
-        }
     }
     if matches!(kind, "BAA" | "BAST") {
         super::cert_docs::build(state, doc, &items, &c.address, c.npwp_number.as_deref().filter(|_| ent), &mut fdoc).await?;
@@ -2241,7 +2233,6 @@ pub fn parse_coords(s: &str) -> Option<(f64, f64)> {
 async fn sof_content(
     state: &AppState,
     doc: &ServiceDoc,
-    quote: Option<&BillingDoc>,
     items: &[BillingItem],
     ent: bool,
 ) -> AppResult<(Option<(Vec<(String, String)>, (String, String))>, Vec<SofBlock>, Vec<String>)> {
@@ -2315,34 +2306,10 @@ async fn sof_content(
         _ => "Wise Network",
     };
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
-    let valid = quote.and_then(|q| q.due_date).map(|d| bi(&format!(" (berlaku s.d. {})", long(d)), &format!(" (valid until {})", long_en(d)))).unwrap_or_default();
-    let co = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
     let summary = super::cert_docs::summary(&c.customer_code, line_name, (bi("Jenis Pesanan", "Order Type"), bi("Baru", "New")), manager.unwrap_or_default());
     let mut b: Vec<SofBlock> = Vec::new();
-    let pic = [doc.field("site_pic"), doc.field("site_phone")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
-    b.push(SofBlock::Bar(bi("1. Para pihak", "1. Parties"), None));
-    b.push(SofBlock::Table(super::cert_docs::parties(
-        super::cert_docs::Party { company: co.seller_name(ent), address: super::cert_docs::head_office(&co), npwp: if ent { co.npwp.clone() } else { String::new() }, ..Default::default() },
-        super::cert_docs::Party {
-            name: if ent { o(&c.director_name) } else { o(&c.full_name) },
-            role: if ent { o(&c.director_position) } else { String::new() },
-            company: if ent { o(&c.company_name) } else { String::new() },
-            address: o(&c.address).replace('\n', ", "),
-            npwp: if ent { o(&c.npwp_number) } else { String::new() },
-            contact: pic.clone(),
-        },
-    )));
-    b.push(SofBlock::Bar(bi("2. Referensi", "2. References"), None));
-    b.push(SofBlock::Kv(vec![(bi("Penawaran", "Quotation"), format!("{quote_no}{valid}")), (bi("Formulir", "Order form"), dash(doc.doc_number.clone().unwrap_or_default()))]));
-    b.push(SofBlock::Bar(bi("3. Data layanan", "3. Service data"), None));
-    b.push(SofBlock::Kv(vec![
-        (bi("Layanan", "Service"), items.iter().map(|i| i.description.clone()).collect::<Vec<_>>().join(", ")),
-        (bi("Lini Layanan", "Service Line"), line_name.to_string()),
-        (bi("Lokasi", "Location"), if variant == "CLOUD" { "Data Center Wise Cloud".to_string() } else { dash(doc.field("install_address").replace('\n', ", ")) }),
-        (bi("Kontak di Lokasi", "On-site Contact"), dash(pic)),
-    ]));
     // ── 1. Penanggung jawab
-    b.push(SofBlock::Bar(bi("4. Penanggung jawab", "4. Person in charge"), Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)"))));
+    b.push(SofBlock::Bar(bi("1. Penanggung jawab", "1. Person in charge"), Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)"))));
     let birth = [o(&c.director_birth_place), c.director_birth_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let mut pj = if ent {
         vec![
@@ -2367,7 +2334,7 @@ async fn sof_content(
     }
     // ── 2. Informasi perusahaan
     if ent {
-        b.push(SofBlock::Bar(bi("5. Informasi perusahaan", "5. Company information"), None));
+        b.push(SofBlock::Bar(bi("2. Informasi perusahaan", "2. Company information"), None));
         b.push(SofBlock::Kv(vec![
             (bi("Nama Perusahaan", "Company Name"), dash(o(&c.company_name))),
             ("NPWP".into(), dash(o(&c.npwp_number))),
@@ -2408,7 +2375,7 @@ async fn sof_content(
         }
     }
     // ── 3. Kontak pelanggan
-    let n3 = if ent { 6 } else { 5 };
+    let n3 = if ent { 3 } else { 2 };
     b.push(SofBlock::Bar(bi(&format!("{n3}. Kontak pelanggan"), &format!("{n3}. Customer contacts")), None));
     let contacts: Vec<(String, String, String, Option<String>, Option<String>)> =
         sqlx::query_as("SELECT contact_type::text, name, email, phone, position FROM customer_contacts WHERE customer_id = $1").bind(doc.customer_id).fetch_all(&state.db).await?;
@@ -2687,10 +2654,14 @@ async fn sof_content(
     let term: i64 = doc.field("contract_months").parse().unwrap_or(12);
     let sla_text = bi(&format!("Ketersediaan {sla}% per bulan, di luar pemeliharaan terjadwal"), &format!("{}% availability per month, excluding scheduled maintenance", sla.replace(',', ".")));
     let sk_ref = bi(&format!("Mengikuti S&K pada penawaran No. {quote_no}"), &format!("Per the Terms in quotation No. {quote_no}"));
-    b.push(SofBlock::Wide(match variant {
+    let mut detail = vec![(bi("Layanan", "Service"), items.iter().map(|i| i.description.clone()).collect::<Vec<_>>().join(", "))];
+    if variant != "CLOUD" && variant != "TRANSIT" {
+        detail.push((bi("Lokasi", "Location"), dash(doc.field("install_address").replace('\n', ", "))));
+    }
+    detail.extend(match variant {
         "CLOUD" => vec![
             (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
-            (bi("Lokasi Layanan", "Service Location"), "Data Center Wise Cloud".to_string()),
+            (bi("Lokasi", "Location"), "Data Center Wise Cloud".to_string()),
             (bi("Penempatan Rak", "Rack Placement"), bi("Ditentukan saat instalasi dan dicantumkan di SAC", "Set at installation and recorded in the SAC")),
             (bi("Akses Data Center", "Data Center Access"), bi("Hanya orang yang terdaftar di sistem", "Only people registered in the system")),
             (bi("Masa Kontrak", "Contract Term"), bi(&format!("{term} bulan sejak SAC, diperpanjang otomatis setiap {term} bulan"), &format!("{term} months from SAC, renewed automatically every {term} months"))),
@@ -2699,7 +2670,6 @@ async fn sof_content(
         ],
         "MANAGED" if project => vec![
             (bi("Estimasi Mulai", "Estimated Start"), est.clone()),
-            (bi("Lingkup Pekerjaan", "Scope of Work"), items.iter().map(|i| i.description.clone()).collect::<Vec<_>>().join(", ")),
             (bi("Pelaksanaan", "Execution"), bi("Sesuai SPK, setelah MSA ditandatangani", "Per the work order, after the MSA is signed")),
             (bi("Serah Terima", "Handover"), bi("SHC ditandatangani setelah pekerjaan selesai", "SHC signed once the work is complete")),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
@@ -2738,18 +2708,10 @@ async fn sof_content(
             ("SLA".into(), sla_text.clone()),
             (bi("Syarat & Ketentuan", "Terms & Conditions"), sk_ref.clone()),
         ],
-    }));
-    if variant == "CLOUD" && !doc.field("site_pic").is_empty() {
-        let contact = [doc.field("site_pic"), doc.field("site_phone")].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" · ");
-        let devices = doc.field("device_list");
-        let mut rows = Vec::new();
-        if devices.is_empty() {
-            rows.push((bi("Kontak Teknis", "Technical Contact"), contact));
-        } else {
-            rows.push((bi("Pembawa Perangkat / Teknisi", "Device Courier / Technician"), contact));
-            rows.push((bi("Daftar Perangkat (Merek/Tipe, SN, Ukuran U)", "Device List (Brand/Model, S/N, U Size)"), devices));
-        }
-        b.push(SofBlock::Wide(rows));
+    });
+    b.push(SofBlock::Wide(detail));
+    if variant == "CLOUD" && !doc.field("device_list").is_empty() {
+        b.push(SofBlock::Wide(vec![(bi("Daftar Perangkat (Merek/Tipe, SN, Ukuran U)", "Device List (Brand/Model, S/N, U Size)"), doc.field("device_list"))]));
     }
     // ── Informasi teknis & titik terminasi (Wise Network)
     if network {
@@ -2813,13 +2775,9 @@ async fn sof_content(
                 (bi("Gedung / Lantai / Ruang", "Building / Floor / Room"), dash(f("site_building"))),
                 (bi("Tempat Perangkat", "Device Location"), dash(f("site_device"))),
             ]));
-            b.push(SofBlock::Wide(vec![(bi("Alamat", "Address"), dash(f("install_address").replace('\n', ", ")))]));
-            b.push(SofBlock::Sub(bi("Kontak, Akses & Jadwal", "Contacts, Access & Schedule"), Some(bi("diisi pelanggan", "filled in by the customer"))));
-            let contact = [f("site_pic"), f("site_phone")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+            b.push(SofBlock::Sub(bi("Akses & Jadwal", "Access & Schedule"), Some(bi("diisi pelanggan", "filled in by the customer"))));
             let sched = start.map(|d| { let at = if f("install_time").is_empty() { String::new() } else { format!(", {} WIB", f("install_time")) }; bi(&format!("Diharapkan {}{at}", long(d)), &format!("Expected {}{at}", long_en(d))) }).unwrap_or_else(|| "—".into());
             b.push(SofBlock::Kv(vec![
-                (bi("Kontak di Lokasi", "On-site Contact"), dash(contact)),
-                (bi("Kontak Cadangan", "Backup Contact"), dash(f("site_backup"))),
                 (bi("Pengelola Gedung", "Building Management"), dash(f("site_bm"))),
                 (bi("Jam Akses Lokasi", "Site Access Hours"), dash(f("site_hours"))),
                 (bi("Persyaratan Gedung", "Building Requirements"), dash(f("site_rules"))),

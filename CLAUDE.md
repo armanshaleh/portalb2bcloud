@@ -532,3 +532,6 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 ## Keputusan 27 Des 2026
 - Baris item penawaran/faktur tagihan: SKU jadi kolom sendiri di samping No ("-" bila produk tanpa SKU). Lini tidak diulang per baris (kecuali faktur gabungan beda lini); kode SVC tetap.
 - Referensi faktur tagihan = nomor penawaran asal, tanpa dobel (menggantikan "SVC · SOF").
+- Dokumen layanan tidak memuat data pihak kami (tidak ada "Para pihak" atau "Penyedia") dan tidak mengulang yang sudah tertulis di atas.
+  SOF: 1. Penanggung jawab, 2. Informasi perusahaan, dst.; tanpa bagian Referensi dan Data layanan; "Layanan" dan "Lokasi" ada di "Rincian layanan"; nomor penawaran cukup di baris S&K.
+  WO, SAC, SHC: "Data pelanggan" (label–isian), "Referensi", "Rincian layanan" (tanpa lini layanan). Kontak lokasi tidak dicetak, kecuali satu di data pelanggan WO untuk teknisi.

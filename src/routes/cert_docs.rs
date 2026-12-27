@@ -93,43 +93,6 @@ pub async fn account_manager(state: &AppState, quotation_id: Option<uuid::Uuid>)
         .unwrap_or_default())
 }
 
-/// Satu pihak di tabel "Para pihak".
-#[derive(Default)]
-pub struct Party {
-    pub name: String,
-    pub role: String,
-    pub company: String,
-    pub address: String,
-    pub npwp: String,
-    pub contact: String,
-}
-
-pub fn parties(mut ours: Party, theirs: Party) -> FormTable {
-    // Pelanggan perorangan (tanpa perusahaan): kami diwakili Direktur atas nama pribadi, tanpa nama PT.
-    if theirs.company.is_empty() && !ours.company.is_empty() {
-        ours.name = std::mem::take(&mut ours.company);
-        ours.role = t("Director");
-    }
-    let rows = [
-        (t("Name"), ours.name, theirs.name),
-        (t("Position"), ours.role, theirs.role),
-        (t("Company"), ours.company, theirs.company),
-        (t("Address"), ours.address, theirs.address),
-        ("NPWP".into(), ours.npwp, theirs.npwp),
-        (t("Site contact"), ours.contact, theirs.contact),
-    ]
-    .into_iter()
-    .filter(|(_, a, b)| !a.is_empty() || !b.is_empty())
-    .map(|(k, a, b)| vec![k, a, b])
-    .collect();
-    FormTable { title: None, cols: vec![(String::new(), 33.0, false), (t("Provider"), 70.0, false), (t("Customer"), 70.0, false)], rows }
-}
-
-/// Alamat kantor pusat dari Pengaturan.
-pub fn head_office(c: &crate::settings::CompanySettings) -> String {
-    c.offices.iter().find(|o| o.label.to_lowercase().contains("head")).or(c.offices.first()).map(|o| o.address.replace('\n', ", ")).unwrap_or_default()
-}
-
 struct Sections {
     n: usize,
     blocks: Vec<SofBlock>,
@@ -240,7 +203,6 @@ pub async fn build(
         Some("MANAGED") => "Wise Managed",
         _ => "Wise Network",
     };
-    let pic = [text(&sof.0, "site_pic"), text(&sof.0, "site_phone")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
     let location = if cloud { "Data Center Wise Cloud".to_string() } else { text(&sof.0, "install_address").replace('\n', ", ") };
 
     let c = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
@@ -251,22 +213,24 @@ pub async fn build(
         const DAYS: [(&str, &str); 7] = [("Senin", "Monday"), ("Selasa", "Tuesday"), ("Rabu", "Wednesday"), ("Kamis", "Thursday"), ("Jumat", "Friday"), ("Sabtu", "Saturday"), ("Minggu", "Sunday")];
         let (id, en) = DAYS[d.weekday().num_days_from_monday() as usize];
         let (m_en, m_id) = (MONTHS[d.month0() as usize], i18n::tr_in("id", MONTHS[d.month0() as usize]));
+        let (what_id, what_en) = if sac { ("diaktifkan untuk", "activated for") } else { ("diserahterimakan kepada", "handed over to") };
         s.blocks.push(SofBlock::Note(bi(
-            &format!("Pada hari ini {id}, tanggal {} {m_id} {}, kami yang bertanda tangan di bawah ini:", d.day(), d.year()),
-            &format!("On this {en}, {} {m_en} {}, we the undersigned:", d.day(), d.year()),
+            &format!("Pada hari ini {id}, tanggal {} {m_id} {}, layanan di bawah ini {what_id} pelanggan berikut:", d.day(), d.year()),
+            &format!("On this {en}, {} {m_en} {}, the service below is {what_en} the following customer:", d.day(), d.year()),
         ), false));
     }
-    // Para pihak: nama dan jabatan sama dengan blok tanda tangan; data kami dari Pengaturan.
-    // Perorangan: tanpa nama PT, penjualnya Direktur.
+    // Hanya data pelanggan; nama dan jabatan sama dengan blok tanda tangan. Perorangan: tanpa perusahaan dan NPWP.
     let ent = npwp.is_some();
-    let who = |i: usize| out.signers.get(i).map(|x| (x.name.clone(), x.role.clone())).unwrap_or_default();
-    let ((our_name, our_role), (their_name, their_role)) = (who(0), who(1));
-    let table = parties(
-        Party { name: our_name, role: our_role, company: if ent { c.legal_name() } else { c.seller_name(false) }, address: head_office(&c), npwp: if ent { c.npwp.clone() } else { String::new() }, contact: String::new() },
-        Party { name: their_name, role: their_role, company: if ent { doc.customer_name.clone() } else { String::new() }, address: address.clone().unwrap_or_default().replace('\n', ", "), npwp: npwp.unwrap_or_default().to_string(), contact: pic },
-    );
-    s.bar("Parties");
-    s.blocks.push(SofBlock::Table(table));
+    let (name, role) = out.signers.get(1).map(|x| (x.name.clone(), x.role.clone())).unwrap_or_default();
+    s.kv("Customer data", vec![
+        (t("Name"), name),
+        (t("Position"), if ent { role } else { String::new() }),
+        (t("Company"), if ent { doc.customer_name.clone() } else { String::new() }),
+        ("NPWP".into(), npwp.unwrap_or_default().to_string()),
+    ]);
+    if let Some(a) = address.clone().filter(|a| !a.is_empty()) {
+        s.blocks.push(SofBlock::Wide(vec![(t("Address"), a.replace('\n', ", "))]));
+    }
     let refs = vec![
         (t("Quotation"), quote_no.clone()),
         (t("Subscription form"), sof_no),
@@ -278,8 +242,7 @@ pub async fn build(
         ("MSA".into(), if sac { String::new() } else { msa_no }),
     ];
     s.kv("References", refs);
-    s.kv("Service data", vec![
-        (t("Service line"), line_name.to_string()),
+    s.kv("Service details", vec![
         (t("Service"), svc_name),
         (t("Service code"), svc_code.clone()),
         (t("Type of work"), tech("work_type")),
@@ -312,8 +275,10 @@ pub async fn build(
     }
 
     // Detail teknis: titik A/B (Network) atau rack (Cloud), lalu sirkuit dan perangkat.
+    // Kontak lokasi tidak dicetak.
     let points: Vec<Vec<String>> = POINT_KEYS
         .iter()
+        .filter(|(k, _)| *k != "pic")
         .filter_map(|(k, label)| {
             let (a, b) = (tech(&format!("a_{k}")), tech(&format!("b_{k}")));
             (!a.is_empty() || !b.is_empty()).then(|| vec![t(label), a, b])

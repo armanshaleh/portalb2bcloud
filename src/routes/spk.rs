@@ -537,7 +537,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     .bind(id)
     .fetch_one(&state.db)
     .await?;
-    let (materials, checklist, coords, _address, _npwp, line, sof_no, quo_no) = extra;
+    let (materials, checklist, coords, address, _npwp, line, sof_no, quo_no) = extra;
     let line_name = match line.as_deref() {
         Some("CLOUD") => "Wise Cloud",
         Some("MANAGED") => "Wise Managed",
@@ -562,21 +562,16 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
 
     // Susunan sama dengan SOF/SAC/SHC: ringkasan, 1 para pihak, 2 referensi, 3 data layanan, lalu bagian SPK.
     let mut b: Vec<SofBlock> = vec![
-        SofBlock::Bar(format!("1. {}", t("Parties")), None),
-        SofBlock::Table(cert_docs::parties(
-            cert_docs::Party { name: executor_name.clone(), role: executor_role.clone(), company: executor_org.clone(), ..Default::default() },
-            cert_docs::Party {
-                name: wo.site_pic.clone(),
-                role: t("Site contact"),
-                company: if ent { wo.customer_name.clone() } else { String::new() },
-                // WO internal: tanpa alamat, NPWP, dan PIC lokasi (alamat dan PIC ada di data layanan).
-                ..Default::default()
-            },
-        )),
+        SofBlock::Bar(format!("1. {}", t("Customer data")), None),
+        SofBlock::Wide(vec![
+            (if ent { t("Company") } else { t("Name") }, wo.customer_name.clone()),
+            (t("Address"), address.unwrap_or_default().replace('\n', ", ")),
+            (t("Site contact"), pic.clone()),
+        ]),
         SofBlock::Bar(format!("2. {}", t("References")), None),
         SofBlock::Kv(vec![(t("Quotation"), quo_no.unwrap_or_else(|| "—".into())), (t("Subscription form"), sof_no.unwrap_or_else(|| "—".into()))]),
-        SofBlock::Bar(format!("3. {}", t("Service data")), None),
-        SofBlock::Kv(vec![(t("Service"), services.unwrap_or_else(|| "—".into())), (t("Service line"), line_name.to_string()), (t("Location"), location), (t("Site contact"), pic)]),
+        SofBlock::Bar(format!("3. {}", t("Service details")), None),
+        SofBlock::Wide(vec![(t("Service"), services.unwrap_or_else(|| "—".into())), (t("Location"), location)]),
     ];
     let mut tasks = vec![
         (if vendor { t("Vendor") } else { bi("Teknisi", "Technician") }, executor.clone()),
