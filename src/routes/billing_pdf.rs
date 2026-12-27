@@ -732,13 +732,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     y = ly.min(fy + 1.3) - 4.0;
 
     // ── Item table (navy head): No | Deskripsi (SKU kecil di bawah) | Jml | Harga Satuan | Disc | Jumlah
-    let (c_no, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 11.0, 131.0, 156.0, 168.5, right - 1.8);
+    let (c_no, c_sku, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 9.0, left + 32.0, 131.0, 156.0, 168.5, right - 1.8);
     let desc_w = c_qty - 10.0 - c_desc;
     let table_head = |pen: &Pen, y: f32| {
         pen.fill(left, y - 7.6, right - left, 7.6, NAVY);
         pen.color((1.0, 1.0, 1.0));
         let by = y - 5.0;
         pen.text("No", 7.3, c_no, by, true);
+        pen.text("SKU", 7.3, c_sku, by, true);
         pen.text(&t("Description"), 7.3, c_desc, by, true);
         pen.right(&t("Qty"), 7.3, c_qty, by, true);
         pen.right(&t("Unit price"), 7.3, c_unit, by, true);
@@ -751,10 +752,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         let (sku, pdesc, meta) = x.rows.get(n).cloned().unwrap_or_default();
         let desc = wrap_mm(&item.description, 7.6, desc_w);
         let sku = if matches!(sku.as_str(), "" | "MRC" | "OTC" | "JASA" | "BRG") { String::new() } else { sku };
-        // SKU di kanan nama produk; turun ke bawah hanya bila tidak muat.
-        let after = desc.first().map(|l| width_mm(l, 7.6, false) + 3.0).unwrap_or(0.0);
-        let beside = !sku.is_empty() && after + width_mm(&sku, 6.6, false) <= desc_w;
-        let mut sub: Vec<String> = if beside || sku.is_empty() { Vec::new() } else { vec![sku.clone()] };
+        let mut sub: Vec<String> = Vec::new();
         if !pdesc.is_empty() {
             sub.extend(wrap_mm(&pdesc, 6.6, desc_w));
         }
@@ -775,9 +773,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             ry -= 3.8;
         }
         pen.color(MUTED);
-        if beside {
-            pen.text(&sku, 6.6, c_desc + after, y, false);
-        }
+        pen.text(if sku.is_empty() { "-" } else { &sku }, 7.0, c_sku, y, false);
         for l in &sub {
             pen.text(l, 6.6, c_desc, ry + 0.4, false);
             ry -= 3.3;

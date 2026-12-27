@@ -513,7 +513,7 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 
 ### Format cetakan
 - Judul dan nama dokumen bahasa Inggris: QUOTATION, SERVICE ORDER FORM (SOF), INVOICE, PAID INVOICE, WORK ORDER (WO, dulu SPK), SERVICE ACTIVATION CERTIFICATE (SAC), SERVICE HANDOVER CERTIFICATE (SHC), PURCHASE ORDER. Isi dokumen tetap mengikuti bahasa akun. Menggantikan catatan judul cetak bahasa Indonesia dan "KUITANSI".
-- QUOTATION, INVOICE, PAID INVOICE, PURCHASE ORDER satu format: kop logo lini, "Kepada" kiri dan fakta kanan, satu tabel No · Deskripsi (SKU kecil di bawah) · Jml · Harga Satuan · Disc · Jumlah, Subtotal · DPP · PPN · Total · Terbilang, "Syarat & Ketentuan" bernomor.
+- QUOTATION, INVOICE, PAID INVOICE, PURCHASE ORDER satu format: kop logo lini, "Kepada" kiri dan fakta kanan, satu tabel No · SKU (khusus penawaran dan faktur tagihan) · Deskripsi · Jml · Harga Satuan · Disc · Jumlah, Subtotal · DPP · PPN · Total · Terbilang, "Syarat & Ketentuan" bernomor.
 - Tanda tangan: QUOTATION dan PURCHASE ORDER dua pihak (kiri "Disetujui oleh," pelanggan/vendor; kanan "Hormat kami," kami). INVOICE dan PAID INVOICE hanya kami; PAID INVOICE dengan cap LUNAS.
 - SOF, WO, SAC, SHC satu format: kotak 4 sel (ID Pelanggan, Lini Layanan, Jenis Pesanan/Jadwal/Tanggal Aktivasi/Serah Terima, Manajer Akun), lalu 1. Para pihak, 2. Referensi, 3. Data layanan, lalu bagian khusus per dokumen, tanda tangan dua pihak di bawah. SAC tanpa kolom tanda tangan teknisi.
 - Judul bagian huruf kalimat. Bilah di atas tabel menyatu jadi kepala tabel (tidak ada tabel dobel).
@@ -530,5 +530,5 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Colocation/Cloud: Penawaran → SOF → faktur tagihan → **WO** → SAC → MSA. SAC dibuat saat WO selesai, bukan otomatis saat SOF ditandatangani.
 
 ## Keputusan 27 Des 2026
-- Baris item penawaran/faktur tagihan: SKU ditulis di kanan nama produk. Lini tidak diulang per baris (kecuali faktur gabungan beda lini); kode SVC tetap.
+- Baris item penawaran/faktur tagihan: SKU jadi kolom sendiri di samping No ("-" bila produk tanpa SKU). Lini tidak diulang per baris (kecuali faktur gabungan beda lini); kode SVC tetap.
 - Referensi faktur tagihan = nomor penawaran asal, tanpa dobel (menggantikan "SVC · SOF").
