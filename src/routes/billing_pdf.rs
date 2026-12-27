@@ -168,7 +168,9 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
                 "PERANGKAT" => "BRG".into(),
                 _ => String::new(),
             });
+            // Lini hanya ditulis per baris bila beda dari lini di kepala (faktur gabungan).
             let meta = match r.2 {
+                Some(code) if r.3 == doc.service_line => code,
                 Some(code) => format!("{} · {code}", line_of(r.3.as_deref())),
                 None => String::new(),
             };
@@ -229,18 +231,16 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
             let mon = i18n::tr_in(lang, MONTHS[last.month0() as usize]);
             extra.period = Some(format!("1 – {} {mon} {}", last.day(), last.year()));
         }
+        // Referensi = nomor penawaran asal (lewat layanan atau dokumen sumber), tanpa dobel.
         let mut refs: Vec<String> = sqlx::query_scalar(
-            "SELECT DISTINCT concat_ws(' · ', s.service_code, f.doc_number) FROM billing_items i JOIN user_services s ON s.id = i.service_id
-             LEFT JOIN service_docs f ON f.quotation_id = s.quotation_id AND f.doc_kind = 'FAB' AND f.doc_number IS NOT NULL
-             WHERE i.document_id = $1",
+            "SELECT q.doc_number FROM billing_documents q WHERE q.doc_number IS NOT NULL AND q.id IN (
+                 SELECT s.quotation_id FROM billing_items i JOIN user_services s ON s.id = i.service_id WHERE i.document_id = $1
+                 UNION SELECT sd.quotation_id FROM billing_documents d JOIN service_docs sd ON sd.id = d.source_doc_id WHERE d.id = $1
+             ) ORDER BY q.doc_number",
         )
         .bind(doc.id)
         .fetch_all(&state.db)
         .await?;
-        let src: Option<String> = sqlx::query_scalar("SELECT s.doc_number FROM billing_documents d JOIN service_docs s ON s.id = d.source_doc_id WHERE d.id = $1").bind(doc.id).fetch_optional(&state.db).await?.flatten();
-        if let Some(n) = src {
-            refs.push(n);
-        }
         refs.truncate(4);
         extra.references = refs;
     }
@@ -750,7 +750,11 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     for (n, item) in items.iter().enumerate() {
         let (sku, pdesc, meta) = x.rows.get(n).cloned().unwrap_or_default();
         let desc = wrap_mm(&item.description, 7.6, desc_w);
-        let mut sub: Vec<String> = if matches!(sku.as_str(), "" | "MRC" | "OTC" | "JASA" | "BRG") { Vec::new() } else { vec![sku] };
+        let sku = if matches!(sku.as_str(), "" | "MRC" | "OTC" | "JASA" | "BRG") { String::new() } else { sku };
+        // SKU di kanan nama produk; turun ke bawah hanya bila tidak muat.
+        let after = desc.first().map(|l| width_mm(l, 7.6, false) + 3.0).unwrap_or(0.0);
+        let beside = !sku.is_empty() && after + width_mm(&sku, 6.6, false) <= desc_w;
+        let mut sub: Vec<String> = if beside || sku.is_empty() { Vec::new() } else { vec![sku.clone()] };
         if !pdesc.is_empty() {
             sub.extend(wrap_mm(&pdesc, 6.6, desc_w));
         }
@@ -771,6 +775,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             ry -= 3.8;
         }
         pen.color(MUTED);
+        if beside {
+            pen.text(&sku, 6.6, c_desc + after, y, false);
+        }
         for l in &sub {
             pen.text(l, 6.6, c_desc, ry + 0.4, false);
             ry -= 3.3;

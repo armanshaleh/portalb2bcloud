@@ -60,9 +60,6 @@ pub struct CompanySettings {
     pub payment_info: String,
     /// Personal (non-faktur) invoices: the director's personal accounts, one per line.
     pub payment_info_personal: String,
-    /// Penjual di dokumen pelanggan perorangan (tanpa nama PT): nama Direktur.
-    #[serde(default)]
-    pub director_name: String,
     pub due_cloud: i64,
     pub due_network: i64,
     pub due_managed: i64,
@@ -96,7 +93,6 @@ impl CompanySettings {
             offices: cfg.company_offices.iter().map(|(l, a)| Office { label: l.clone(), address: a.clone() }).collect(),
             payment_info: lines(&cfg.payment_info),
             payment_info_personal: lines(&cfg.payment_info_personal),
-            director_name: String::new(),
             due_cloud: cfg.due_days_cloud,
             due_network: cfg.due_days_network,
             due_managed: cfg.due_days_managed,
@@ -146,13 +142,12 @@ impl CompanySettings {
         let n = self.legal_name.trim();
         if n.is_empty() { crate::render::BRAND_LEGAL.to_string() } else { n.to_string() }
     }
-    /// Nama penjual yang dicetak: badan hukum untuk perusahaan, nama Direktur untuk perorangan.
+    /// Nama penjual yang dicetak: badan hukum untuk perusahaan, kosong untuk perorangan.
     pub fn seller_name(&self, enterprise: bool) -> String {
         if enterprise {
             return self.legal_name();
         }
-        let n = self.director_name.trim();
-        if n.is_empty() { "Direktur".to_string() } else { n.to_string() }
+        String::new()
     }
     pub fn legal_email(&self) -> String {
         if self.email_legal.is_empty() { self.email_billing.clone() } else { self.email_legal.clone() }
@@ -422,7 +417,6 @@ mod tests {
             offices: vec![],
             payment_info: "BCA 1\nBRI 2\n\n".into(),
             payment_info_personal: String::new(),
-            director_name: "John Doe".into(),
             due_cloud: 7,
             due_network: 14,
             due_managed: 21,
@@ -441,10 +435,10 @@ mod tests {
     }
 
     #[test]
-    fn personal_documents_name_the_director() {
+    fn personal_documents_leave_seller_blank() {
         let s = sample();
-        assert_eq!(s.seller_name(false), "John Doe");
-        assert_ne!(s.seller_name(true), "John Doe");
+        assert!(s.seller_name(false).is_empty());
+        assert!(!s.seller_name(true).is_empty());
     }
 
     #[test]

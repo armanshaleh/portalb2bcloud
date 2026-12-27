@@ -524,7 +524,11 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 ### Pelanggan perorangan
 - Hanya Wise Cloud (colocation) dan Wise Managed; **Wise Network khusus perusahaan**. Total penawaran harus **di bawah Rp10 juta**. Dijaga di database (migrasi 0050).
 - Verifikasi Dasar (KTP) cukup untuk memesan.
-- Dokumen: tanpa nama PT, NPWP, PPN/DPP, bea meterai, dan faktur pajak; identitas NIK; pembayaran ke rekening Direktur (Pengaturan › Pembayaran). Penjual dan pihak kami = **nama Direktur** (Pengaturan › Pembayaran › Nama direktur, `CompanySettings.director_name`).
+- Dokumen: tanpa nama PT, NPWP, PPN/DPP, bea meterai, dan faktur pajak; identitas NIK; pembayaran ke rekening Direktur (Pengaturan › Pembayaran). Nama penjual di blok tanda tangan **dikosongkan** (keputusan 27 Des 2026; tidak ada isian nama direktur).
 
 ### Alur Cloud
 - Colocation/Cloud: Penawaran → SOF → faktur tagihan → **WO** → SAC → MSA. SAC dibuat saat WO selesai, bukan otomatis saat SOF ditandatangani.
+
+## Keputusan 27 Des 2026
+- Baris item penawaran/faktur tagihan: SKU ditulis di kanan nama produk. Lini tidak diulang per baris (kecuali faktur gabungan beda lini); kode SVC tetap.
+- Referensi faktur tagihan = nomor penawaran asal, tanpa dobel (menggantikan "SVC · SOF").
