@@ -576,6 +576,7 @@ Menggantikan bagian lama bila bertentangan.
 ### Undangan akun perorangan (`/register`)
 - Semua wajib: kata sandi, nama sesuai KTP, nama merek (`customers.brand_name`, migrasi 0053), NIK, seluler, tempat dan tanggal lahir (minimal 17 tahun), alamat sesuai KTP, foto KTP.
 - Empat kontak (Keuangan, Administrasi, Legal, Teknis) diisi (nama, seluler, email; tanpa jabatan) atau dicentang "Sama dengan penanggung jawab". Penanggung jawab otomatis "Owner"/Pemilik.
+- Wizard 5 langkah segaya perusahaan (tanpa langkah Perusahaan): Akun → Data Diri → Kontak → Dokumen (KTP) → Konfirmasi (ringkasan + dua pernyataan).
 
 ### Permintaan layanan
 - "Target Aktif" dipilih lewat pemilih tanggal (tidak boleh sudah lewat); isian teks lama tetap tampil apa adanya.

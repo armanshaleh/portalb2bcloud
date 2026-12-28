@@ -1,4 +1,4 @@
-// Halaman auth (kanvas Wise Zone): tema, captcha, lihat kata sandi, toast, dan wizard registrasi 6 langkah.
+// Halaman auth (kanvas Wise Zone): tema, captcha, lihat kata sandi, toast, dan wizard registrasi (perusahaan 6 langkah, perorangan 5).
 document.documentElement.dataset.theme = document.documentElement.classList.contains("dark") ? "dark" : "light";
 document.querySelectorAll("[data-theme-toggle]").forEach(function (b) { b.addEventListener("click", function () { var dark = !document.documentElement.classList.contains("dark"); document.documentElement.classList.toggle("dark", dark); var d = dark ? "dark" : "light"; try { localStorage.setItem("wc-theme", d); } catch (e) {} document.documentElement.dataset.theme = d; document.querySelector(".wz-auth-root").dataset.theme = d; }); });
 document.querySelectorAll("[data-captcha-refresh]").forEach(function (b) { b.addEventListener("click", function () { var i = document.getElementById("captcha-img"); if (i) i.src = "/captcha.svg?" + Date.now(); }); });
@@ -14,14 +14,14 @@ function wzToast(msg) {
   var f = document.querySelector("[data-wizard]"); if (!f) return;
   var steps = [].slice.call(f.querySelectorAll("[data-step]")), n = 0, bars = f.querySelectorAll(".rg-hst i");
   var cap = f.querySelector("[data-step-cap]"), prev = f.querySelector("[data-prev]"), next = f.querySelector("[data-next]"), sub = f.querySelector("[data-submit]");
-  var L = f.dataset;
+  var L = f.dataset, last = steps.length - 1, personal = "personal" in f.dataset;
   function v(name) { var el = f.elements[name]; return el ? (el.value || "").trim() : ""; }
   function show(i) {
     n = i; steps.forEach(function (s, k) { s.hidden = k !== i; });
     [].forEach.call(bars, function (b, k) { b.classList.toggle("on", k <= i); });
-    cap.innerHTML = ""; cap.append(L.stepWord + " " + (i + 1) + " " + L.of + " 6 · "); var bb = document.createElement("b"); bb.textContent = steps[i].dataset.name; cap.append(bb); if (i < 5) cap.append(" · " + L.nextWord + ": " + steps[i + 1].dataset.name);
-    prev.style.visibility = i ? "visible" : "hidden"; next.hidden = i === 5; sub.hidden = i !== 5;
-    if (i === 5) summary();
+    cap.innerHTML = ""; cap.append(L.stepWord + " " + (i + 1) + " " + L.of + " " + steps.length + " · "); var bb = document.createElement("b"); bb.textContent = steps[i].dataset.name; cap.append(bb); if (i < last) cap.append(" · " + L.nextWord + ": " + steps[i + 1].dataset.name);
+    prev.style.visibility = i ? "visible" : "hidden"; next.hidden = i === last; sub.hidden = i !== last;
+    if (i === last) summary();
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
   // Aturan yang sama dengan server, supaya peringatan muncul di langkahnya sendiri, bukan saat kirim.
@@ -84,46 +84,41 @@ function wzToast(msg) {
     }
     return true;
   }
+  function intl(x) { var n = x.replace(/^(\+62|62|0)\s*/, ""); return n && "+62 " + n; }
   function summary() {
     var docs = [].slice.call(f.querySelectorAll("input[type=file]")).filter(function (x) { return x.files.length; }).length;
-    var rows = [[steps[1].dataset.name, v("director_name") + " · " + v("director_position")], [steps[2].dataset.name, v("company_name") + " · NPWP " + v("npwp_number") + " · " + v("city")], [steps[3].dataset.name, v(f.elements.billing_same.checked ? "director_name" : "billing_name") + " · " + v(f.elements.billing_same.checked ? "director_email" : "billing_email")], [steps[4].dataset.name, docs + " " + L.files]];
+    var who = function (k) { return f.elements.billing_same.checked ? v(personal ? { name: "full_name", email: "" }[k] : "director_" + k) : v("billing_" + k); };
+    var mail = who("email") || f.querySelector("input[type=email][readonly]").value;
+    var rows = personal
+      ? [[steps[1].dataset.name, [v("full_name"), v("brand_name"), intl(v("phone"))].filter(Boolean).join(" · ")], [steps[2].dataset.name, who("name") + " · " + mail]]
+      : [[steps[1].dataset.name, v("director_name") + " · " + v("director_position")], [steps[2].dataset.name, v("company_name") + " · NPWP " + v("npwp_number") + " · " + v("city")], [steps[3].dataset.name, who("name") + " · " + mail]];
+    rows.push([steps[last - 1].dataset.name, docs + " " + L.files]);
     var box = f.querySelector("[data-summary]"); box.innerHTML = "";
     rows.forEach(function (r, k) { var d = document.createElement("div"); d.className = "rg-sum"; var h = document.createElement("div"); h.className = "h"; h.textContent = r[0]; var a = document.createElement("a"); a.href = "#"; a.textContent = L.change; a.onclick = function (e) { e.preventDefault(); show(k + 1); }; h.appendChild(a); var p = document.createElement("p"); p.textContent = r[1]; d.appendChild(h); d.appendChild(p); box.appendChild(d); });
   }
   next.addEventListener("click", function () { document.querySelectorAll(".wz-auth-toast").forEach(function (x) { x.remove(); }); if (valid(n)) show(n + 1); });
   prev.addEventListener("click", function () { if (n) show(n - 1); });
   var amend = f.querySelector("[data-amend]");
-  f.querySelector("[data-no-amend]").addEventListener("change", function () { var on = this.checked; amend.hidden = on; amend.querySelectorAll("input").forEach(function (x) { x.disabled = on; }); });
-  var sec = f.querySelector('[data-step="4"]');
+  if (amend) f.querySelector("[data-no-amend]").addEventListener("change", function () { var on = this.checked; amend.hidden = on; amend.querySelectorAll("input").forEach(function (x) { x.disabled = on; }); });
+  var sec = f.querySelector("[data-same]").closest("[data-step]");
   function contacts() {
     sec.querySelectorAll("[data-same]").forEach(function (c) {
       var p = c.dataset.same, box = sec.querySelector('[data-contact="' + p + '"]'), note = sec.querySelector('[data-same-cap="' + p + '"]');
       box.hidden = c.checked; note.hidden = !c.checked;
       box.querySelectorAll("input").forEach(function (x) { x.disabled = c.checked; });
-      var ph = v("director_phone");
-      note.textContent = sec.dataset.uses + " " + [v("director_name"), v("director_position"), ph && "+62 " + ph, v("director_email")].filter(Boolean).join(" · ");
+      var who = personal
+        ? [v("full_name"), intl(v("phone")), f.querySelector("input[type=email][readonly]").value]
+        : [v("director_name"), v("director_position"), intl(v("director_phone")), v("director_email")];
+      note.textContent = sec.dataset.uses + " " + who.filter(Boolean).join(" · ");
     });
   }
   sec.querySelectorAll("[data-same]").forEach(function (c) { c.addEventListener("change", contacts); });
   next.addEventListener("click", contacts);
-  f.querySelector("[data-same-addr]").addEventListener("change", function () { if (!this.checked) return; f.elements.billing_address.value = [v("address"), v("city"), v("province"), v("postal_code")].filter(Boolean).join(", "); });
+  var addr = f.querySelector("[data-same-addr]");
+  if (addr) addr.addEventListener("change", function () { if (!this.checked) return; f.elements.billing_address.value = [v("address"), v("city"), v("province"), v("postal_code")].filter(Boolean).join(", "); });
+  contacts();
   show(0);
 })();
-// Registrasi perorangan: kontak "Sama dengan penanggung jawab" (wizard perusahaan punya sendiri).
-document.querySelectorAll("[data-same-group]").forEach(function (g) {
-  var f = g.closest("form");
-  function v(name) { var el = f.elements[name]; return el ? (el.value || "").trim() : ""; }
-  function paint() {
-    g.querySelectorAll("[data-same]").forEach(function (c) {
-      var p = c.dataset.same, box = g.querySelector('[data-contact="' + p + '"]'), note = g.querySelector('[data-same-cap="' + p + '"]');
-      box.hidden = c.checked; note.hidden = !c.checked;
-      box.querySelectorAll("input").forEach(function (x) { x.disabled = c.checked; });
-      var ph = v("phone").replace(/^(\+62|62|0)\s*/, "");
-      note.textContent = g.dataset.uses + " " + [v("full_name"), ph && "+62 " + ph, f.querySelector("input[type=email][readonly]").value].filter(Boolean).join(" · ");
-    });
-  }
-  f.addEventListener("input", paint); f.addEventListener("change", paint); paint();
-});
 (function () {
   var f = document.querySelector('form[action^="/register"]'); if (!f) return;
   var busy = false;

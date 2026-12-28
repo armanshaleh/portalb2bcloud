@@ -3370,5 +3370,8 @@
  "KTP address is required.": "Alamat sesuai KTP wajib diisi.",
  "Enter a valid target date.": "Isi tanggal target yang benar.",
  "The target date cannot be in the past.": "Tanggal target tidak boleh sudah lewat.",
- "Sign the MSA first; the service is activated after it is signed.": "Tanda tangani MSA terlebih dahulu; layanan diaktifkan setelah MSA ditandatangani."
+ "Sign the MSA first; the service is activated after it is signed.": "Tanda tangani MSA terlebih dahulu; layanan diaktifkan setelah MSA ditandatangani.",
+  "Fill in as on the KTP.": "Isi sesuai KTP.",
+  "KTP: PNG or JPG, max 2 MB.": "KTP: PNG atau JPG, maksimal 2 MB.",
+  "Personal Details": "Data Diri"
 }
