@@ -156,6 +156,14 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
         Some("MANAGED") => "Wise Managed",
         _ => "",
     };
+    let uoms: Vec<Option<String>> = sqlx::query_scalar(
+        "SELECT p.uom FROM billing_items i
+         LEFT JOIN LATERAL (SELECT uom FROM products WHERE lower(name) = lower(i.description) ORDER BY is_active DESC LIMIT 1) p ON true
+         WHERE i.document_id = $1 ORDER BY i.sort_order",
+    )
+    .bind(doc.id)
+    .fetch_all(&state.db)
+    .await?;
     let rows: Vec<(String, String, String)> = items
         .iter()
         .enumerate()
@@ -202,7 +210,22 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
         (None, Some(p)) => sqlx::query_scalar("SELECT NULLIF(pic_name, '') FROM prospects WHERE id = $1").bind(p).fetch_one(&state.db).await?,
         _ => None,
     };
-    let mut extra = BillExtra { rows, signer, contact_name, ..Default::default() };
+    let mut extra = BillExtra { rows, uoms, signer, contact_name, ..Default::default() };
+    if doc.doc_type == "QUO" {
+        extra.target = inquiry_target(&state.db, doc.id).await?;
+    }
+    if doc.doc_type == "QUO" {
+        if let Some(c) = doc.customer_id {
+            extra.brand = sqlx::query_scalar("SELECT NULLIF(brand_name, '') FROM customers WHERE id = $1 AND customer_type::text <> 'ENT'").bind(c).fetch_optional(&state.db).await?.flatten();
+        }
+        extra.power_price = sqlx::query_scalar(
+            "SELECT x.unit_price FROM billing_items i JOIN products p ON lower(p.name) = lower(i.description) JOIN products x ON x.id = p.excess_product_id
+             WHERE i.document_id = $1 ORDER BY i.sort_order LIMIT 1",
+        )
+        .bind(doc.id)
+        .fetch_optional(&state.db)
+        .await?;
+    }
     if doc.doc_type == "QUO" {
         let monthly = items.iter().any(|i| i.line_kind == "MRC");
         extra.payment = Some(i18n::tr_in(lang, if monthly { "Monthly" } else { "One-time payment" }));
@@ -607,12 +630,29 @@ pub struct BillExtra {
     pub colo: Option<String>,
     /// Per item: (SKU, product description, meta line e.g. "Wise Cloud · SVC-26-00004").
     pub rows: Vec<(String, String, String)>,
+    /// Satuan jumlah tiap baris, dari produk.
+    pub uoms: Vec<Option<String>>,
+    /// Nama merek pelanggan perorangan (penawaran), dicetak di bawah nama.
+    pub brand: Option<String>,
+    /// Target aktif dari isian inquiry pelanggan (penawaran).
+    pub target: Option<String>,
+    /// Harga daya tambahan per 1 A, dari produk kelebihan daya.
+    pub power_price: Option<i64>,
     pub contact_name: Option<String>,
     pub signer: Option<(String, String, Option<crate::signature::SigImage>)>,
     pub payment: Option<String>,
     pub location: Option<String>,
     pub period: Option<String>,
     pub references: Vec<String>,
+}
+
+/// Target aktif yang diisi pelanggan di inquiry penawaran ini.
+pub async fn inquiry_target(db: &sqlx::PgPool, quotation: uuid::Uuid) -> Result<Option<String>, sqlx::Error> {
+    let t: Option<Option<String>> = sqlx::query_scalar("SELECT NULLIF(btrim(target), '') FROM service_inquiries WHERE quotation_id = $1 ORDER BY created_at DESC LIMIT 1")
+        .bind(quotation)
+        .fetch_optional(db)
+        .await?;
+    Ok(t.flatten())
 }
 
 /// Indonesian number words ("lima juta lima ratus ribu").
@@ -686,7 +726,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let mut pen = Pen { layer: layers[0].clone(), regular: &regular, bold: &bold, italic: &italic };
     let (left, right) = (18.0_f32, 191.0_f32);
     // Penawaran Cloud dipadatkan supaya muat satu halaman.
-    let bottom = if doc.doc_type == "QUO" && doc.service_line.as_deref() == Some("CLOUD") { 40.0_f32 } else { 47.0_f32 };
+    let bottom = if doc.doc_type == "QUO" && doc.service_line.as_deref() == Some("CLOUD") { 36.0_f32 } else { 47.0_f32 };
     let top = 246.0_f32;
     let label = match doc.doc_type.as_str() {
         // Judul dan nama dokumen selalu bahasa Inggris (keputusan 25 Des 2026).
@@ -722,6 +762,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }
     }
     line(&pen, &doc.customer_name, true);
+    if let Some(brand) = x.brand.as_deref() {
+        line(&pen, brand, false);
+    }
     if let Some(code) = doc.customer_code.as_deref() {
         line(&pen, code, false);
     }
@@ -739,29 +782,16 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     }
     let phone = bill.phone.as_deref().or(bill.contact_phone.as_deref()).filter(|p| !p.is_empty());
     let email = bill.contact_email.as_deref().filter(|e| !e.is_empty());
-    if quo && doc.service_line.as_deref() == Some("CLOUD") {
-        // Telepon dan email satu baris.
-        let both: Vec<&str> = [phone, email].into_iter().flatten().collect();
-        if !both.is_empty() {
-            line(&pen, &both.join(" · "), false);
-        }
-    } else {
-        if let Some(p) = phone {
-            line(&pen, p, false);
-        }
-        if let Some(e) = email {
-            line(&pen, e, false);
-        }
+    if let Some(p) = phone {
+        line(&pen, &crate::util::intl_phone(p), false);
+    }
+    if let Some(e) = email {
+        line(&pen, e, false);
     }
     let valid_until = doc.due_date.unwrap_or(doc.issue_date + chrono::Duration::days(14));
     let mut facts: Vec<(String, Vec<String>)> = vec![(t("Service line"), vec![line_name(doc.service_line.as_deref()).to_string()])];
     if quo {
         facts.push((t("Valid until"), vec![fmt(valid_until)]));
-        if doc.service_line.as_deref() == Some("CLOUD") {
-            if let Some(p) = &x.payment {
-                facts.push((t("Payment"), wrap_mm(p, 7.6, 66.0)));
-            }
-        }
     } else {
         if let Some(p) = &x.period {
             facts.push((t("Period"), vec![p.clone()]));
@@ -791,7 +821,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     y = ly.min(fy + 1.3) - 4.0;
 
     // ── Item table (navy head): No | Deskripsi (SKU kecil di bawah) | Jml | Harga Satuan | Disc | Jumlah
-    let (c_no, c_sku, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 9.0, left + 32.0, 131.0, 156.0, 168.5, right - 1.8);
+    let split = quo && doc.service_line.as_deref() == Some("CLOUD");
+    let (c_no, c_sku, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 9.0, left + 32.0, if split { 118.0 } else { 131.0 }, if split { 166.0 } else { 156.0 }, 168.5, right - 1.8);
     let desc_w = c_qty - 10.0 - c_desc;
     let table_head = |pen: &Pen, y: f32| {
         pen.fill(left, y - 7.6, right - left, 7.6, NAVY);
@@ -801,12 +832,17 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.text("SKU", 7.3, c_sku, by, true);
         pen.text(&t("Description"), 7.3, c_desc, by, true);
         pen.right(&t("Qty"), 7.3, c_qty, by, true);
+        if split {
+            pen.text(&t("Unit"), 7.3, c_qty + 4.0, by, true);
+            pen.text(&t("Type"), 7.3, c_qty + 19.0, by, true);
+        }
         pen.right(&t("Unit price"), 7.3, c_unit, by, true);
-        pen.right("Disc", 7.3, c_disc, by, true);
+        if !split {
+            pen.right("Disc", 7.3, c_disc, by, true);
+        }
         pen.right(&t("Amount"), 7.3, c_amt, by, true);
     };
     // Cloud: biaya sekali bayar (NRC) dan bulanan (MRC) terpisah, masing-masing dengan totalnya.
-    let split = quo && doc.service_line.as_deref() == Some("CLOUD");
     let pick = |mrc: bool| (0..items.len()).filter(|i| (items[*i].line_kind == "MRC") == mrc).collect::<Vec<_>>();
     let mut groups: Vec<(Option<bool>, Vec<usize>)> = if split {
         vec![(Some(false), pick(false)), (Some(true), pick(true))]
@@ -816,20 +852,12 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     groups.retain(|g| !g.1.is_empty());
     table_head(&pen, y);
     y -= 7.6 + 5.4;
-    for (g, (kind, list)) in groups.iter().enumerate() {
-    if let Some(mrc) = kind {
-        // Judul kelompok sebagai baris berwarna di dalam tabel.
-        if y - 18.0 < bottom {
-            y = new_page!();
-            table_head(&pen, y);
-            y -= 7.6 + 5.4;
-        }
-        pen.fill(left, y - 2.0, right - left, 6.0, TINT);
-        pen.color(NAVY);
-        pen.text(&format!("{}. {}", (b'A' + g as u8) as char, group_name(*mrc, lang)), 7.6, c_no, y, true);
-        y -= 6.8;
-    }
-    for (n, idx) in list.iter().enumerate() {
+    // Jenis (NRC/MRC) ada di kolomnya sendiri, jadi tanpa baris judul; nomor berlanjut.
+    let mut no = 0;
+    for (_, list) in groups.iter() {
+    for idx in list.iter() {
+        let n = no;
+        no += 1;
         let item = &items[*idx];
         let (sku, pdesc, meta) = x.rows.get(*idx).cloned().unwrap_or_default();
         let desc = wrap_mm(&item.description, 7.6, desc_w);
@@ -837,14 +865,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         // Deskripsi produk: satu baris = satu poin.
         let mut sub: Vec<String> = Vec::new();
         let points: Vec<&str> = pdesc.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
-        if split && !points.is_empty() {
+        if split && item.line_kind == "MRC" && !points.is_empty() {
             sub.push(if lang == "id" { "Rincian:".into() } else { "Details:".into() });
             for point in &points {
                 for (k, l) in wrap_mm(point, 6.6, desc_w - 3.0).into_iter().enumerate() {
                     sub.push(if k == 0 { format!("\u{2022} {l}") } else { format!("   {l}") });
                 }
             }
-        } else {
+        } else if !split {
             sub.extend(points.iter().flat_map(|l| wrap_mm(l, 6.6, desc_w)));
         }
         if !meta.is_empty() {
@@ -872,62 +900,25 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }
         pen.color(INK);
         pen.right(&item.quantity.normalize().to_string(), 7.6, c_qty, y, false);
+        if split {
+            pen.text(x.uoms.get(*idx).and_then(|u| u.as_deref()).unwrap_or("unit"), 7.6, c_qty + 4.0, y, false);
+            pen.text(if item.line_kind == "MRC" { "MRC" } else { "NRC" }, 7.6, c_qty + 19.0, y, false);
+        }
         pen.right(&format_idr(item.unit_price), 7.6, c_unit, y, false);
         pen.color(MUTED);
-        pen.right("-", 7.6, c_disc, y, false);
+        if !split {
+            pen.right("-", 7.6, c_disc, y, false);
+        }
         pen.color(INK);
         pen.right(&format_idr(item.amount), 7.6, c_amt, y, false);
         let sep = ry + 1.2;
         pen.line(left, sep, right, sep, RULE, 0.3);
-        y = sep - 5.2;
+        y = sep - if split { 4.2 } else { 5.2 };
     }
 
     // ── Payment/location (quotation, left) and totals (right)
     }
 
-    if split {
-        // Total NRC dan MRC bersebelahan.
-        if y - 30.0 < bottom {
-            y = new_page!();
-        }
-        let (w, top_y) = (80.0_f32, y - 0.6);
-        let mut low = top_y;
-        for (g, (kind, list)) in groups.iter().enumerate() {
-            let mrc = kind.unwrap_or(false);
-            let sums = calc::compute_totals(&list.iter().map(|i| calc::Line { description: String::new(), quantity: items[*i].quantity, unit_price: items[*i].unit_price }).collect::<Vec<_>>(), ent);
-            let x0 = if groups.len() == 2 && g == 0 { left + 1.8 } else { right - 1.8 - w };
-            let mut ty = top_y;
-            let mut part: Vec<(String, i64)> = vec![(t("Subtotal"), sums.subtotal)];
-            if ent {
-                part.push((t("DPP (11/12)"), sums.dpp));
-                part.push((t("PPN 12%"), sums.vat));
-            }
-            for (k, v) in &part {
-                pen.color(INK);
-                pen.text(k, 7.4, x0, ty, false);
-                pen.right(&format_idr(*v), 7.4, x0 + w, ty, false);
-                ty -= 4.0;
-            }
-            pen.line(x0, ty + 2.4, x0 + w, ty + 2.4, 0.2, 0.4);
-            ty -= 0.8;
-            pen.color(NAVY);
-            let label = match (mrc, lang == "id") {
-                (false, _) => "Total NRC",
-                (true, true) => "Total MRC per bulan",
-                (true, false) => "Total MRC per month",
-            };
-            pen.text(label, 7.8, x0, ty, true);
-            pen.right(&format_idr(sums.total), 7.8, x0 + w, ty, true);
-            ty -= 3.8;
-            pen.color(MUTED);
-            for l in wrap_mm(&format!("{}: {}", t("In words"), in_words(lang, sums.total)), 6.4, w - 4.0) {
-                pen.layer.use_text(ascii(&l), 6.4, Mm(x0), Mm(ty), &italic);
-                ty -= 3.0;
-            }
-            low = low.min(ty);
-        }
-        y = low - 1.2;
-    } else {
     let sums = calc::Totals { subtotal: doc.subtotal, dpp: doc.dpp, vat: doc.vat, stamp_duty: doc.stamp_duty, total: doc.total };
     let mut rows: Vec<(String, i64)> = vec![(t("Subtotal"), sums.subtotal)];
     if ent && !no_vat {
@@ -939,14 +930,16 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     if sums.stamp_duty > 0 {
         rows.push((t("Stamp duty"), sums.stamp_duty));
     }
-    let tot_h = rows.len() as f32 * 4.4 + 14.0;
+    let tot_h = rows.len() as f32 * 4.4 + if split { 30.0 } else { 14.0 };
     if y - tot_h < bottom {
         y = new_page!();
     }
     y -= 0.8;
-    let tl = 128.0;
+    // Cloud: NRC dan MRC dijumlah jadi satu; labelnya menyebut bahwa MRC yang dihitung hanya bulan pertama.
+    let mixed = split && items.iter().any(|i| i.line_kind == "MRC") && items.iter().any(|i| i.line_kind != "MRC");
+    let tl = if mixed { 112.0 } else { 128.0 };
     let block_top = y;
-    if quo {
+    if quo && !split {
         let mut qy = y;
         for (k, v) in [(t("Payment"), x.payment.clone()), (t("Service location"), x.location.clone())] {
             let Some(v) = v.filter(|v| !v.is_empty()) else { continue };
@@ -960,24 +953,137 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             qy -= 0.8;
         }
     }
-    for (k, v) in &rows {
+    // Cloud: target aktif (dari inquiry) dan periode pembayaran di kiri total (titik dua sejajar). Lokasi layanan milik Network.
+    if split {
+        let id = lang == "id";
+        let pay = match doc.bill_period.as_deref() {
+            Some("QUARTERLY") => if id { "Triwulan" } else { "Quarterly" },
+            Some("SEMIANNUAL") => if id { "Semester" } else { "Half-yearly" },
+            Some("ANNUAL") => if id { "Tahunan" } else { "Yearly" },
+            _ => if id { "Bulanan" } else { "Monthly" },
+        };
+        let mut facts = Vec::new();
+        if let Some(v) = &x.target {
+            // Isian lama berupa teks bebas dicetak apa adanya.
+            let v = chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").map(&fmt).unwrap_or_else(|_| v.to_string());
+            facts.push((if id { "Target aktif" } else { "Activation target" }, v));
+        }
+        if items.iter().any(|i| i.line_kind == "MRC") {
+            facts.push((if id { "Pembayaran" } else { "Payment" }, pay.to_string()));
+        }
+        let mut qy = y;
         pen.color(INK);
-        pen.text(k, 7.6, tl, y, false);
-        pen.right(&format_idr(*v), 7.6, right - 1.8, y, false);
-        y -= 4.4;
+        // Dengan dua kotak biaya, keterangan sebaris: masing-masing sejajar dengan kotaknya.
+        let side_by_side = mixed && sums.stamp_duty == 0;
+        for (n, (k, v)) in facts.into_iter().enumerate() {
+            let x0 = if side_by_side { left + n as f32 * ((right - left - 6.0) / 2.0 + 6.0) } else { left };
+            pen.text(k, 7.6, x0, qy, false);
+            pen.text(":", 7.6, x0 + 25.0, qy, false);
+            for l in v.lines().flat_map(|l| wrap_mm(l, 7.6, 60.0)).take(3) {
+                pen.text(&l, 7.6, x0 + 27.5, qy, false);
+                qy -= 3.9;
+            }
+            qy -= 0.5;
+            if side_by_side {
+                qy = y;
+            }
+        }
     }
-    pen.line(tl - 1.5, y + 2.6, right, y + 2.6, 0.2, 0.4);
-    y -= 0.6;
-    pen.color(NAVY);
-    let total_label = t("Total");
-    pen.text(&total_label, 7.8, tl, y, true);
-    pen.right(&format_idr(sums.total), 7.8, right - 1.8, y, true);
-    y -= 5.6;
-    pen.color(MUTED);
-    let words = format!("{}: {}", t("In words"), in_words(lang, sums.total));
-    for l in wrap_mm(&words, 6.8, right - tl + 30.0) {
-        pen.layer.use_text(ascii(&l), 6.8, Mm(right - width_mm(&l, 6.8, false) - 1.0), Mm(y), &italic);
-        y -= 3.4;
+    let mrc: i64 = items.iter().filter(|i| i.line_kind == "MRC").map(|i| i.amount).sum();
+    if mixed && sums.stamp_duty == 0 {
+        // Cloud: NRC (sekali bayar) dan MRC (per bulan) dijumlah terpisah dalam dua kotak berdampingan.
+        let part = |v: i64| if sums.subtotal > 0 { ((v as i128 * mrc as i128 + sums.subtotal as i128 / 2) / sums.subtotal as i128) as i64 } else { 0 };
+        let nrc = sums.subtotal - mrc;
+        let (mut a, mut b): (Vec<(String, i64)>, Vec<(String, i64)>) = (vec![(t("Subtotal"), nrc)], vec![(t("Subtotal"), mrc)]);
+        let (mut nrc_total, mut mrc_total) = (nrc, mrc);
+        if ent && !no_vat {
+            let (dpp, vat) = (part(sums.dpp), part(sums.vat));
+            a.extend([(t("DPP (11/12)"), sums.dpp - dpp), (t("PPN 12%"), sums.vat - vat)]);
+            b.extend([(t("DPP (11/12)"), dpp), (t("PPN 12%"), vat)]);
+            nrc_total += sums.vat - vat;
+            mrc_total += vat;
+        }
+        // Kotak MRC memuat satu kali tagihan: biaya sebulan × lama periode pembayaran.
+        let (months, period) = match doc.bill_period.as_deref() {
+            Some("QUARTERLY") => (3, if lang == "id" { "MRC (triwulan)" } else { "MRC (quarterly)" }),
+            Some("SEMIANNUAL") => (6, if lang == "id" { "MRC (semester)" } else { "MRC (half-yearly)" }),
+            Some("ANNUAL") => (12, if lang == "id" { "MRC (tahunan)" } else { "MRC (yearly)" }),
+            _ => (1, if lang == "id" { "MRC (bulanan)" } else { "MRC (monthly)" }),
+        };
+        if months > 1 {
+            let line = calc::Line { description: String::new(), quantity: months.into(), unit_price: mrc };
+            let s = calc::compute_totals(&[line], ent && !no_vat);
+            b = vec![(format!("{} ({months} × {})", t("Subtotal"), format_idr(mrc)), s.subtotal)];
+            if ent && !no_vat {
+                b.extend([(t("DPP (11/12)"), s.dpp), (t("PPN 12%"), s.vat)]);
+            }
+            mrc_total = s.total;
+        }
+        let gap = 6.0_f32;
+        let w = (right - left - gap) / 2.0;
+        // Kotak di bawah baris waktu aktif dan pembayaran.
+        let top = block_top - 2.8;
+        let words: Vec<Vec<String>> = [nrc_total, mrc_total].iter().map(|v| wrap_mm(&format!("{}: {}", t("In words"), in_words(lang, *v)), 6.6, w - 5.0)).collect();
+        let h = 5.0 + a.len() as f32 * 3.9 + 5.6 + words.iter().map(|l| l.len()).max().unwrap_or(1) as f32 * 3.1 + 2.0;
+        for (k, (title, rows, total)) in [
+            (if lang == "id" { "NRC (sekali bayar)" } else { "NRC (one-time)" }, &a, nrc_total),
+            (period, &b, mrc_total),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let x0 = left + k as f32 * (w + gap);
+            let x1 = x0 + w;
+            for (ax, ay, bx, by) in [(x0, top, x1, top), (x0, top - h, x1, top - h), (x0, top, x0, top - h), (x1, top, x1, top - h)] {
+                pen.line(ax, ay, bx, by, RULE, 0.3);
+            }
+            let mut yy = top - 4.0;
+            pen.color(NAVY);
+            pen.text(title, 7.6, x0 + 2.5, yy, true);
+            yy -= 4.8;
+            pen.color(INK);
+            for (label, v) in rows {
+                pen.text(label, 7.6, x0 + 2.5, yy, false);
+                pen.right(&format_idr(*v), 7.6, x1 - 2.5, yy, false);
+                yy -= 3.9;
+            }
+            pen.line(x0 + 1.5, yy + 2.8, x1 - 1.5, yy + 2.8, 0.2, 0.4);
+            yy -= 0.6;
+            pen.color(NAVY);
+            pen.text(&t("Total"), 7.8, x0 + 2.5, yy, true);
+            pen.right(&format_idr(total), 7.8, x1 - 2.5, yy, true);
+            yy -= 4.6;
+            pen.color(MUTED);
+            for l in &words[k] {
+                pen.layer.use_text(ascii(l), 6.6, Mm(x0 + 2.5), Mm(yy), &italic);
+                yy -= 3.1;
+            }
+        }
+        y = top - h - 2.0;
+    } else {
+        for (k, v) in &rows {
+            pen.color(INK);
+            pen.text(k, 7.6, tl, y, false);
+            pen.right(&format_idr(*v), 7.6, right - 1.8, y, false);
+            y -= 4.4;
+        }
+        pen.line(tl - 1.5, y + 2.6, right, y + 2.6, 0.2, 0.4);
+        y -= 0.6;
+        pen.color(NAVY);
+        let total_label = match (mixed, lang == "id") {
+            (true, true) => "Total (NRC + MRC 1 bulan)".to_string(),
+            (true, false) => "Total (NRC + 1 month MRC)".to_string(),
+            _ => t("Total"),
+        };
+        pen.text(&total_label, 7.8, tl, y, true);
+        pen.right(&format_idr(sums.total), 7.8, right - 1.8, y, true);
+        y -= 5.6;
+        pen.color(MUTED);
+        let words = format!("{}: {}", t("In words"), in_words(lang, sums.total));
+        for l in wrap_mm(&words, 6.8, right - tl + 30.0) {
+            pen.layer.use_text(ascii(&l), 6.8, Mm(right - width_mm(&l, 6.8, false) - 1.0), Mm(y), &italic);
+            y -= 3.4;
+        }
     }
     if paid {
         // Cap LUNAS di kiri total (kanvas).
@@ -990,7 +1096,6 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         // Isi di bawahnya (catatan, ketentuan) tidak boleh tertimpa cap.
         y = y.min(sy - 2.0);
     }
-    }
     y -= 3.0;
 
     // ── Terms (quotation: S&K template; invoice: payment terms)
@@ -1002,6 +1107,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                     v.push("The terms below are given in Indonesian, the governing language of this quotation.".into());
                 }
                 let valid_days = (valid_until - doc.issue_date).num_days();
+                let price = x.power_price.map(|p| format!(" sebesar {} per 1 A", format_idr(p))).unwrap_or_default();
+                let p: Vec<String> = p.iter().map(|s| s.replace("{harga_daya}", &price)).collect();
                 v.extend(doc_terms(&p, x.colo.as_deref(), doc.install_days).iter().map(|x| {
                     let x = fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()));
                     if ent { x } else { personal_terms(&x) }
@@ -1044,7 +1151,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         y -= 4.8;
         // Cloud: S&K dua kolom seimbang bila muat di halaman ini.
         let col_w = (right - left - 5.0) / 2.0;
-        let heights: Vec<f32> = terms.iter().map(|x| wrap_mm(x, 6.3, col_w - 5.6).len() as f32 * 2.75 + 0.5).collect();
+        let heights: Vec<f32> = terms.iter().map(|x| wrap_mm(x, 6.3, col_w - 5.6).len() as f32 * 2.6 + 0.3).collect();
         let total_h: f32 = heights.iter().sum();
         let (mut acc, mut cut) = (0.0_f32, terms.len());
         for (i, h) in heights.iter().enumerate() {
@@ -1055,7 +1162,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             acc += h;
         }
         let column_h = heights[..cut].iter().sum::<f32>().max(heights[cut..].iter().sum());
-        let two = split && y - column_h - 29.0 >= bottom - 2.0;
+        let two = split && y - column_h - 32.0 >= bottom - 2.0;
         if two {
             let mut low = y;
             for (col, range) in [0..cut, cut..terms.len()].into_iter().enumerate() {
@@ -1065,13 +1172,14 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                     pen.right(&format!("{}.", i + 1), 6.3, x0 + 3.9, cy, false);
                     for l in wrap_mm(&terms[i], 6.3, col_w - 5.6) {
                         pen.text(&l, 6.3, x0 + 5.4, cy, false);
-                        cy -= 2.75;
+                        cy -= 2.6;
                     }
-                    cy -= 0.5;
+                    cy -= 0.3;
                 }
                 low = low.min(cy);
             }
-            y = low;
+            // Ruang untuk tanda tangan: jarak ke S&K dirapatkan.
+            y = low + 1.0;
         }
         for (i, term) in terms.iter().enumerate().filter(|_| !two) {
             let ls = wrap_mm(term, 6.9, right - left - 6.0);
@@ -1113,8 +1221,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     }
 
     // ── Signatures (block 58 mm; signature space 18 mm, line, "Name · Role")
-    let block_h = if split { 26.0 } else { 36.0 };
-    let drop = 9.0_f32;
+    let block_h = if split { 29.0 } else { 36.0 };
     if y - block_h < bottom - if split { 2.0 } else { 0.0 } {
         y = new_page!();
     }
@@ -1125,21 +1232,26 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(INK);
         pen.text(org, 7.6, x0, y0 - 4.1, false);
         if let Some(img) = image {
-            pen.raw_rgb(img, x0, y0 - 24.0 + drop, 14.0 - drop * 0.6);
+            pen.raw_rgb(img, x0, y0 - SIGN_LINE + 0.5, SIGN_IMG_H.min(SIGN_IMG_W * img.height as f32 / img.width as f32));
         }
-        pen.line(x0, y0 - 27.0 + drop, x0 + sw, y0 - 27.0 + drop, 0.25, 0.4);
+        pen.line(x0, y0 - SIGN_LINE, x0 + sw, y0 - SIGN_LINE, 0.25, 0.4);
         if !name.is_empty() {
-            pen.text(name, 7.3, x0, y0 - 31.0 + drop, true);
+            pen.text(name, 7.3, x0, y0 - SIGN_LINE - 4.0, true);
             if !role.is_empty() {
                 pen.color(INK);
-                pen.text(&format!(" · {role}"), 7.3, x0 + width_mm(name, 7.3, true), y0 - 31.0 + drop, false);
+                pen.text(&format!(" · {role}"), 7.3, x0 + width_mm(name, 7.3, true), y0 - SIGN_LINE - 4.0, false);
             }
         }
     };
     let (sname, srole, simg) = x.signer.as_ref().map(|(n, r, i)| (n.clone(), r.clone(), i.as_ref())).unwrap_or_default();
     if quo {
-        sign(&pen, left, y, &t("Approved by,"), &doc.customer_name, doc.accepted_name.as_deref().unwrap_or(""), "", None);
-        sign(&pen, right - sw, y, &t("Sincerely,"), &head.seller_name(ent), &sname, &srole, simg);
+        let (org, name) = match x.brand.as_deref() {
+            Some(brand) => (brand, doc.accepted_name.as_deref().unwrap_or(&doc.customer_name)),
+            None => (doc.customer_name.as_str(), doc.accepted_name.as_deref().unwrap_or("")),
+        };
+        sign(&pen, left, y, &t("Approved by,"), org, name, "", None);
+        let seller = if split && !ent { line_name(doc.service_line.as_deref()).to_string() } else { head.seller_name(ent) };
+        sign(&pen, right - sw, y, &t("Sincerely,"), &seller, &sname, &srole, simg);
     } else {
         let payment = head.payment_lines(ent);
         if !payment.is_empty() {
@@ -1156,7 +1268,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             }
         }
         if calc::receipt_needs_stamp(ent, paid, doc.total) || doc.stamp_duty > 0 {
-            let (bx, by) = (right - sw - 26.0, y - 26.0);
+            let (bx, by) = (right - sw - 26.0, y - SIGN_LINE + 1.6);
             pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.7, 0.72, 0.8, None)));
             pen.layer.set_outline_thickness(0.4);
             pen.layer.set_line_dash_pattern(printpdf::LineDashPattern { dash_1: Some(2), gap_1: Some(1), ..Default::default() });
@@ -1369,6 +1481,12 @@ pub struct Signer {
 }
 
 /// Blok tanda tangan (maksimal tiga pihak) dengan garis atas di `sy`.
+/// Ukuran tanda tangan, sama di semua dokumen (mm): jarak garis dari keterangan dan batas gambar.
+/// Garis 25 mm di bawah keterangan: cukup untuk meterai tempel.
+const SIGN_LINE: f32 = 25.0;
+const SIGN_IMG_W: f32 = 46.0;
+const SIGN_IMG_H: f32 = 15.0;
+
 fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
     let two = doc.bilingual;
     let t = |s: &str| if two { bi(&i18n::tr_in("id", s), s) } else { i18n::tr_in(lang, s) };
@@ -1401,11 +1519,10 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
                 }
             }
             if let Some(img) = &s.image {
-                // Fit within 46 × 15 mm above the name line.
-                let h = 15.0_f32.min(46.0 * img.height as f32 / img.width as f32);
+                let h = SIGN_IMG_H.min(SIGN_IMG_W * img.height as f32 / img.width as f32);
                 let w = h * img.width as f32 / img.height as f32;
                 let x = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
-                pen.raw_rgb(img, x, sy - 24.6, h);
+                pen.raw_rgb(img, x, sy - SIGN_LINE + 0.5, h);
             }
             match &s.note {
                 Some(note) => {
@@ -1418,7 +1535,7 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
                     pen.layer.add_rect(Rect::new(Mm(bx), Mm(sy - 10.0 - bh), Mm(bx + 58.0), Mm(sy - 10.0)).with_mode(PaintMode::Stroke));
                     pen.layer.set_line_dash_pattern(printpdf::LineDashPattern::default());
                     pen.runs(&lines, 6.6, bx + 2.0, sy - 13.6, 3.2, (0.07, 0.50, 0.36), false);
-                    let ly = sy - (10.0 + bh + 1.5).max(25.0);
+                    let ly = sy - (10.0 + bh + 1.5).max(SIGN_LINE);
                     pen.line(bx, ly, bx + 58.0, ly, 0.25, 0.4);
                     pen.color(INK);
                     if !s.name.is_empty() {
@@ -1431,15 +1548,15 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
                     // Kanvas: garis lalu "Nama · Jabatan" satu baris.
                     let half = if doc.signers.len() > 2 { 25.0 } else { 29.0 };
                     let (lx0, lx1) = match align { 0 => (anchor, anchor + half * 2.0), 2 => (anchor - half * 2.0, anchor), _ => (anchor - half, anchor + half) };
-                    pen.line(lx0, sy - 25.0, lx1, sy - 25.0, 0.25, 0.4);
+                    pen.line(lx0, sy - SIGN_LINE, lx1, sy - SIGN_LINE, 0.25, 0.4);
                     pen.color(INK);
                     if !s.name.is_empty() {
                         // "Nama · Jabatan": nama tebal (kanvas).
                         let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
                         let w = width_mm(&ascii(&s.name), 7.3, true) + width_mm(&ascii(&role), 7.3, false);
                         let x0 = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
-                        pen.text(&s.name, 7.3, x0, sy - 29.0, true);
-                        pen.text(&role, 7.3, x0 + width_mm(&ascii(&s.name), 7.3, true), sy - 29.0, false);
+                        pen.text(&s.name, 7.3, x0, sy - SIGN_LINE - 4.0, true);
+                        pen.text(&role, 7.3, x0 + width_mm(&ascii(&s.name), 7.3, true), sy - SIGN_LINE - 4.0, false);
                     }
                 }
             }
@@ -2343,6 +2460,9 @@ pub fn personal_terms(point: &str) -> String {
     [
         ("belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan", "belum termasuk biaya layanan"),
         ("data perusahaan dan dokumen KYC", "data diri dan dokumen KYC"),
+        ("Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. ", ""),
+        ("sejak SOF dan MSA ditandatangani", "sejak SOF ditandatangani"),
+        ("(SOF) dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan", "(SOF)"),
         ("(SOF) dan Perjanjian Kerja Sama (MSA)", "(SOF)"),
         ("rekening resmi perusahaan yang tercantum", "rekening yang tercantum"),
         ("nama pelanggan dan perusahaan", "nama pelanggan"),
@@ -2361,15 +2481,6 @@ pub fn fill_terms(point: &str, valid_days: i64, due_days: i64) -> String {
     point.replace("{masa_berlaku}", &words(valid_days)).replace("{jatuh_tempo}", &due_days.to_string())
 }
 
-fn group_name(mrc: bool, lang: &str) -> &'static str {
-    match (mrc, lang == "id") {
-        (false, true) => "Biaya Sekali Bayar (NRC)",
-        (true, true) => "Biaya Bulanan (MRC)",
-        (false, false) => "One-time Charges (NRC)",
-        (true, false) => "Monthly Charges (MRC)",
-    }
-}
-
 /// Menyesuaikan poin S&K dengan isi penawaran: poin `[colo]` hanya untuk colocation (`colo` = daya bawaan produk),
 /// `{daya}`, `{tahan_perangkat}`, dan `{instalasi}` (hari kerja yang diisi sales).
 pub fn doc_terms(points: &[String], colo: Option<&str>, install_days: Option<i16>) -> Vec<String> {
@@ -2378,14 +2489,14 @@ pub fn doc_terms(points: &[String], colo: Option<&str>, install_days: Option<i16
         None => "dalam 1–30 hari kerja, paling lambat 60 hari kerja,".to_string(),
     };
     let power = colo.filter(|c| !c.is_empty()).unwrap_or("batas pada rincian layanan");
-    let hold = if colo.is_some() { ", dan perangkat colocation ditahan sampai seluruh tagihan lunas" } else { "" };
+    let hold = if colo.is_some() { ". Perangkat colocation kami tahan sampai seluruh tagihan lunas, termasuk apabila pelanggan berhenti berlangganan. Perangkat yang tidak ditebus dalam 6 (enam) bulan sejak pemberitahuan tertulis dapat kami jual atau lelang" } else { "" };
     points
         .iter()
         .filter_map(|p| match p.strip_prefix("[colo] ") {
             Some(rest) => colo.map(|_| rest),
             None => Some(p.as_str()),
         })
-        .map(|p| p.replace("{daya}", power).replace("{tahan_perangkat}", hold).replace("{instalasi}", &install))
+        .map(|p| p.replace("{daya}", power).replace("{tahan_perangkat}", hold).replace("{instalasi}", &install).replace("{harga_daya}", ""))
         .collect()
 }
 

@@ -353,6 +353,15 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         return Err(AppError::flash(back, "Describe what you need (at least 10 characters)."));
     }
     let (location, target) = (clip("location", 300), clip("target", 100));
+    // Target aktif berupa tanggal dari pemilih tanggal; dipakai di penawaran dan SOF.
+    let target_date = match target.as_str() {
+        "" => None,
+        v => Some(chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").map_err(|_| AppError::flash(back, "Enter a valid target date."))?),
+    };
+    if target_date.is_some_and(|d| d < super::staff::local_today(&state)) {
+        return Err(AppError::flash(back, "The target date cannot be in the past."));
+    }
+    let target_text = target_date.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default();
     let mut stored = None;
     if let Some(file) = f.file("attachment").filter(|u| !u.bytes.is_empty()) {
         let st = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
@@ -393,18 +402,18 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
             c.customer_code,
             dash(&need),
             dash(&location),
-            dash(&target),
+            dash(&target_text),
             state.cfg.app_url
         );
         let files_en = if stored.is_some() { "\n| Attachment: 1 file" } else { "" };
         let en = format!(
             "# New Service Inquiry\n\n{} ({}) sent a need outside the catalogue:\n\n\
-             | Line: {badge}\n| Need: {}\n| Location: {}\n| Target Date: {}{files_en}\n\n[[Open in Orders]] {}/backend/orders?tab=INQUIRY",
+             | Line: {badge}\n| Need: {}\n| Location: {}\n| Target Active: {}{files_en}\n\n[[Open in Orders]] {}/backend/orders?tab=INQUIRY",
             crate::mail::one_line(&name),
             c.customer_code,
             dash(&need),
             dash(&location),
-            dash(&target),
+            dash(&target_text),
             state.cfg.app_url
         );
         let body = crate::mail::bilingual(&body, &en);

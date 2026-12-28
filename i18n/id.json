@@ -3362,5 +3362,13 @@
  "Colocation only: per rack, or per device for unit space.": "Khusus colocation: per rak, atau per perangkat untuk sewa satuan.",
  "Extra Power Rate": "Tarif daya tambahan",
  "Colocation only: the product that prices each extra 1 A.": "Khusus colocation: produk yang menentukan harga tiap tambahan 1 A.",
- "Power must be 1 to 200 A.": "Daya harus 1 sampai 200 A."
+ "Power must be 1 to 200 A.": "Daya harus 1 sampai 200 A.",
+ "Quantity Unit": "Satuan Jumlah",
+ "Printed next to the quantity on the price quotation and the subscription form.": "Dicetak di samping jumlah pada penawaran harga dan formulir berlangganan.",
+ "Brand Name": "Nama Merek",
+ "Brand name is required.": "Nama merek wajib diisi.",
+ "KTP address is required.": "Alamat sesuai KTP wajib diisi.",
+ "Enter a valid target date.": "Isi tanggal target yang benar.",
+ "The target date cannot be in the past.": "Tanggal target tidak boleh sudah lewat.",
+ "Sign the MSA first; the service is activated after it is signed.": "Tanda tangani MSA terlebih dahulu; layanan diaktifkan setelah MSA ditandatangani."
 }

@@ -109,6 +109,21 @@ function wzToast(msg) {
   f.querySelector("[data-same-addr]").addEventListener("change", function () { if (!this.checked) return; f.elements.billing_address.value = [v("address"), v("city"), v("province"), v("postal_code")].filter(Boolean).join(", "); });
   show(0);
 })();
+// Registrasi perorangan: kontak "Sama dengan penanggung jawab" (wizard perusahaan punya sendiri).
+document.querySelectorAll("[data-same-group]").forEach(function (g) {
+  var f = g.closest("form");
+  function v(name) { var el = f.elements[name]; return el ? (el.value || "").trim() : ""; }
+  function paint() {
+    g.querySelectorAll("[data-same]").forEach(function (c) {
+      var p = c.dataset.same, box = g.querySelector('[data-contact="' + p + '"]'), note = g.querySelector('[data-same-cap="' + p + '"]');
+      box.hidden = c.checked; note.hidden = !c.checked;
+      box.querySelectorAll("input").forEach(function (x) { x.disabled = c.checked; });
+      var ph = v("phone").replace(/^(\+62|62|0)\s*/, "");
+      note.textContent = g.dataset.uses + " " + [v("full_name"), ph && "+62 " + ph, f.querySelector("input[type=email][readonly]").value].filter(Boolean).join(" · ");
+    });
+  }
+  f.addEventListener("input", paint); f.addEventListener("change", paint); paint();
+});
 (function () {
   var f = document.querySelector('form[action^="/register"]'); if (!f) return;
   var busy = false;

@@ -500,9 +500,28 @@ fn validate_registration(f: &FormData, ctype: &str) -> Result<(), String> {
             }
         }
     } else {
-        checks.extend([("full_name", 160, "Full name is required."), ("ktp_number", 16, "KTP number is required.")]);
+        checks.extend([
+            ("full_name", 160, "Full name is required."),
+            ("brand_name", 160, "Brand name is required."),
+            ("ktp_number", 16, "KTP number is required."),
+            ("director_birth_place", 80, "Place of birth is required."),
+            ("director_ktp_address", 300, "KTP address is required."),
+        ]);
+        if f.date("director_birth_date").is_none() {
+            return Err("Date of birth is required.".into());
+        }
         if f.file("KTP").is_none() {
             return Err("Upload your KTP.".into());
+        }
+        // Setiap kontak diisi, atau dicentang sama dengan penanggung jawab.
+        for p in ["billing", "admin", "legal", "tech"] {
+            if f.opt(&format!("{p}_same")).is_some() {
+                continue;
+            }
+            let name = f.text(&format!("{p}_name"));
+            if name.is_empty() || name.chars().count() > 120 || !valid_email(&f.text(&format!("{p}_email"))) || !crate::util::valid_phone(&f.text(&format!("{p}_phone"))) {
+                return Err("Fill in the name, mobile number and email of every contact.".into());
+            }
         }
     }
     for (k, max, msg) in checks {
@@ -607,9 +626,9 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
                                     address, city, province, postal_code, business_type, website, company_group, org_level, billing_address,
                                     director_birth_place, director_birth_date, director_ktp_address, director_position, director_phone, director_email,
                                     akta_pendirian_no, akta_pendirian_date, akta_pendirian_notary, no_akta_perubahan,
-                                    akta_perubahan_no, akta_perubahan_date, akta_perubahan_notary, kemenkumham_sk_date)
+                                    akta_perubahan_no, akta_perubahan_date, akta_perubahan_notary, kemenkumham_sk_date, brand_name)
              VALUES ($1, 'AUTO', $2::customer_type, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
-                     $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35)
+                     $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36)
              RETURNING id, customer_code",
         )
         .bind(user_id)
@@ -623,8 +642,8 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(pick_ind("full_name"))
         .bind(pick_ind("ktp_number"))
         .bind(&inv.email)
-        .bind(f.text(if ent { "company_phone" } else { "phone" }).trim())
-        .bind(pick("address"))
+        .bind(if ent { f.text("company_phone").trim().to_string() } else { crate::util::intl_phone(&f.text("phone")) })
+        .bind(pick("address").or_else(|| pick_ind("director_ktp_address")))
         .bind(pick("city"))
         .bind(pick("province"))
         .bind(pick("postal_code"))
@@ -633,9 +652,9 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(pick("company_group"))
         .bind(pick("org_level"))
         .bind(pick("billing_address"))
-        .bind(pick("director_birth_place"))
-        .bind(d("director_birth_date"))
-        .bind(pick("director_ktp_address"))
+        .bind(f.opt("director_birth_place"))
+        .bind(f.date("director_birth_date"))
+        .bind(f.opt("director_ktp_address"))
         .bind(pick("director_position"))
         .bind(pick("director_phone").map(|p| crate::util::intl_phone(&p)))
         .bind(pick("director_email").map(|e| e.to_lowercase()))
@@ -647,6 +666,7 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         .bind(d("akta_perubahan_date"))
         .bind(pick("akta_perubahan_notary"))
         .bind(d("kemenkumham_sk_date"))
+        .bind(pick_ind("brand_name"))
         .fetch_one(&mut *tx)
         .await?;
         for (doc_type, s, name) in &docs {
@@ -673,7 +693,18 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
                 })
                 .collect()
         } else {
-            vec![("BILLING", Contact { name: f.text("full_name"), email: inv.email.clone(), phone: f.opt("phone"), position: Some("Owner".into()) })]
+            [("BILLING", "billing"), ("ADMIN", "admin"), ("LEGAL", "legal"), ("TECHNICAL", "tech")]
+                .into_iter()
+                .map(|(kind, p)| {
+                    let c = if f.opt(&format!("{p}_same")).is_some() {
+                        Contact { name: f.text("full_name"), email: inv.email.clone(), phone: Some(crate::util::intl_phone(&f.text("phone"))), position: Some("Owner".into()) }
+                    } else {
+                        let k = |x: &str| f.text(&format!("{p}_{x}"));
+                        Contact { name: k("name"), email: k("email").to_lowercase(), phone: Some(crate::util::intl_phone(&k("phone"))), position: None }
+                    };
+                    (kind, c)
+                })
+                .collect()
         };
         for (t, c) in contacts {
             sqlx::query("INSERT INTO customer_contacts (customer_id, contact_type, name, email, phone, position) VALUES ($1, $2::contact_type, $3, $4, $5, $6)")

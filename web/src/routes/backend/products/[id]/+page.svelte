@@ -21,7 +21,7 @@
 
 	type Prod = { id: string; code: string; name: string; category_id: string; charge_type: string; unit_price: number; setup_fee: number; is_active: boolean; is_public: boolean; description: string | null };
 	type Cat = { id: string; name: string; service_line: string };
-	type Data = { product: Prod | null; categories: Cat[]; title: string; subtitle: string; location: string | null; power_amp: number | null; excess_product_id: string | null; others: [string, string, string][] };
+	type Data = { product: Prod | null; categories: Cat[]; title: string; subtitle: string; location: string | null; power_amp: number | null; excess_product_id: string | null; uom: string | null; others: [string, string, string][] };
 	const id = $derived(page.data.id as string);
 	const isNew = $derived(id === 'new');
 	const pd = new PageData<Data>(() => `/backend/products/${id}`);
@@ -35,7 +35,7 @@
 		if (!d || init === id) return;
 		init = id;
 		const p = d.product;
-		f = { code: p?.code ?? '', name: p?.name ?? '', description: p?.description ?? '', category_id: p?.category_id ?? '', unit_price: p ? String(p.unit_price) : '', charge_type: p?.charge_type ?? 'MONTHLY', setup_fee: p?.setup_fee ? String(p.setup_fee) : '', visibility: !p || p.is_public ? 'PUBLIC' : 'PRIVATE', location: d.location ?? '', power_amp: d.power_amp ? String(d.power_amp) : '', excess_product_id: d.excess_product_id ?? '' };
+		f = { code: p?.code ?? '', name: p?.name ?? '', description: p?.description ?? '', category_id: p?.category_id ?? '', unit_price: p ? String(p.unit_price) : '', charge_type: p?.charge_type ?? 'MONTHLY', setup_fee: p?.setup_fee ? String(p.setup_fee) : '', visibility: !p || p.is_public ? 'PUBLIC' : 'PRIVATE', location: d.location ?? '', power_amp: d.power_amp ? String(d.power_amp) : '', excess_product_id: d.excess_product_id ?? '', uom: d.uom ?? '' };
 		active = p?.is_active ?? true;
 	});
 	let busy = $state(false);
@@ -89,6 +89,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Price')}</span><MoneyInput placeholder="1.000.000" bind:value={f.unit_price} /></label>
 						<label class="wz-field"><span class="wz-label">{t('Unit')}</span><select class="wz-input" bind:value={f.charge_type}>{#each [['MONTHLY', '/ month'], ['PER_ACTION', '/ action'], ['ONE_TIME', '/ unit']] as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select></label>
 					</div>
+					<label class="wz-field"><span class="wz-label">{t('Quantity Unit')}</span><input placeholder="unit / rack / U / Mbps / Gbps / pcs" class="wz-input" maxlength="12" bind:value={f.uom} /><p class="wz-hint">{t('Printed next to the quantity on the price quotation and the subscription form.')}</p></label>
 					<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={f.setup_fee} /><p class="wz-hint">{t('Leave empty if there is no setup fee.')}</p></label>
 					<div class="wz-field"><span class="wz-label">{t('Shown in Portal')}</span><div role="radiogroup" class="stack-s">
 						<label class="row" style="flex-wrap: nowrap; align-items: flex-start; gap: 10px"><input type="radio" value="PUBLIC" bind:group={f.visibility} /><span><b>{t('Public')}</b><br /><span class="cap">{t('Shown in the customer portal catalogue and can be ordered directly.')}</span></span></label>

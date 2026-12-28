@@ -554,10 +554,36 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Smarthand dan jual beli perangkat **tidak punya SOF**.
 - Belum diubah (menyusul): S&K penawaran (`docs/SK_PENAWARAN.md`), pasal MSA, SAC/SHC/WO format baru.
 
-## Keputusan 28 Des 2026 malam, Penawaran Wise Cloud
-- Empat varian: perusahaan / perorangan × calon pelanggan (belum punya akun) / pelanggan terdaftar. Calon pelanggan mendapat poin undangan akun dan KYC; perorangan tanpa PPN dan tanpa MSA.
-- Satu tabel dengan kelompok **A. Biaya Sekali Bayar (NRC)** dan **B. Biaya Bulanan (MRC)**; total NRC dan MRC bersebelahan, masing-masing dengan terbilang; "Rincian:" berpoin dari deskripsi produk. Cara bayar di kanan atas (bulanan / per 3 bulan).
-- S&K: `docs/SK_PENAWARAN.md` bagian Wise Cloud; poin `[colo]` hanya untuk colocation; `{daya}` dari produk, `{instalasi}` dari penawaran. Denda putus dini = seluruh sisa kontrak; menunggak 3 bulan.
-- Muat satu halaman untuk penawaran biasa: S&K dua kolom seimbang, ruang tanda tangan dirapatkan.
-- Ruang tanda tangan semua dokumen dirapatkan (garis 25 mm di bawah judul pada SOF/SAC/SHC/MSA; kotak meterai 24 × 15 mm).
-- Lini lain (Network, Managed, Partnership) belum diubah.
+## Keputusan 29 Des 2026, Wise Cloud (penawaran, SOF, undangan, alur)
+Menggantikan bagian lama bila bertentangan.
+
+### Penawaran (perusahaan/perorangan × calon pelanggan/terdaftar)
+- Judul tetap bahasa Inggris (QUOTATION, SERVICE ORDER FORM). Tanda kurung hanya pada judul kotak/bagian NRC dan MRC; selebihnya cukup "NRC" dan "MRC".
+- Kolom Jml, Satuan (`products.uom`, migrasi 0052, diisi di Produk "Satuan Jumlah"), Jenis; tanpa diskon dan tanpa baris kelompok. Tanpa Lokasi Layanan.
+- Total dua kotak bersebelahan: "NRC (sekali bayar)" dan "MRC (bulanan)" atau "MRC (triwulan)" dengan jumlah per periode (3 × bulanan).
+- "Target aktif" = tanggal yang diisi pelanggan di permintaan layanan; bukan pelanggan terdaftar tidak punya baris ini. "Pembayaran" hanya satu periode (yang dipilih).
+- Perorangan: pengirim "Wise Cloud", tanpa PPN, nama merek di bawah nama. Nomor HP selalu `+62` di depan.
+- S&K 16 poin (`docs/SK_PENAWARAN.md`): menunggak 3 bulan berturut-turut = ditangguhkan dan tagihan baru dihentikan; colocation: perangkat ditahan, tidak ditebus 6 bulan dapat dijual/lelang. Muat satu halaman.
+
+### SOF
+- Bagian "NRC (sekali bayar)" dan "MRC (bulanan)". "Target Aktif" = tanggal dari permintaan layanan; bila tidak ada, "Maksimal N hari kerja…".
+- Tanda tangan: Pihak Pertama = nama akun Direktur (`staff_level = ADMINISTRATOR`) · "Direktur" (perorangan · "Pemilik"); gambar tanda tangan hanya bila Direktur yang menyetujui. **SOF tanpa kotak meterai** (meterai di MSA).
+- Kontak yang sama dengan penanggung jawab ditulis "Sama dengan penanggung jawab".
+
+### Tanda tangan semua dokumen
+- Satu ukuran: garis 25 mm di bawah keterangan, lebar 58 mm, gambar maksimal 46 × 15 mm (`SIGN_LINE`, `SIGN_IMG_W`, `SIGN_IMG_H`).
+
+### Undangan akun perorangan (`/register`)
+- Semua wajib: kata sandi, nama sesuai KTP, nama merek (`customers.brand_name`, migrasi 0053), NIK, seluler, tempat dan tanggal lahir (minimal 17 tahun), alamat sesuai KTP, foto KTP.
+- Empat kontak (Keuangan, Administrasi, Legal, Teknis) diisi (nama, seluler, email; tanpa jabatan) atau dicentang "Sama dengan penanggung jawab". Penanggung jawab otomatis "Owner"/Pemilik.
+
+### Permintaan layanan
+- "Target Aktif" dipilih lewat pemilih tanggal (tidak boleh sudah lewat); isian teks lama tetap tampil apa adanya.
+
+### Alur Wise Cloud
+- Penawaran → SOF → faktur tagihan NRC + draf MSA (perusahaan) → MSA ditandatangani → SAC → layanan aktif. SAC perusahaan tidak bisa ditandatangani sebelum MSA sah. Perorangan tanpa MSA.
+- Masa kontrak layanan dihitung sejak SAC (`user_services.contract_end`).
+- MRC pertama terbit tanggal 1 setelah SAC (prorata + periode berjalan). Layanan ditangguhkan tidak ditagih; diaktifkan kembali tanpa tagihan mundur.
+- Tugas penangguhan: 3 bulan tunggakan, atau faktur tertunggak berumur 3 bulan (pelanggan triwulan).
+- Denda putus kontrak Cloud = seluruh sisa masa kontrak (lini lain masih 50%, menunggu pembahasan).
+- Belum diubah: pasal MSA (Pasal 10 masih menulis denda 50%), Network, Managed, Partnership.

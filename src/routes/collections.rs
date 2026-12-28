@@ -113,7 +113,8 @@ pub async fn run_suspend_tasks(state: &AppState) -> AppResult<u32> {
          WHERE d.doc_type = 'INV' AND d.status IN ('APPROVED', 'SENT') AND d.due_date < $1 AND c.archived_at IS NULL
            AND EXISTS (SELECT 1 FROM user_services s WHERE s.customer_id = d.customer_id AND s.status = 'ACTIVE')
            AND NOT EXISTS (SELECT 1 FROM payment_promises p WHERE p.customer_id = d.customer_id AND p.promise_date >= $1)
-         GROUP BY d.customer_id HAVING count(DISTINCT date_trunc('month', d.issue_date)) >= $2",
+         GROUP BY d.customer_id
+         HAVING count(DISTINCT date_trunc('month', d.issue_date)) >= $2 OR min(d.issue_date) <= ($1::date - make_interval(months => $2::int))",
     )
     .bind(t)
     .bind(SUSPEND_AFTER_MONTHS)
@@ -185,9 +186,13 @@ pub fn remaining_months(today: NaiveDate, end: NaiveDate) -> i64 {
     m.max(1)
 }
 
-/// Penalty = 50% × monthly fee × remaining months.
-pub fn penalty_amount(monthly: i64, months: i64) -> i64 {
-    (monthly * months + 1) / 2
+/// Denda putus kontrak: Wise Cloud membayar penuh sisa masa kontrak (S&K); lini lain 50%.
+pub fn penalty_amount(monthly: i64, months: i64, line: &str) -> i64 {
+    if line == "CLOUD" {
+        monthly * months
+    } else {
+        (monthly * months + 1) / 2
+    }
 }
 
 /// (customer, name, unit price, cycle, contract end, service line, customer type) of a terminated service.
@@ -208,8 +213,9 @@ pub async fn penalty_on_termination(state: &AppState, service_id: Uuid, actor: &
     if months == 0 || monthly <= 0 {
         return Ok(None);
     }
-    let amount = penalty_amount(monthly, months);
-    let lines = vec![Line { description: format!("Denda putus kontrak — {name} (50% × {} × {months} bulan)", crate::render::format_idr(monthly)), quantity: Decimal::ONE, unit_price: amount }];
+    let amount = penalty_amount(monthly, months, &line);
+    let share = if line == "CLOUD" { "" } else { "50% × " };
+    let lines = vec![Line { description: format!("Denda putus kontrak — {name} ({share}{} × {months} bulan)", crate::render::format_idr(monthly)), quantity: Decimal::ONE, unit_price: amount }];
     let exempt = if super::billing_pdf::is_kso_quote(&state.db, Some(&line), &[&name]).await? { amount } else { 0 };
     let t = calc::compute_totals_exempt(&lines, exempt, ctype == "ENT");
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
@@ -321,6 +327,7 @@ mod tests {
         assert_eq!(remaining_months(d(2026, 12, 16), d(2027, 6, 20)), 7);
         assert_eq!(remaining_months(d(2026, 12, 16), d(2026, 12, 10)), 0);
         assert_eq!(remaining_months(d(2026, 12, 16), d(2026, 12, 20)), 1);
-        assert_eq!(penalty_amount(2_000_000, 6), 6_000_000);
+        assert_eq!(penalty_amount(2_000_000, 6, "NETWORK"), 6_000_000);
+        assert_eq!(penalty_amount(2_000_000, 6, "CLOUD"), 12_000_000);
     }
 }

@@ -822,10 +822,10 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
         .await;
     }
     let inquiries: [(&str, &str, &str, &str, &str, &str, i64); 4] = [
-        ("nusantara.data.prima", "NETWORK", "Internet dedicated 100 Mbps untuk kantor cabang, 2 IP publik", "Kelapa Gading, Jakarta Utara", "Januari 2027", "OPEN", 1),
-        ("samudra.energi", "CLOUD", "Colocation 2 rak untuk DR site, daya 2×16A", "Surabaya", "Februari 2027", "OPEN", 3),
-        ("cakra.edukasi", "MANAGED", "Pengelolaan Wi-Fi kampus ±40 access point", "Depok", "Semester genap 2027", "QUOTED", 9),
-        ("lintas.fintech", "NETWORK", "Metro Ethernet antar-gedung 1 Gbps", "Jakarta Pusat", "Maret 2027", "REJECTED", 15),
+        ("nusantara.data.prima", "NETWORK", "Internet dedicated 100 Mbps untuk kantor cabang, 2 IP publik", "Kelapa Gading, Jakarta Utara", "2027-01-12", "OPEN", 1),
+        ("samudra.energi", "CLOUD", "Colocation 2 rak untuk DR site, daya 2×16A", "Surabaya", "2027-02-01", "OPEN", 3),
+        ("cakra.edukasi", "MANAGED", "Pengelolaan Wi-Fi kampus ±40 access point", "Depok", "2027-02-15", "QUOTED", 9),
+        ("lintas.fintech", "NETWORK", "Metro Ethernet antar-gedung 1 Gbps", "Jakarta Pusat", "2027-03-01", "REJECTED", 15),
     ];
     for (slug, line, need, loc, target, status, days) in inquiries {
         let row: Option<(Uuid, Uuid)> = sqlx::query_as("SELECT c.id, u.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.email = $1").bind(cust(slug)).fetch_optional(&state.db).await?;

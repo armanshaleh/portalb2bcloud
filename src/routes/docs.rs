@@ -1087,6 +1087,10 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             if doc.field("flow") == "PROJECT" {
                 ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), "MANAGED", Some(a)).await?;
             }
+            // Wise Cloud: MSA ditandatangani bersama SOF, sebelum layanan diaktifkan.
+            if line == "CLOUD" {
+                ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), "CLOUD", Some(a)).await?;
+            }
         }
         "BA" if doc.field("change") == "1" => {
             create_otc_invoices(state, doc, "BA", actor).await?;
@@ -1100,7 +1104,7 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             }
         }
         "BAA" if line == "CLOUD" => {
-            // Cloud: services go live and billing starts on the activation date; then the MSA.
+            // Cloud: services go live and billing starts on the activation date (the MSA is already signed).
             if let Some(q) = doc.quotation_id {
                 let exists: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM user_services WHERE quotation_id = $1)").bind(q).fetch_one(&state.db).await?;
                 if !exists {
@@ -1112,6 +1116,16 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
                     .bind(start)
                     .execute(&state.db)
                     .await?;
+                // Masa kontrak layanan dihitung sejak SAC.
+                let months: i32 = contract_months(state, Some(q)).await?.parse().unwrap_or(12);
+                let end = start + chrono::Months::new(months.max(1) as u32);
+                sqlx::query("UPDATE user_services SET contract_months = $2, contract_end = $3 WHERE quotation_id = $1 AND contract_end IS NULL")
+                    .bind(q)
+                    .bind(months as i16)
+                    .bind(end)
+                    .execute(&state.db)
+                    .await?;
+                // Berkas lama yang belum punya MSA (dibuat sebelum MSA dipindah ke depan).
                 let root = match doc.parent_id {
                     Some(r) => Some(load(state, r).await?),
                     None => None,
@@ -1401,6 +1415,21 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
 async fn sign(state: &AppState, doc: &ServiceDoc, f: &FormData, via: &str, actor: &CurrentUser, back: &str) -> AppResult<()> {
     if doc.status != "APPROVED" {
         return Err(AppError::flash(back, "Only an approved document can be signed."));
+    }
+    // Wise Cloud (perusahaan): layanan baru diaktifkan setelah MSA ditandatangani.
+    if doc.doc_kind == "BAA" && doc.service_line.as_deref() == Some("CLOUD") && doc.customer_type == "ENT" {
+        let signed: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM service_docs WHERE quotation_id = $1 AND doc_kind = 'PKS' AND status = 'SIGNED')")
+            .bind(doc.quotation_id)
+            .fetch_one(&state.db)
+            .await?;
+        if !signed && doc.quotation_id.is_some() {
+            let root = match doc.parent_id {
+                Some(r) => Some(load(state, r).await?),
+                None => None,
+            };
+            ensure_pks(state, doc.customer_id, doc.quotation_id, root.as_ref(), "CLOUD", Some((actor.id, actor.email.as_str()))).await?;
+            return Err(AppError::flash(back, "Sign the MSA first; the service is activated after it is signed."));
+        }
     }
     let name = f.text("name").split_whitespace().collect::<Vec<_>>().join(" ");
     if !len_between(&name, 2, 120) {
@@ -1771,7 +1800,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     } else {
         customer_rows.extend([(t("Full name"), opt(&c.full_name)), (t("KTP number"), opt(&c.ktp_number))]);
     }
-    customer_rows.extend([(t("Address"), opt(&c.address).replace('\n', ", ")), (t("Phone"), opt(&c.phone))]);
+    customer_rows.extend([(t("Address"), opt(&c.address).replace('\n', ", ")), (t("Phone"), crate::util::intl_phone(&opt(&c.phone)))]);
     if !ba {
         customer_rows.push(("Email".to_string(), c.verified_email.clone()));
     }
@@ -1779,14 +1808,14 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         .iter()
         .map(|(kind, name, email, phone)| {
             let label = if kind == "BILLING" { t("Billing contact") } else { t("Technical contact") };
-            (label, [Some(name.clone()), Some(email.clone()), phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
+            (label, [Some(name.clone()), Some(email.clone()), phone.as_deref().map(crate::util::intl_phone)].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
         })
         .collect();
     let cloud = doc.service_line.as_deref() == Some("CLOUD");
     let mut site_rows = vec![
         (t("Installation address"), if cloud { "Data Center Wise Cloud".to_string() } else { doc.field("install_address").replace('\n', ", ") }),
         (t("Site contact"), doc.field("site_pic")),
-        (t("Site contact phone"), doc.field("site_phone")),
+        (t("Site contact phone"), crate::util::intl_phone(&doc.field("site_phone"))),
     ];
     if !doc.field("site_coords").is_empty() {
         site_rows.insert(1, (t("Coordinates"), doc.field("site_coords")));
@@ -2010,7 +2039,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 org: doc.customer_name.clone(),
                 name: doc.signed_name.clone().unwrap_or_else(|| if ent { opt(&c.director_name) } else { opt(&c.full_name) }),
                 role: if ent { t("Director") } else { String::new() },
-                stamp: ent && matches!(kind, "FAB" | "PKS" | "SPKM"),
+                stamp: ent && matches!(kind, "PKS" | "SPKM"),
                 note: personal_note,
                 image: None,
             },
@@ -2018,7 +2047,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         ] },
         ..Default::default()
     };
-    // Formulir Berlangganan (kanvas p-sof*): isi lengkap bernomor, Pernyataan Pelanggan, Pihak Pertama | meterai | Pihak Kedua.
+    // Formulir Berlangganan (kanvas p-sof*): isi lengkap bernomor, Pernyataan Pelanggan, Pihak Pertama | Pihak Kedua (tanpa meterai; meterai ada di MSA).
     let mut fdoc = fdoc;
     if kind == "FAB" {
         let sof = super::sof::content(state, doc, &items, ent).await?;
@@ -2032,15 +2061,34 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         let mut theirs = fdoc.signers.pop();
         if let (Some(o), Some(c)) = (ours.as_mut(), theirs.as_mut()) {
             o.caption = bi("Pihak Pertama", "First Party");
-            if o.role == "CTO" {
-                o.role = bi("Direktur Teknologi", "Chief Technology Officer");
+            // Pihak Pertama = Direktur (akun tingkat Direktur). Tanda tangan penyetuju lain tidak boleh menempel pada namanya.
+            let director: Option<(Uuid, String)> = sqlx::query_as("SELECT id, full_name FROM users WHERE staff_level = 'ADMINISTRATOR' AND disabled_at IS NULL AND btrim(COALESCE(full_name, '')) <> '' ORDER BY created_at LIMIT 1")
+                .fetch_optional(&state.db)
+                .await?;
+            let approved_by: Option<Uuid> = sqlx::query_scalar("SELECT approved_by FROM service_docs WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
+            if director.as_ref().map(|d| d.0) != approved_by {
+                o.image = None;
             }
+            o.name = director.map(|d| d.1).unwrap_or_default();
+            o.role = bi("Direktur", "Director");
             c.caption = bi("Pihak Kedua", "Second Party");
         }
         fdoc.signers = [ours, theirs].into_iter().flatten().collect();
     }
     if matches!(kind, "BAA" | "BAST") {
         super::cert_docs::build(state, doc, &items, &c.address, c.npwp_number.as_deref().filter(|_| ent), &mut fdoc).await?;
+    }
+    // Perorangan: kita ditandatangani sebagai "Pemilik"; di bawah Pihak Kedua tercetak nama merek.
+    if !ent {
+        let brand: Option<String> = sqlx::query_scalar("SELECT NULLIF(brand_name, '') FROM customers WHERE id = $1").bind(doc.customer_id).fetch_one(&state.db).await?;
+        let ours = company.seller_name(ent);
+        for s in fdoc.signers.iter_mut() {
+            if s.org == ours {
+                s.role = bi("Pemilik", "Owner");
+            } else if let Some(brand) = &brand {
+                s.org = brand.clone();
+            }
+        }
     }
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang = lang.to_string();
@@ -2081,7 +2129,7 @@ fn msa_articles(end: &str, end_en: &str, due: (i64, i64, i64), sla: Option<&str>
         (bi("Pasal 6. Kewajiban Pihak Pertama", "Article 6. Obligations of the First Party"), bi(&"Menyediakan layanan sesuai SOF, menjalankan pemantauan jaringan 24/7 melalui NOC, menanggapi tiket gangguan sesuai SLA, serta memberi tahu rencana pemeliharaan yang dapat memengaruhi layanan.".to_string(), &"Provide the services per the SOF, monitor the network 24/7 through the NOC, respond to fault tickets per the SLA, and give notice of maintenance that may affect the services.".to_string())),
         (bi("Pasal 7. Kewajiban Pihak Kedua", "Article 7. Obligations of the Second Party"), bi(&"Membayar tagihan tepat waktu, menyediakan akses lokasi dan daya listrik untuk perangkat, menjaga perangkat milik Pihak Pertama yang dipasang di lokasinya, serta tidak menggunakan layanan untuk kegiatan yang melanggar hukum.".to_string(), &"Pay invoices on time, provide site access and electrical power for the equipment, take care of the First Party's equipment installed at its premises, and not use the services for unlawful activities.".to_string())),
         (bi("Pasal 8. Kerahasiaan", "Article 8. Confidentiality"), bi(&"Para pihak wajib menjaga kerahasiaan informasi yang diperoleh selama kerja sama, termasuk data teknis, harga, dan data pelanggan, selama perjanjian berlaku dan 2 tahun setelah berakhir, kecuali diwajibkan oleh hukum.".to_string(), &"The parties shall keep confidential the information obtained during the cooperation, including technical data, prices and customer data, for the term of this agreement and 2 years after it ends, unless disclosure is required by law.".to_string())),
-        (bi("Pasal 9. Keadaan Kahar", "Article 9. Force Majeure"), bi(&"Para pihak dibebaskan dari kewajiban yang tidak dapat dipenuhi akibat keadaan di luar kendali wajar, seperti bencana alam, kebakaran, huru-hara, kebijakan pemerintah, atau gangguan jaringan pihak ketiga berskala luas. Pihak yang terdampak wajib memberi tahu pihak lainnya paling lambat 3 hari sejak kejadian.".to_string(), &"The parties are released from obligations they cannot fulfil due to circumstances beyond reasonable control, such as natural disasters, fire, riots, government policy or large-scale third-party network disruption. The affected party shall notify the other within 3 days of the event.".to_string())),
+        (bi("Pasal 9. Keadaan di Luar Kendali (Force Majeure)", "Article 9. Force Majeure"), bi(&"Para pihak dibebaskan dari kewajiban yang tidak dapat dipenuhi akibat keadaan di luar kendali wajar, seperti bencana alam, kebakaran, huru-hara, kebijakan pemerintah, atau gangguan jaringan pihak ketiga berskala luas. Pihak yang terdampak wajib memberi tahu pihak lainnya paling lambat 3 hari sejak kejadian.".to_string(), &"The parties are released from obligations they cannot fulfil due to circumstances beyond reasonable control, such as natural disasters, fire, riots, government policy or large-scale third-party network disruption. The affected party shall notify the other within 3 days of the event.".to_string())),
         (bi("Pasal 10. Penghentian", "Article 10. Termination"), bi(&"Penghentian layanan oleh Pihak Kedua sebelum masa kontrak berakhir dikenai denda 50% x MRC x sisa bulan kontrak, kecuali penghentian yang disebabkan masalah teknis dari Pihak Pertama. Pihak Pertama dapat menghentikan layanan jika Pihak Kedua tidak membayar tagihan setelah penangguhan, atau menggunakan layanan untuk kegiatan yang melanggar hukum. Perangkat milik Pihak Pertama wajib dikembalikan paling lambat 14 hari setelah penghentian.".to_string(), &"Termination of a service by the Second Party before its contract term ends incurs a penalty of 50% x MRC x remaining contract months, unless the termination is caused by technical problems of the First Party. The First Party may terminate a service if the Second Party does not pay after suspension, or uses the service for unlawful activities. The First Party's equipment must be returned within 14 days after termination.".to_string())),
         (bi("Pasal 11. Hukum & Penyelesaian Sengketa", "Article 11. Law & Dispute Resolution"), bi(&"Perjanjian ini tunduk pada hukum Republik Indonesia. Perselisihan diselesaikan secara musyawarah dalam 30 hari; jika tidak tercapai kesepakatan, para pihak memilih Pengadilan Negeri Jakarta Utara.".to_string(), &"This agreement is governed by the law of the Republic of Indonesia. Disputes are settled amicably within 30 days; if no agreement is reached, the parties choose the North Jakarta District Court.".to_string())),
         (bi("Pasal 12. Lain-lain", "Article 12. Miscellaneous"), bi(&"Perubahan atas perjanjian ini hanya sah jika dibuat tertulis dan ditandatangani kedua pihak. Jika salah satu ketentuan dinyatakan tidak berlaku, ketentuan lainnya tetap berlaku. Perjanjian ini dibuat dalam bentuk elektronik dan memiliki kekuatan hukum yang sama dengan dokumen tertulis. Perjanjian ini dibuat dalam Bahasa Indonesia dan Bahasa Inggris; apabila terdapat perbedaan penafsiran, versi Bahasa Indonesia yang berlaku.".to_string(), &"Amendments to this agreement are valid only if made in writing and signed by both parties. If any provision is held invalid, the remaining provisions stay in force. This agreement is made in electronic form and has the same legal force as a written document. It is made in Indonesian and English; if the two differ in meaning, the Indonesian version prevails.".to_string())),

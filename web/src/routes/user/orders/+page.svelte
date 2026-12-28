@@ -40,6 +40,8 @@
 	const switchTab = (k: string) => goto(k === 'inquiry' ? '?tab=inquiry' : '?', { replaceState: true, keepFocus: true, noScroll: true });
 
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
+	// Isian lama berupa teks bebas ditampilkan apa adanya.
+	const targetText = (v: string) => (/^\d{4}-\d{2}-\d{2}$/.test(v) ? date(v) : v);
 	const CYCLE: Record<string, string> = { MONTHLY: 'Monthly', QUARTERLY: 'Quarterly', ANNUALLY: 'Annually' };
 	const STATUS: Record<string, [string, string]> = { PENDING_APPROVAL: ['warning', 'Pending'], OPEN: ['warning', 'Pending'], APPROVED: ['success', 'Approved'], QUOTED: ['success', 'Quoted'], REJECTED: ['danger', 'Rejected'] };
 	const st = (s: string) => STATUS[s] ?? ['neutral', s];
@@ -140,7 +142,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" name="service_line">{#each Object.entries(LINE) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Requirement')}</span><textarea class="wz-input" name="need" rows="3" maxlength="2000" required placeholder={t('Example: dedicated internet 100 Mbps, 2 public IPs')}></textarea></label>
 						<label class="wz-field"><span class="wz-label">{t('Location')}</span><input class="wz-input" name="location" maxlength="300" placeholder={t('Address or building (optional)')} /></label>
-						<label class="wz-field"><span class="wz-label">{t('Target Go-live')}</span><input class="wz-input" name="target" maxlength="100" placeholder={t('Example: January 2027')} /></label>
+						<label class="wz-field"><span class="wz-label">{t('Target Active')}</span><input data-empty class="wz-input" name="target" type="date" /></label>
 						<div class="wz-field"><span class="wz-label">{t('Attachment (Optional)')}</span>
 							<label class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap; cursor: pointer">
 								<span class="wz-btn wz-btn--outline wz-btn--sm"><Icon name="upload" class="wz-icon" />{t('Choose File')}</span>
@@ -159,7 +161,7 @@
 						<ul class="wz-list">
 							{#each d.inquiries as q, i (i)}
 								{@const s = st(q.status)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number}{' · '}{t('Quotation')} <span class="code">{q.doc_number}</span>{:else}{#if q.location}{' · '}{q.location}{/if}{#if q.target}{' · '}{t('target')} {q.target}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number}{' · '}{t('Quotation')} <span class="code">{q.doc_number}</span>{:else}{#if q.location}{' · '}{q.location}{/if}{#if q.target}{' · '}{t('Target Active')} {targetText(q.target)}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 							{/each}
 						</ul>
 					{:else}
