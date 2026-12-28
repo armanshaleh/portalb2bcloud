@@ -27,7 +27,7 @@
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	$effect(() => setHead(t('New Bill'), t('Invoice or price quotation'), { back: '/app/backend/billing' }));
-	let f = $state({ doc_type: 'QUO', recipient: '', service_line: 'CLOUD', due_date: '', change_service_id: '', notes: '' });
+	let f = $state({ doc_type: 'QUO', recipient: '', service_line: 'CLOUD', due_date: '', change_service_id: '', notes: '', install_days: '', work_months: '' });
 	let courier = $state(false);
 	let lines = $state<DocLine[]>([{ kind: 'OTHER', desc: '', qty: '1', price: '' }]);
 	let lineTouched = false;
@@ -115,6 +115,10 @@
 			<p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>
 			{#if f.doc_type === 'QUO'}
 				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">—</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted the change applies to the service: the first monthly line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are one-time fees.')}</p></label>
+				<div class="f2">
+					<label class="wz-field"><span class="wz-label">{t('Installation Time (working days)')}</span><input placeholder="14" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.install_days} /><p class="wz-hint">{t('Printed on the subscription form. The customer picks the date when accepting.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Project Duration (months)')}</span><input placeholder="3" class="wz-input" inputmode="numeric" maxlength="2" bind:value={f.work_months} /><p class="wz-hint">{t('Projects only. Empty: at most 3 months.')}</p></label>
+				</div>
 				<label class="check"><input type="checkbox" bind:checked={courier} /> {t('Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)')}</label>
 			{/if}
 			<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>

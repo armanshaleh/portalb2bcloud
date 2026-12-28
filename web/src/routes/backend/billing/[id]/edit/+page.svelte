@@ -19,7 +19,7 @@
 	import DocLines from '$lib/wz/DocLines.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Doc = { id: string; doc_number: string | null; doc_type: string; customer_type: string; customer_code: string | null; customer_name: string; service_line: string | null; due_date: string | null; status: string; revision_note: string | null; dp70_allowed: boolean; notes: string | null };
+	type Doc = { install_days: number | null; work_months: number | null; id: string; doc_number: string | null; doc_type: string; customer_type: string; customer_code: string | null; customer_name: string; service_line: string | null; due_date: string | null; status: string; revision_note: string | null; dp70_allowed: boolean; notes: string | null };
 	type Item = { line_kind: string; description: string; quantity: string | number; unit_price: number };
 	type Data = { doc: Doc; items: Item[]; label: string; title: string; subtitle: string };
 	const id = $derived(page.data.id as string);
@@ -27,14 +27,14 @@
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
 	$effect(() => { if (d) setHead(`${t('Revise')} ${d.doc.doc_number ?? ''}`, `${t(d.label)} · ${d.doc.customer_name}`, { back: `/backend/billing/${id}` }); });
-	let f = $state({ service_line: '', due_date: '', notes: '' });
+	let f = $state({ service_line: '', due_date: '', notes: '', install_days: '', work_months: '' });
 	let courier = $state(false);
 	let lines = $state<DocLine[]>([]);
 	let init = '';
 	$effect(() => {
 		if (!d || init === d.doc.id) return;
 		init = d.doc.id;
-		f = { service_line: d.doc.service_line ?? '', due_date: d.doc.due_date ?? '', notes: d.doc.notes ?? '' };
+		f = { service_line: d.doc.service_line ?? '', due_date: d.doc.due_date ?? '', notes: d.doc.notes ?? '', install_days: d.doc.install_days ? String(d.doc.install_days) : '', work_months: d.doc.work_months ? String(d.doc.work_months) : '' };
 		courier = d.doc.dp70_allowed;
 		lines = d.items.length ? d.items.map((i) => ({ kind: i.line_kind, desc: i.description, qty: String(i.quantity), price: String(i.unit_price) })) : [{ kind: 'OTHER', desc: '', qty: '1', price: '' }];
 	});
@@ -68,6 +68,12 @@
 				{:else}<label class="wz-field"><span class="wz-label">{t('Valid Until')}</span><input class="wz-input" value={t('14 days from the issue date')} readonly /></label>{/if}
 			</div>
 			<DocLines bind:lines ent={d.doc.customer_type === 'ENT'} {kso} />
+			{#if d.doc.doc_type === 'QUO'}
+				<div class="f2">
+					<label class="wz-field"><span class="wz-label">{t('Installation Time (working days)')}</span><input placeholder="14" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.install_days} /><p class="wz-hint">{t('Printed on the subscription form. The customer picks the date when accepting.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Project Duration (months)')}</span><input placeholder="3" class="wz-input" inputmode="numeric" maxlength="2" bind:value={f.work_months} /><p class="wz-hint">{t('Projects only. Empty: at most 3 months.')}</p></label>
+				</div>
+			{/if}
 			{#if d.doc.doc_type === 'QUO'}<label class="check"><input type="checkbox" bind:checked={courier} /> {t('Goods delivered by our courier to Jabodetabek / Jawa Barat (customer may choose DP 70% + 30% on delivery; Wise Managed quotations only)')}</label>{/if}
 			<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
 			<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Save Revision & Resubmit')}</button></div>

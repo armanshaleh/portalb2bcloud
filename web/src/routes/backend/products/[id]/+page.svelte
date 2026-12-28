@@ -21,7 +21,7 @@
 
 	type Prod = { id: string; code: string; name: string; category_id: string; charge_type: string; unit_price: number; setup_fee: number; is_active: boolean; is_public: boolean; description: string | null };
 	type Cat = { id: string; name: string; service_line: string };
-	type Data = { product: Prod | null; categories: Cat[]; title: string; subtitle: string };
+	type Data = { product: Prod | null; categories: Cat[]; title: string; subtitle: string; location: string | null; power_amp: number | null; excess_product_id: string | null; others: [string, string, string][] };
 	const id = $derived(page.data.id as string);
 	const isNew = $derived(id === 'new');
 	const pd = new PageData<Data>(() => `/backend/products/${id}`);
@@ -35,7 +35,7 @@
 		if (!d || init === id) return;
 		init = id;
 		const p = d.product;
-		f = { code: p?.code ?? '', name: p?.name ?? '', description: p?.description ?? '', category_id: p?.category_id ?? '', unit_price: p ? String(p.unit_price) : '', charge_type: p?.charge_type ?? 'MONTHLY', setup_fee: p?.setup_fee ? String(p.setup_fee) : '', visibility: !p || p.is_public ? 'PUBLIC' : 'PRIVATE' };
+		f = { code: p?.code ?? '', name: p?.name ?? '', description: p?.description ?? '', category_id: p?.category_id ?? '', unit_price: p ? String(p.unit_price) : '', charge_type: p?.charge_type ?? 'MONTHLY', setup_fee: p?.setup_fee ? String(p.setup_fee) : '', visibility: !p || p.is_public ? 'PUBLIC' : 'PRIVATE', location: d.location ?? '', power_amp: d.power_amp ? String(d.power_amp) : '', excess_product_id: d.excess_product_id ?? '' };
 		active = p?.is_active ?? true;
 	});
 	let busy = $state(false);
@@ -49,6 +49,7 @@
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
 		if (res.ok) { if (isNew && res.redirect) follow(res.redirect); else pd.load(true); }
 	}
+	const cloud = $derived(d?.categories.find((c) => c.id === f.category_id)?.service_line === 'CLOUD');
 	const LINES: [string, string][] = [['CLOUD', 'Wise Cloud'], ['NETWORK', 'Wise Network'], ['MANAGED', 'Wise Managed']];
 </script>
 
@@ -66,7 +67,14 @@
 						<label class="wz-field"><span class="wz-label">SKU</span><input placeholder="CLC" class="wz-input" bind:value={f.code} maxlength={d.product && d.product.code.length > 5 ? 10 : 5} required style="text-transform: uppercase" /><p class="wz-hint">{t('Max 5 characters, capital letters and digits, must be unique.')}</p></label>
 						<label class="wz-field"><span class="wz-label">{t('Product Name')}</span><input placeholder="Colocation 1U" class="wz-input" bind:value={f.name} maxlength="150" required /></label>
 					</div>
-					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea placeholder={t('Example: 1U rack space with 1A power')} class="wz-input" rows="3" maxlength="500" bind:value={f.description}></textarea><p class="wz-hint">{t('Shown under the product name on the price quotation.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea placeholder={t('Example: 1U rack space with 1A power')} class="wz-input" rows="3" maxlength="500" bind:value={f.description}></textarea><p class="wz-hint">{t('Shown under the product name on the price quotation and, one point per line, on the subscription form.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Service Location')}</span><input placeholder={t('Example: data center name and city')} class="wz-input" maxlength="200" bind:value={f.location} /><p class="wz-hint">{t('Printed on the subscription form. Leave empty if it depends on the customer.')}</p></label>
+					{#if cloud}
+						<div class="f2">
+							<label class="wz-field"><span class="wz-label">{t('Included Power (A)')}</span><input placeholder="10" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.power_amp} /><p class="wz-hint">{t('Colocation only: per rack, or per device for unit space.')}</p></label>
+							<label class="wz-field"><span class="wz-label">{t('Extra Power Rate')}</span><select class="wz-input" bind:value={f.excess_product_id}><option value="">—</option>{#each d.others as [oid, code, oname] (oid)}<option value={oid}>{code} · {oname}</option>{/each}</select><p class="wz-hint">{t('Colocation only: the product that prices each extra 1 A.')}</p></label>
+						</div>
+					{/if}
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span>
 						<select class="wz-input" bind:value={f.category_id} required>
 							<option value="">{t('Choose a category…')}</option>

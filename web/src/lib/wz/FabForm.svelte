@@ -78,8 +78,8 @@
 			<div class="f2">
 				{#if d.variant === 'NETWORK'}
 					<label class="wz-field"><span class="wz-label">{t('IP Mode')}</span><select class="wz-input" bind:value={f.tech_ip_mode}>{#each sel('ip', ['Routing', 'Bridge']) as o (o)}<option>{o}</option>{/each}</select></label>
-					<label class="wz-field"><span class="wz-label">IPv6</span><select class="wz-input" bind:value={f.tech_ipv6}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
 				{/if}
+				<label class="wz-field"><span class="wz-label">IPv6</span><select class="wz-input" bind:value={f.tech_ipv6}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
 				<label class="wz-field"><span class="wz-label">Jumbo Frame</span><select class="wz-input" bind:value={f.tech_jumbo}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
 				<label class="wz-field"><span class="wz-label">MTU</span><input class="wz-input" inputmode="numeric" maxlength="5" bind:value={f.tech_mtu} placeholder="1500" /></label>
 			</div>

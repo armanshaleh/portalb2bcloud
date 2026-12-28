@@ -192,6 +192,11 @@ pub struct NewDocForm {
     change_service_id: String,
     /// Barang dikirim kurir kami ke Jabodetabek / Jawa Barat: pelanggan boleh memilih DP 70% + 30% saat dikirim.
     own_courier: Option<String>,
+    /// Lama instalasi (hari kerja) dan lama pengerjaan proyek (bulan) yang dicetak di SOF.
+    #[serde(default)]
+    install_days: String,
+    #[serde(default)]
+    work_months: String,
     /// Service Inquiry yang dijawab dengan SPH ini.
     inquiry_id: Option<Uuid>,
     /// Hasil cek coverage (wajib untuk penawaran Wise Network).
@@ -376,6 +381,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
         sqlx::query("UPDATE billing_documents SET coverage_id = $2 WHERE id = $1").bind(id).bind(k).execute(&mut *tx).await?;
     }
     if f.doc_type == "QUO" {
+        let days = bounded(&f.install_days, 365, "Installation time must be 1 to 365 working days.", "/backend/billing/new")?;
+        let months = bounded(&f.work_months, 36, "Project duration must be 1 to 36 months.", "/backend/billing/new")?;
+        sqlx::query("UPDATE billing_documents SET install_days = $2, work_months = $3 WHERE id = $1").bind(id).bind(days).bind(months).execute(&mut *tx).await?;
         sqlx::query("UPDATE billing_documents SET dp70_allowed = $2 WHERE id = $1").bind(id).bind(f.own_courier.is_some()).execute(&mut *tx).await?;
     }
     if let (Ok(svc), "QUO", Some(c)) = (Uuid::parse_str(f.change_service_id.trim()), f.doc_type.as_str(), customer_id) {
@@ -603,6 +611,17 @@ pub struct EditDocForm {
     #[serde(default)]
     price: Vec<String>,
     own_courier: Option<String>,
+    #[serde(default)]
+    install_days: String,
+    #[serde(default)]
+    work_months: String,
+}
+
+fn bounded(v: &str, max: i16, msg: &'static str, back: &str) -> AppResult<Option<i16>> {
+    match v.trim() {
+        "" => Ok(None),
+        v => v.parse::<i16>().ok().filter(|n| (1..=max).contains(n)).map(Some).ok_or_else(|| AppError::flash(back, msg)),
+    }
 }
 
 /// Replaces items, recomputes totals server-side and sends the document back for approval.
@@ -660,6 +679,9 @@ pub async fn billing_update(
     .bind(service_line.as_deref())
     .execute(&mut *tx)
     .await?;
+    let days = bounded(&f.install_days, 365, "Installation time must be 1 to 365 working days.", &format!("/backend/billing/{id}/edit"))?;
+    let months = bounded(&f.work_months, 36, "Project duration must be 1 to 36 months.", &format!("/backend/billing/{id}/edit"))?;
+    sqlx::query("UPDATE billing_documents SET install_days = $2, work_months = $3 WHERE id = $1 AND doc_type = 'QUO'").bind(id).bind(days).bind(months).execute(&mut *tx).await?;
     sqlx::query("UPDATE billing_documents SET dp70_allowed = $2 WHERE id = $1 AND doc_type = 'QUO'").bind(id).bind(f.own_courier.is_some()).execute(&mut *tx).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "billing.revise", "billing_document", Some(id), Some(serde_json::json!({ "from": status, "old_total": old_total, "new_total": t.total }))).await?;
     tx.commit().await?;

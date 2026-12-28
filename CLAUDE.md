@@ -535,3 +535,21 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Dokumen layanan tidak memuat data pihak kami (tidak ada "Para pihak" atau "Penyedia") dan tidak mengulang yang sudah tertulis di atas.
   SOF: 1. Penanggung jawab, 2. Informasi perusahaan, dst.; tanpa bagian Referensi dan Data layanan; "Layanan" dan "Lokasi" ada di "Rincian layanan"; nomor penawaran cukup di baris S&K.
   WO, SAC, SHC: "Data pelanggan" (label–isian), "Referensi", "Rincian layanan" (tanpa lini layanan). Kontak lokasi tidak dicetak, kecuali satu di data pelanggan WO untuk teknisi.
+
+## Keputusan 28 Des 2026, Formulir Berlangganan (menggantikan semua bagian SOF lama bila bertentangan)
+- Pembuat isi SOF: `src/routes/sof.rs`; blok gambar `SofBlock::{Items, Cols, Numbered, ...}` di `billing_pdf.rs`.
+- Tata letak: label–nilai dua kolom berdiri sendiri dengan garis tipis antar baris; satu ukuran huruf isi; pernyataan rata kanan-kiri; judul tidak boleh tertinggal tanpa isi; tanda tangan tidak sendirian. Kotak "Meterai Rp10.000" di kolom tanda tangan pelanggan (perusahaan saja). Nama direktur kosong sampai disetujui.
+- Istilah: **NRC** (biaya sekali bayar, menggantikan OTC di SOF dan catatan faktur), **MRC** (bulanan), **WO** (dulu SPK).
+- Biaya layanan: nama + harga tebal, "SKU · qty × harga", lalu "Rincian:" berpoin dari deskripsi produk (satu baris = satu poin). Deskripsi kosong = tanpa judul Rincian.
+- Semua data dinamis: kategori produk = "Layanan"; lokasi dari produk (cloud) atau alamat instalasi; spesifikasi dari deskripsi produk; daya colocation (`products.power_amp`) dan tarif daya tambahan (`products.excess_product_id`) dicetak di "Biaya lainnya". Penawaran menyimpan `install_days` dan `work_months` (diisi sales); pelanggan memilih `install_date` dan `bill_period` (bulanan / 3 bulanan) saat menyetujui.
+- Tagihan terbit tanggal 1; simulasi dihitung dari jadwal instalasi (prorata). Network: tagihan bulanan mulai dari SHC (jadwal + 7 hari); Cloud dari SAC; Managed dari WO.
+- Kontak pelanggan: Keuangan, Administrasi, Legal, Teknis selalu tampil ("—" bila kosong). Tanpa kontak lokasi. Alamat penagihan hanya bila berbeda. Reverse DNS hanya bila diisi.
+- Network: "Informasi teknis" dan "Titik terminasi" hanya isian pelanggan; isian "Dari Kami" (routing, mode port, IP P2P, Sisi A, ASN peering) hanya di SAC. Transit: Mode Routing BGP, MTU, IPv6, Jumbo, Data BGP + paragraf RIR/RPKI, tanpa titik terminasi.
+- Pembayaran: rekening dari Pengaturan; konfirmasi ke email Finance (`finance@artawise.com`, migrasi 0051); perorangan tanpa nama rekening, tanpa faktur pajak/PPN.
+- Aturan hukum di Pernyataan Pelanggan: Cloud ditangguhkan setelah menunggak 3 bulan berturut-turut, Network 1 bulan; putus dini = seluruh sisa kontrak; SAC dianggap setuju 7 hari; SHC dianggap setuju bila tanpa keluhan selama uji coba; potongan SLA = biaya bulanan ÷ hari bulan itu × jam di atas batas ÷ 24; harga boleh disesuaikan saat perpanjangan (pemberitahuan 60 hari); batas tanggung jawab 1 bulan biaya (proyek: nilai jasa); tanpa klausul sengketa.
+- Colocation: perangkat ditahan sampai lunas; tidak ditebus 6 bulan sejak pemberitahuan tertulis → dijual/lelang dengan kuasa lewat formulir (perorangan: sisa hasil dikembalikan, data dihapus tanpa diakses).
+- **Perorangan tanpa MSA** (`ensure_pks` dilewati).
+- Managed Remote: MRC saja, jatuh tempo 21 hari, 8 poin Ketentuan Layanan (kunjungan sesuai jadwal teknisi; menunggak 1 bulan = kerja dihentikan, akses ditahan, tagihan baru berhenti sampai lunas).
+- Proyek Managed: termin 50/30/20 jatuh tempo 7/7/14 hari; waktu pengerjaan maksimal 3 bulan (bisa diubah di penawaran); garansi 30 hari sejak SHC; 4 poin Ketentuan Layanan.
+- Smarthand dan jual beli perangkat **tidak punya SOF**.
+- Belum diubah (menyusul): S&K penawaran (`docs/SK_PENAWARAN.md`), pasal MSA, SAC/SHC/WO format baru.

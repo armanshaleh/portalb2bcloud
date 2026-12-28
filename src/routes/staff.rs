@@ -946,6 +946,13 @@ pub struct ProductForm {
     setup_fee: String,
     #[serde(default)]
     description: String,
+    /// Isian SOF: lokasi layanan, daya colocation bawaan, dan produk tarif daya tambahan.
+    #[serde(default)]
+    location: String,
+    #[serde(default)]
+    power_amp: String,
+    #[serde(default)]
+    excess_product_id: String,
     #[serde(default)]
     visibility: String,
     #[serde(default)]
@@ -1094,7 +1101,14 @@ pub async fn product_form(State(state): State<AppState>, headers: HeaderMap, Sta
         Some(p) => (p.name.clone(), format!("{} · {} · {}", p.code, line_label(&p.service_line), p.category)),
         None => ("New Product".to_string(), "Catalogue".to_string()),
     };
-    page(&state, &headers, Some(&user), "staff/product_edit.html", context! { title, subtitle, product, categories }).await
+    let extra: Option<(Option<String>, Option<i16>, Option<Uuid>)> = match &id {
+        Some(Path(id)) => sqlx::query_as("SELECT location, power_amp, excess_product_id FROM products WHERE id = $1").bind(id).fetch_optional(&state.db).await?,
+        None => None,
+    };
+    let (location, power_amp, excess_product_id) = extra.unwrap_or_default();
+    let own = id.as_ref().map(|Path(id)| *id);
+    let others: Vec<(Uuid, String, String)> = sqlx::query_as("SELECT id, code, name FROM products WHERE is_active AND id IS DISTINCT FROM $1 ORDER BY name").bind(own).fetch_all(&state.db).await?;
+    page(&state, &headers, Some(&user), "staff/product_edit.html", context! { title, subtitle, product, categories, location, power_amp, excess_product_id, others }).await
 }
 
 fn line_label(l: &str) -> &'static str {
@@ -1182,6 +1196,25 @@ async fn save_product(state: &AppState, user: &auth::CurrentUser, id: Option<Uui
             .fetch_one(&state.db)
             .await
         }
+    };
+    let res = match res {
+        Ok(pid) => {
+            let location: String = f.location.trim().chars().take(200).collect();
+            let power = match f.power_amp.trim() {
+                "" => None,
+                v => Some(v.parse::<i16>().ok().filter(|n| (1..=200).contains(n)).ok_or_else(|| AppError::flash(&back, "Power must be 1 to 200 A."))?),
+            };
+            let excess = Uuid::parse_str(f.excess_product_id.trim()).ok().filter(|x| *x != pid);
+            sqlx::query("UPDATE products SET location = NULLIF($2, ''), power_amp = $3, excess_product_id = $4 WHERE id = $1")
+                .bind(pid)
+                .bind(location)
+                .bind(power)
+                .bind(excess)
+                .execute(&state.db)
+                .await?;
+            Ok(pid)
+        }
+        e => e,
     };
     match res {
         Ok(pid) => {

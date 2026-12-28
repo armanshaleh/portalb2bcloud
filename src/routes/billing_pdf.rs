@@ -286,6 +286,10 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
         accepted_via: None,
         accepted_name: None,
         dp70_allowed: false,
+        install_days: None,
+        work_months: None,
+        install_date: None,
+        bill_period: None,
     };
     let items = vec![BillingItem { description: desc.into(), quantity: rust_decimal::Decimal::ONE, unit_price: price, amount: price, line_kind: "MRC".into() }];
     let bill = BillTo { nik: None, npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
@@ -358,6 +362,20 @@ fn split_both(s: &str) -> (String, String) {
     (id, en)
 }
 
+/// Tinggi minimum (mm) isi pertama sebuah blok, supaya judulnya tidak tertinggal sendirian.
+fn first_height(block: Option<&SofBlock>) -> f32 {
+    match block {
+        Some(SofBlock::Items(rows)) => rows.first().map(|i| 12.0 + i.bullets.len() as f32 * 3.4).unwrap_or(0.0),
+        Some(SofBlock::Boxes(_)) => 46.0,
+        _ => 15.0,
+    }
+}
+
+/// (Indonesia, Inggris) dari teks `bi`, tanpa memandang bahasa dokumen.
+pub fn halves(s: &str) -> (String, String) {
+    split_both(s)
+}
+
 /// Satu baris: "Indonesia / English" untuk judul dan label pendek.
 fn inline(s: &str) -> String {
     let (id, en) = split_langs(s);
@@ -383,7 +401,7 @@ fn ascii(s: &str) -> String {
         .chars()
         .map(|c| match c {
             // WinAnsi (built-in Helvetica) has these; anything else outside ASCII becomes '?'.
-            '—' | '–' | '·' | '×' | '‘' | '’' | '“' | '”' => c,
+            '—' | '–' | '·' | '×' | '÷' | '•' | '‘' | '’' | '“' | '”' => c,
             c if c.is_ascii() && !c.is_control() => c,
             _ => '?',
         })
@@ -417,7 +435,8 @@ fn width_mm(s: &str, size_pt: f32, bold: bool) -> f32 {
         .chars()
         .map(|c| match c {
             '·' | '‘' | '’' => 278,
-            '×' => 584,
+            '×' | '÷' => 584,
+            '•' => 350,
             '–' => 556,
             '—' => 1000,
             '“' | '”' => if bold { 500 } else { 333 },
@@ -1139,8 +1158,10 @@ pub enum SofBlock {
     Sub2(String, String),
     /// Daftar kotak centang (label, ada).
     Checks(Vec<(String, bool)>),
-    /// Rincian biaya: (nama, "SKU · 1 × Rp", deskripsi, jumlah), label subtotal, subtotal.
-    Fees(Vec<(String, String, String, i64)>, String, i64),
+    /// Rincian biaya per layanan: nama + harga tebal, "SKU · qty × harga", lalu "Rincian:" berpoin.
+    Items(Vec<SofItem>),
+    /// Dua kolom label–nilai yang berdiri sendiri, dengan garis tipis antar baris.
+    Cols(Vec<(String, String)>, Vec<(String, String)>),
     /// Dua kotak simulasi tagihan berdampingan.
     Boxes(Vec<BillBox>),
     /// Langkah penagihan bernomor (judul, isi).
@@ -1152,14 +1173,19 @@ pub enum SofBlock {
     Table(FormTable),
     /// Daftar bernomor.
     Numbered(Vec<String>),
-    /// Halaman baru (mengikuti pembagian halaman kanvas).
-    PageBreak,
     /// Kotak hijau hasil (SHC): judul besar + keterangan.
     Verdict(String, String),
     /// Foto bukti dua kolom (keterangan, gambar).
     Photos(Vec<(String, crate::signature::SigImage)>),
     /// Kotak tanda tangan di posisi ini; lampiran boleh mengikuti di halaman berikutnya.
     Signatures,
+}
+
+pub struct SofItem {
+    pub name: String,
+    pub meta: String,
+    pub bullets: Vec<String>,
+    pub amount: i64,
 }
 
 pub struct BillBox {
@@ -1401,16 +1427,15 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             }
         }
         match b {
-            SofBlock::PageBreak => {
-                let (p, l) = pdf.add_page(Mm(210.0), Mm(297.0), "page");
-                pages.push((p, l));
-                pen = Pen { layer: pdf.get_page(p).get_layer(l), regular: &regular, bold: &bold, italic: &italic };
-                y = 246.0;
-            }
             // Bilah tepat di atas tabel menyatu dengan kepala tabelnya (tidak ada tabel dobel).
             SofBlock::Bar(..) if matches!(doc.blocks.get(index + 1), Some(SofBlock::Table(_))) => {}
             SofBlock::Bar(title, hint) => {
-                room!(14.0);
+                // Judul tidak boleh tertinggal di bawah halaman tanpa isinya.
+                let next = match doc.blocks.get(index + 1) {
+                    Some(SofBlock::Sub(..)) => 9.0 + first_height(doc.blocks.get(index + 2)),
+                    b => first_height(b),
+                };
+                room!(9.0 + next);
                 pen.fill(left, y - 2.0, right - left, 5.8, NAVY);
                 pen.color((1.0, 1.0, 1.0));
                 pen.text(title, 7.0, left + 2.0, y, true);
@@ -1431,7 +1456,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
             }
             SofBlock::Sub(title, hint) => {
-                room!(9.0);
+                // Subjudul ikut pindah bersama isi pertamanya.
+                room!(9.0 + first_height(doc.blocks.get(index + 1)));
                 y -= 1.0;
                 pen.color(NAVY);
                 pen.text(title, 7.2, left, y, true);
@@ -1510,33 +1536,67 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 6.0;
             }
-            SofBlock::Fees(rows, sub_label, subtotal) => {
-                for (name, meta, desc, amount) in rows {
-                    let dl = if desc.is_empty() { Vec::new() } else { runs(desc, 6.4, right - left - 40.0) };
-                    let h = 7.4 + dl.len() as f32 * 3.0 + 1.5;
+            SofBlock::Items(rows) => {
+                for (i, it) in rows.iter().enumerate() {
+                    let bullets: Vec<Vec<String>> = it.bullets.iter().map(|x| wrap_mm(x, 6.8, right - left - 8.0)).collect();
+                    let n: usize = bullets.iter().map(|b| b.len()).sum();
+                    let h = 7.0 + if n > 0 { 3.4 + n as f32 * 3.2 } else { 0.0 } + 1.8;
                     room!(h);
                     pen.color(INK);
-                    pen.text(name, 7.0, left, y, false);
-                    pen.right(&money(*amount), 7.0, right, y, false);
+                    pen.text(&it.name, 7.2, left, y, true);
+                    pen.right(&money(it.amount), 7.2, right, y, true);
                     pen.color(MUTED);
-                    pen.text(meta, 6.2, left, y - 3.3, false);
-                    if !dl.is_empty() {
-                        pen.runs(&dl, 6.4, left, y - 6.4, 3.0, MUTED, false);
+                    pen.text(&it.meta, 6.8, left, y - 3.4, false);
+                    let mut by = y - 6.8;
+                    if n > 0 {
+                        pen.color(INK);
+                        pen.text(&split_langs(&bi("Rincian:", "Details:")).0, 6.8, left, by, true);
+                        by -= 3.3;
+                        for lines in &bullets {
+                            pen.color(INK);
+                            pen.text("\u{2022}", 6.8, left + 1.0, by, false);
+                            for l in lines {
+                                pen.color(INK);
+                                pen.text(l, 6.8, left + 4.0, by, false);
+                                by -= 3.2;
+                            }
+                        }
                     }
                     y -= h;
-                    pen.line(left, y + 2.2, right, y + 2.2, 0.88, 0.3);
+                    if i + 1 < rows.len() {
+                        pen.line(left, y + 2.4, right, y + 2.4, 0.88, 0.3);
+                    }
                 }
-                room!(10.0);
-                pen.color(INK);
-                pen.right(&money(*subtotal), 7.2, right, y, true);
-                pen.right(sub_label, 7.2, right - 30.0, y, true);
-                let words = format!("{}: {}", t("In words"), words_of(*subtotal));
-                let lines = runs(&words, 6.2, right - left);
-                pen.color(MUTED);
-                for (i, (l, _)) in lines.iter().enumerate() {
-                    pen.layer.use_text(ascii(l), 6.2, Mm(right - width_mm(&ascii(l), 6.2, false)), Mm(y - 3.8 - i as f32 * 3.0), &italic);
+                y -= 1.5;
+            }
+            SofBlock::Cols(a, c) => {
+                let half = (right - left - 6.0) / 2.0;
+                let label_w = 27.0_f32;
+                let wrap = |rows: &[(String, String)]| -> Vec<(Vec<(String, bool)>, Vec<(String, bool)>, f32)> {
+                    rows.iter()
+                        .map(|(k, v)| {
+                            let (k, v) = (runs(k, 6.8, label_w - 1.0), runs(v, 6.8, half - label_w));
+                            let h = k.len().max(v.len()) as f32 * 3.2 + 1.8;
+                            (k, v, h)
+                        })
+                        .collect()
+                };
+                let cols = [wrap(a), wrap(c)];
+                let total = cols.iter().map(|c| c.iter().map(|r| r.2).sum::<f32>()).fold(0.0_f32, f32::max);
+                room!(total);
+                for (col, rows) in cols.iter().enumerate() {
+                    let x = left + col as f32 * (half + 6.0);
+                    let mut ry = y;
+                    for (i, (k, v, h)) in rows.iter().enumerate() {
+                        pen.runs(k, 6.8, x, ry, 3.2, MUTED, false);
+                        pen.runs(v, 6.8, x + label_w, ry, 3.2, INK, false);
+                        ry -= h;
+                        if i + 1 < rows.len() {
+                            pen.line(x, ry + 2.5, x + half, ry + 2.5, 0.90, 0.3);
+                        }
+                    }
                 }
-                y -= 9.0 + (lines.len() as f32 - 1.0) * 3.0;
+                y -= total + 1.8;
             }
             SofBlock::Boxes(boxes) => {
                 let gap = 5.0_f32;
@@ -1624,13 +1684,43 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 y -= 1.9;
             }
             SofBlock::Numbered(points) => {
-                for (n, term) in points.iter().enumerate() {
-                    let lines = runs(term, 6.6, right - left - 6.0);
-                    room!(lines.len() as f32 * 3.2 + 1.0);
+                let width = right - left - 6.0;
+                // Tiap baris: (teks, rata kanan-kiri?). Baris terakhir paragraf dibiarkan rata kiri.
+                let wrapped: Vec<Vec<(String, bool)>> = points
+                    .iter()
+                    .map(|p| {
+                        let text = split_langs(p).0;
+                        text.lines()
+                            .flat_map(|para| {
+                                let lines = wrap_mm(para, 6.8, width);
+                                let last = lines.len();
+                                lines.into_iter().enumerate().map(move |(i, l)| (l, i + 1 < last))
+                            })
+                            .collect()
+                    })
+                    .collect();
+                let height = |w: &Vec<(String, bool)>| w.len() as f32 * 3.2 + 0.8;
+                let signing = matches!(doc.blocks.get(index + 1), Some(SofBlock::Signatures));
+                for (n, lines) in wrapped.iter().enumerate() {
+                    // Tanda tangan tidak boleh sendirian: dua poin terakhir ikut pindah bersamanya.
+                    if signing && n == wrapped.len().saturating_sub(2) {
+                        room!(wrapped[n..].iter().map(height).sum::<f32>() + 46.0);
+                    }
+                    room!(height(lines));
                     pen.color(INK);
-                    pen.right(&format!("{}.", n + 1), 6.6, left + 4.2, y, false);
-                    pen.runs(&lines, 6.6, left + 6.0, y, 3.2, INK, false);
-                    y -= lines.len() as f32 * 3.2 + 0.5;
+                    pen.right(&format!("{}.", n + 1), 6.8, left + 4.2, y, false);
+                    for (l, stretch) in lines {
+                        let spaces = l.matches(' ').count();
+                        if *stretch && spaces > 0 {
+                            let extra = (width - width_mm(l, 6.8, false)).max(0.0);
+                            pen.layer.set_word_spacing(extra * 2.834_646 / spaces as f32);
+                        }
+                        pen.color(INK);
+                        pen.text(l, 6.8, left + 6.0, y, false);
+                        pen.layer.set_word_spacing(0.0);
+                        y -= 3.2;
+                    }
+                    y -= 0.8;
                 }
                 y -= 2.0;
             }

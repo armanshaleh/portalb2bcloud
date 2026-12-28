@@ -341,11 +341,27 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
 
 /// Records the customer's acceptance; for a prospect, sends the registration invitation.
 /// Returns whether an invitation was emailed.
-async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, actor: Option<(Uuid, &str)>) -> AppResult<bool> {
+/// Pilihan pelanggan saat menyetujui: tanggal instalasi dan periode tagihan bulanan.
+fn schedule_choice(state: &AppState, f: &FormData, back: &str) -> AppResult<(Option<chrono::NaiveDate>, Option<String>)> {
+    let date = match f.opt("install_date").filter(|d| !d.trim().is_empty()) {
+        Some(d) => {
+            let d = chrono::NaiveDate::parse_from_str(d.trim(), "%Y-%m-%d").map_err(|_| AppError::flash(back, "Enter a valid installation date."))?;
+            if d < local_today(state) {
+                return Err(AppError::flash(back, "The installation date cannot be in the past."));
+            }
+            Some(d)
+        }
+        None => None,
+    };
+    Ok((date, f.opt("bill_period").filter(|p| matches!(p.as_str(), "MONTHLY" | "QUARTERLY"))))
+}
+
+async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms: Option<String>, schedule: (Option<chrono::NaiveDate>, Option<String>), actor: Option<(Uuid, &str)>) -> AppResult<bool> {
     let allowed = super::docs::payment_options(state, doc.id, doc.service_line.as_deref(), doc.dp70_allowed).await?;
     let terms = terms.filter(|t| allowed.iter().any(|a| a == t));
     let res = sqlx::query(
         "UPDATE billing_documents SET accepted_at = now(), accepted_via = $2, accepted_name = $3, payment_terms = COALESCE($4, payment_terms),
+                install_date = COALESCE($5, install_date), bill_period = COALESCE($6, bill_period),
                 status = CASE WHEN status = 'APPROVED' THEN 'SENT'::billing_doc_status ELSE status END
          WHERE id = $1 AND doc_type = 'QUO' AND accepted_at IS NULL AND status IN ('APPROVED', 'SENT')",
     )
@@ -353,6 +369,8 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms
     .bind(via)
     .bind(name)
     .bind(&terms)
+    .bind(schedule.0)
+    .bind(&schedule.1)
     .execute(&state.db)
     .await?;
     if res.rows_affected() != 1 {
@@ -450,8 +468,9 @@ pub async fn staff_accept(State(state): State<AppState>, Staff(user): Staff, Pat
     if doc.doc_type != "QUO" || !matches!(doc.status.as_str(), "APPROVED" | "SENT") || doc.accepted_at.is_some() {
         return Err(AppError::flash(back, "Only an approved quotation that is not yet accepted can be accepted."));
     }
+    let schedule = schedule_choice(&state, &f, &back)?;
     store_signed(&state, &doc, &f, Some(user.id), &back).await?;
-    let invited = accept(&state, &doc, "STAFF", &name, f.opt("payment_terms"), Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "STAFF", &name, f.opt("payment_terms"), schedule, Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, if invited { "Accepted on the customer's behalf. Invitation emailed to the prospect." } else { "Accepted on the customer's behalf." }))
 }
 
@@ -470,8 +489,9 @@ pub async fn client_accept(State(state): State<AppState>, Client(user): Client, 
     if doc.doc_type != "QUO" || doc.status != "SENT" || doc.accepted_at.is_some() || valid_until(&doc) < local_today(&state) {
         return Err(AppError::flash(back, "This quotation can no longer be accepted."));
     }
+    let schedule = schedule_choice(&state, &f, &back)?;
     store_signed(&state, &doc, &f, Some(user.id), &back).await?;
-    let invited = accept(&state, &doc, "PORTAL", &name, f.opt("payment_terms"), Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "PORTAL", &name, f.opt("payment_terms"), schedule, Some((user.id, &user.email))).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, accepted_message(invited)))
 }
 
@@ -513,7 +533,8 @@ pub async fn public_accept(State(state): State<AppState>, headers: HeaderMap, Pa
     if doc.status != "SENT" || doc.accepted_at.is_some() || valid_until(&doc) < local_today(&state) {
         return Err(AppError::flash(back, "This quotation can no longer be accepted."));
     }
+    let schedule = schedule_choice(&state, &f, &back)?;
     store_signed(&state, &doc, &f, None, &back).await?;
-    let invited = accept(&state, &doc, "LINK", &name, f.opt("payment_terms"), None).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
+    let invited = accept(&state, &doc, "LINK", &name, f.opt("payment_terms"), schedule, None).await.map_err(|_| AppError::flash(&back, "This quotation can no longer be accepted."))?;
     Ok(redirect_ok(&back, accepted_message(invited)))
 }

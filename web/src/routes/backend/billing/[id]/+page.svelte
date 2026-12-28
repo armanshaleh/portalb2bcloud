@@ -185,6 +185,10 @@
 								{#if d.options.length > 1}
 									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if d.options.includes('STAGED')}<option value="STAGED">{t('Project instalments 50% · 30% · 20%')}</option>{/if}{#if d.options.includes('DP70')}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
 								{/if}
+								<label class="wz-field"><span class="wz-label">{t('Preferred Installation Date')}</span><input class="wz-input" type="date" name="install_date" /></label>
+								{#if d.items.some((i) => i.line_kind === 'MRC')}
+									<label class="wz-field"><span class="wz-label">{t('Billing Period')}</span><select class="wz-input" name="bill_period"><option value="MONTHLY">{t('Every month')}</option><option value="QUARTERLY">{t('Every 3 months')}</option></select></label>
+								{/if}
 								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input placeholder="John Doe" class="wz-input" name="name" minlength="2" maxlength="120" required /></label>
 								<label class="wz-field"><span class="wz-label">{t(doc.customer_type === 'ENT' ? 'Signed & Stamped Quotation' : 'Proof of Approval (Optional)')}</span><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required={doc.customer_type === 'ENT'} /></label>
 								<p class="wz-hint">{t('Upload the copy the customer signed (logged in the audit trail). For a prospect, the registration invitation is emailed automatically.')}</p>

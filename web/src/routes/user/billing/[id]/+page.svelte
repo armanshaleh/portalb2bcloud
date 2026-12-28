@@ -82,12 +82,17 @@
 	let scan: HTMLInputElement | undefined = $state();
 	let scanName = $state('');
 	let accepting = $state(false);
+	let installDate = $state('');
+	let billPeriod = $state('MONTHLY');
+	const monthly = $derived(!!d?.items.some((i) => i.line_kind === 'MRC'));
 	$effect(() => { if (d && !accName) accName = d.me_name ?? ''; });
 	async function accept(e: SubmitEvent) {
 		e.preventDefault();
 		const fd = new FormData();
 		fd.set('name', accName);
 		fd.set('payment_terms', terms);
+		fd.set('install_date', installDate);
+		if (monthly) fd.set('bill_period', billPeriod);
 		if (ent && scan?.files?.[0]) fd.set('file', scan.files[0]);
 		if (!ent && agree) fd.set('agree', '1');
 		accepting = true;
@@ -172,6 +177,10 @@
 											{/each}
 										</div>
 									</div>
+								{/if}
+								<label class="wz-field"><span class="wz-label">{t('Preferred Installation Date')}</span><input class="wz-input" type="date" min={today} bind:value={installDate} required /></label>
+								{#if monthly}
+									<label class="wz-field"><span class="wz-label">{t('Billing Period')}</span><select class="wz-input" bind:value={billPeriod}><option value="MONTHLY">{t('Every month')}</option><option value="QUARTERLY">{t('Every 3 months')}</option></select><p class="wz-hint">{t('Invoices are issued on the 1st.')}</p></label>
 								{/if}
 								<label class="wz-field"><span class="wz-label">{t('Name of the Person Approving')}</span><input placeholder="John Doe" class="wz-input" bind:value={accName} minlength="2" maxlength="120" required /></label>
 								{#if ent}

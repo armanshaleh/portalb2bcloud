@@ -82,13 +82,17 @@ pub struct BillingDoc {
     pub accepted_name: Option<String>,
     /// Boleh DP 70% + 30% saat dikirim (kurir kami, Jabodetabek / Jawa Barat).
     pub dp70_allowed: bool,
+    pub install_days: Option<i16>,
+    pub work_months: Option<i16>,
+    pub install_date: Option<chrono::NaiveDate>,
+    pub bill_period: Option<String>,
 }
 
 pub const DOC_SELECT: &str = "SELECT d.id, d.doc_type::text AS doc_type, d.doc_number, d.status::text AS status, d.issue_date, d.due_date,
         d.subtotal, d.dpp, d.vat, d.stamp_duty, d.total, d.notes, d.revision_note, d.is_recurring, d.created_at,
         c.id AS customer_id, c.customer_code, COALESCE(c.customer_type, pr.customer_type)::text AS customer_type,
         COALESCE(c.company_name, c.full_name, pr.name, c.customer_code) AS customer_name,
-        d.service_line::text AS service_line, d.paid_at, d.prospect_id, d.sent_at, d.accepted_at, d.accepted_via, d.accepted_name, d.dp70_allowed
+        d.service_line::text AS service_line, d.paid_at, d.prospect_id, d.sent_at, d.accepted_at, d.accepted_via, d.accepted_name, d.dp70_allowed, d.install_days, d.work_months, d.install_date, d.bill_period
      FROM billing_documents d LEFT JOIN customers c ON c.id = d.customer_id LEFT JOIN prospects pr ON pr.id = d.prospect_id";
 
 pub fn doc_label(t: &str) -> &'static str {
