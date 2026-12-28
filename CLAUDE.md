@@ -553,3 +553,11 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Proyek Managed: termin 50/30/20 jatuh tempo 7/7/14 hari; waktu pengerjaan maksimal 3 bulan (bisa diubah di penawaran); garansi 30 hari sejak SHC; 4 poin Ketentuan Layanan.
 - Smarthand dan jual beli perangkat **tidak punya SOF**.
 - Belum diubah (menyusul): S&K penawaran (`docs/SK_PENAWARAN.md`), pasal MSA, SAC/SHC/WO format baru.
+
+## Keputusan 28 Des 2026 malam, Penawaran Wise Cloud
+- Empat varian: perusahaan / perorangan × calon pelanggan (belum punya akun) / pelanggan terdaftar. Calon pelanggan mendapat poin undangan akun dan KYC; perorangan tanpa PPN dan tanpa MSA.
+- Satu tabel dengan kelompok **A. Biaya Sekali Bayar (NRC)** dan **B. Biaya Bulanan (MRC)**; total NRC dan MRC bersebelahan, masing-masing dengan terbilang; "Rincian:" berpoin dari deskripsi produk. Cara bayar di kanan atas (bulanan / per 3 bulan).
+- S&K: `docs/SK_PENAWARAN.md` bagian Wise Cloud; poin `[colo]` hanya untuk colocation; `{daya}` dari produk, `{instalasi}` dari penawaran. Denda putus dini = seluruh sisa kontrak; menunggak 3 bulan.
+- Muat satu halaman untuk penawaran biasa: S&K dua kolom seimbang, ruang tanda tangan dirapatkan.
+- Ruang tanda tangan semua dokumen dirapatkan (garis 25 mm di bawah judul pada SOF/SAC/SHC/MSA; kotak meterai 24 × 15 mm).
+- Lini lain (Network, Managed, Partnership) belum diubah.

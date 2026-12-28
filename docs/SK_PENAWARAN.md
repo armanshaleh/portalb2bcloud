@@ -6,21 +6,22 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 > Setelah penawaran disetujui, pelanggan menerima undangan akun Wise Zone untuk melengkapi data perusahaan dan dokumen KYC.
 
 ## Wise Cloud — General (16 poin)
+Poin bertanda `[colo]` hanya dicetak pada penawaran colocation. `{daya}`, `{tahan_perangkat}`, dan `{instalasi}` diisi sistem.
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
-2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
-3. Biaya instalasi belum termasuk layanan tambahan, material tambahan, serta biaya dari manajemen gedung atau pengelola area; biaya tersebut dibebankan kepada pelanggan.
-4. Biaya listrik colocation ditagih terpisah; pemakaian bulan berjalan ditagihkan pada faktur tagihan bulan berikutnya.
-5. Penambahan atau peningkatan CPU, RAM, storage, dan alamat IP dapat diminta sesuai kebutuhan dengan menghubungi tim sales.
-6. Pembayaran dilakukan secara prabayar (bayar di muka): faktur tagihan terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
-7. Instalasi diselesaikan paling lambat 30 hari kerja sejak SOF ditandatangani.
-8. SLA ketersediaan layanan sebesar 99,5% per bulan, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
-9. Pemantauan sistem dan penanganan gangguan dilakukan 24/7 oleh NOC.
-10. Rasio unggah/unduh 1:1 dengan antarmuka port 10/100/1000 RJ45.
-11. Kami tidak menyediakan pencadangan (backup) atas data pelanggan. Kehilangan atau kerusakan data sepenuhnya menjadi tanggung jawab pelanggan.
-12. Kunjungan ke data center dijadwalkan lewat tiket dan didampingi petugas; perangkat milik pelanggan yang ditempatkan di rak menjadi tanggung jawab pelanggan.
-13. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
-14. Masa kontrak minimal 1 (satu) tahun dan diperpanjang secara otomatis setiap 1 (satu) tahun. Permohonan berhenti berlangganan diajukan paling lambat 30 hari sebelum masa kontrak berakhir.
-15. Pemutusan kontrak secara sepihak oleh pelanggan sebelum masa kontrak berakhir dikenakan denda 50% × biaya bulanan × sisa masa kontrak, kecuali karena masalah teknis dari pihak kami.
+2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah di luar masa penawaran.
+3. Biaya sekali bayar belum termasuk layanan tambahan, material tambahan, dan biaya dari pengelola gedung; biaya tersebut ditanggung pelanggan.
+4. Pembayaran dilakukan di muka. Faktur tagihan terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari, per bulan atau per 3 bulan sesuai pilihan saat menyetujui penawaran.
+5. Tagihan yang tidak dibayar 3 bulan berturut-turut mengakibatkan layanan ditangguhkan{tahan_perangkat}.
+6. Instalasi selesai {instalasi} sejak SOF ditandatangani.
+7. [colo] Pemakaian daya di atas {daya} ditagih dengan faktur tagihan terpisah sesuai pemakaian puncak bulan tersebut.
+8. SLA ketersediaan layanan 99,5% per bulan di luar pemeliharaan terjadwal. Potongan = biaya bulanan ÷ jumlah hari pada bulan itu × jam gangguan di atas batas SLA ÷ 24.
+9. Pemantauan dan penanganan gangguan dilakukan 24/7 oleh NOC.
+10. Pencadangan data menjadi tanggung jawab pelanggan.
+11. [colo] Kunjungan ke data center dijadwalkan lewat tiket dan didampingi petugas.
+12. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
+13. Masa kontrak minimal 1 (satu) tahun dan diperpanjang otomatis. Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga perpanjangan diberitahukan 60 hari sebelumnya.
+14. Berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali karena masalah teknis dari pihak kami.
+15. Tanggung jawab ganti rugi kami paling banyak senilai 1 (satu) bulan biaya layanan.
 16. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
 
 ## Wise Network General (21 poin)
