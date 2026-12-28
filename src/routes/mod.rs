@@ -1,4 +1,5 @@
 pub mod api;
+pub mod am;
 pub mod api_v1;
 pub mod cert_docs;
 pub mod collections;
@@ -293,6 +294,8 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/categories", post(staff::create_category))
         .route("/backend/categories/{id}", post(staff::update_category))
         .route("/backend/categories/{id}/delete", post(staff::delete_category))
+        .route("/backend/customers/{id}/manager", post(am::move_customer))
+        .route("/backend/sales/prospects/{id}/manager", post(am::move_prospect))
         .route("/backend/prices", post(staff::save_price))
         .route("/backend/prices/{id}/delete", post(staff::delete_price))
         .route("/backend/orders", get(staff::orders))

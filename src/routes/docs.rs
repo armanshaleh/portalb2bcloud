@@ -1494,7 +1494,11 @@ pub async fn staff_list(State(state): State<AppState>, headers: HeaderMap, Staff
     };
     let search = q.q.unwrap_or_default().trim().to_lowercase();
     // Berita Acara lama (isian manual) tidak dipakai lagi; yang tersisa hanya catatan pesanan otomatis.
-    let rows: Vec<ServiceDoc> = sqlx::query_as(&format!("{DOC_SQL} WHERE s.doc_kind <> 'BA' OR COALESCE(s.data->>'auto', '') = '1' ORDER BY s.created_at DESC LIMIT 500")).fetch_all(&state.db).await?;
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let mut rows: Vec<ServiceDoc> = sqlx::query_as(&format!("{DOC_SQL} WHERE s.doc_kind <> 'BA' OR COALESCE(s.data->>'auto', '') = '1' ORDER BY s.created_at DESC LIMIT 500")).fetch_all(&state.db).await?;
+    if let Some(s) = &scope {
+        rows.retain(|r| s.customer(r.customer_id));
+    }
     let count = |s: &str| rows.iter().filter(|r| r.status == s).count();
     let other: i64 = sqlx::query_scalar("SELECT count(*) FROM contracts").fetch_one(&state.db).await?;
     let counts = context! { all => rows.len(), draft => count("DRAFT"), pending => count("PENDING_APPROVAL"), approved => count("APPROVED"), signed => count("SIGNED"), other };

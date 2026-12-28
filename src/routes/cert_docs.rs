@@ -82,11 +82,11 @@ pub fn summary(customer_id: &str, line: &str, third: (String, String), manager: 
     ))
 }
 
-/// Manajer akun = pembuat penawaran.
-pub async fn account_manager(state: &AppState, quotation_id: Option<uuid::Uuid>) -> AppResult<String> {
-    let Some(q) = quotation_id else { return Ok(String::new()) };
-    Ok(sqlx::query_scalar("SELECT NULLIF(u.full_name, '') FROM billing_documents d JOIN users u ON u.id = d.created_by WHERE d.id = $1")
-        .bind(q)
+/// Manajer akun yang tercatat saat dokumen dibuat (`service_docs` atau `work_orders`); dokumen lama tidak ikut berpindah.
+pub async fn account_manager(state: &AppState, table: &str, id: uuid::Uuid) -> AppResult<String> {
+    let table = if table == "work_orders" { "work_orders" } else { "service_docs" };
+    Ok(sqlx::query_scalar(&format!("SELECT NULLIF(u.full_name, '') FROM {table} d JOIN users u ON u.id = d.account_manager_id WHERE d.id = $1"))
+        .bind(id)
         .fetch_optional(&state.db)
         .await?
         .flatten()
@@ -502,7 +502,7 @@ pub async fn build(
         };
         s.blocks.push(SofBlock::Verdict(if trial { t("TRIAL PASSED") } else { t("WORKING PROPERLY") }, note));
     }
-    let manager = account_manager(state, doc.quotation_id).await?;
+    let manager = account_manager(state, "service_docs", doc.id).await?;
     let date = if sac { day(&act) } else { day(&doc.field("handover_date")) }.unwrap_or_default();
     out.summary = summary(&customer_code, line_name, (if sac { t("Activation date") } else { t("Handover date") }, date), manager);
     s.blocks.push(SofBlock::Signatures);

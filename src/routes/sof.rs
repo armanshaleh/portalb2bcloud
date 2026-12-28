@@ -152,17 +152,14 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         None => Vec::new(),
     };
     let product = |k: usize| products.get(k).cloned().unwrap_or_default();
-    let manager: Option<String> = match doc.quotation_id {
-        Some(q) => sqlx::query_scalar("SELECT NULLIF(u.full_name, '') FROM billing_documents d JOIN users u ON u.id = d.created_by WHERE d.id = $1").bind(q).fetch_optional(&state.db).await?.flatten(),
-        None => None,
-    };
+    let manager = super::cert_docs::account_manager(state, "service_docs", doc.id).await?;
     let line_name = match variant {
         "CLOUD" => "Wise Cloud",
         "MANAGED" => "Wise Managed",
         _ => "Wise Network",
     };
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;
-    let summary = super::cert_docs::summary(&c.customer_code, line_name, (bi("Jenis Pesanan", "Order Type"), bi("Baru", "New")), manager.unwrap_or_default());
+    let summary = super::cert_docs::summary(&c.customer_code, line_name, (bi("Jenis Pesanan", "Order Type"), bi("Baru", "New")), manager);
     let mut b: Vec<SofBlock> = Vec::new();
     let mut n = 0;
     let bar = |b: &mut Vec<SofBlock>, n: &mut i32, id: &str, en: &str, hint: Option<String>| {

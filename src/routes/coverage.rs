@@ -78,6 +78,9 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, Form(f): 
     if !user.caps.sales {
         return Err(AppError::flash(back, "Coverage checks are filled in by the sales team."));
     }
+    if super::am::Scope::load(&state.db, &user).await?.is_some_and(|s| !s.either(f.customer_id, f.prospect_id)) {
+        return Err(AppError::NotFound);
+    }
     let clip = |v: &str, n: usize| v.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(n).collect::<String>();
     let address = clip(&f.address, 400);
     crate::util::check_field("Installation address", "address", &address).map_err(|m| AppError::flash(&back, m))?;

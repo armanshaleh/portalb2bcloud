@@ -61,7 +61,7 @@
 	let archOpen = $state(false);
 	let inviteOpen = $state(false);
 	let inviteLink = $state<string | null>(null);
-	let form = $state({ name: '', email: '', level: '', divisions: [] as string[], password: '', customer_type: 'ENT', display_name: '' });
+	let form = $state({ name: '', email: '', level: '', divisions: [] as string[], password: '', customer_type: 'ENT', display_name: '', account_manager: '' });
 	let formError = $state('');
 
 	// ---------- derived ----------
@@ -185,7 +185,7 @@
 	function askConfirm(c: NonNullable<typeof confirmFor>) { confirmFor = c; confOpen = true; }
 	function openAdd() {
 		formError = '';
-		form = { name: '', email: '', level: '', divisions: [], password: data?.suggested_password ?? '', customer_type: 'ENT', display_name: '' };
+		form = { name: '', email: '', level: '', divisions: [], password: data?.suggested_password ?? '', customer_type: 'ENT', display_name: '', account_manager: '' };
 		if (tab === 'staff') addOpen = true;
 		else { inviteLink = null; inviteOpen = true; }
 	}
@@ -197,7 +197,7 @@
 	}
 	async function submitInvite() {
 		formError = '';
-		const res = await run('invite', '/backend/invitations', { customer_type: form.customer_type, display_name: form.display_name, email: form.email });
+		const res = await run('invite', '/backend/invitations', { customer_type: form.customer_type, display_name: form.display_name, email: form.email, account_manager: form.account_manager });
 		if (res.ok && typeof res.link === 'string') inviteLink = res.link; else if (!res.ok) formError = res.message ?? '';
 	}
 	async function copy(text: string) {
@@ -336,6 +336,7 @@
 		<label class="wz-field"><span class="wz-label">{t('Account Type')}</span><select class="wz-input" bind:value={form.customer_type}><option value="ENT">{t('Corporate (ENT)')}</option><option value="IND">{t('Individual (IND)')}</option></select></label>
 		<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input placeholder="PT Contoh Jaya" class="wz-input" bind:value={form.display_name} maxlength="200" required /></label>
 		<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={form.email} required /></label>
+		{#if data?.can_assign}<label class="wz-field"><span class="wz-label">{t('Account Manager')}</span><select class="wz-input" bind:value={form.account_manager}><option value="">{t('Myself')}</option>{#each data.managers ?? [] as m (m.id)}{#if m.id !== data.me}<option value={m.id}>{m.name}</option>{/if}{/each}</select></label>{/if}
 		{#if formError}<p class="wz-error" role="alert">{formError}</p>{/if}
 	{/if}
 </WzDialog>

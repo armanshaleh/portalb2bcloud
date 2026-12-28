@@ -233,7 +233,11 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
     let active_customers = if view != "active" && user.caps.customers { Some(users_data(&state, None).await?.customers) } else { None };
     let archived_count: i64 = sqlx::query_scalar("SELECT count(*) FROM customers WHERE archived_at IS NOT NULL").fetch_one(&state.db).await?;
     let grantable: Vec<&str> = auth::LEVELS.iter().map(|l| l.0).filter(|l| user.is_superuser || matches!(*l, "MANAGER" | "STAFF")).collect();
+    let can_assign = !user.caps.sales || user.caps.approve;
+    let managers = if can_assign { super::am::sales_staff(&state.db).await? } else { Vec::new() };
     Ok(Json(json!({
+        "can_assign": can_assign,
+        "managers": managers,
         "can": { "staff": user.caps.manage_staff, "customers": user.caps.customers, "superuser": user.is_superuser },
         "me": user.id,
         "view": view,

@@ -25,7 +25,7 @@
 	type P = { id: string; name: string; customer_type: string; email: string; phone: string; quotes: number; accepted: boolean; created_at: string; status: string ; coverage: string | null };
 	type Q = { id: string; doc_number: string | null; customer_name: string; total: number; status: string };
 	type F = { id: string; customer_id: string; customer_name: string; due_date: string; note: string | null };
-	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number; all: number }; open_quotes: Q[]; followups: F[] };
+	type Data = { prospects: P[]; counts: { open: number; invited: number; converted: number; lost: number; all: number }; open_quotes: Q[]; followups: F[]; can_assign: boolean; managers: { id: string; name: string }[] };
 	// Nama tab di alamat mengikuti labelnya.
 	const NAMES_URL = { OPEN: 'active', CONVERTED: 'onboarded', LOST: 'cancelled' };
 	let tab = $state(tabFrom(page.url, ['ALL', 'OPEN', 'INVITED', 'CONVERTED', 'LOST'], 'OPEN', NAMES_URL));
@@ -40,7 +40,7 @@
 	let timer: ReturnType<typeof setTimeout>;
 	const search = () => { clearTimeout(timer); timer = setTimeout(reload, 300); };
 
-	let f = $state({ customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '' });
+	let f = $state({ customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '', account_manager: '' });
 	let busy = $state(false);
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
@@ -48,7 +48,7 @@
 		const res = await postForm('/backend/sales/prospects', f);
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { f = { customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '' }; if (res.redirect && res.redirect !== '/backend/sales') follow(res.redirect); else pd.load(true); }
+		if (res.ok) { f = { customer_type: 'ENT', name: '', email: '', phone: '', pic_name: '', notes: '', account_manager: '' }; if (res.redirect && res.redirect !== '/backend/sales') follow(res.redirect); else pd.load(true); }
 	}
 	async function done(id: string) {
 		const res = await postForm(`/backend/sales/followups/${id}/done`, {});
@@ -99,6 +99,7 @@
 							<label class="wz-field"><span class="wz-label">{t('PIC Name')}</span><input class="wz-input" bind:value={f.pic_name} maxlength="120" required={f.customer_type === 'ENT'} placeholder="John Doe" /></label>
 							<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required placeholder="+62 812-0000-0000" /></label>
 						</div>
+						{#if d.can_assign}<label class="wz-field"><span class="wz-label">{t('Account Manager')}</span><select class="wz-input" bind:value={f.account_manager}><option value="">{t('Myself')}</option>{#each d.managers as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select></label>{/if}
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Prospect')}</button></div>
 					</form>

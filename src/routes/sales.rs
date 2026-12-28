@@ -76,7 +76,11 @@ pub async fn sales(State(state): State<AppState>, headers: HeaderMap, Staff(user
         _ => "OPEN".to_string(),
     };
     let search = q.q.unwrap_or_default().trim().to_lowercase();
-    let rows: Vec<ProspectRow> = sqlx::query_as(&format!("{PROSPECT_SELECT} ORDER BY p.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let mut rows: Vec<ProspectRow> = sqlx::query_as(&format!("{PROSPECT_SELECT} ORDER BY p.created_at DESC LIMIT 1000")).fetch_all(&state.db).await?;
+    if let Some(s) = &scope {
+        rows.retain(|r| s.either(None, Some(r.id)));
+    }
     let count = |s: &str| rows.iter().filter(|r| r.status == s).count();
     let counts = context! { open => count("OPEN"), invited => count("INVITED"), converted => count("CONVERTED"), lost => count("LOST"), all => rows.len() };
     let prospects: Vec<&ProspectRow> = rows
@@ -85,17 +89,24 @@ pub async fn sales(State(state): State<AppState>, headers: HeaderMap, Staff(user
         .filter(|r| search.is_empty() || format!("{} {} {}", r.name, r.email, r.phone).to_lowercase().contains(&search))
         .collect();
     // Quotations awaiting approval or the customer's answer, for the side panel.
-    let open_quotes: Vec<BillingDoc> = sqlx::query_as(&format!(
+    let mut open_quotes: Vec<BillingDoc> = sqlx::query_as(&format!(
         "{DOC_SELECT} WHERE d.doc_type = 'QUO' AND d.accepted_at IS NULL AND d.status IN ('PENDING_APPROVAL', 'APPROVED', 'SENT') ORDER BY d.created_at DESC LIMIT 50"
     ))
     .fetch_all(&state.db)
     .await?;
+    let mut followups = super::collections::open_followups(&state).await?;
+    if let Some(s) = &scope {
+        open_quotes.retain(|d| s.either(d.customer_id, d.prospect_id));
+        followups.retain(|f| s.customer(f.customer_id));
+    }
+    let can_assign = !user.caps.sales || user.caps.approve;
+    let managers = if can_assign { super::am::sales_staff(&state.db).await? } else { Vec::new() };
     page(
         &state,
         &headers,
         Some(&user),
         "staff/sales.html",
-        context! { title => "Prospects & Quotations", subtitle => "Prospects, invitations & price quotations", prospects, counts, tab, search, open_quotes, followups => super::collections::open_followups(&state).await? },
+        context! { title => "Prospects & Quotations", subtitle => "Prospects, invitations & price quotations", prospects, counts, tab, search, open_quotes, followups, can_assign, managers },
     )
     .await
 }
@@ -110,6 +121,8 @@ pub struct ProspectForm {
     pic_name: String,
     #[serde(default)]
     notes: String,
+    #[serde(default)]
+    account_manager: String,
 }
 
 fn check_prospect(f: &ProspectForm, back: &str) -> AppResult<(String, String, String, Option<String>)> {
@@ -130,6 +143,10 @@ fn check_prospect(f: &ProspectForm, back: &str) -> AppResult<(String, String, St
 pub async fn create_prospect(State(state): State<AppState>, Staff(user): Staff, Form(f): Form<ProspectForm>) -> AppResult<Response> {
     let back = "/backend/sales";
     let (name, email, phone, notes) = check_prospect(&f, back)?;
+    let manager = super::am::chosen(&state.db, &user, &f.account_manager).await?;
+    if super::am::taken(&state.db, manager, &f.customer_type, &name, &email, &phone).await? {
+        return Err(AppError::flash(back, super::am::taken_message(&f.customer_type)));
+    }
     let customer: Option<Uuid> = sqlx::query_scalar("SELECT id FROM customers WHERE verified_email = $1 UNION SELECT c.id FROM customers c JOIN users u ON u.id = c.user_id WHERE u.email = $1 LIMIT 1")
         .bind(&email)
         .fetch_optional(&state.db)
@@ -142,7 +159,7 @@ pub async fn create_prospect(State(state): State<AppState>, Staff(user): Staff, 
         return Err(AppError::flash(format!("/backend/sales/prospects/{pid}"), "This email is already an open prospect."));
     }
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO prospects (customer_type, name, email, phone, notes, created_by, pic_name) VALUES ($1::customer_type, $2, $3, $4, $5, $6, $7) RETURNING id",
+        "INSERT INTO prospects (customer_type, name, email, phone, notes, created_by, pic_name, account_manager_id) VALUES ($1::customer_type, $2, $3, $4, $5, $6, $7, $8) RETURNING id",
     )
     .bind(&f.customer_type)
     .bind(&name)
@@ -151,6 +168,7 @@ pub async fn create_prospect(State(state): State<AppState>, Staff(user): Staff, 
     .bind(&notes)
     .bind(user.id)
     .bind(f.pic_name.trim())
+    .bind(manager)
     .fetch_one(&state.db)
     .await?;
     audit(&state.db, Some(user.id), Some(&user.email), "prospect.created", "prospect", Some(id), Some(serde_json::json!({ "email": email }))).await?;
@@ -167,12 +185,15 @@ pub async fn prospect(State(state): State<AppState>, headers: HeaderMap, Staff(u
     .fetch_optional(&state.db)
     .await?;
     let title = p.name.clone();
+    let am: Option<Uuid> = sqlx::query_scalar("SELECT account_manager_id FROM prospects WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let manager = super::am::name_of(&state.db, am).await?;
+    let managers = if user.caps.approve { super::am::sales_staff(&state.db).await? } else { Vec::new() };
     page(
         &state,
         &headers,
         Some(&user),
         "staff/prospect.html",
-        context! { title, subtitle => "Prospect", p, quotes, invitation, coverage => super::coverage::list(&state.db, Some(id), None).await?, can_check => user.caps.sales },
+        context! { title, subtitle => "Prospect", p, quotes, invitation, coverage => super::coverage::list(&state.db, Some(id), None).await?, can_check => user.caps.sales, manager, can_move => user.caps.approve, managers },
     )
     .await
 }
@@ -180,6 +201,10 @@ pub async fn prospect(State(state): State<AppState>, headers: HeaderMap, Staff(u
 pub async fn update_prospect(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ProspectForm>) -> AppResult<Response> {
     let back = format!("/backend/sales/prospects/{id}");
     let (name, email, phone, notes) = check_prospect(&f, &back)?;
+    let holder: Option<Uuid> = sqlx::query_scalar("SELECT account_manager_id FROM prospects WHERE id = $1").bind(id).fetch_optional(&state.db).await?.flatten();
+    if super::am::taken(&state.db, holder.unwrap_or(user.id), &f.customer_type, &name, &email, &phone).await? {
+        return Err(AppError::flash(back, super::am::taken_message(&f.customer_type)));
+    }
     let res = sqlx::query(
         "UPDATE prospects SET customer_type = $2::customer_type, name = $3, email = $4, phone = $5, notes = $6, pic_name = $7, updated_at = now() WHERE id = $1 AND status IN ('OPEN', 'LOST')",
     )

@@ -616,7 +616,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         b.push(SofBlock::Wide(vec![(t("Report:"), note)]));
     }
     b.push(SofBlock::Signatures);
-    let manager = cert_docs::account_manager(&state, qid).await?;
+    let manager = cert_docs::account_manager(&state, "work_orders", wo.id).await?;
     let fdoc = FormDoc {
         bilingual: true,
         title: "WORK ORDER".into(),

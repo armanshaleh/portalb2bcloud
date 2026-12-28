@@ -588,3 +588,13 @@ Menggantikan bagian lama bila bertentangan.
 - Tugas penangguhan: 3 bulan tunggakan, atau faktur tertunggak berumur 3 bulan (pelanggan triwulan).
 - Denda putus kontrak Cloud = seluruh sisa masa kontrak (lini lain masih 50%, menunggu pembahasan).
 - Belum diubah: pasal MSA (Pasal 10 masih menulis denda 50%), Network, Managed, Partnership.
+
+## Keputusan 29 Des 2026, manajer akun
+
+- Tiap pelanggan dan prospek punya **satu manajer akun** (`account_manager_id`, migrasi 0054, `src/routes/am.rs`). Tidak berganti sendiri; hanya lewat tombol **Pindahkan** di detail pelanggan / detail prospek, khusus C level dan Direktur, dan tercatat di log audit (`customer.manager_changed`, `prospect.manager_changed`). Manajer akun baru mendapat notifikasi.
+- **Sales hanya melihat pegangannya sendiri**: daftar prospek, penawaran, pelanggan (ringkasan), pesanan, permintaan layanan, dokumen layanan, harga khusus, tindak lanjut; halaman dan berkas milik orang lain dijawab "tidak ditemukan". Berlaku untuk staf berdivisi Sales saja (termasuk Manager Sales). C level, Direktur, dan staf yang juga punya divisi lain tidak dibatasi.
+- **Dokumen lama tetap memakai nama lama**: manajer akun disimpan per dokumen layanan dan SPK saat dibuat; SOF, SAC, SHC, dan WO mencetak nama yang tersimpan itu, bukan pembuat penawaran.
+- **Perusahaan dobel ditolak** saat menambah/mengubah prospek dan saat mengundang: "Perusahaan sudah terdaftar dan dipegang manajer akun lain. Hubungi C level atau direktur jika perlu dipindahkan." Nama manajer akun tidak disebut. Yang dicocokkan: nama perusahaan (tanpa "PT/CV/Tbk", titik, spasi, huruf besar-kecil), domain email kantor (Gmail, Yahoo, dan sejenisnya tidak dihitung), nomor telepon; perorangan cukup email dan telepon.
+- **NPWP** baru ada saat pendaftaran: kalau sama dengan pelanggan lain, pendaftaran tetap masuk dan C level serta Direktur diberi notifikasi untuk mengecek.
+- Pengundang atau pembuat prospek yang bukan sales (mis. Direktur) bisa memilih manajer akun; bawaannya "Saya sendiri". Sales selalu dirinya sendiri.
+- Data lama: manajer akun diisi dari pembuat penawaran terakhir, kalau belum ada dari yang mengundang / membuat prospek.

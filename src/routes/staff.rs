@@ -41,13 +41,17 @@ pub struct SearchQuery {
 
 pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<SearchQuery>) -> AppResult<Response> {
     // Investors see the overview only, never customer records.
-    let customers: Vec<CustomerListRow> = if user.caps.investor { Vec::new() } else { sqlx::query_as(
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let mut customers: Vec<CustomerListRow> = if user.caps.investor { Vec::new() } else { sqlx::query_as(
         "SELECT id, customer_code, customer_type::text AS customer_type, status::text AS status,
                 COALESCE(company_name, full_name, verified_email) AS name, verified_email, created_at
          FROM customers WHERE archived_at IS NULL ORDER BY created_at DESC",
     )
     .fetch_all(&state.db)
     .await? };
+    if let Some(s) = &scope {
+        customers.retain(|c| s.customer(c.id));
+    }
     let search = q.q.unwrap_or_default().trim().to_lowercase();
     let pending: Vec<&CustomerListRow> = customers.iter().filter(|c| c.status == "PENDING_VERIFICATION").collect();
     let count = |s: &str| customers.iter().filter(|c| c.status == s).count();
@@ -223,12 +227,15 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
     .bind(id)
     .fetch_one(&state.db)
     .await?;
+    let am: Option<Uuid> = sqlx::query_scalar("SELECT account_manager_id FROM customers WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    let manager = super::am::name_of(&state.db, am).await?;
+    let managers = if user.caps.approve { super::am::sales_staff(&state.db).await? } else { Vec::new() };
     page(
         &state,
         &headers,
         Some(&user),
         "staff/customer.html",
-        context! { title, subtitle => c.verified_email.clone(), c, contacts, documents, notes, services, kyc, promises => super::collections::promises_for(&state, id).await?, coverage => super::coverage::list(&state.db, None, Some(id)).await?, can_check => user.caps.sales },
+        context! { title, subtitle => c.verified_email.clone(), manager, can_move => user.caps.approve, managers, c, contacts, documents, notes, services, kyc, promises => super::collections::promises_for(&state, id).await?, coverage => super::coverage::list(&state.db, None, Some(id)).await?, can_check => user.caps.sales },
     )
     .await
 }
@@ -714,6 +721,8 @@ pub struct InviteForm {
     email: String,
     customer_type: String,
     display_name: String,
+    #[serde(default)]
+    account_manager: String,
 }
 
 /// Staff create a single-use invitation; the raw token is shown once, only its SHA-256 is stored.
@@ -736,10 +745,15 @@ pub async fn create_invitation(State(state): State<AppState>, headers: HeaderMap
         return Err(AppError::flash(back, "An account with this email already exists."));
     }
     let name = f.display_name.trim();
+    let manager = super::am::chosen(&state.db, &user, &f.account_manager).await?;
+    if super::am::taken(&state.db, manager, &f.customer_type, name, &email, "").await? {
+        return Err(AppError::flash(back, super::am::taken_message(&f.customer_type)));
+    }
     let (link, email_sent, email_error) = issue_invitation(&state, &email, &f.customer_type, name, None, None, Some(user.id), Some(&user.email)).await?;
+    sqlx::query("UPDATE client_invitations SET account_manager_id = $2 WHERE email = $1 AND accepted_at IS NULL AND revoked_at IS NULL").bind(&email).bind(manager).execute(&state.db).await?;
     if super::api_v1::wants_json(&headers) {
         return Ok(axum::Json(serde_json::json!({
-            "ok": true, "message": "Invitation created.", "link": link, "email": email, "email_sent": email_sent, "email_error": email_error,
+            "ok": true, "message": crate::i18n::tr("Invitation created."), "link": link, "email": email, "email_sent": email_sent, "email_error": email_error,
         }))
         .into_response());
     }
@@ -913,13 +927,19 @@ pub async fn products(State(state): State<AppState>, headers: HeaderMap, Staff(u
         .fetch_all(&state.db)
         .await?;
     let categories = categories(&state.db).await?;
-    let prices: Vec<PriceRow> = sqlx::query_as(
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let mut prices: Vec<PriceRow> = sqlx::query_as(
         "SELECT cp.id, c.customer_code, p.name AS product_name, cp.unit_price, cp.setup_fee
          FROM customer_prices cp JOIN customers c ON c.id = cp.customer_id JOIN products p ON p.id = cp.product_id ORDER BY cp.updated_at DESC",
     )
     .fetch_all(&state.db)
     .await?;
-    let customers = customer_options(&state.db, false).await?;
+    let mut customers = customer_options(&state.db, false).await?;
+    if let Some(s) = &scope {
+        customers.retain(|c| s.customer(c.id));
+        let mine: Vec<&str> = customers.iter().map(|c| c.customer_code.as_str()).collect();
+        prices.retain(|p| mine.contains(&p.customer_code.as_str()));
+    }
     let prorata = match (q.monthly.as_deref().and_then(parse_money), q.date.as_deref().and_then(parse_date)) {
         (Some(m), Some(d)) => Some(calc::pro_rata(m, d)),
         _ => None,
@@ -1250,6 +1270,9 @@ pub async fn save_price(State(state): State<AppState>, Staff(user): Staff, Form(
     let price = parse_money(&f.unit_price).ok_or_else(|| AppError::flash(back, "Enter the private price."))?;
     let setup = if f.setup_fee.trim().is_empty() { 0 } else { parse_money(&f.setup_fee).ok_or_else(|| AppError::flash(back, "Invalid setup fee."))? };
     let mut tx = state.db.begin().await?;
+    if super::am::Scope::load(&state.db, &user).await?.is_some_and(|s| !s.customer(f.customer_id)) {
+        return Err(AppError::NotFound);
+    }
     let old: Option<(i64, i64)> = sqlx::query_as("SELECT unit_price, setup_fee FROM customer_prices WHERE customer_id = $1 AND product_id = $2")
         .bind(f.customer_id)
         .bind(f.product_id)
@@ -1282,6 +1305,12 @@ pub async fn save_price(State(state): State<AppState>, Staff(user): Staff, Form(
 }
 
 pub async fn delete_price(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
+    if let Some(scope) = super::am::Scope::load(&state.db, &user).await? {
+        let owner: Option<Uuid> = sqlx::query_scalar("SELECT customer_id FROM customer_prices WHERE id = $1").bind(id).fetch_optional(&state.db).await?;
+        if !owner.is_some_and(|c| scope.customer(c)) {
+            return Err(AppError::NotFound);
+        }
+    }
     let old: Option<(i64, i64)> = sqlx::query_as("DELETE FROM customer_prices WHERE id = $1 RETURNING unit_price, setup_fee").bind(id).fetch_optional(&state.db).await?;
     if let Some((p, s)) = old {
         audit(&state.db, Some(user.id), Some(&user.email), "price.delete", "customer_price", Some(id), Some(serde_json::json!({ "old": { "unit_price": p, "setup_fee": s } }))).await?;
@@ -1319,7 +1348,8 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
         Some("INQUIRY") => "INQUIRY",
         _ => "PENDING_APPROVAL",
     };
-    let rows: Vec<OrderRow> = sqlx::query_as(
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let mut rows: Vec<OrderRow> = sqlx::query_as(
         "SELECT o.id, p.name AS product_name, o.quantity, o.billing_cycle::text AS billing_cycle, o.notes, o.status, o.review_note,
                 c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, o.quotation_id, o.created_at
          FROM pre_orders o JOIN products p ON p.id = o.product_id JOIN customers c ON c.id = o.customer_id
@@ -1336,7 +1366,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
         "REJECTED" => "REJECTED",
         _ => "",
     };
-    let inquiries: Vec<InquiryRow> = sqlx::query_as(
+    let mut inquiries: Vec<InquiryRow> = sqlx::query_as(
         "SELECT i.id, i.customer_id, i.service_line::text AS service_line, i.need, i.location, i.target, i.status, i.review_note, i.attachment_name,
                 c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, i.quotation_id, i.created_at
          FROM service_inquiries i JOIN customers c ON c.id = i.customer_id LEFT JOIN billing_documents d ON d.id = i.quotation_id
@@ -1345,12 +1375,22 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     .bind(inquiry_status)
     .fetch_all(&state.db)
     .await?;
+    // Sales: hanya pesanan dan permintaan pelanggan pegangannya, termasuk angkanya.
+    let only = scope.as_ref().map(|_| user.id);
+    if only.is_some() {
+        let mine: Vec<String> = sqlx::query_scalar("SELECT customer_code FROM customers WHERE account_manager_id = $1").bind(user.id).fetch_all(&state.db).await?;
+        rows.retain(|r| mine.contains(&r.customer_code));
+        inquiries.retain(|r| mine.contains(&r.customer_code));
+    }
     let counts: (i64, i64, i64, i64) = sqlx::query_as(
-        "SELECT (SELECT count(*) FROM pre_orders WHERE status = 'PENDING_APPROVAL'),
+        "WITH pre_orders AS (SELECT o.* FROM public.pre_orders o JOIN customers c ON c.id = o.customer_id WHERE $1::uuid IS NULL OR c.account_manager_id = $1),
+              service_inquiries AS (SELECT i.* FROM public.service_inquiries i JOIN customers c ON c.id = i.customer_id WHERE $1::uuid IS NULL OR c.account_manager_id = $1)
+         SELECT (SELECT count(*) FROM pre_orders WHERE status = 'PENDING_APPROVAL'),
                 (SELECT count(*) FROM service_inquiries WHERE status = 'OPEN'),
                 (SELECT count(*) FROM pre_orders WHERE status = 'APPROVED') + (SELECT count(*) FROM service_inquiries WHERE status = 'QUOTED'),
                 (SELECT count(*) FROM pre_orders WHERE status = 'REJECTED') + (SELECT count(*) FROM service_inquiries WHERE status = 'REJECTED')",
     )
+    .bind(only)
     .fetch_one(&state.db)
     .await?;
     let rows = if tab == "INQUIRY" { Vec::new() } else { rows };

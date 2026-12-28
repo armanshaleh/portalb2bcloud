@@ -10,6 +10,8 @@ export type CustomerRow = {
 };
 export type InvitationRow = { id: string; email: string; customer_type: string; display_name: string; state: string; created_at: string; earlier: number };
 export type UsersPayload = {
+	can_assign: boolean;
+	managers: { id: string; name: string }[];
 	can: { staff: boolean; customers: boolean; superuser: boolean };
 	me: string;
 	view: string;

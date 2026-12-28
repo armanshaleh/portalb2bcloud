@@ -395,7 +395,13 @@ impl FromRequestParts<AppState> for CurrentUser {
     type Rejection = AppError;
     async fn from_request_parts(parts: &mut Parts, state: &AppState) -> Result<Self, Self::Rejection> {
         match MaybeUser::from_request_parts(parts, state).await?.0 {
-            Some(u) => Ok(u),
+            Some(u) => {
+                // Sales tidak boleh membuka data pegangan orang lain, lewat halaman maupun berkas.
+                if crate::routes::am::own_only(&u) && crate::routes::am::hidden(&state.db, u.id, parts.uri.path()).await? {
+                    return Err(AppError::NotFound);
+                }
+                Ok(u)
+            }
             // A session cookie that no longer matches a live session: show "session ended" rather than the bare sign-in page.
             None if cookie(&parts.headers, SESSION_COOKIE).is_some_and(|t| t.len() == 64) && parts.method == axum::http::Method::GET => Err(AppError::SessionExpired),
             None => Err(AppError::Unauthenticated),

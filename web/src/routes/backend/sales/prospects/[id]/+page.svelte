@@ -22,11 +22,12 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
+	import ManagerCard from '$lib/wz/ManagerCard.svelte';
 	import CoverageCard, { type Check } from '$lib/wz/CoverageCard.svelte';
 
 	type P = { id: string; customer_type: string; name: string; email: string; phone: string; pic_name: string; notes: string | null; status: string; customer_id: string | null };
 	type Q = { id: string; doc_number: string | null; service_line: string | null; issue_date: string; sent_at: string | null; accepted_at: string | null; total: number; status: string };
-	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; can_check: boolean };
+	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; can_check: boolean; manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/sales/prospects/${id}`);
 	onMount(() => pd.load());
@@ -93,6 +94,8 @@
 				{/if}
 			</section>
 			</div>
+			<div class="stack">
+			<ManagerCard manager={d.manager} managers={d.managers} canMove={d.can_move} url="/backend/sales/prospects/{d.p.id}/manager" onmoved={() => pd.load(true)} />
 			<section class="wz-card">
 				<CardHead title={t('Prospect')} />
 				{#if d.p.status === 'OPEN' || d.p.status === 'LOST'}
@@ -120,6 +123,7 @@
 					</dl>
 				{/if}
 			</section>
+			</div>
 		</div>
 	{/if}
 </div>

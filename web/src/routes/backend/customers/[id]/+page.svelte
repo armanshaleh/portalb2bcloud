@@ -24,12 +24,13 @@
 	import WzBanner from '$lib/wz/WzBanner.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
+	import ManagerCard from '$lib/wz/ManagerCard.svelte';
 
 	type C = Record<string, any> & { id: string; status: string; customer_code: string; customer_type: string; archived_at: string | null; merge_invoices: boolean; verified_email: string };
 	type Doc = { id: string; doc_type: string; original_name: string; file_size: number; status: string; review_note: string | null };
 	type Ct = { contact_type: string; name: string; position: string | null; email: string; phone: string | null };
 	type Svc = { id: string; service_name: string; service_code: string; service_line: string | null; billing_cycle: string; rack: string | null; u_position: string | null; ip_addresses: string | null; unit_price: number; status: string };
-	type Data = { coverage: Check[]; can_check: boolean; c: C; contacts: Ct[]; documents: Doc[]; notes: { note: string; author_email: string | null; created_at: string }[]; services: Svc[]; kyc: Record<string, string | null>; promises: { promise_date: string; note: string | null; created_by_name: string | null; created_at: string }[] };
+	type Data = { manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean; coverage: Check[]; can_check: boolean; c: C; contacts: Ct[]; documents: Doc[]; notes: { note: string; author_email: string | null; created_at: string }[]; services: Svc[]; kyc: Record<string, string | null>; promises: { promise_date: string; note: string | null; created_by_name: string | null; created_at: string }[] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/customers/${id}`);
 	onMount(() => pd.load());
@@ -112,6 +113,7 @@
 			</section>
 			</div>
 			<div class="stack">
+			<ManagerCard manager={d.manager} managers={d.managers} canMove={d.can_move} url="/backend/customers/{c.id}/manager" onmoved={() => pd.load(true)} />
 			<section class="wz-card">
 				<CardHead title={t('Identity')} />
 				<dl class="kv">

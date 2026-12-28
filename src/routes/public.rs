@@ -738,6 +738,10 @@ pub async fn register(State(state): State<AppState>, headers: HeaderMap, Query(q
         )
         .await?;
         tx.commit().await?;
+        // Jaring kedua: NPWP sama dengan pelanggan lain → pendaftaran tetap masuk, C level dan Direktur diminta mengecek.
+        if ent {
+            super::am::flag_npwp(&state.db, customer_id, &display).await?;
+        }
         Ok(code)
     }
     .await;

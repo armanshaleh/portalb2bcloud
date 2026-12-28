@@ -33,11 +33,12 @@ pub struct BillingQuery {
 
 pub async fn billing(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Query(q): Query<BillingQuery>, Query(pq): Query<super::paging::PageQuery>) -> AppResult<Response> {
     // Sales see quotations only; finance sees every document.
+    let scope = super::am::Scope::load(&state.db, &user).await?;
     let docs: Vec<BillingDoc> = sqlx::query_as(&format!("{DOC_SELECT} ORDER BY d.created_at DESC LIMIT 1000"))
         .fetch_all(&state.db)
         .await?
         .into_iter()
-        .filter(|d: &BillingDoc| user.can_doc(&d.doc_type))
+        .filter(|d: &BillingDoc| user.can_doc(&d.doc_type) && !scope.as_ref().is_some_and(|s| !s.either(d.customer_id, d.prospect_id)))
         .collect();
     let pending_proofs: std::collections::HashMap<Uuid, i64> =
         sqlx::query_as::<_, (Uuid, i64)>("SELECT document_id, count(*) FROM billing_attachments WHERE status = 'PENDING' GROUP BY document_id")
@@ -97,7 +98,9 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         customer_type: String,
         prospect: bool,
     }
-    let recipients: Vec<Recipient> = sqlx::query_as(
+    let scope = super::am::Scope::load(&state.db, &user).await?;
+    let only = scope.as_ref().map(|_| user.id);
+    let mut recipients: Vec<Recipient> = sqlx::query_as(
         "SELECT 'c:' || id AS value, customer_code || ' · ' || COALESCE(company_name, full_name, customer_code) AS label, customer_type::text AS customer_type, false AS prospect
            FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL
          UNION ALL
@@ -106,6 +109,9 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     )
     .fetch_all(&state.db)
     .await?;
+    if let Some(s) = &scope {
+        recipients.retain(|r| s.value(&r.value));
+    }
     #[derive(Serialize, sqlx::FromRow)]
     struct CatalogItem {
         code: String,
@@ -124,8 +130,9 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     .await?;
     let change_services: Vec<(Uuid, String)> = sqlx::query_as(
         "SELECT s.id, c.customer_code || ' · ' || s.service_code || ' · ' || s.service_name || ' · ' || s.unit_price FROM user_services s JOIN customers c ON c.id = s.customer_id
-         WHERE s.status = 'ACTIVE' ORDER BY c.customer_code, s.service_code LIMIT 500",
+         WHERE s.status = 'ACTIVE' AND ($1::uuid IS NULL OR c.account_manager_id = $1) ORDER BY c.customer_code, s.service_code LIMIT 500",
     )
+    .bind(only)
     .fetch_all(&state.db)
     .await?;
     let change_services: Vec<_> = change_services.into_iter().map(|(id, label)| serde_json::json!({ "id": id, "label": label })).collect();
@@ -140,7 +147,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
         label: String,
         extra_fee: i64,
     }
-    let coverage: Vec<Covered> = sqlx::query_as(
+    let mut coverage: Vec<Covered> = sqlx::query_as(
         "SELECT k.id, CASE WHEN COALESCE(k.customer_id, p.customer_id) IS NOT NULL THEN 'c:' || COALESCE(k.customer_id, p.customer_id) ELSE 'p:' || k.prospect_id END AS recipient,
                 concat_ws(' · ', k.address, NULLIF(k.capacity, ''), to_char(k.created_at, 'DD/MM/YYYY')) AS label, k.extra_fee
          FROM coverage_checks k LEFT JOIN prospects p ON p.id = k.prospect_id
@@ -148,6 +155,9 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     )
     .fetch_all(&state.db)
     .await?;
+    if let Some(s) = &scope {
+        coverage.retain(|c| s.value(&c.recipient));
+    }
     let selected = match (q.customer.or(change_customer), q.prospect) {
         (Some(c), _) => format!("c:{c}"),
         (None, Some(p)) => format!("p:{p}"),
@@ -308,6 +318,9 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
         (_, Some(c)) => (Some(c), None),
         _ => (None, None),
     };
+    if super::am::Scope::load(&state.db, &user).await?.is_some_and(|s| !s.either(customer_id, prospect_id)) {
+        return Err(AppError::flash(back, "Choose a verified customer or an open prospect."));
+    }
     let ctype: String = match (customer_id, prospect_id) {
         (Some(c), _) => sqlx::query_scalar("SELECT customer_type::text FROM customers WHERE id = $1 AND status = 'VERIFIED' AND archived_at IS NULL")
             .bind(c)
