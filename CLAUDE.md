@@ -626,7 +626,7 @@ Menggantikan bagian lama bila bertentangan.
 - Meterai di ujung kiri garis tanda tangan (MSA, SPK mitra, kuitansi).
 
 ### Belum dibahas
-- Partnership (SOF masih "masalah teknis"), penawaran Managed, transit masih kontrak maksimal 1 tahun.
+- Partnership (SOF masih "masalah teknis"), transit masih kontrak maksimal 1 tahun.
 
 ## Keputusan 29 Des 2026, lokasi per kategori dan titik interkoneksi
 - Pesanan Baru (katalog) memakai isian yang sama dengan Permintaan Layanan: lokasi, koordinat, Target Aktif, Lampiran. Komponen bersama `web/src/lib/wz/SiteFields.svelte`.
@@ -644,3 +644,8 @@ Menggantikan bagian lama bila bertentangan.
 - Pengaturan > Perusahaan punya kartu "Mode Pemeliharaan": centang aktif, Perkiraan Selesai (wajib bila aktif), Catatan (Opsional), tombol Simpan sendiri. Hanya Administrator yang bisa membuka Pengaturan.
 - Saat aktif, Administrator dan C-level tetap bisa memakai portal; pelanggan, pengunjung, dan staf lain melihat halaman "Sedang pemeliharaan". Halaman masuk (/auth), berkas statis, /healthz, dan /api/public tetap jalan.
 - Env `MAINTENANCE_UNTIL` tetap berlaku dan menyalakan mode ini tanpa memandang pengaturan, dengan pengecualian akses yang sama.
+
+## Keputusan 29 Des 2026, penawaran Wise Managed
+- Format sama dengan Cloud: kolom Jml, Satuan, Jenis; tanpa diskon; kotak NRC dan MRC bila keduanya ada (satu jenis biaya = satu blok total). Lokasi Layanan dicetak bila ada.
+- S&K hanya sesuai isi penawaran (tag `[bulanan]`, `[jasa]`, `[proyek]`, `[barang]` di `docs/SK_PENAWARAN.md`). Lama pengerjaan proyek mengikuti isian penawaran (bawaan 3 bulan).
+- Sebutan di S&K: WO, SHC (bukan SPK atau "Berita Acara").

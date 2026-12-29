@@ -98,21 +98,30 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 22. Apabila kerja sama berakhir, pelanggan akhir beserta infrastruktur yang diserahkan Agen dapat dikembalikan kepada Agen setelah seluruh kewajiban Agen kepada kami diselesaikan, termasuk tagihan, setoran pajak dan BHP/USO, serta denda bila ada. Selanjutnya Agen dapat melayani pelanggan tersebut melalui penyedia lain.
 23. Ketentuan lain mengikuti SOF, sedangkan alur kerja sama diatur dalam SPK Internet Partnership.
 
-## Wise Managed — General (barang, jasa sekali bayar, jasa berlangganan) (14 poin)
+## Wise Managed — General (barang, jasa sekali bayar, proyek, jasa bulanan)
+Poin bertanda hanya dicetak bila penawaran memuat jenisnya: `[bulanan]` jasa bulanan, `[jasa]` jasa sekali bayar, `[proyek]` jasa tanpa biaya bulanan di atas Rp 50.000.000, `[barang]` pembelian perangkat. `{lama_pengerjaan}` dari isian penawaran.
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
-2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
-3. Untuk jasa instalasi dan konfigurasi, biaya belum termasuk penarikan kabel tambahan, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruhnya dibebankan kepada pelanggan.
-4. Jasa sekali bayar dibayar lunas di muka. Pembelian barang dibayar lunas, atau uang muka 70% dan pelunasan 30% saat diantar kurir kami; pengiriman ke luar Jabodetabek dan Jawa Barat atau dengan kurir lain wajib lunas di muka. Proyek bernilai di atas Rp 50.000.000 dapat dibayar 50% setelah SOF, 30% setelah SPK terbit, dan 20% setelah SHC, dengan SOF dan MSA. Jasa bulanan jatuh tempo {jatuh_tempo} hari sejak faktur tagihan terbit.
-5. Barang dikirim paling lambat 14 hari kerja sejak pembayaran sesuai skema pada penawaran diterima, kecuali barang inden yang waktunya mengikuti informasi dari prinsipal. Penerimaan barang dicatat dalam Berita Acara Serah Terima (SHC); kepemilikan barang beralih kepada pelanggan setelah pembayaran lunas.
-6. Garansi barang mengikuti ketentuan prinsipal atau pabrikan, dan tidak berlaku untuk kerusakan akibat kesalahan penggunaan, bencana, atau perbaikan oleh pihak lain. Barang yang telah diterima tidak dapat dikembalikan, kecuali terdapat cacat produksi yang dilaporkan paling lambat 7 hari sejak barang diterima.
-7. Instalasi dan konfigurasi diselesaikan paling lambat 30 hari kerja sejak SPK terbit dan seluruh barang tersedia di lokasi. Setelah SPK selesai, pekerjaan dicatat dalam Berita Acara Serah Terima (SHC).
-8. Pelanggan memberikan akses ke lokasi dan perangkat bagi teknisi kami untuk pelaksanaan pekerjaan.
-9. Kami menjaga kerahasiaan seluruh data, kata sandi, dan konfigurasi milik pelanggan. Pencadangan dan keamanan data di perangkat pelanggan tetap menjadi tanggung jawab pelanggan, kecuali tercantum dalam lingkup SOF.
-10. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
-11. Pembatalan pesanan barang setelah penawaran disetujui dikenakan biaya sesuai kerugian yang timbul, termasuk biaya dari prinsipal bila ada.
-12. Apabila seluruh pekerjaan telah kami selesaikan namun pembayaran belum lunas, kami berhak menahan serah terima (termasuk kata sandi administrator, konfigurasi, dan dokumen garansi) serta mengunci akses atau menonaktifkan perangkat dan layanan yang kami kelola hingga seluruh sisa tagihan dilunasi.
-13. Barang yang belum lunas tetap menjadi milik kami dan berhak kami ambil kembali, termasuk barang yang telah diterima pelanggan; untuk itu pelanggan wajib memberikan akses ke lokasi. Dalam hal ini, pembayaran yang telah diterima tidak dapat dikembalikan.
-14. Ketentuan jasa berlangganan (jasa pengelolaan bulanan) diatur dalam Formulir Berlangganan (SOF); alur pekerjaan diatur dalam SPK. Pekerjaan proyek diatur dalam SOF dan Perjanjian Kerja Sama (MSA).
+2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah setelah masa penawaran berakhir.
+3. [jasa,proyek] Biaya belum termasuk penarikan kabel tambahan, material tambahan, serta biaya pengelola gedung atau area. Seluruh biaya tersebut ditanggung pelanggan.
+4. [bulanan] Jasa bulanan ditagih setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari sejak faktur tagihan terbit. Faktur tagihan pertama berisi biaya prorata bulan sebelumnya dan biaya bulan berjalan.
+5. [bulanan] Apabila tagihan belum dibayar selama 1 (satu) bulan, pekerjaan dihentikan, akses layanan ditahan, dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi.
+6. [bulanan] Jasa bulanan tanpa masa kontrak dan dapat dihentikan dengan pemberitahuan tertulis 30 hari sebelumnya.
+7. [bulanan] Kunjungan ke lokasi mengikuti jadwal teknisi kami. Pekerjaan di luar lingkup layanan ditagih terpisah.
+8. [jasa] Jasa sekali bayar dibayar lunas di muka. Pekerjaan dijadwalkan setelah pembayaran kami terima, dilaksanakan berdasarkan WO, dan dinyatakan selesai dalam SHC.
+9. [proyek] Proyek dibayar lunas, atau bertahap 50% setelah SOF ditandatangani, 30% setelah WO terbit, dan 20% setelah SHC, dengan jatuh tempo masing-masing 7, 7, dan 14 hari. SOF dan MSA ditandatangani sebelum WO terbit.
+10. [proyek] Pekerjaan diselesaikan paling lambat {lama_pengerjaan} bulan sejak WO terbit dan seluruh barang tersedia di lokasi.
+11. [proyek] Pekerjaan bergaransi 30 hari sejak SHC.
+12. [barang] Barang dibayar lunas, atau uang muka 70% dan pelunasan 30% saat diantar kurir kami. Pengiriman ke luar Jabodetabek dan Jawa Barat atau dengan kurir lain wajib lunas di muka.
+13. [barang] Barang dikirim paling lambat 14 hari kerja sejak pembayaran diterima, kecuali barang inden yang waktunya mengikuti informasi dari prinsipal. Penerimaan barang dicatat dalam SHC, dan kepemilikan barang beralih kepada pelanggan setelah pembayaran lunas.
+14. [barang] Garansi barang mengikuti ketentuan prinsipal atau pabrikan, dan tidak berlaku untuk kerusakan akibat kesalahan penggunaan, bencana, atau perbaikan oleh pihak lain. Barang yang telah diterima tidak dapat dikembalikan, kecuali terdapat cacat produksi yang dilaporkan paling lambat 7 hari sejak barang diterima.
+15. [barang] Pembatalan pesanan barang setelah penawaran disetujui dikenakan biaya sesuai kerugian yang timbul, termasuk biaya dari prinsipal bila ada.
+16. [barang] Barang yang belum lunas tetap menjadi milik kami dan berhak kami ambil kembali, termasuk barang yang telah diterima pelanggan. Pelanggan wajib memberikan akses ke lokasi, dan pembayaran yang telah diterima tidak dapat dikembalikan.
+17. [jasa,proyek,bulanan] Pelanggan memberikan akses ke lokasi dan perangkat bagi teknisi kami untuk pelaksanaan pekerjaan.
+18. [jasa,proyek,bulanan] Kami menjaga kerahasiaan seluruh data, kata sandi, dan konfigurasi milik pelanggan. Pencadangan dan keamanan data di perangkat pelanggan tetap menjadi tanggung jawab pelanggan.
+19. [jasa,proyek] Apabila pekerjaan telah selesai tetapi pembayaran belum lunas, kami berhak menahan serah terima (termasuk kata sandi administrator, konfigurasi, dan dokumen garansi) serta mengunci akses atau menonaktifkan perangkat dan layanan yang kami kelola sampai seluruh tagihan lunas.
+20. [bulanan] Hal yang belum diatur dalam penawaran ini mengikuti Formulir Berlangganan (SOF).
+21. [proyek] Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA).
+22. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
 
 ## Catatan
 - Wise Managed tanpa MSA/PKS, kecuali proyek di atas Rp 50.000.000. Aturan jasa berlangganan (level & kuota perangkat, perangkat wajib milik pelanggan, pekerjaan di luar lingkup, tanpa kontrak & berhenti dengan pemberitahuan 30 hari) ada di SOF Managed bagian 9 "Ketentuan Layanan", bukan di penawaran.

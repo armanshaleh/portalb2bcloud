@@ -232,7 +232,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
         let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
         let key = sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?;
         extra.split = match doc.service_line.as_deref() {
-            Some("CLOUD") => true,
+            Some("CLOUD" | "MANAGED") => true,
             Some("NETWORK") => !is_kso_quote(&state.db, Some("NETWORK"), &descs).await?,
             _ => false,
         };
@@ -280,6 +280,24 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
                 .or(site),
             _ => site,
         };
+        if doc.service_line.as_deref() == Some("MANAGED") {
+            // Barang dan jasa sekali bayar lunas; proyek di atas Rp 50 juta boleh bertahap.
+            if !monthly {
+                let id = lang == "id";
+                let terms: String = sqlx::query_scalar("SELECT payment_terms::text FROM billing_documents WHERE id = $1").bind(doc.id).fetch_one(&state.db).await?;
+                let project = doc.total > 50_000_000 && items.iter().any(|i| i.line_kind != "PERANGKAT");
+                extra.payment = Some(match (project, terms.as_str()) {
+                    (_, "DP70") => if id { "70% di muka, 30% saat dikirim" } else { "70% in advance, 30% on delivery" }.to_string(),
+                    (true, "STAGED") => if id { "Bertahap 50 · 30 · 20" } else { "Staged 50 · 30 · 20" }.to_string(),
+                    (true, _) if doc.accepted_at.is_none() => if id { "Lunas, atau bertahap 50 · 30 · 20" } else { "In full, or staged 50 · 30 · 20" }.to_string(),
+                    _ => i18n::tr_in(lang, "One-time payment"),
+                });
+            }
+            if let Some(v) = extra.location.take() {
+                let v = v.lines().map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join(", ");
+                extra.sites.push(("Lokasi layanan", "Service location", v));
+            }
+        }
         if doc.service_line.as_deref() == Some("NETWORK") && !mrc_names.is_empty() {
             let (pop, point_b): (String, String) = sqlx::query_as("SELECT k.pop, k.point_b FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1")
                 .bind(doc.id)
@@ -767,6 +785,30 @@ pub fn net_terms(points: &[String], fiber: bool, backhaul: bool, interconnect: &
         .collect()
 }
 
+/// Poin S&K Wise Managed bertanda jenis (`[bulanan]`, `[jasa]`, `[proyek]`, `[barang]`, boleh digabung dengan koma)
+/// hanya dicetak bila penawaran memuat jenis itu. Proyek = jasa tanpa biaya bulanan dengan total di atas Rp 50 juta.
+pub fn managed_terms(points: &[String], kinds: &[&str], total: i64, work_months: i16) -> Vec<String> {
+    let monthly = kinds.contains(&"MRC");
+    let goods = kinds.contains(&"PERANGKAT");
+    let service = kinds.iter().any(|k| !matches!(*k, "MRC" | "PERANGKAT"));
+    let project = service && !monthly && total > 50_000_000;
+    let has = |tag: &str| match tag {
+        "bulanan" => monthly,
+        "barang" => goods,
+        "jasa" => service && !project,
+        "proyek" => project,
+        _ => false,
+    };
+    points
+        .iter()
+        .filter_map(|p| match p.strip_prefix('[').and_then(|r| r.split_once("] ")) {
+            Some((tags, rest)) if tags.split(',').all(|t| matches!(t, "bulanan" | "barang" | "jasa" | "proyek")) => tags.split(',').any(has).then_some(rest),
+            _ => Some(p.as_str()),
+        })
+        .map(|p| p.replace("{lama_pengerjaan}", &work_months.to_string()))
+        .collect()
+}
+
 /// Target aktif yang diisi pelanggan di inquiry penawaran ini.
 pub async fn inquiry_target(db: &sqlx::PgPool, quotation: uuid::Uuid) -> Result<Option<String>, sqlx::Error> {
     let t: Option<Option<String>> = sqlx::query_scalar(
@@ -1108,6 +1150,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         }
         if items.iter().any(|i| i.line_kind == "MRC") {
             facts.push((if id { "Pembayaran" } else { "Payment" }, pay.to_string()));
+        } else if doc.service_line.as_deref() == Some("MANAGED") {
+            facts.push((if id { "Pembayaran" } else { "Payment" }, x.payment.clone().unwrap_or_default()));
         }
         let mut qy = y;
         pen.color(INK);
@@ -1247,7 +1291,11 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                 let valid_days = (valid_until - doc.issue_date).num_days();
                 let price = x.power_price.map(|p| format!(" sebesar {} per 1 A", format_idr(p))).unwrap_or_default();
                 let p: Vec<String> = p.iter().map(|s| s.replace("{harga_daya}", &price)).collect();
-                let p = net_terms(&p, x.fiber, x.backhaul, &x.points);
+                let mut p = net_terms(&p, x.fiber, x.backhaul, &x.points);
+                if doc.service_line.as_deref() == Some("MANAGED") {
+                    let kinds: Vec<&str> = items.iter().map(|i| i.line_kind.as_str()).collect();
+                    p = managed_terms(&p, &kinds, doc.total, doc.work_months.unwrap_or(3));
+                }
                 v.extend(doc_terms(&p, x.colo.as_deref(), doc.install_days.or(x.transit.then_some(30))).iter().map(|x| {
                     let x = fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()));
                     if ent { x } else { personal_terms(&x) }
