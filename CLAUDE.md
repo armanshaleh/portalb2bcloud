@@ -630,9 +630,10 @@ Menggantikan bagian lama bila bertentangan.
 ## Keputusan 29 Des 2026, lokasi per kategori dan titik interkoneksi
 - Pesanan Baru (katalog) memakai isian yang sama dengan Permintaan Layanan: lokasi, koordinat, Target Aktif, Lampiran. Komponen bersama `web/src/lib/wz/SiteFields.svelte`.
 - Kategori produk punya "Kebutuhan lokasi" (`product_categories.location_need`): FIBER (titik B + koordinat), BACKHAUL (titik A + B + koordinat), BANDWIDTH / TRANSIT (titik A + B), OPTIONAL, NONE. Kosong = mengikuti lini (Network FIBER, Managed OPTIONAL, Cloud NONE). Bila diisi, ini juga menentukan jenis dokumen (fiber, backhaul) mendahului nama produk.
-- Permintaan Layanan: "Jenis layanan" = daftar kategori lini yang dipilih, disimpan di `service_inquiries.category_id`.
+- Permintaan Layanan: "Jenis Layanan" = daftar kategori lini yang dipilih, disimpan di `service_inquiries.category_id`.
 - Bandwidth / transit: titik A dipilih pelanggan dari daftar titik interkoneksi, titik B perangkat pelanggan. Perangkat kita di titik A tetap diisi di SAC.
 - Titik interkoneksi diatur di Pengaturan > Perusahaan (daftar, tambah dan hapus satu per satu). Tidak ada daftar bawaan di kode. Bila kosong, form memberi tahu dan S&K mencetak "titik yang disepakati".
 - Halaman Pesanan sales menampilkan titik, koordinat, Target Aktif, dan lampiran pesanan (`/backend/orders/{id}/file`).
 - Pesanan Baru: pilih "Lini Layanan" dahulu, baru "Layanan". Lini yang perlu Verifikasi Lanjutan tampil nonaktif di pilihan lini.
 - Pesanan katalog memberi notifikasi portal dan email, sama seperti Permintaan Layanan. Penerima keduanya: manajer akun pelanggan, Administrator, dan C-level; pelanggan tanpa manajer akun diberitahukan ke seluruh sales.
+- Label isian memakai "(Opsional)" dengan O besar, dan "Jenis Layanan" dengan huruf besar di tiap kata.
