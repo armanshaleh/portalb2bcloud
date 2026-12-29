@@ -3412,5 +3412,17 @@
  "Fibre optic backhaul": "Fiber optik backhaul",
  "POP / Point A (backhaul)": "POP / Titik A (backhaul)",
  "Fill in point B (customer device).": "Isi titik B (perangkat pelanggan).",
- "Fibre optic internet": "Fiber optik internet"
+ "Fibre optic internet": "Fiber optik internet",
+  "No interconnection point is set up yet. Please contact sales.": "Titik interkoneksi belum diatur. Silakan hubungi tim penjualan.",
+  "Location requirement": "Kebutuhan lokasi",
+  "Default for the service line": "Sesuai lini layanan",
+  "Point B + coordinates (fibre to site)": "Titik B + koordinat (fiber ke lokasi)",
+  "Point A + B + coordinates (backhaul)": "Titik A + B + koordinat (backhaul)",
+  "Point A + B (internet bandwidth)": "Titik A + B (bandwidth internet)",
+  "Point A + B (global transit)": "Titik A + B (global transit)",
+  "Optional location": "Lokasi opsional",
+  "No location": "Tanpa lokasi",
+  "Remove point": "Hapus titik",
+  "Offered as point A on orders, service requests and coverage checks, and printed on Wise Network quotations.": "Jadi pilihan titik A di pesanan, permintaan layanan, dan cek coverage, serta dicetak di penawaran Wise Network.",
+  "No interconnection point is set up yet. Add it in Settings.": "Titik interkoneksi belum diatur. Tambahkan di Pengaturan."
 }

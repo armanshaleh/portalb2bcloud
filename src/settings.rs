@@ -397,10 +397,15 @@ fn lines(s: &str) -> String {
     s.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
-/// Daftar titik interkoneksi dari Pengaturan; kosong = isi awal.
+/// Titik interkoneksi dirangkai untuk kalimat S&K.
+pub fn points_text(v: &str) -> String {
+    let text = crate::routes::billing_pdf::join_or(&interconnect_list(v));
+    if text.is_empty() { "titik yang disepakati".into() } else { text }
+}
+
+/// Daftar titik interkoneksi dari Pengaturan.
 pub fn interconnect_list(v: &str) -> Vec<String> {
-    let list: Vec<String> = v.split(',').map(|x| x.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|x| !x.is_empty()).collect();
-    if list.is_empty() { vec!["CYBER1".into(), "IDC 3D".into(), "MTEN".into()] } else { list }
+    v.split(',').map(|x| x.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|x| !x.is_empty()).collect()
 }
 
 #[cfg(test)]

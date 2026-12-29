@@ -240,7 +240,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
         let mrc_names: Vec<&str> = items.iter().filter(|i| i.line_kind == "MRC").map(|i| i.description.as_str()).collect();
         extra.fiber = !extra.transit && is_fiber(&state.db, &mrc_names).await?;
         extra.backhaul = extra.fiber && is_backhaul(&state.db, &mrc_names).await?;
-        extra.points = join_or(&crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points));
+        extra.points = crate::settings::points_text(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points);
         if monthly && doc.service_line.as_deref() == Some("CLOUD") {
             let id = lang == "id";
             extra.payment = Some(
@@ -373,7 +373,7 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
     let bill = BillTo { nik: None, npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
     let sk = if points.is_empty() { None } else { Some(points) };
     let colo = (line == "CLOUD").then(|| "1 A".to_string());
-    let points_list = join_or(&crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points));
+    let points_list = crate::settings::points_text(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points);
     let extra = BillExtra { rows: vec![("SKU".into(), String::new(), String::new())], contact_name: Some("Nama PIC".into()), colo, split: matches!(line, "CLOUD" | "NETWORK"), points: points_list, ..Default::default() };
     let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill, "id", &head, sk, &extra))
         .await
@@ -693,12 +693,27 @@ pub struct BillExtra {
 
 /// Wise Network fiber optik dikenali dari nama layanan bulanan atau kategorinya (fiber, serat, Metro Ethernet).
 pub async fn is_fiber(db: &sqlx::PgPool, mrc_names: &[&str]) -> Result<bool, sqlx::Error> {
-    named_like(db, mrc_names, &["fiber", "fibre", "serat", "metro"]).await
+    match category_need(db, mrc_names).await?.as_deref() {
+        Some(need) => Ok(matches!(need, "FIBER" | "BACKHAUL")),
+        None => named_like(db, mrc_names, &["fiber", "fibre", "serat", "metro"]).await,
+    }
 }
 
 /// Backhaul menghubungkan titik interkoneksi (A) dengan last mile pelanggan (B).
 pub async fn is_backhaul(db: &sqlx::PgPool, mrc_names: &[&str]) -> Result<bool, sqlx::Error> {
-    named_like(db, mrc_names, &["backhaul"]).await
+    match category_need(db, mrc_names).await?.as_deref() {
+        Some(need) => Ok(need == "BACKHAUL"),
+        None => named_like(db, mrc_names, &["backhaul"]).await,
+    }
+}
+
+/// Kebutuhan lokasi yang diatur di kategori produk Network yang ditagih, bila ada.
+async fn category_need(db: &sqlx::PgPool, mrc_names: &[&str]) -> Result<Option<String>, sqlx::Error> {
+    let names: Vec<String> = mrc_names.iter().map(|n| n.trim().to_lowercase()).collect();
+    sqlx::query_scalar("SELECT c.location_need FROM products p JOIN product_categories c ON c.id = p.category_id WHERE lower(p.name) = ANY($1) AND c.service_line = 'NETWORK' AND c.location_need <> '' ORDER BY c.location_need LIMIT 1")
+        .bind(&names)
+        .fetch_optional(db)
+        .await
 }
 
 async fn named_like(db: &sqlx::PgPool, mrc_names: &[&str], words: &[&str]) -> Result<bool, sqlx::Error> {
@@ -754,7 +769,9 @@ pub fn net_terms(points: &[String], fiber: bool, backhaul: bool, interconnect: &
 
 /// Target aktif yang diisi pelanggan di inquiry penawaran ini.
 pub async fn inquiry_target(db: &sqlx::PgPool, quotation: uuid::Uuid) -> Result<Option<String>, sqlx::Error> {
-    let t: Option<Option<String>> = sqlx::query_scalar("SELECT NULLIF(btrim(target), '') FROM service_inquiries WHERE quotation_id = $1 ORDER BY created_at DESC LIMIT 1")
+    let t: Option<Option<String>> = sqlx::query_scalar(
+        "SELECT NULLIF(btrim(target), '') FROM (SELECT target, created_at FROM service_inquiries WHERE quotation_id = $1
+         UNION ALL SELECT target, created_at FROM pre_orders WHERE quotation_id = $1) x WHERE btrim(target) <> '' ORDER BY created_at DESC LIMIT 1")
         .bind(quotation)
         .fetch_optional(db)
         .await?;

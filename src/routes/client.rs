@@ -267,6 +267,7 @@ struct ProductOption {
     setup_fee: i64,
     #[sqlx(default)]
     service_line: Option<String>,
+    location_need: String,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -279,6 +280,10 @@ struct MyOrder {
     review_note: Option<String>,
     doc_number: Option<String>,
     created_at: DateTime<Utc>,
+    location: String,
+    point_a: String,
+    point_b: String,
+    target: String,
 }
 
 #[derive(Deserialize)]
@@ -289,16 +294,16 @@ pub struct OrdersQuery {
 pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(user): Client, Query(q): Query<OrdersQuery>) -> AppResult<Response> {
     let c = require_customer(&state, user.id).await?;
     // Show the customer's private price when one exists.
-    let products: Vec<ProductOption> = sqlx::query_as(
-        "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee, p.service_line::text AS service_line
-         FROM products p LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $1
+    let products: Vec<ProductOption> = sqlx::query_as(&format!(
+        "SELECT p.id, p.code, p.name, COALESCE(cp.unit_price, p.unit_price) AS unit_price, COALESCE(cp.setup_fee, p.setup_fee) AS setup_fee, p.service_line::text AS service_line, {NEED} AS location_need
+         FROM products p JOIN product_categories c ON c.id = p.category_id LEFT JOIN customer_prices cp ON cp.product_id = p.id AND cp.customer_id = $1
          WHERE p.is_active AND p.is_public AND p.charge_type = 'MONTHLY' ORDER BY p.name",
-    )
+    ))
     .bind(c.id)
     .fetch_all(&state.db)
     .await?;
     let orders: Vec<MyOrder> = sqlx::query_as(
-        "SELECT p.name AS product_name, o.quantity, o.billing_cycle::text AS billing_cycle, o.status, o.notes, o.review_note, d.doc_number, o.created_at
+        "SELECT p.name AS product_name, o.quantity, o.billing_cycle::text AS billing_cycle, o.status, o.notes, o.review_note, d.doc_number, o.created_at, o.location, o.point_a, o.point_b, o.target
          FROM pre_orders o JOIN products p ON p.id = o.product_id LEFT JOIN billing_documents d ON d.id = o.quotation_id
          WHERE o.customer_id = $1 ORDER BY o.created_at DESC",
     )
@@ -306,6 +311,9 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
     .fetch_all(&state.db)
     .await?;
     let verified = c.status == "VERIFIED";
+    let categories: serde_json::Value = sqlx::query_scalar(&format!("SELECT COALESCE(jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'service_line', c.service_line::text, 'location_need', {NEED}) ORDER BY c.name), '[]'::jsonb) FROM product_categories c WHERE c.name NOT LIKE 'DEMO %' OR EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id)"))
+        .fetch_one(&state.db)
+        .await?;
     let inquiries: Vec<MyInquiry> = sqlx::query_as(
         "SELECT i.service_line::text AS service_line, i.need, i.location, i.target, i.status, i.review_note, d.doc_number, i.attachment_name, i.created_at
          FROM service_inquiries i LEFT JOIN billing_documents d ON d.id = i.quotation_id WHERE i.customer_id = $1 ORDER BY i.created_at DESC LIMIT 50",
@@ -319,7 +327,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
         .bind(c.id)
         .fetch_one(&state.db)
         .await?;
-    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, interconnect_points => crate::settings::interconnect_list(&interconnect_setting(&state).await?), inquiries, level, needs_advanced, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, categories, interconnect_points => crate::settings::interconnect_list(&interconnect_setting(&state).await?), inquiries, level, needs_advanced, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
 }
 
 async fn interconnect_setting(state: &AppState) -> AppResult<String> {
@@ -351,71 +359,33 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     if !matches!(line.as_str(), "CLOUD" | "NETWORK" | "MANAGED") {
         return Err(AppError::flash(back, "Choose a service line."));
     }
-    let clip = |k: &str, n: usize| f.text(k).trim().chars().take(n).collect::<String>();
-    let need = clip("need", 2000);
+    let need: String = f.text("need").trim().chars().take(2000).collect();
     if need.chars().count() < 10 {
         return Err(AppError::flash(back, "Describe what you need (at least 10 characters)."));
     }
-    let (mut location, target) = (clip("location", 300), clip("target", 100));
-    // Network: alamat dan titik koordinat wajib (bahan cek coverage). Managed: alamat opsional. Cloud: di data center kami, tanpa lokasi.
-    let mut coords = String::new();
-    let mut net_type = String::new();
-    let mut point_b = String::new();
-    let mut point_a = String::new();
-    match line.as_str() {
-        // Bandwidth internet dan transit diserahkan di titik interkoneksi kami, bukan di lokasi pelanggan.
-        "NETWORK" if matches!(f.text("net_type").as_str(), "BANDWIDTH" | "TRANSIT") => {
-            net_type = f.text("net_type");
-            let point = f.text("interconnect");
-            if !crate::settings::interconnect_list(&interconnect_setting(&state).await?).contains(&point) {
-                return Err(AppError::flash(back, "Choose an interconnection point."));
-            }
-            location = format!("Titik interkoneksi {point}");
-            point_b = clip("point_b", 160);
-            if point_b.is_empty() {
-                return Err(AppError::flash(back, "Fill in point B (your device)."));
-            }
-        }
-        "NETWORK" => {
-            net_type = f.text("net_type");
-            if !matches!(net_type.as_str(), "FIBER" | "BACKHAUL") {
+    // Jenis layanan = kategori produk dari lini yang dipilih; lini tanpa kategori memakai kebutuhan bawaan lininya.
+    let category: Option<Uuid> = Uuid::parse_str(&f.text("category_id")).ok();
+    let need_kind: String = match category {
+        Some(id) => sqlx::query_scalar(&format!("SELECT {NEED} FROM product_categories c WHERE c.id = $1 AND c.service_line::text = $2"))
+            .bind(id)
+            .bind(&line)
+            .fetch_optional(&state.db)
+            .await?
+            .ok_or_else(|| AppError::flash(back, "Choose the service type."))?,
+        None => {
+            let has: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM product_categories WHERE service_line::text = $1)").bind(&line).fetch_one(&state.db).await?;
+            if has {
                 return Err(AppError::flash(back, "Choose the service type."));
             }
-            // Backhaul: titik A juga permintaan pelanggan.
-            if net_type == "BACKHAUL" {
-                point_a = f.text("interconnect");
-                if !crate::settings::interconnect_list(&interconnect_setting(&state).await?).contains(&point_a) {
-                    return Err(AppError::flash(back, "Choose an interconnection point."));
-                }
-            }
-            if location.is_empty() {
-                return Err(AppError::flash(back, "Fill in the service location."));
-            }
-            coords = match super::docs::parse_coords(&f.text("coords")) {
-                Some((lat, lng)) => format!("{lat:.6}, {lng:.6}"),
-                None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
-            };
+            default_need(&line).to_string()
         }
-        "CLOUD" => location.clear(),
-        _ => {}
-    }
-    // Target aktif berupa tanggal dari pemilih tanggal; dipakai di penawaran dan SOF.
-    let target_date = match target.as_str() {
-        "" => None,
-        v => Some(chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").map_err(|_| AppError::flash(back, "Enter a valid target date."))?),
     };
-    if target_date.is_some_and(|d| d < super::staff::local_today(&state)) {
-        return Err(AppError::flash(back, "The target date cannot be in the past."));
-    }
-    let target_text = target_date.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default();
-    let mut stored = None;
-    if let Some(file) = f.file("attachment").filter(|u| !u.bytes.is_empty()) {
-        let st = state.storage.save(user.id, file).await.map_err(|m| AppError::flash(back, m))?;
-        stored = Some((st.path, st.kind.mime().to_string(), file.file_name.chars().take(160).collect::<String>()));
-    }
+    let site = read_site(&state, &f, &need_kind, back).await?;
+    let stored = store_attachment(&state, user.id, &f, back).await?;
+    let Site { location, coords, net_type, point_a, point_b, target, target_text } = site;
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, attachment_path, attachment_mime, attachment_name, coords, net_type, point_b, point_a)
-         VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id",
+        "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, attachment_path, attachment_mime, attachment_name, coords, net_type, point_b, point_a, category_id)
+         VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id",
     )
     .bind(c.id)
     .bind(user.id)
@@ -430,6 +400,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     .bind(&net_type)
     .bind(&point_b)
     .bind(&point_a)
+    .bind(category)
     .fetch_one(&state.db)
     .await?;
     let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
@@ -445,10 +416,12 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         let badge = crate::mail::line_badge(Some(&line));
         let dash = |v: &str| if v.trim().is_empty() { "-".to_string() } else { crate::mail::one_line(v) };
         let files = if stored.is_some() { "\n| Lampiran: 1 file" } else { "" };
-        let point = |label: &str| match (coords.is_empty(), point_b.is_empty()) {
-            (false, _) => format!("\n| {label}: {coords}{}", if point_a.is_empty() { String::new() } else { format!("\n| Titik A / Point A: {point_a}") }),
-            (_, false) => format!("\n| Titik B / Point B: {point_b}"),
-            _ => String::new(),
+        let point = |label: &str| {
+            let mut out = String::new();
+            if !coords.is_empty() { out.push_str(&format!("\n| {label}: {coords}")); }
+            if !point_a.is_empty() { out.push_str(&format!("\n| Titik A / Point A: {point_a}")); }
+            if !point_b.is_empty() { out.push_str(&format!("\n| Titik B / Point B: {point_b}")); }
+            out
         };
         let (point_id, point_en) = (point("Titik koordinat"), point("Coordinates"));
         let body = format!(
@@ -480,35 +453,127 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     Ok(redirect_ok(back, "Inquiry sent. Our sales team will contact you."))
 }
 
-#[derive(Deserialize)]
-pub struct OrderForm {
-    product_id: Uuid,
-    quantity: i32,
-    billing_cycle: String,
-    notes: Option<String>,
+/// Kebutuhan lokasi kategori `c`; kosong mengikuti lini.
+pub const NEED: &str = "COALESCE(NULLIF(c.location_need, ''), CASE c.service_line::text WHEN 'NETWORK' THEN 'FIBER' WHEN 'MANAGED' THEN 'OPTIONAL' ELSE 'NONE' END)";
+
+fn default_need(line: &str) -> &'static str {
+    match line {
+        "NETWORK" => "FIBER",
+        "MANAGED" => "OPTIONAL",
+        _ => "NONE",
+    }
 }
 
-pub async fn create_order(State(state): State<AppState>, Client(user): Client, Form(f): Form<OrderForm>) -> AppResult<Response> {
+#[derive(Default)]
+struct Site {
+    location: String,
+    coords: String,
+    net_type: String,
+    point_a: String,
+    point_b: String,
+    target: String,
+    target_text: String,
+}
+
+/// Isian lokasi dan target aktif, dipakai permintaan layanan dan pesanan baru.
+async fn read_site(state: &AppState, f: &crate::util::FormData, need: &str, back: &str) -> AppResult<Site> {
+    let clip = |k: &str, n: usize| f.text(k).trim().chars().take(n).collect::<String>();
+    let mut site = Site { target: clip("target", 100), ..Default::default() };
+    let point = || async {
+        let v = f.text("interconnect");
+        if !crate::settings::interconnect_list(&interconnect_setting(state).await?).contains(&v) {
+            return Err(AppError::flash(back, "Choose an interconnection point."));
+        }
+        Ok::<_, AppError>(v)
+    };
+    match need {
+        // Bandwidth internet dan transit: titik A = titik interkoneksi, titik B = perangkat pelanggan.
+        "BANDWIDTH" | "TRANSIT" => {
+            site.net_type = need.to_string();
+            site.point_a = point().await?;
+            site.location = format!("Titik interkoneksi {}", site.point_a);
+            site.point_b = clip("point_b", 160);
+            if site.point_b.is_empty() {
+                return Err(AppError::flash(back, "Fill in point B (your device)."));
+            }
+        }
+        "FIBER" | "BACKHAUL" => {
+            site.net_type = need.to_string();
+            if need == "BACKHAUL" {
+                site.point_a = point().await?;
+            }
+            site.location = clip("location", 300);
+            if site.location.is_empty() {
+                return Err(AppError::flash(back, "Fill in the service location."));
+            }
+            site.coords = match super::docs::parse_coords(&f.text("coords")) {
+                Some((lat, lng)) => format!("{lat:.6}, {lng:.6}"),
+                None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
+            };
+        }
+        "OPTIONAL" => site.location = clip("location", 300),
+        _ => {}
+    }
+    // Target aktif berupa tanggal dari pemilih tanggal; dipakai di penawaran dan SOF.
+    let date = match site.target.as_str() {
+        "" => None,
+        v => Some(chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").map_err(|_| AppError::flash(back, "Enter a valid target date."))?),
+    };
+    if date.is_some_and(|d| d < super::staff::local_today(state)) {
+        return Err(AppError::flash(back, "The target date cannot be in the past."));
+    }
+    site.target_text = date.map(|d| d.format("%d/%m/%Y").to_string()).unwrap_or_default();
+    Ok(site)
+}
+
+/// (path, mime, nama asli) lampiran yang tersimpan.
+async fn store_attachment(state: &AppState, user: Uuid, f: &crate::util::FormData, back: &str) -> AppResult<Option<(String, String, String)>> {
+    let Some(file) = f.file("attachment").filter(|u| !u.bytes.is_empty()) else { return Ok(None) };
+    let st = state.storage.save(user, file).await.map_err(|m| AppError::flash(back, m))?;
+    Ok(Some((st.path, st.kind.mime().to_string(), file.file_name.chars().take(160).collect())))
+}
+
+pub async fn create_order(State(state): State<AppState>, Client(user): Client, mp: Multipart) -> AppResult<Response> {
     let back = "/user/orders";
     let c = require_customer(&state, user.id).await?;
-    if !(1..=1000).contains(&f.quantity) || !matches!(f.billing_cycle.as_str(), "MONTHLY" | "QUARTERLY" | "ANNUALLY") {
+    let f = read_multipart(mp, back).await?;
+    let product: Option<Uuid> = Uuid::parse_str(&f.text("product_id")).ok();
+    let quantity: i32 = f.text("quantity").trim().parse().unwrap_or(0);
+    let cycle = f.text("billing_cycle");
+    let (Some(product), true) = (product, (1..=1000).contains(&quantity) && matches!(cycle.as_str(), "MONTHLY" | "QUARTERLY" | "ANNUALLY")) else {
         return Err(AppError::flash(back, "Choose a service and a quantity between 1 and 1000."));
-    }
-    let active: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM products WHERE id = $1 AND is_active AND is_public AND charge_type = 'MONTHLY')").bind(f.product_id).fetch_one(&state.db).await?;
-    if !active {
-        return Err(AppError::flash(back, "That service is not available."));
-    }
-    let notes: Option<String> = f.notes.map(|n| n.trim().chars().take(1000).collect()).filter(|n: &String| !n.is_empty());
-    sqlx::query("INSERT INTO pre_orders (customer_id, product_id, quantity, billing_cycle, notes, created_by) VALUES ($1, $2, $3, $4::billing_cycle, $5, $6)")
-        .bind(c.id)
-        .bind(f.product_id)
-        .bind(f.quantity)
-        .bind(&f.billing_cycle)
-        .bind(notes)
-        .bind(user.id)
-        .execute(&state.db)
-        .await
-        .map_err(|e| guard_to_flash(e.into(), back))?;
+    };
+    // Isian lokasi mengikuti kategori produk yang dipesan.
+    let need: String = sqlx::query_scalar(&format!("SELECT {NEED} FROM products p JOIN product_categories c ON c.id = p.category_id WHERE p.id = $1 AND p.is_active AND p.is_public AND p.charge_type = 'MONTHLY'"))
+        .bind(product)
+        .fetch_optional(&state.db)
+        .await?
+        .ok_or_else(|| AppError::flash(back, "That service is not available."))?;
+    let site = read_site(&state, &f, &need, back).await?;
+    let stored = store_attachment(&state, user.id, &f, back).await?;
+    let notes: Option<String> = Some(f.text("notes").trim().chars().take(1000).collect()).filter(|n: &String| !n.is_empty());
+    sqlx::query(
+        "INSERT INTO pre_orders (customer_id, product_id, quantity, billing_cycle, notes, created_by, location, coords, net_type, point_a, point_b, target, attachment_path, attachment_mime, attachment_name)
+         VALUES ($1, $2, $3, $4::billing_cycle, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)",
+    )
+    .bind(c.id)
+    .bind(product)
+    .bind(quantity)
+    .bind(&cycle)
+    .bind(notes)
+    .bind(user.id)
+    .bind(&site.location)
+    .bind(&site.coords)
+    .bind(&site.net_type)
+    .bind(&site.point_a)
+    .bind(&site.point_b)
+    .bind(&site.target)
+    .bind(stored.as_ref().map(|s| &s.0))
+    .bind(stored.as_ref().map(|s| &s.1))
+    .bind(stored.as_ref().map(|s| &s.2))
+    .execute(&state.db)
+    .await
+    .map_err(|e| guard_to_flash(e.into(), back))?;
     Ok(redirect_ok(back, "Order submitted. We'll review it and send a quotation."))
 }
 

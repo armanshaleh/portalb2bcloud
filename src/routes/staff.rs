@@ -165,7 +165,11 @@ pub async fn merge_invoices(State(state): State<AppState>, Staff(user): Staff, P
 
 /// Alamat dan titik dari permintaan Wise Network yang masih terbuka, untuk mengisi awal cek coverage.
 async fn coverage_suggest(db: &sqlx::PgPool, customer: Uuid) -> AppResult<Option<(String, String, String, String, String)>> {
-    Ok(sqlx::query_as("SELECT location, coords, point_b, point_a, net_type FROM service_inquiries WHERE customer_id = $1 AND service_line = 'NETWORK' AND status = 'OPEN' AND location <> '' ORDER BY created_at DESC LIMIT 1")
+    Ok(sqlx::query_as(
+        "SELECT location, coords, point_b, point_a, net_type FROM (
+             SELECT location, coords, point_b, point_a, net_type, created_at FROM service_inquiries WHERE customer_id = $1 AND service_line = 'NETWORK' AND status = 'OPEN'
+             UNION ALL SELECT location, coords, point_b, point_a, net_type, created_at FROM pre_orders WHERE customer_id = $1 AND net_type <> '' AND status = 'PENDING_APPROVAL') x
+         WHERE location <> '' ORDER BY created_at DESC LIMIT 1")
         .bind(customer)
         .fetch_optional(db)
         .await?)
@@ -998,11 +1002,13 @@ struct CategoryRow {
     sk_template: String,
     sk_template_id: Option<Uuid>,
     sk_name: Option<String>,
+    location_need: String,
 }
 
 async fn categories(db: &sqlx::PgPool) -> AppResult<Vec<CategoryRow>> {
     Ok(sqlx::query_as(
-        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products, pc.sk_template, pc.sk_template_id, t.name AS sk_name
+        "SELECT pc.id, pc.service_line::text AS service_line, pc.name, count(p.id) AS products, pc.sk_template, pc.sk_template_id, t.name AS sk_name,
+                COALESCE(NULLIF(pc.location_need, ''), CASE pc.service_line::text WHEN 'NETWORK' THEN 'FIBER' WHEN 'MANAGED' THEN 'OPTIONAL' ELSE 'NONE' END) AS location_need
          FROM product_categories pc LEFT JOIN products p ON p.category_id = pc.id LEFT JOIN quote_term_templates t ON t.id = pc.sk_template_id
          GROUP BY pc.id, t.name ORDER BY pc.service_line, pc.name",
     )
@@ -1016,6 +1022,15 @@ pub struct CategoryForm {
     name: String,
     #[serde(default)]
     sk_template: String,
+    #[serde(default)]
+    location_need: String,
+}
+
+fn valid_need(v: &str) -> &str {
+    match v {
+        "FIBER" | "BACKHAUL" | "BANDWIDTH" | "TRANSIT" | "OPTIONAL" | "NONE" => v,
+        _ => "",
+    }
 }
 
 /// Adds a product category under a service line (e.g. Wise Network → IP Transit).
@@ -1033,10 +1048,11 @@ pub async fn create_category(State(state): State<AppState>, Staff(user): Staff, 
         ("NETWORK", t @ ("TRANSIT" | "KSO")) => t,
         _ => "GENERAL",
     };
-    let res = sqlx::query_scalar::<_, Uuid>("INSERT INTO product_categories (service_line, name, sk_template) VALUES ($1::service_line, $2, $3) RETURNING id")
+    let res = sqlx::query_scalar::<_, Uuid>("INSERT INTO product_categories (service_line, name, sk_template, location_need) VALUES ($1::service_line, $2, $3, $4) RETURNING id")
         .bind(&f.service_line)
         .bind(&name)
         .bind(sk)
+        .bind(valid_need(&f.location_need))
         .fetch_one(&state.db)
         .await;
     match res {
@@ -1056,6 +1072,8 @@ pub struct CategoryEditForm {
     name: String,
     #[serde(default)]
     sk_template: String,
+    #[serde(default)]
+    location_need: String,
 }
 
 /// Renames a category and/or changes its S&K template (Transit/KSO only for Wise Network).
@@ -1085,7 +1103,7 @@ pub async fn update_category(State(state): State<AppState>, Staff(user): Staff, 
         _ => "GENERAL",
     };
     let mut tx = state.db.begin().await?;
-    let res = sqlx::query("UPDATE product_categories SET name = $2, sk_template = $3, sk_template_id = $4 WHERE id = $1").bind(id).bind(&name).bind(sk).bind(extra).execute(&mut *tx).await;
+    let res = sqlx::query("UPDATE product_categories SET name = $2, sk_template = $3, sk_template_id = $4, location_need = COALESCE(NULLIF($5, ''), location_need) WHERE id = $1").bind(id).bind(&name).bind(sk).bind(extra).bind(valid_need(&f.location_need)).execute(&mut *tx).await;
     if let Err(e) = res {
         let e: AppError = e.into();
         return Err(if e.is_unique_violation() { AppError::flash(back, "That category already exists in this service line.") } else { e });
@@ -1342,6 +1360,13 @@ struct OrderRow {
     doc_number: Option<String>,
     quotation_id: Option<Uuid>,
     created_at: DateTime<Utc>,
+    location: String,
+    coords: String,
+    net_type: String,
+    point_a: String,
+    point_b: String,
+    target: String,
+    attachment_name: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1359,7 +1384,8 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     let scope = super::am::Scope::load(&state.db, &user).await?;
     let mut rows: Vec<OrderRow> = sqlx::query_as(
         "SELECT o.id, p.name AS product_name, o.quantity, o.billing_cycle::text AS billing_cycle, o.notes, o.status, o.review_note,
-                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, o.quotation_id, o.created_at
+                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, o.quotation_id, o.created_at,
+                o.location, o.coords, o.net_type, o.point_a, o.point_b, o.target, o.attachment_name
          FROM pre_orders o JOIN products p ON p.id = o.product_id JOIN customers c ON c.id = o.customer_id
          LEFT JOIN billing_documents d ON d.id = o.quotation_id
          WHERE o.status = $1 ORDER BY o.created_at DESC",
@@ -1376,8 +1402,8 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
     };
     let mut inquiries: Vec<InquiryRow> = sqlx::query_as(
         "SELECT i.id, i.customer_id, i.service_line::text AS service_line, i.need, i.location, i.coords, i.net_type, i.point_b, i.point_a, i.target, i.status, i.review_note, i.attachment_name,
-                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, i.quotation_id, i.created_at
-         FROM service_inquiries i JOIN customers c ON c.id = i.customer_id LEFT JOIN billing_documents d ON d.id = i.quotation_id
+                c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, i.quotation_id, i.created_at, k.name AS category
+         FROM service_inquiries i LEFT JOIN product_categories k ON k.id = i.category_id JOIN customers c ON c.id = i.customer_id LEFT JOIN billing_documents d ON d.id = i.quotation_id
          WHERE i.status = $1 ORDER BY i.created_at DESC LIMIT 200",
     )
     .bind(inquiry_status)
@@ -1432,6 +1458,7 @@ struct InquiryRow {
     net_type: String,
     point_b: String,
     point_a: String,
+    category: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -1473,6 +1500,16 @@ pub async fn inquiry_file(State(state): State<AppState>, user: auth::CurrentUser
     }
     let row: Option<(Option<String>, Option<String>, Option<String>)> =
         sqlx::query_as("SELECT attachment_path, attachment_mime, attachment_name FROM service_inquiries WHERE id = $1").bind(id).fetch_optional(&state.db).await?;
+    let Some((Some(path), Some(mime), name)) = row else { return Err(AppError::NotFound) };
+    super::shared::serve_file(&state, &path, &mime, &name.unwrap_or_else(|| "lampiran".into()), true).await
+}
+
+pub async fn order_file(State(state): State<AppState>, user: auth::CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+    if !user.is_staff {
+        return Err(AppError::NotFound);
+    }
+    let row: Option<(Option<String>, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT attachment_path, attachment_mime, attachment_name FROM pre_orders WHERE id = $1").bind(id).fetch_optional(&state.db).await?;
     let Some((Some(path), Some(mime), name)) = row else { return Err(AppError::NotFound) };
     super::shared::serve_file(&state, &path, &mime, &name.unwrap_or_else(|| "lampiran".into()), true).await
 }

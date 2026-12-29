@@ -2,14 +2,14 @@
 	/*
 	 * KONTRAK LAYOUT — Pesan Layanan (board kanvas c-orders / c-orders-basic / c-inquiry)
 	 * Tab Katalog / Permintaan Layanan (+jumlah; HP jadi select).
-	 * Katalog: g.gside — kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, Catatan, cap harga final, Kirim lebar penuh);
+	 * Katalog: g.gside — kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, isian lokasi sesuai kategori, Target Aktif, Lampiran, Catatan, cap harga final, Kirim lebar penuh);
 	 *   kanan "Pesanan Saya" (wz-list: produk × jumlah, "siklus · tanggal · SPH/catatan", lencana status).
 	 *   Level Dasar: banner peringatan di atas grid + kartu kanan "Level Verifikasi" (lini aktif/terkunci, tombol Lengkapi).
-	 * Permintaan Layanan: kiri form (Lini Layanan, Kebutuhan, Lokasi, Target Aktif, Lampiran dropzone) ; kanan "Permintaan Saya".
+	 * Permintaan Layanan: kiri form (Lini Layanan, Kebutuhan, Jenis layanan dari kategori, isian lokasi, Target Aktif, Lampiran dropzone) ; kanan "Permintaan Saya".
 	 * Tablet/HP: satu kolom, form di atas.
 	 */
 	import '$lib/pages/c-orders-basic.css';
-	import MapPicker from '$lib/wz/MapPicker.svelte';
+	import SiteFields from '$lib/wz/SiteFields.svelte';
 	import '$lib/pages/c-inquiry.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -29,10 +29,11 @@
 	import WzEmpty from '$lib/wz/WzEmpty.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type Product = { id: string; name: string; unit_price: number; setup_fee: number; service_line: string | null };
-	type Order = { product_name: string; quantity: number; billing_cycle: string; created_at: string; notes: string | null; review_note: string | null; doc_number: string | null; status: string };
+	type Product = { id: string; name: string; unit_price: number; setup_fee: number; service_line: string | null; location_need: string | null };
+	type Category = { id: string; name: string; service_line: string; location_need: string };
+	type Order = { product_name: string; quantity: number; billing_cycle: string; location: string; point_a: string; point_b: string; target: string; created_at: string; notes: string | null; review_note: string | null; doc_number: string | null; status: string };
 	type Inq = { service_line: string; need: string; location: string; target: string; status: string; review_note: string | null; doc_number: string | null; attachment_name: string | null; created_at: string };
-	type Data = { products: Product[]; orders: Order[]; inquiries: Inq[]; verified: boolean; interconnect_points: string[]; level: string | null; needs_advanced: boolean };
+	type Data = { products: Product[]; orders: Order[]; inquiries: Inq[]; verified: boolean; categories: Category[]; interconnect_points: string[]; level: string | null; needs_advanced: boolean };
 	const pd = new PageData<Data>(() => '/user/orders');
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
@@ -50,31 +51,23 @@
 	const open = $derived((d?.products ?? []).filter((p) => !locked(p)));
 	const lockedLines = $derived([...new Set((d?.products ?? []).filter(locked).map((p) => p.service_line as string))]);
 
-	let form = $state({ product_id: '', quantity: '1', billing_cycle: 'MONTHLY', notes: '' });
 	let busy = $state(false);
-	async function order(e: SubmitEvent) {
-		e.preventDefault();
-		busy = true;
-		const res = await postForm('/user/orders', form);
-		busy = false;
-		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { form = { product_id: '', quantity: '1', billing_cycle: 'MONTHLY', notes: '' }; pd.load(true); }
-	}
-	let fileName = $state('');
-	// Network: alamat + titik koordinat wajib. Managed: alamat opsional. Cloud: tanpa lokasi.
+	let sent = $state(0); // mengosongkan isian lokasi & lampiran sesudah terkirim
+	let product = $state('');
+	const productNeed = $derived(open.find((p) => p.id === product)?.location_need ?? 'NONE');
 	let line = $state('NETWORK');
-	let coords = $state('');
-	const NET_TYPE: Record<string, string> = { FIBER: 'Fibre optic internet', BACKHAUL: 'Fibre optic backhaul', BANDWIDTH: 'Internet bandwidth', TRANSIT: 'Global transit & content' };
-	let netType = $state('FIBER');
-	let picker = $state<MapPicker>();
-	async function inquiry(e: SubmitEvent) {
+	let category = $state('');
+	const kinds = $derived((d?.categories ?? []).filter((c) => c.service_line === line));
+	const chosen = $derived(kinds.find((c) => c.id === category) ?? kinds[0]);
+	const inquiryNeed = $derived(chosen?.location_need ?? (line === 'NETWORK' ? 'FIBER' : line === 'MANAGED' ? 'OPTIONAL' : 'NONE'));
+	async function send(e: SubmitEvent, url: string) {
 		e.preventDefault();
 		const el = e.currentTarget as HTMLFormElement;
 		busy = true;
-		const res = await postMultipart('/user/inquiries', new FormData(el));
+		const res = await postMultipart(url, new FormData(el));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { el.reset(); fileName = ''; line = 'NETWORK'; netType = 'FIBER'; coords = ''; pd.load(true); }
+		if (res.ok) { el.reset(); product = ''; line = 'NETWORK'; category = ''; sent += 1; pd.load(true); }
 	}
 </script>
 
@@ -94,19 +87,20 @@
 			<div class="g gside">
 				<section class="wz-card">
 					<CardHead title={t('New Order')} />
-					<form class="stack" onsubmit={order}>
+					<form class="stack" onsubmit={(e) => send(e, '/user/orders')}>
 						<label class="wz-field"><span class="wz-label">{t('Service')}</span>
-							<select class="wz-input" bind:value={form.product_id} required>
+							<select class="wz-input" name="product_id" bind:value={product} required>
 								<option value="">{t('Choose a service…')}</option>
 								{#each open as p (p.id)}<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
 								{#each lockedLines as l (l)}<option disabled>— {LINE[l]} ({t('needs Advanced Verification')}) —</option>{/each}
 							</select>
 						</label>
 						<div class="f2">
-							<label class="wz-field"><span class="wz-label">{t('Quantity')}</span><input placeholder="1" class="wz-input" type="number" min="1" max="1000" bind:value={form.quantity} required /></label>
-							<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" bind:value={form.billing_cycle}>{#each Object.entries(CYCLE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
+							<label class="wz-field"><span class="wz-label">{t('Quantity')}</span><input placeholder="1" class="wz-input" type="number" min="1" max="1000" name="quantity" value="1" required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Billing Cycle')}</span><select class="wz-input" name="billing_cycle">{#each Object.entries(CYCLE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
 						</div>
-						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" rows="3" maxlength="1000" bind:value={form.notes} placeholder={t('Example: install a patch cord in rack A-12')}></textarea></label>
+						{#key sent}<SiteFields need={productNeed} points={d.interconnect_points} />{/key}
+						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea class="wz-input" name="notes" rows="3" maxlength="1000" placeholder={t('Example: install a patch cord in rack A-12')}></textarea></label>
 						<p class="cap">{t('Final price, VAT and setup fees are stated in the quotation.')}</p>
 						<div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Submit Order')}</button></div>
 					</form>
@@ -131,7 +125,7 @@
 								<ul class="wz-list">
 									{#each d.orders as o, i (i)}
 										{@const s = st(o.status)}
-										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.doc_number}{' · '}{t('Quotation')} <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes}{' · '}{o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.location && !o.location.startsWith('Titik interkoneksi ')}{' · '}{o.location}{/if}{#if o.point_a}{' · '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{' · '}{t('Point B')}: {o.point_b}{/if}{#if o.target}{' · '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.doc_number}{' · '}{t('Quotation')} <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes}{' · '}{o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 									{/each}
 								</ul>
 							{:else}
@@ -145,38 +139,13 @@
 			<div class="g gside">
 				<section class="wz-card">
 					<CardHead title={t('Service Inquiry')} sub={t("Need something that isn't in the catalogue? Tell us here.")} />
-					<form class="stack" onsubmit={inquiry}>
+					<form class="stack" onsubmit={(e) => send(e, '/user/inquiries')}>
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" name="service_line" bind:value={line}>{#each Object.entries(LINE) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Requirement')}</span><textarea class="wz-input" name="need" rows="3" maxlength="2000" required placeholder={t('Example: dedicated internet 100 Mbps, 2 public IPs')}></textarea></label>
-						{#if line === 'NETWORK'}
-							<label class="wz-field"><span class="wz-label">{t('Service type')}</span><select class="wz-input" name="net_type" bind:value={netType}>{#each Object.entries(NET_TYPE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
+						{#if kinds.length}
+							<label class="wz-field"><span class="wz-label">{t('Service type')}</span><select class="wz-input" name="category_id" value={chosen?.id} onchange={(e) => (category = e.currentTarget.value)}>{#each kinds as c (c.id)}<option value={c.id}>{c.name}</option>{/each}</select></label>
 						{/if}
-						{#if line === 'NETWORK' && (netType === 'BANDWIDTH' || netType === 'TRANSIT')}
-							<label class="wz-field"><span class="wz-label">{t('Service location')}</span><select class="wz-input" name="interconnect" required>{#each d?.interconnect_points ?? [] as p (p)}<option value={p}>{p}</option>{/each}</select></label>
-							<label class="wz-field"><span class="wz-label">{t('Point B (your device)')}</span><input class="wz-input" name="point_b" required maxlength="160" placeholder="APJII E7" /></label>
-						{:else if line === 'NETWORK'}
-							{#if netType === 'BACKHAUL'}
-								<label class="wz-field"><span class="wz-label">{t('Point A (interconnection point)')}</span><select class="wz-input" name="interconnect" required>{#each d?.interconnect_points ?? [] as p (p)}<option value={p}>{p}</option>{/each}</select></label>
-							{/if}
-							<label class="wz-field"><span class="wz-label">{t('Point B (customer location)')}</span><input class="wz-input" name="location" maxlength="300" required placeholder={t('Jl. Contoh No. 1, South Jakarta')} /></label>
-							<div class="wz-field">
-								<span class="wz-label">{t('Location coordinates')}</span>
-								{#key d?.inquiries.length}<MapPicker bind:this={picker} bind:value={coords} />{/key}
-								<input class="wz-input" name="coords" style="margin-top: 8px" maxlength="60" required aria-label={t('Location coordinates')} placeholder="-6.208815, 106.829437" bind:value={coords} onchange={() => picker?.moveTo(coords)} />
-								<p class="cap" style="margin: 6px 0 0">{t('Click the map, drag the pin, or paste coordinates from Google Maps.')}</p>
-							</div>
-						{:else if line === 'MANAGED'}
-							<label class="wz-field"><span class="wz-label">{t('Location (Optional)')}</span><input class="wz-input" name="location" maxlength="300" placeholder={t('Address or building (optional)')} /></label>
-						{/if}
-						<label class="wz-field"><span class="wz-label">{t('Target Active')}</span><input data-empty class="wz-input" name="target" type="date" /></label>
-						<div class="wz-field"><span class="wz-label">{t('Attachment (Optional)')}</span>
-							<label class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap; cursor: pointer">
-								<span class="wz-btn wz-btn--outline wz-btn--sm"><Icon name="upload" class="wz-icon" />{t('Choose File')}</span>
-								<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{fileName || t('No file yet')}</span>
-								<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png" hidden onchange={(e) => (fileName = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} />
-							</label>
-							<p class="wz-hint">{t('PDF/JPG max 10 MB · floor plans, specifications, etc.')}</p>
-						</div>
+						{#key sent}<SiteFields need={inquiryNeed} points={d.interconnect_points} />{/key}
 						<p class="cap">{t('Sales will contact you and send a quotation.')}</p>
 						<div class="row-end"><button class="wz-btn wz-btn--primary grow" type="submit" disabled={busy}><Icon name="send" class="wz-icon" />{t('Send Inquiry')}</button></div>
 					</form>

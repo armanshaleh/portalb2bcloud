@@ -626,4 +626,11 @@ Menggantikan bagian lama bila bertentangan.
 
 ### Belum dibahas
 - Partnership (SOF masih "masalah teknis"), penawaran Managed, transit masih kontrak maksimal 1 tahun.
-- Menunggu "kerjakan": Jenis layanan mengikuti kategori di Produk & Harga, dan pengaturan "Kebutuhan lokasi" per kategori.
+
+## Keputusan 29 Des 2026, lokasi per kategori dan titik interkoneksi
+- Pesanan Baru (katalog) memakai isian yang sama dengan Permintaan Layanan: lokasi, koordinat, Target Aktif, Lampiran. Komponen bersama `web/src/lib/wz/SiteFields.svelte`.
+- Kategori produk punya "Kebutuhan lokasi" (`product_categories.location_need`): FIBER (titik B + koordinat), BACKHAUL (titik A + B + koordinat), BANDWIDTH / TRANSIT (titik A + B), OPTIONAL, NONE. Kosong = mengikuti lini (Network FIBER, Managed OPTIONAL, Cloud NONE). Bila diisi, ini juga menentukan jenis dokumen (fiber, backhaul) mendahului nama produk.
+- Permintaan Layanan: "Jenis layanan" = daftar kategori lini yang dipilih, disimpan di `service_inquiries.category_id`.
+- Bandwidth / transit: titik A dipilih pelanggan dari daftar titik interkoneksi, titik B perangkat pelanggan. Perangkat kita di titik A tetap diisi di SAC.
+- Titik interkoneksi diatur di Pengaturan > Perusahaan (daftar, tambah dan hapus satu per satu). Tidak ada daftar bawaan di kode. Bila kosong, form memberi tahu dan S&K mencetak "titik yang disepakati".
+- Halaman Pesanan sales menampilkan titik, koordinat, Target Aktif, dan lampiran pesanan (`/backend/orders/{id}/file`).

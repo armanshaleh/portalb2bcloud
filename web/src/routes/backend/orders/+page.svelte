@@ -24,8 +24,8 @@
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
-	type O = { id: string; product_name: string; quantity: number; customer_name: string; customer_code: string; billing_cycle: string; created_at: string; notes: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
-	type I = { id: string; service_line: string; need: string; customer_id: string; customer_name: string; customer_code: string; created_at: string; location: string; coords: string; point_b: string; point_a: string; net_type: string; target: string; attachment_name: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
+	type O = { id: string; product_name: string; quantity: number; customer_name: string; customer_code: string; billing_cycle: string; created_at: string; notes: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string; location: string; coords: string; point_a: string; point_b: string; target: string; attachment_name: string | null };
+	type I = { id: string; service_line: string; need: string; customer_id: string; customer_name: string; customer_code: string; created_at: string; location: string; coords: string; point_b: string; point_a: string; net_type: string; category: string | null; target: string; attachment_name: string | null; doc_number: string | null; quotation_id: string | null; review_note: string | null; status: string };
 	type Data = { rows: O[]; inquiries: I[]; counts: { pending: number; inquiry: number; approved: number; rejected: number } };
 	// Nama tab di alamat mengikuti labelnya.
 	const NAMES_URL = { PENDING_APPROVAL: 'orders', INQUIRY: 'inquiries' };
@@ -80,7 +80,7 @@
 					{#each d.rows as o (o.id)}
 						{@const s = orderStatus(o.status)}
 						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p>
-							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}) · {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()} · {date(o.created_at)}{#if o.notes}{' · '}{o.notes}{/if}{#if o.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note}{' · '}{o.review_note}{/if}</p></div>
+							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}) · {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()} · {date(o.created_at)}{#if o.location && !(o.point_a && o.location.startsWith('Titik interkoneksi '))}{' · '}{o.location}{/if}{#if o.point_a}{' · '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{' · '}{t('Point B')}: {o.point_b}{/if}{#if o.coords}{' · '}<span class="code">{o.coords}</span>{/if}{#if o.target}{' · '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.attachment_name}{' · '}<a href="/backend/orders/{o.id}/file" target="_blank" rel="noopener">{o.attachment_name}</a>{/if}{#if o.notes}{' · '}{o.notes}{/if}{#if o.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note}{' · '}{o.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if caps.approve && o.status === 'PENDING_APPROVAL'}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectOrder = o; reason = ''; rejOpen = true; }}>{t('Reject')}</button>
@@ -89,8 +89,8 @@
 							</div></div></li>
 					{/each}
 					{#each d.inquiries as i (i.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[i.service_line] ?? i.service_line}{#if i.net_type}{' · '}{t(NET_TYPE[i.net_type] ?? i.net_type)}{/if} · {short(i.need)}</p>
-							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}) · {date(i.created_at)}{#if i.location}{' · '}{i.location}{/if}{#if i.point_a}{' · '}{t('Point A')}: {i.point_a}{/if}{#if i.point_b}{' · '}{t('Point B')}: {i.point_b}{/if}{#if i.coords}{' · '}<a href="https://www.google.com/maps?q={i.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{i.coords} · {t('Open in Maps')}</a>{/if}{#if i.target}{' · '}{t('Target Active')} {targetText(i.target)}{/if}{#if i.attachment_name}{' · '}<a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note}{' · '}{i.review_note}{/if}</p></div>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[i.service_line] ?? i.service_line}{#if i.category}{' · '}{i.category}{:else if i.net_type}{' · '}{t(NET_TYPE[i.net_type] ?? i.net_type)}{/if} · {short(i.need)}</p>
+							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}) · {date(i.created_at)}{#if i.location && !(i.point_a && i.location.startsWith('Titik interkoneksi '))}{' · '}{i.location}{/if}{#if i.point_a}{' · '}{t('Point A')}: {i.point_a}{/if}{#if i.point_b}{' · '}{t('Point B')}: {i.point_b}{/if}{#if i.coords}{' · '}<a href="https://www.google.com/maps?q={i.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{i.coords} · {t('Open in Maps')}</a>{/if}{#if i.target}{' · '}{t('Target Active')} {targetText(i.target)}{/if}{#if i.attachment_name}{' · '}<a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note}{' · '}{i.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if i.status === 'OPEN' && (caps.sales || caps.approve)}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectInq = i; inqOpen = true; }}>{t('Reject')}</button>

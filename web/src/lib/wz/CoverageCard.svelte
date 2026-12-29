@@ -44,11 +44,11 @@
 				<label class="wz-field"><span class="wz-label">{t('Capacity')}</span><input class="wz-input" maxlength="80" bind:value={f.capacity} placeholder="100 Mbps" /></label>
 			</div>
 			{#if atPoint}
-				<label class="wz-field"><span class="wz-label">{t('Service location')}</span><select class="wz-input" required bind:value={f.interconnect}><option value="" disabled>{t('Choose…')}</option>{#each points as p (p)}<option value={p}>{p}</option>{/each}</select></label>
+				<label class="wz-field"><span class="wz-label">{t('Point A (interconnection point)')}</span><select class="wz-input" required bind:value={f.interconnect}><option value="" disabled>{t('Choose…')}</option>{#each points as p (p)}<option value={p}>{p}</option>{/each}</select>{#if !points.length}<span class="wz-hint">{t('No interconnection point is set up yet. Add it in Settings.')}</span>{/if}</label>
 				<label class="wz-field"><span class="wz-label">{t('Point B (customer device)')}</span><input class="wz-input" maxlength="160" required={f.result !== 'NOT_COVERED'} bind:value={f.point_b} placeholder="APJII E7" /></label>
 			{:else}
 				{#if f.service === 'BACKHAUL'}
-					<label class="wz-field"><span class="wz-label">{t('Point A (interconnection point)')}</span><select class="wz-input" required bind:value={f.interconnect}><option value="" disabled>{t('Choose…')}</option>{#each points as p (p)}<option value={p}>{p}</option>{/each}</select></label>
+					<label class="wz-field"><span class="wz-label">{t('Point A (interconnection point)')}</span><select class="wz-input" required bind:value={f.interconnect}><option value="" disabled>{t('Choose…')}</option>{#each points as p (p)}<option value={p}>{p}</option>{/each}</select>{#if !points.length}<span class="wz-hint">{t('No interconnection point is set up yet. Add it in Settings.')}</span>{/if}</label>
 				{/if}
 				<label class="wz-field"><span class="wz-label">{t(f.service === 'BACKHAUL' ? 'Point B (customer location)' : 'Installation Address')}</span><textarea class="wz-input" rows="2" maxlength="400" required bind:value={f.address} placeholder={t('Jl. Contoh No. 1, South Jakarta')}></textarea></label>
 				<div class="wz-field">

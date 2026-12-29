@@ -23,7 +23,7 @@
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Prod = { id: string; code: string; name: string; service_line: string; category: string; is_public: boolean; is_active: boolean; setup_fee: number; unit_price: number; charge_type: string };
-	type Cat = { id: string; name: string; service_line: string; products: number; sk_template: string; sk_template_id: string | null; sk_name: string | null };
+	type Cat = { id: string; name: string; service_line: string; products: number; sk_template: string; sk_template_id: string | null; sk_name: string | null; location_need: string };
 	type Price = { id: string; product_name: string; customer_code: string; setup_fee: number; unit_price: number };
 	type Cust = { id: string; customer_code: string; name: string };
 	type Data = { products: Prod[]; categories: Cat[]; prices: Price[]; customers: Cust[]; prorata: number | null; can_edit_terms: boolean; sk_choices: [string, string, string][] };
@@ -45,10 +45,13 @@
 		if (res.ok) { after?.(); pd.load(true); }
 	}
 	let addOpen = $state(false);
-	let nc = $state({ service_line: 'NETWORK', sk_template: 'GENERAL', name: '' });
+	// Kebutuhan lokasi: menentukan isian di Pesanan Baru dan Permintaan Layanan.
+	const NEEDS: [string, string][] = [['FIBER', 'Point B + coordinates (fibre to site)'], ['BACKHAUL', 'Point A + B + coordinates (backhaul)'], ['BANDWIDTH', 'Point A + B (internet bandwidth)'], ['TRANSIT', 'Point A + B (global transit)'], ['OPTIONAL', 'Optional location'], ['NONE', 'No location']];
+	const needLabel = (v: string) => t(NEEDS.find((n) => n[0] === v)?.[1] ?? v);
+	let nc = $state({ service_line: 'NETWORK', sk_template: 'GENERAL', name: '', location_need: '' });
 	let editId = $state('');
-	let ec = $state({ name: '', sk_template: 'GENERAL' });
-	function startEdit(c: Cat) { editId = c.id; ec = { name: c.name, sk_template: c.sk_template_id ?? c.sk_template }; }
+	let ec = $state({ name: '', sk_template: 'GENERAL', location_need: 'NONE' });
+	function startEdit(c: Cat) { editId = c.id; ec = { name: c.name, sk_template: c.sk_template_id ?? c.sk_template, location_need: c.location_need }; }
 	let delCat = $state<Cat | null>(null);
 	let delCatOpen = $state(false);
 	let pr = $state({ customer_id: '', product_id: '', unit_price: '', setup_fee: '' });
@@ -88,6 +91,7 @@
 								<label class="wz-field"><span class="wz-label">{t('S&K Template')}</span><select class="wz-input" bind:value={nc.sk_template}><option value="GENERAL">General</option>{#if nc.service_line === 'NETWORK'}<option value="TRANSIT">Transit</option><option value="KSO">KSO</option>{/if}</select></label>
 							</div>
 							<label class="wz-field"><span class="wz-label">{t('Category Name')}</span><input class="wz-input" bind:value={nc.name} minlength="2" maxlength="60" placeholder={t('e.g. IP Transit')} required /></label>
+							<label class="wz-field"><span class="wz-label">{t('Location requirement')}</span><select class="wz-input" bind:value={nc.location_need}><option value="">{t('Default for the service line')}</option>{#each NEEDS as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select></label>
 							<div class="row-end"><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="plus" class="wz-icon" />{t('Category')}</button></div>
 						</form>
 					{/if}
@@ -103,10 +107,11 @@
 												{#each line === 'NETWORK' ? [['GENERAL', 'General'], ['TRANSIT', 'Transit'], ['KSO', 'Internet Partnership']] : [['GENERAL', 'General']] as [v, l] (v)}<option value={v}>{l}</option>{/each}
 												{#each d.sk_choices.filter((x) => x[0] === line) as [, tid, tn] (tid)}<option value={tid}>{tn}</option>{/each}
 											</select>
+											<select class="wz-input" bind:value={ec.location_need} aria-label={t('Location requirement')} style="flex: 1 1 200px">{#each NEEDS as [v, l] (v)}<option value={v}>{t(l)}</option>{/each}</select>
 											<div class="kat-acts" style="display: flex; gap: 8px; margin-left: auto"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (editId = '')}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 										</form>
 									{:else}
-										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()}</small></span><span class="kat-pill">{c.products} {t('products')}</span>
+										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()} · {needLabel(c.location_need).replace(/ \(.*\)$/, '')}</small></span><span class="kat-pill">{c.products} {t('products')}</span>
 											{#if d.can_edit_terms}
 												{#if c.products === 0}<button class="wz-iconbtn" type="button" aria-label={t('Remove')} style="color: var(--danger); width: 28px; height: 28px" onclick={() => { delCat = c; delCatOpen = true; }}><Icon name="trash" class="wz-icon" /></button>{/if}
 												<button class="wz-iconbtn" type="button" aria-label={t('Edit category')} style="width: 28px; height: 28px" onclick={() => startEdit(c)}><Icon name="pencil" class="wz-icon" /></button>

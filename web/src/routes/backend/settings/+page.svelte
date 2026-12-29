@@ -51,6 +51,7 @@
 
 	let f = $state<Record<string, string>>({});
 	let phones = $state<string[]>(['']);
+	let points = $state<string[]>([]);
 	let offices = $state<{ label: string; address: string }[]>([]);
 	let mbs = $state<Record<string, Record<string, string | boolean>>>({});
 	let interval = $state('2');
@@ -62,8 +63,9 @@
 		if (initKey === k) return;
 		initKey = k;
 		const s = d.s;
-		f = { website: s.website, npwp: s.npwp, legal_name: s.legal_name ?? '', peering_asn: s.peering_asn ?? '', interconnect_points: s.interconnect_points || 'CYBER1, IDC 3D, MTEN', partner_bhp_pct: s.partner_bhp_pct ?? '', partner_uso_pct: s.partner_uso_pct ?? '', noc_phone: s.noc_phone ?? '', noc_email: s.noc_email ?? '', escalation: s.escalation ?? '', email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
+		f = { website: s.website, npwp: s.npwp, legal_name: s.legal_name ?? '', peering_asn: s.peering_asn ?? '', partner_bhp_pct: s.partner_bhp_pct ?? '', partner_uso_pct: s.partner_uso_pct ?? '', noc_phone: s.noc_phone ?? '', noc_email: s.noc_email ?? '', escalation: s.escalation ?? '', email_sales: s.email_sales, email_billing: s.email_billing, email_finance: s.email_finance, email_procurement: s.email_procurement, email_legal: s.email_legal, payment_info: s.payment_info ?? '', payment_info_personal: s.payment_info_personal ?? '', due_cloud: String(s.due_cloud), due_network: String(s.due_network), due_managed: String(s.due_managed), due_merged: String(s.due_merged) };
 		phones = d.phones.length ? [...d.phones] : [''];
+		points = (d.s.interconnect_points ?? '').split(',').map((x) => x.trim()).filter(Boolean);
 		offices = d.offices.map((o) => ({ ...o }));
 		mbs = Object.fromEntries(d.mailboxes.map((m) => [m.key, { enabled: m.enabled, host: m.host, port: String(m.port), security: m.security, username: m.username, password: '', clear_password: false }]));
 		interval = String(d.interval_secs);
@@ -80,6 +82,8 @@
 	}
 	function saveSettings() {
 		const body: Record<string, string | string[]> = { ...f, office_label: offices.map((o) => o.label), office_address: offices.map((o) => o.address) };
+		// Koma adalah pemisah di penyimpanan, jadi tidak boleh ada di dalam nama titik.
+		body.interconnect_points = points.map((x) => x.replaceAll(',', ' ').trim()).filter(Boolean).join(', ');
 		[0, 1, 2, 3].forEach((i) => (body[`phone${i + 1}`] = phones[i] ?? ''));
 		act('settings', '/backend/settings', body);
 	}
@@ -117,7 +121,19 @@
 						<label class="set-f"><span class="wz-label">{t('Company NPWP')}</span><input class="wz-input" data-kind="npwp" maxlength="16" inputmode="numeric" placeholder="0000000000000000" bind:value={f.npwp} /><p class="cap">{t('Printed on enterprise invoices, subscription forms and purchase orders.')}</p></label>
 						<label class="set-f"><span class="wz-label">{t('Website')}</span><input placeholder="www.example.com" class="wz-input" minlength="3" maxlength="100" required bind:value={f.website} /></label>
 						<label class="set-f"><span class="wz-label">{t('Our Peering ASN')}</span><input placeholder="AS64500" class="wz-input" maxlength="60" bind:value={f.peering_asn} /><p class="cap">{t('Printed on IP Transit subscription forms and activation certificates.')}</p></label>
-						<label class="set-f"><span class="wz-label">{t('Interconnection points')}</span><input placeholder="CYBER1, IDC 3D, MTEN" class="wz-input" maxlength="200" bind:value={f.interconnect_points} /><p class="cap">{t('Separate with commas. Offered on service requests and printed on Wise Network quotations.')}</p></label>
+						<div class="set-f">
+							<p class="wz-label">{t('Interconnection points')}</p>
+							<div style="display: flex; flex-direction: column; gap: 8px">
+								<div class="tel-g">
+									{#each points as _, i (i)}
+										<div style="display: flex; gap: 8px"><input placeholder="CYBER1" style="flex: 1 1 auto; min-width: 0" class="wz-input" maxlength="40" aria-label="{t('Interconnection points')} {i + 1}" bind:value={points[i]} />
+											<button class="wz-iconbtn" type="button" aria-label={t('Remove point')} onclick={() => (points = points.filter((_, j) => j !== i))}><Icon name="x" class="wz-icon" /></button></div>
+									{/each}
+								</div>
+								<div><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (points = [...points, ''])}><Icon name="plus" class="wz-icon" />{t('Interconnection point')}</button></div>
+							</div>
+							<p class="cap">{t('Offered as point A on orders, service requests and coverage checks, and printed on Wise Network quotations.')}</p>
+						</div>
 						<div class="set-f">
 							<p class="wz-label">{t('Phone')}</p>
 							<div style="display: flex; flex-direction: column; gap: 8px">

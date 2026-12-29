@@ -302,6 +302,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/orders/{id}/review", post(staff::review_order))
         .route("/backend/inquiries/{id}/reject", post(staff::reject_inquiry))
         .route("/backend/inquiries/{id}/file", get(staff::inquiry_file))
+        .route("/backend/orders/{id}/file", get(staff::order_file))
         .route("/backend/contracts/{id}", get(staff::contract_view))
         .route("/backend/contracts/{id}/delete", post(staff::delete_contract))
         .route("/backend/announcements/{id}/toggle", post(staff::toggle_announcement))
