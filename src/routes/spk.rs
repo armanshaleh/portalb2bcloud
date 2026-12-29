@@ -266,7 +266,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     // The work starts once the first instalment (DP or full OTC / project value) is paid; approvers may override (audited).
     let paid = super::docs::first_instalment_paid(&state, f.ba_id).await?;
     if !paid && !user.caps.approve {
-        return Err(AppError::flash(back, "Issue the work order once the first invoice (DP or OTC) is paid."));
+        return Err(AppError::flash(back, "Issue the work order once the first invoice (DP or NRC) is paid."));
     }
     if super::docs::project_msa_missing(&state, f.ba_id).await? {
         return Err(AppError::flash(back, "For projects, issue the work order after the MSA is signed."));
@@ -537,7 +537,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     .bind(id)
     .fetch_one(&state.db)
     .await?;
-    let (materials, checklist, coords, address, _npwp, line, sof_no, quo_no) = extra;
+    let (materials, checklist, coords, _address, _npwp, line, sof_no, quo_no) = extra;
     let line_name = match line.as_deref() {
         Some("CLOUD") => "Wise Cloud",
         Some("MANAGED") => "Wise Managed",
@@ -565,7 +565,6 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         SofBlock::Bar(format!("1. {}", t("Customer data")), None),
         SofBlock::Wide(vec![
             (if ent { t("Company") } else { t("Name") }, wo.customer_name.clone()),
-            (t("Address"), address.unwrap_or_default().replace('\n', ", ")),
             (t("Site contact"), pic.clone()),
         ]),
         SofBlock::Bar(format!("2. {}", t("References")), None),
@@ -605,18 +604,26 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         checklist
     };
     b.push(SofBlock::Checks(checklist.into_iter().map(|c| (c, done)).collect()));
-    if done {
-        b.push(SofBlock::Kv(vec![
-            (t("Photos"), wo.photo_count.to_string()),
-            (t("Device serial number"), wo.device_sn.clone().unwrap_or_default()),
-            (t("Device IP"), wo.device_ip.clone().unwrap_or_default()),
-        ]));
+    // Belum selesai: isian kosong untuk ditulis teknisi di lokasi.
+    let blank = "........................................".to_string();
+    let filled = |v: Option<String>| v.filter(|s| !s.is_empty()).unwrap_or_else(|| blank.clone());
+    let mut result = vec![(t("Device serial number"), filled(wo.device_sn.clone())), (t("Device IP"), filled(wo.device_ip.clone()))];
+    if wo.photo_count > 0 {
+        result.push((t("Photos"), wo.photo_count.to_string()));
     }
-    if let Some(note) = wo.report_notes.clone().filter(|s| !s.is_empty()) {
-        b.push(SofBlock::Wide(vec![(t("Report:"), note)]));
-    }
+    b.push(SofBlock::Kv(result));
+    b.push(SofBlock::Wide(vec![(t("Report:"), filled(wo.report_notes.clone()))]));
     b.push(SofBlock::Signatures);
     let manager = cert_docs::account_manager(&state, "work_orders", wo.id).await?;
+    // Pemberi perintah = manager yang membuat WO.
+    let issuer: Option<(String, String)> = sqlx::query_as("SELECT COALESCE(u.full_name, ''), u.staff_level::text FROM work_orders w JOIN users u ON u.id = w.created_by WHERE w.id = $1 AND u.staff_level <> 'STAFF'")
+        .bind(id)
+        .fetch_optional(&state.db)
+        .await?;
+    let (issuer_name, issuer_role) = match issuer {
+        Some((name, level)) => (name, match level.as_str() { "ADMINISTRATOR" => bi("Direktur", "Director"), "C_LEVEL" => "C Level".to_string(), _ => "Manager".to_string() }),
+        None => (String::new(), "Manager".to_string()),
+    };
     let fdoc = FormDoc {
         bilingual: true,
         title: "WORK ORDER".into(),
@@ -627,8 +634,8 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', " · ", 1)), manager),
         blocks: b,
         signers: vec![
-            Signer { caption: if vendor { t("Vendor") } else { bi("Teknisi", "Technician") }, org: executor_org, name: executor_name, role: executor_role, stamp: false, note: None, image: None },
-            Signer { caption: t("Site contact"), org: wo.customer_name.clone(), name: wo.site_pic.clone(), role: t("Site contact"), stamp: false, note: None, image: None },
+            Signer { caption: t("Issued by,"), org: company.seller_name(ent), name: issuer_name, role: issuer_role, stamp: false, note: None, image: None },
+            Signer { caption: t("Received by,"), org: executor_org, name: executor_name, role: executor_role, stamp: false, note: None, image: None },
         ],
         ..Default::default()
     };

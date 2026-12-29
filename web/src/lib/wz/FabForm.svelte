@@ -44,7 +44,7 @@
 		</div>
 		{#if otc > 0 && (doc.service_line === 'NETWORK' || f.flow === 'PROJECT')}
 			<div class="wz-field">
-				<span class="wz-label">{t('OTC Payment')}</span>
+				<span class="wz-label">{t('NRC Payment')}</span>
 				<div style="display: flex; flex-direction: column; gap: 8px" role="radiogroup">
 					{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], f.flow === 'PARTNERSHIP' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the internal work order · 20% after SAC')}`] : f.flow === 'PROJECT' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the work order · 20% after SHC')}`] : ['DP70', t('DP 70% + 30%'), `DP ${idr(Math.round(otc * 0.7))} · ${t('30% after SHC')}`]] as [val, b, c] (val)}
 						<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid {(f.otc_terms || 'FULL') === val ? 'var(--primary)' : 'var(--line)'}; background: {(f.otc_terms || 'FULL') === val ? 'var(--primary-soft)' : 'transparent'}">

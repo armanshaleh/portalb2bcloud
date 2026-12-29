@@ -6,8 +6,8 @@
 //! (APPROVED, PDF issued) → the customer signs: enterprise uploads the signed & stamped scan, personal clicks "Agree"
 //! (SIGNED). Staff may upload the signed copy on the customer's behalf; everything is audited.
 //!
-//! BA flow: created when the FAB is signed (DRAFT) → staff fill in the installation schedule, the OTC payment date and
-//! the instalments → CTO/Direktur approves → the customer signs the same way as the FAB → the OTC invoices are drafted
+//! BA flow: created when the FAB is signed (DRAFT) → staff fill in the installation schedule, the NRC payment date and
+//! the instalments → CTO/Direktur approves → the customer signs the same way as the FAB → the NRC invoices are drafted
 //! (one per instalment, awaiting approval in Billing) and NOC can issue the work order (SPK).
 
 use super::billing_pdf::{bi, pdf_response, render_form, FormDoc, FormTable, Letterhead, Signer};
@@ -619,7 +619,7 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
     if !created.is_empty() {
         sqlx::query(
             "INSERT INTO notifications (user_id, title, body, link)
-             SELECT DISTINCT user_id, 'OTC invoice awaiting approval', $1, '/backend/billing?tab=pending' FROM user_roles
+             SELECT DISTINCT user_id, 'NRC invoice awaiting approval', $1, '/backend/billing?tab=pending' FROM user_roles
              WHERE role IN ('direktur', 'cto', 'admin') AND account_enabled(user_id)",
         )
         .bind(format!("{} · {number}", created.join(", ")))
@@ -741,6 +741,11 @@ async fn ensure_pks(state: &AppState, customer_id: Uuid, quotation_id: Option<Uu
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
     let extra = serde_json::json!({ "contract_months": contract_months(state, quotation_id).await?, "start_date": today });
     create_child(state, "PKS", root, customer_id, quotation_id, line, extra, actor).await
+}
+
+/// MSA di depan: Cloud, dan Network selain Partnership (Partnership tanpa MSA). Proyek Managed diatur terpisah.
+fn msa_up_front(line: &str, flow: &str) -> bool {
+    line == "CLOUD" || (line == "NETWORK" && flow != "PARTNERSHIP")
 }
 
 /// BAA, BAST and PKS details, filled in by staff. With `submit` they go to the approver of that document.
@@ -1088,9 +1093,9 @@ async fn after_signed(state: &AppState, doc: &ServiceDoc, actor: &CurrentUser) -
             if doc.field("flow") == "PROJECT" {
                 ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), "MANAGED", Some(a)).await?;
             }
-            // Wise Cloud: MSA ditandatangani bersama SOF, sebelum layanan diaktifkan.
-            if line == "CLOUD" {
-                ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), "CLOUD", Some(a)).await?;
+            // Cloud dan Network (selain Partnership): MSA di depan, ditandatangani bersama SOF sebelum layanan diaktifkan.
+            if msa_up_front(&line, &doc.field("flow")) {
+                ensure_pks(state, doc.customer_id, doc.quotation_id, Some(doc), &line, Some(a)).await?;
             }
         }
         "BA" if doc.field("change") == "1" => {
@@ -1428,19 +1433,23 @@ async fn sign(state: &AppState, doc: &ServiceDoc, f: &FormData, via: &str, actor
     if doc.status != "APPROVED" {
         return Err(AppError::flash(back, "Only an approved document can be signed."));
     }
-    // Wise Cloud (perusahaan): layanan baru diaktifkan setelah MSA ditandatangani.
-    if doc.doc_kind == "BAA" && doc.service_line.as_deref() == Some("CLOUD") && doc.customer_type == "ENT" {
-        let signed: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM service_docs WHERE quotation_id = $1 AND doc_kind = 'PKS' AND status = 'SIGNED')")
-            .bind(doc.quotation_id)
-            .fetch_one(&state.db)
-            .await?;
-        if !signed && doc.quotation_id.is_some() {
-            let root = match doc.parent_id {
-                Some(r) => Some(load(state, r).await?),
-                None => None,
-            };
-            ensure_pks(state, doc.customer_id, doc.quotation_id, root.as_ref(), "CLOUD", Some((actor.id, actor.email.as_str()))).await?;
-            return Err(AppError::flash(back, "Sign the MSA first; the service is activated after it is signed."));
+    // Cloud dan Network (perusahaan): SAC baru sah setelah MSA ditandatangani.
+    if doc.doc_kind == "BAA" && doc.customer_type == "ENT" && doc.quotation_id.is_some() {
+        let line = doc.service_line.clone().unwrap_or_else(|| "NETWORK".into());
+        let root = match doc.parent_id {
+            Some(r) => Some(load(state, r).await?),
+            None => None,
+        };
+        let flow = root.as_ref().map(|r| r.field("flow")).unwrap_or_default();
+        if msa_up_front(&line, &flow) {
+            let signed: bool = sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM service_docs WHERE quotation_id = $1 AND doc_kind = 'PKS' AND status = 'SIGNED')")
+                .bind(doc.quotation_id)
+                .fetch_one(&state.db)
+                .await?;
+            if !signed {
+                ensure_pks(state, doc.customer_id, doc.quotation_id, root.as_ref(), &line, Some((actor.id, actor.email.as_str()))).await?;
+                return Err(AppError::flash(back, "Sign the MSA first; the service is activated after it is signed."));
+            }
         }
     }
     let name = f.text("name").split_whitespace().collect::<Vec<_>>().join(" ");
@@ -1926,7 +1935,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 let gross = |v: i64| crate::calc::compute_totals(&[Line { description: String::new(), quantity: Decimal::ONE, unit_price: v }], ent).total;
                 let pcts: Vec<i64> = plan.iter().map(|(p, _)| *p).collect();
                 let parts = split_amount(gross(otc_total), &pcts);
-                let mut rows = vec![(t("Installation fee (OTC)"), format!("{} {}", crate::render::format_idr(gross(otc_total)), if ent { t("incl. VAT") } else { String::new() }).trim().to_string())];
+                let mut rows = vec![(t("Installation fee (NRC)"), format!("{} {}", crate::render::format_idr(gross(otc_total)), if ent { t("incl. VAT") } else { String::new() }).trim().to_string())];
                 let n = plan.len();
                 for (i, ((p, when), part)) in plan.iter().zip(parts.iter()).enumerate() {
                     let due = match *when {
@@ -1946,7 +1955,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 if cloud {
                     t("Monthly fees (MRC) are invoiced from the activation report (SAC); one-time fees are invoiced after this form is signed.")
                 } else {
-                    t("The installation fee (OTC) is invoiced after this form is signed, per the payment above; monthly fees (MRC) are invoiced from the handover report (SHC).")
+                    t("The installation fee (NRC) is invoiced after this form is signed, per the payment above; monthly fees (MRC) are invoiced from the handover report (SHC).")
                 },
                 if cloud { t("The service is activated on the schedule above.") } else { t("Installation takes place on the schedule above; the customer gives the team access to the site.") },
             ];
@@ -1964,7 +1973,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     }
     let kind_name = |k: &str| match k {
         "MRC" => "MRC",
-        "OTC" => "OTC",
+        "OTC" => "NRC",
         "JASA" => "Jasa",
         "PERANGKAT" => "Perangkat",
         _ => "-",

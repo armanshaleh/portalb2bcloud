@@ -33,7 +33,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 5. [interkoneksi] NRC belum termasuk media transmisi, biaya interkoneksi, port tambahan, dan biaya pengelola gedung atau data center.
 6. Pembayaran dilakukan di muka. NRC dibayar lunas, atau 70% di muka dan 30% setelah SHC. Faktur tagihan MRC terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Faktur tagihan pertama terbit setelah SHC, berisi biaya prorata sejak SHC serta biaya periode berjalan.
 7. Apabila tagihan belum dibayar selama 1 (satu) bulan, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi.
-8. Instalasi diselesaikan {instalasi} sejak SOF ditandatangani dan NRC dibayar, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
+8. Instalasi diselesaikan {instalasi} sejak SOF dan MSA ditandatangani serta NRC dibayar, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
 9. [fiber] Pelanggan menyediakan akses lokasi dan membantu pengurusan perizinan area. Keterlambatan akses tidak diperhitungkan dalam SLA.
 10. Setelah SAC, berlaku uji coba 7 hari tanpa biaya yang diperpanjang 3 hari secara berulang selama gangguan belum teratasi. Selama uji coba, kontrak tidak dapat dibatalkan. SHC dianggap disetujui apabila tidak ada keluhan tertulis sampai masa uji coba berakhir. Masa kontrak dan MRC dimulai sejak SHC.
 11. SLA ketersediaan layanan 99% per bulan. Potongan tagihan = MRC ÷ jumlah hari pada bulan tersebut × jam gangguan di atas batas SLA ÷ 24. Tidak diperhitungkan: pemeliharaan terjadwal, perangkat pelanggan, pihak ketiga (termasuk kabel terpotong), tindakan pemerintah, dan kejadian di luar kendali kami.
@@ -49,7 +49,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 21. Masa kontrak minimal 1 (satu) tahun dan diperpanjang otomatis. Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga untuk perpanjangan diberitahukan 60 hari sebelumnya.
 22. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali apabila SLA tidak tercapai selama 3 bulan berturut-turut.
 23. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
-24. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani setelah SHC.
+24. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
 ## Wise Network Transit — global transit & content
 `{titik_interkoneksi}` dari Pengaturan.
@@ -58,7 +58,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 3. NRC belum termasuk media transmisi, biaya interkoneksi, port dan material tambahan, serta biaya pengelola gedung atau data center.
 4. Pembayaran dilakukan di muka. NRC dibayar lunas, atau 70% di muka dan 30% setelah SHC. Faktur tagihan MRC terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Faktur tagihan pertama terbit setelah SHC, berisi biaya prorata sejak SHC serta biaya periode berjalan.
 5. Apabila tagihan belum dibayar selama 1 (satu) bulan, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi.
-6. Aktivasi diselesaikan {instalasi} sejak SOF ditandatangani, NRC dibayar, dan data BGP lengkap, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
+6. Aktivasi diselesaikan {instalasi} sejak SOF dan MSA ditandatangani, NRC dibayar, dan data BGP lengkap, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
 7. Setelah SAC, berlaku uji coba 7 hari tanpa biaya yang diperpanjang 3 hari secara berulang selama gangguan belum teratasi. Selama uji coba, kontrak tidak dapat dibatalkan. SHC dianggap disetujui apabila tidak ada keluhan tertulis sampai masa uji coba berakhir. Masa kontrak dan MRC dimulai sejak SHC.
 8. SLA ketersediaan layanan 95%–99,5% per bulan sesuai paket pada SOF. Potongan tagihan = MRC ÷ jumlah hari pada bulan tersebut × jam gangguan di atas batas SLA ÷ 24. Tidak diperhitungkan: pemeliharaan terjadwal, perangkat pelanggan, pihak ketiga (termasuk upstream, IX, dan data center), tindakan pemerintah, dan kejadian di luar kendali kami.
 9. Layanan diserahkan di titik interkoneksi kami ({titik_interkoneksi}) melalui port 1 atau 10 Gbps (SFP/SFP+) dengan rasio 1:1. NOC kami menangani gangguan selama 24 jam setiap hari.
@@ -71,7 +71,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 16. Masa kontrak maksimal 1 (satu) tahun sesuai SOF dan diperpanjang otomatis dengan jangka waktu yang sama. Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga untuk perpanjangan diberitahukan 60 hari sebelumnya.
 17. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali apabila SLA tidak tercapai selama 3 bulan berturut-turut.
 18. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
-19. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani setelah SHC.
+19. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
 ## Wise Network Partnership — pihak disebut "Agen" (23 poin)
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.

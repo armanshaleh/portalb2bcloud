@@ -37,7 +37,7 @@
 	const doc = $derived(d?.doc);
 	const LINE: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
 	const KINDS: Record<string, string> = { PROOF_OF_TRANSFER: 'Proof of transfer', PPH23_CERTIFICATE: 'PPh 23 certificate', SIGNED_DOCUMENT: 'Signed & stamped scan' };
-	const LK: Record<string, string> = { MRC: 'MRC', OTC: 'OTC', JASA: 'Service', PERANGKAT: 'Device' };
+	const LK: Record<string, string> = { MRC: 'MRC', OTC: 'NRC', JASA: 'Service', PERANGKAT: 'Device' };
 	const VIA: Record<string, string> = { PORTAL: 'via the portal', LINK: 'via the emailed link', STAFF: 'uploaded by staff' };
 	$effect(() => {
 		if (!doc || !d) return;

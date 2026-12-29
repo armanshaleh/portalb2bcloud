@@ -710,7 +710,7 @@ impl Pen<'_> {
 fn kind_label(kind: &str) -> &'static str {
     match kind {
         "MRC" => "MRC",
-        "OTC" => "OTC",
+        "OTC" => "NRC",
         "JASA" => "Service fee",
         "PERANGKAT" => "Device price",
         _ => "",

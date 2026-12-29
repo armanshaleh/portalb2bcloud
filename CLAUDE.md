@@ -224,8 +224,8 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 ## Keputusan 21 Des 2026 (menggantikan bagian lama bila bertentangan)
 
 ### Alur dokumen final
-- **Wise Cloud**: SPH → SOF → SAC → tagihan mulai dari SAC (tanpa uji coba) → MSA.
-- **Wise Network** (Dedicated/Transit): SPH → SOF → faktur biaya instalasi (dibayar di muka, tidak dikembalikan) → SPK → SAC → uji coba 7 hari → SHC → tagihan & masa kontrak mulai dari SHC → MSA setelah SHC.
+- **Wise Cloud**: SPH → SOF + MSA → SAC → tagihan mulai dari SAC (tanpa uji coba).
+- **Wise Network** (Dedicated/Transit): SPH → SOF → faktur biaya instalasi (dibayar di muka, tidak dikembalikan) → SPK → SAC → uji coba 7 hari → SHC → tagihan & masa kontrak mulai dari SHC. MSA ditandatangani di depan bersama SOF.
 - **Wise Managed** (tanpa MSA/PKS sama sekali):
   - Barang: SPH → Faktur → kirim → SHC (penerimaan barang).
   - Jasa sekali bayar (mis. instalasi & konfigurasi): SPH → Faktur → SPK → pekerjaan selesai → SHC. Tanpa SOF/FAB.
@@ -446,7 +446,7 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 
 ### Alur
 - Proyek Managed: Penawaran → SOF → faktur 50% → MSA → SPK → faktur 30% → SHC → faktur 20%. SPK tidak bisa terbit sebelum MSA ditandatangani. Hanya proyek yang memakai MSA.
-- Network General: Penawaran → SOF → faktur instalasi → SPK → SAC → uji coba 7 hari → SHC → tagihan mulai → MSA.
+- Network General dan Transit: Penawaran → SOF + MSA → faktur instalasi → WO → SAC → uji coba 7 hari → SHC → tagihan mulai.
 - Partnership (dulu KSO, survei lebih dulu): Penawaran → SOF → faktur instalasi (50%) → SPK internal (30%) → SAC (20%) → SPK Internet Partnership → tagihan bulanan mulai. Tanpa uji coba, tanpa SHC.
 - SPK Internet Partnership (`SPKM-...`): Agen bekerja sebagai agen kita. Isi: area Partnership, fee Agen, masa kontrak, tanggal mulai; disetujui Administrator. Teks pasalnya masih draf, perlu ditinjau legal.
 
@@ -529,7 +529,7 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Dokumen: tanpa nama PT, NPWP, PPN/DPP, bea meterai, dan faktur pajak; identitas NIK; pembayaran ke rekening Direktur (Pengaturan › Pembayaran). Nama penjual di blok tanda tangan **dikosongkan** (keputusan 27 Des 2026; tidak ada isian nama direktur).
 
 ### Alur Cloud
-- Colocation/Cloud: Penawaran → SOF → faktur tagihan → **WO** → SAC → MSA. SAC dibuat saat WO selesai, bukan otomatis saat SOF ditandatangani.
+- Colocation/Cloud: Penawaran → SOF + MSA → faktur tagihan → **WO** → SAC. SAC dibuat saat WO selesai, bukan otomatis saat SOF ditandatangani.
 
 ## Keputusan 27 Des 2026
 - Baris item penawaran/faktur tagihan: SKU jadi kolom sendiri di samping No ("-" bila produk tanpa SKU). Lini tidak diulang per baris (kecuali faktur gabungan beda lini); kode SVC tetap.
@@ -659,3 +659,8 @@ Menggantikan bagian lama bila bertentangan.
 
 ## Keputusan 29 Des 2026, tata letak S&K
 - Semua S&K / pernyataan bernomor di dokumen (penawaran, faktur tagihan, pesanan pembelian, formulir berlangganan, dokumen layanan) dua kolom kiri-kanan dan rata kanan-kiri. Baris terakhir tiap paragraf rata kiri. MSA: kedua kolom bahasa juga rata kanan-kiri.
+
+## Keputusan 29 Des 2026, MSA di depan
+- Semua layanan yang memakai MSA menandatanganinya di depan: Cloud dan Network (General, Transit) bersama SOF; proyek Managed sebelum WO. SAC perusahaan Cloud/Network tidak bisa ditandatangani sebelum MSA sah.
+- Tanpa MSA: Partnership, Managed selain proyek, dan perorangan.
+- Portal tetap berbahasa Indonesia (menu "Surat Perintah Kerja"), judul dokumen cetak berbahasa Inggris (WORK ORDER, dst.). Tulisan "OTC" di portal dan dokumen diganti "NRC".

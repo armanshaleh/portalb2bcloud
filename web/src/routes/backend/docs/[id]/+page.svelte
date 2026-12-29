@@ -265,7 +265,7 @@
 						<CardHead title={t('Schedule & Payment')} />
 						<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr)">
 							<dt>{t('Installation Schedule')}</dt><dd>{v('install_date') ? date(v('install_date')) : '—'}{v('install_time') ? ` · ${v('install_time')}` : ''}</dd>
-							<dt>{t('OTC Payment Date')}</dt><dd>{v('otc_due_date') ? date(v('otc_due_date')) : '—'}</dd>
+							<dt>{t('NRC Payment Date')}</dt><dd>{v('otc_due_date') ? date(v('otc_due_date')) : '—'}</dd>
 							<dt>{t('Instalments')}</dt><dd>{termsText(v('otc_terms'))}</dd>
 							{#if v('notes')}<dt>{t('Notes')}</dt><dd>{v('notes')}</dd>{/if}
 						</dl>
@@ -282,7 +282,7 @@
 							{/each}
 							{#each d.invoices ?? [] as i (i.id)}
 								{@const b = docStatus(i.status)}
-								<li><a class="wz-lrow" href="{base}/backend/billing/{i.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{i.number}</p><p class="wz-lrow__meta">{t('OTC invoice')}{i.due ? ` · ${t('due')} ${date(i.due)}` : ''} · <Rp v={i.total} /></p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
+								<li><a class="wz-lrow" href="{base}/backend/billing/{i.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{i.number}</p><p class="wz-lrow__meta">{t('NRC invoice')}{i.due ? ` · ${t('due')} ${date(i.due)}` : ''} · <Rp v={i.total} /></p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
 							{/each}
 						</ul>
 					</section>
@@ -301,7 +301,7 @@
 								{/each}
 							</ul>
 						{:else}<p class="cap" style="margin: 0">{t('No work order yet.')}</p>{/if}
-						{#if d.technicians?.length && !d.paid}<WzBanner tone="warning">{t('The first invoice (DP or OTC) is not paid yet. Only C Level or the Administrator can issue the work order now.')}</WzBanner>{/if}
+						{#if d.technicians?.length && !d.paid}<WzBanner tone="warning">{t('The first invoice (DP or NRC) is not paid yet. Only C Level or the Administrator can issue the work order now.')}</WzBanner>{/if}
 					</section>
 				{/if}
 
@@ -317,7 +317,7 @@
 									</div>
 								{:else}<p class="cap" style="margin: 0">{t('Waiting for approval by')} {t(approver)}.</p>{/if}
 							{:else if draft}
-								<p class="cap" style="margin: 0">{later || isChange ? t('Fill in the details, then submit for approval.') : isBa ? t('Fill in the installation schedule and the OTC payment, then submit it for approval.') : t('Waiting for the installation site. The customer can fill it in the portal, or you can fill it in here.')}</p>
+								<p class="cap" style="margin: 0">{later || isChange ? t('Fill in the details, then submit for approval.') : isBa ? t('Fill in the installation schedule and the NRC payment, then submit it for approval.') : t('Waiting for the installation site. The customer can fill it in the portal, or you can fill it in here.')}</p>
 							{:else if doc.status === 'APPROVED'}
 								<p class="cap" style="margin: 0">{t("Waiting for the customer's signature.")}</p>
 								<div class="row-end"><button class="wz-btn wz-btn--outline" type="button" onclick={() => { signName = ''; signOpen = true; }}><Icon name="upload" class="wz-icon" />{t('Record the Signed Copy')}</button></div>

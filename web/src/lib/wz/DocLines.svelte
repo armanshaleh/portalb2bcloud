@@ -6,7 +6,7 @@
 	import MoneyInput from './MoneyInput.svelte';
 	import type { DocLine } from '$lib/docline';
 	let { lines = $bindable(), ent, kso = false }: { lines: DocLine[]; ent: boolean; kso?: boolean } = $props();
-	const KINDS: [string, string][] = [['MRC', 'MRC (monthly)'], ['OTC', 'OTC (installation)'], ['JASA', 'Service fee'], ['PERANGKAT', 'Device price'], ['OTHER', 'Other']];
+	const KINDS: [string, string][] = [['MRC', 'MRC (monthly)'], ['OTC', 'NRC (installation)'], ['JASA', 'Service fee'], ['PERANGKAT', 'Device price'], ['OTHER', 'Other']];
 	const sub = $derived(lines.reduce((s, l) => s + Math.round((parseFloat(l.qty.replace(',', '.')) || 0) * (Number(l.price) || 0)), 0));
 	const tax = $derived(ent && !kso);
 	const vat = $derived(tax ? Math.round(Math.round((sub * 11) / 12) * 0.12) : 0);
