@@ -559,6 +559,31 @@ fn wrap_mm(s: &str, size: f32, max_mm: f32) -> Vec<String> {
     lines
 }
 
+/// Baris rata kanan-kiri: (teks, direnggangkan?). Baris terakhir tiap paragraf tetap rata kiri.
+fn justified(text: &str, size: f32, width: f32) -> Vec<(String, bool)> {
+    text.lines()
+        .flat_map(|para| {
+            let lines = wrap_mm(para, size, width);
+            let last = lines.len();
+            lines.into_iter().enumerate().map(move |(i, l)| (l, i + 1 < last))
+        })
+        .collect()
+}
+
+/// Pembagian S&K ke dua kolom: (akhir kolom kiri, akhir kolom kanan, selesai di halaman ini?).
+/// `reserve` = ruang yang harus tersisa di bawahnya (tanda tangan, catatan).
+fn split_columns(heights: &[f32], from: usize, room: f32, reserve: f32) -> (usize, usize, bool) {
+    let n = heights.len();
+    let (cut, column_h) = balance(&heights[from..]);
+    if column_h + reserve <= room {
+        return (from + cut.max(1), n, true);
+    }
+    // Belum muat: kolom diisi penuh; tiga poin terakhir ikut pindah supaya tanda tangan tidak sendirian.
+    let limit = if reserve > 0.0 && n.saturating_sub(3) > from { n - 3 } else { n };
+    let left_end = fill_column(heights, from, limit, room);
+    (left_end, fill_column(heights, left_end, limit, room), false)
+}
+
 const INK: (f32, f32, f32) = (0.06, 0.09, 0.22);
 const MUTED: (f32, f32, f32) = (0.36, 0.40, 0.50);
 const RULE: f32 = 0.86;
@@ -579,6 +604,34 @@ impl Pen<'_> {
     }
     fn text(&self, s: &str, size: f32, x: f32, y: f32, bold: bool) {
         self.layer.use_text(ascii(s), size, Mm(x), Mm(y), if bold { self.bold } else { self.regular });
+    }
+    fn stretched(&self, l: &str, stretch: bool, size: f32, x: f32, y: f32, width: f32) {
+        let spaces = l.matches(' ').count();
+        if stretch && spaces > 0 {
+            let extra = (width - width_mm(l, size, false)).max(0.0);
+            self.layer.set_word_spacing(extra * 2.834_646 / spaces as f32);
+        }
+        self.text(l, size, x, y, false);
+        self.layer.set_word_spacing(0.0);
+    }
+    /// Gambar poin bernomor `from..left_end` di kolom kiri dan `left_end..end` di kolom kanan; hasilnya y terendah.
+    #[allow(clippy::too_many_arguments)]
+    fn term_columns(&self, points: &[Vec<(String, bool)>], from: usize, left_end: usize, end: usize, left: f32, y: f32, col_w: f32, size: f32, step: f32) -> f32 {
+        let mut low = y;
+        for (col, range) in [from..left_end, left_end..end].into_iter().enumerate() {
+            let (x0, mut cy) = (left + col as f32 * (col_w + 6.0), y);
+            for i in range {
+                self.color(INK);
+                self.right(&format!("{}.", i + 1), size, x0 + 4.2, cy, false);
+                for (l, stretch) in &points[i] {
+                    self.stretched(l, *stretch, size, x0 + 6.0, cy, col_w - 6.0);
+                    cy -= step;
+                }
+                cy -= 0.8;
+            }
+            low = low.min(cy);
+        }
+        low
     }
     fn right(&self, s: &str, size: f32, x_right: f32, y: f32, bold: bool) {
         let s = ascii(s);
@@ -1336,56 +1389,19 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(NAVY);
         pen.text(&t("Terms & conditions"), 7.8, left, y, true);
         y -= 4.8;
-        // Penawaran: S&K dua kolom kanan-kiri dengan jarak baris normal; boleh bersambung ke halaman berikutnya.
+        // S&K dua kolom kanan-kiri, rata kanan-kiri; boleh bersambung ke halaman berikutnya.
         let col_w = (right - left - 6.0) / 2.0;
-        let wrapped: Vec<Vec<String>> = if quo { terms.iter().map(|x| wrap_mm(x, 6.9, col_w - 6.0)).collect() } else { Vec::new() };
+        let wrapped: Vec<Vec<(String, bool)>> = terms.iter().map(|x| justified(x, 6.9, col_w - 6.0)).collect();
         let heights: Vec<f32> = wrapped.iter().map(|l| l.len() as f32 * 3.4 + 0.8).collect();
         let note = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map_or(0.0, |n| 7.6 + wrap_mm(n, 6.9, right - left).len().min(6) as f32 * 3.4);
         let mut from = 0;
         while from < wrapped.len() {
-            let room = y - bottom;
-            let (cut, column_h) = balance(&heights[from..]);
-            // Sisa poin muat bersama tanda tangan: dibagi rata kiri dan kanan.
-            let (left_end, end, last) = if column_h + note + 40.0 <= room {
-                (from + cut, wrapped.len(), true)
-            } else {
-                // Belum muat: kolom diisi penuh, tiga poin terakhir ikut pindah supaya tanda tangan tidak sendirian.
-                let limit = wrapped.len().saturating_sub(3).max(from);
-                let left_end = fill_column(&heights, from, limit, room);
-                (left_end, fill_column(&heights, left_end, limit, room), false)
-            };
-            let mut low = y;
-            for (col, range) in [from..left_end, left_end..end].into_iter().enumerate() {
-                let (x0, mut cy) = (left + col as f32 * (col_w + 6.0), y);
-                for i in range {
-                    pen.color(INK);
-                    pen.right(&format!("{}.", i + 1), 6.9, x0 + 4.2, cy, false);
-                    for l in &wrapped[i] {
-                        pen.text(l, 6.9, x0 + 6.0, cy, false);
-                        cy -= 3.4;
-                    }
-                    cy -= 0.8;
-                }
-                low = low.min(cy);
-            }
-            y = low;
+            let (left_end, end, last) = split_columns(&heights, from, y - bottom, note + 40.0);
+            y = pen.term_columns(&wrapped, from, left_end, end, left, y, col_w, 6.9, 3.4);
             from = end;
-            if !last {
+            if !last && from < wrapped.len() {
                 y = new_page!();
             }
-        }
-        for (i, term) in terms.iter().enumerate().filter(|_| !quo) {
-            let ls = wrap_mm(term, 6.9, right - left - 6.0);
-            if y - ls.len() as f32 * 3.4 < bottom {
-                y = new_page!();
-            }
-            pen.color(INK);
-            pen.right(&format!("{}.", i + 1), 6.9, left + 4.2, y, false);
-            for l in &ls {
-                pen.text(l, 6.9, left + 6.0, y, false);
-                y -= 3.4;
-            }
-            y -= 0.5;
         }
         y -= 3.0;
     }
@@ -1793,13 +1809,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             if columns {
                 let half = (right - left) / 2.0;
                 let (a, b) = split_langs($text);
-                let (a, b) = (wrap_mm(&a, size, half - 4.0), wrap_mm(&b, size, half - 4.0));
+                let (a, b) = (justified(&a, size, half - 4.0), justified(&b, size, half - 4.0));
                 for i in 0..a.len().max(b.len()) {
                     room!(step + 0.4);
                     for (col, x) in [(&b, left), (&a, left + half + 4.0)] {
-                        if let Some(l) = col.get(i) {
+                        if let Some((l, stretch)) = col.get(i) {
                             pen.color(INK);
-                            pen.text(l, size, x, y, false);
+                            pen.stretched(l, *stretch, size, x, y, half - 4.0);
                         }
                     }
                     y -= step;
@@ -2144,43 +2160,18 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 y -= 1.9;
             }
             SofBlock::Numbered(points) => {
-                let width = right - left - 6.0;
-                // Tiap baris: (teks, rata kanan-kiri?). Baris terakhir paragraf dibiarkan rata kiri.
-                let wrapped: Vec<Vec<(String, bool)>> = points
-                    .iter()
-                    .map(|p| {
-                        let text = split_langs(p).0;
-                        text.lines()
-                            .flat_map(|para| {
-                                let lines = wrap_mm(para, 6.8, width);
-                                let last = lines.len();
-                                lines.into_iter().enumerate().map(move |(i, l)| (l, i + 1 < last))
-                            })
-                            .collect()
-                    })
-                    .collect();
-                let height = |w: &Vec<(String, bool)>| w.len() as f32 * 3.2 + 0.8;
-                let signing = matches!(doc.blocks.get(index + 1), Some(SofBlock::Signatures));
-                for (n, lines) in wrapped.iter().enumerate() {
-                    // Tanda tangan tidak boleh sendirian: dua poin terakhir ikut pindah bersamanya.
-                    if signing && n == wrapped.len().saturating_sub(2) {
-                        room!(wrapped[n..].iter().map(height).sum::<f32>() + 38.0);
+                let col_w = (right - left - 6.0) / 2.0;
+                let wrapped: Vec<Vec<(String, bool)>> = points.iter().map(|p| justified(&split_langs(p).0, 6.8, col_w - 6.0)).collect();
+                let heights: Vec<f32> = wrapped.iter().map(|l| l.len() as f32 * 3.2 + 0.8).collect();
+                let reserve = if matches!(doc.blocks.get(index + 1), Some(SofBlock::Signatures)) { 38.0 } else { 0.0 };
+                let mut from = 0;
+                while from < wrapped.len() {
+                    let (left_end, end, last) = split_columns(&heights, from, y - bottom, reserve);
+                    y = pen.term_columns(&wrapped, from, left_end, end, left, y, col_w, 6.8, 3.2);
+                    from = end;
+                    if !last && from < wrapped.len() {
+                        room!(1000.0);
                     }
-                    room!(height(lines));
-                    pen.color(INK);
-                    pen.right(&format!("{}.", n + 1), 6.8, left + 4.2, y, false);
-                    for (l, stretch) in lines {
-                        let spaces = l.matches(' ').count();
-                        if *stretch && spaces > 0 {
-                            let extra = (width - width_mm(l, 6.8, false)).max(0.0);
-                            pen.layer.set_word_spacing(extra * 2.834_646 / spaces as f32);
-                        }
-                        pen.color(INK);
-                        pen.text(l, 6.8, left + 6.0, y, false);
-                        pen.layer.set_word_spacing(0.0);
-                        y -= 3.2;
-                    }
-                    y -= 0.8;
                 }
                 y -= 2.0;
             }
@@ -2508,18 +2499,19 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pen.color(NAVY);
         pen.text(doc.terms_title.as_deref().unwrap_or(&t("Terms & conditions")), 7.8, left, y, true);
         y -= 4.8;
-        for (n, term) in doc.terms.iter().enumerate() {
-            let lines = runs(term, 6.9, right - left - 6.0);
-            // Tanda tangan tidak boleh sendirian di halaman baru: tiga poin terakhir ikut pindah bersamanya.
-            if !doc.signers.is_empty() && doc.blocks.is_empty() && doc.articles.is_empty() && n == doc.terms.len().saturating_sub(3) {
-                let tail: f32 = doc.terms[n..].iter().map(|x| runs(x, 6.9, right - left - 6.0).len() as f32 * 3.4 + 0.5).sum();
-                room!(tail + 3.0 + 54.0 + if doc.closing.is_some() { 14.0 } else { 0.0 });
+        let col_w = (right - left - 6.0) / 2.0;
+        let wrapped: Vec<Vec<(String, bool)>> = doc.terms.iter().map(|x| justified(&split_langs(x).0, 6.9, col_w - 6.0)).collect();
+        let heights: Vec<f32> = wrapped.iter().map(|l| l.len() as f32 * 3.4 + 0.8).collect();
+        let signing = !doc.signers.is_empty() && doc.blocks.is_empty() && doc.articles.is_empty();
+        let reserve = if signing { 54.0 + if doc.closing.is_some() { 14.0 } else { 0.0 } } else { 0.0 };
+        let mut from = 0;
+        while from < wrapped.len() {
+            let (left_end, end, last) = split_columns(&heights, from, y - bottom, reserve);
+            y = pen.term_columns(&wrapped, from, left_end, end, left, y, col_w, 6.9, 3.4);
+            from = end;
+            if !last && from < wrapped.len() {
+                room!(1000.0);
             }
-            room!(lines.len() as f32 * 3.4 + 1.0);
-            pen.color(INK);
-            pen.right(&format!("{}.", n + 1), 6.9, left + 4.2, y, false);
-            pen.runs(&lines, 6.9, left + 6.0, y, 3.4, INK, false);
-            y -= lines.len() as f32 * 3.4 + 0.5;
         }
         y -= 3.0;
     }

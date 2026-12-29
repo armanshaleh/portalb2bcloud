@@ -654,3 +654,6 @@ Menggantikan bagian lama bila bertentangan.
 - Faktur tagihan perusahaan senilai Rp10 juta ke atas (termasuk PPN) menambah baris "Bea meterai" Rp10.000 ke total. Berlaku di semua jalur pembuatan faktur (trigger database, migrasi 0057). Perorangan tidak dikenai.
 - Faktur yang sudah terbit tidak diubah.
 - Kotak "Tempat meterai" hanya ada di faktur tagihan yang sudah lunas (paid invoice), tidak di faktur tagihan yang belum dibayar.
+
+## Keputusan 29 Des 2026, tata letak S&K
+- Semua S&K / pernyataan bernomor di dokumen (penawaran, faktur tagihan, pesanan pembelian, formulir berlangganan, dokumen layanan) dua kolom kiri-kanan dan rata kanan-kiri. Baris terakhir tiap paragraf rata kiri. MSA: kedua kolom bahasa juga rata kanan-kiri.
