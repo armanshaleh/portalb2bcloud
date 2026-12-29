@@ -40,7 +40,7 @@ fn div_round(n: i64, d: i64) -> i64 {
 }
 
 /// ENT (PKP, berfaktur): DPP = 11/12 × subtotal, PPN 12% of DPP. IND (non-faktur): no VAT, DPP = subtotal.
-/// Stamp duty is never added to the bill: a physical stamp goes on the paid receipt (see `receipt_needs_stamp`).
+/// Invoices of Rp 10.000.000 and above get the stamp duty from a database trigger (migration 0057).
 pub fn compute_totals(items: &[Line], is_ent: bool) -> Totals {
     let subtotal: i64 = items.iter().map(Line::amount).sum();
     let dpp = if is_ent { div_round(subtotal * 11, 12) } else { subtotal };

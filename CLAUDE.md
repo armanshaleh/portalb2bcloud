@@ -649,3 +649,7 @@ Menggantikan bagian lama bila bertentangan.
 - Format sama dengan Cloud: kolom Jml, Satuan, Jenis; tanpa diskon; kotak NRC dan MRC bila keduanya ada (satu jenis biaya = satu blok total). Lokasi Layanan dicetak bila ada.
 - S&K hanya sesuai isi penawaran (tag `[bulanan]`, `[jasa]`, `[proyek]`, `[barang]` di `docs/SK_PENAWARAN.md`). Lama pengerjaan proyek mengikuti isian penawaran (bawaan 3 bulan).
 - Sebutan di S&K: WO, SHC (bukan SPK atau "Berita Acara").
+
+## Keputusan 29 Des 2026, bea meterai di faktur tagihan
+- Faktur tagihan perusahaan senilai Rp10 juta ke atas (termasuk PPN) menambah baris "Bea meterai" Rp10.000 ke total. Berlaku di semua jalur pembuatan faktur (trigger database, migrasi 0057). Perorangan tidak dikenai.
+- Faktur yang sudah terbit tidak diubah.
