@@ -622,6 +622,7 @@ Menggantikan bagian lama bila bertentangan.
 - Pasal 4: penangguhan Cloud setelah 3 bulan tunggakan, Network dan Managed 1 bulan; tagihan baru tidak terbit selama ditangguhkan.
 - Pasal 5: potongan SLA = MRC ÷ jumlah hari bulan itu × jam gangguan di atas batas ÷ 24.
 - Pasal 10: biaya seluruh sisa masa kontrak. Istilah NRC, bukan OTC.
+- Pasal 10 (colocation): perangkat ditahan sampai lunas; tidak ditebus 6 bulan sejak pemberitahuan tertulis dapat dijual atau dilelang, kuasa diberikan lewat perjanjian.
 - Meterai di ujung kiri garis tanda tangan (MSA, SPK mitra, kuitansi).
 
 ### Belum dibahas
