@@ -265,17 +265,19 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   Network: pengurangan kapasitas hanya setelah kontrak minimal (kecuali kembali ke kapasitas awal), pindah lokasi = instalasi baru; Managed 13 poin tanpa MSA.
 
 ### Pesanan Pembelian (PO ke vendor)
-- Judul cetak "PESANAN PEMBELIAN", nomor `PO/ATT/…`, kop email procurement@artawise.com.
+- Judul cetak "PURCHASE ORDER", nomor `PO/ATT/…`, kop email procurement@artawise.com.
 - Kepada (urut): nama PIC, nama PT (tebal), alamat, no HP, email. Kanan: Lini Layanan, lalu NPWP kita. Salam "Dengan hormat, Bapak/Ibu,".
 - Jenis item PO hanya **Barang** dan **Jasa berlangganan** (tidak ada jasa sekali bayar di PO). Biaya awal jasa (mis. Biaya Registrasi) = jasa berlangganan, "dibayar sekali di awal".
-- Tabel: No · Deskripsi Barang/Layanan (baris keterangan: Barang / Jasa berlangganan (bulanan) / Jasa berlangganan · dibayar sekali di awal) · Jumlah · Harga Satuan · PPN · Total; Grand Total + terbilang, di bawahnya "PPN 12% dihitung dari DPP 11/12." (rata kanan).
+- Tabel: No · Deskripsi (baris keterangan: Barang / Jasa berlangganan (bulanan) / Jasa berlangganan · dibayar sekali di awal) · Jml · Harga Satuan · Jumlah, lalu Subtotal · DPP · PPN · Total · Terbilang.
 - **Satuan Jumlah**: barang = pcs; local loop / IP transit = kapasitas (Mbps/Gbps); colocation = U.
-- Ketentuan (urut): Referensi ("Mohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda"), Tanggal Diperlukan (barang tiba / layanan aktif),
-  Lokasi Pengiriman (PO barang) atau Lokasi Instalasi (PO jasa), Masa Berlangganan (khusus jasa berlangganan), Pembayaran, Penagihan, Konfirmasi (PO ditandatangani balik dalam 3 hari kerja), Pembatalan (PO barang: pengiriman melewati tanggal yang disepakati; PO jasa: instalasi melewati tanggal yang disepakati).
-- Pembayaran: jasa berlangganan bulanan (biaya registrasi sekali di awal); barang sekali bayar.
+- Ketentuan (urut): Referensi ("Mohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda"), Lokasi Pengiriman (PO barang) atau Lokasi Instalasi (PO jasa), Masa Berlangganan (khusus jasa berlangganan), Pembayaran (khusus PO barang), Penagihan, Konfirmasi (PO ditandatangani balik dalam 3 hari kerja), Pembatalan (PO barang: pengiriman melewati tanggal yang disepakati; PO jasa: instalasi melewati tanggal yang disepakati).
+- Pembayaran: hanya dicetak di PO barang (isian Pembayaran di form juga hanya muncul untuk vendor barang). PO jasa mengikuti kalimat Penagihan (tanggal 25), supaya tidak ada dua tenggat.
+- Tanggal Diperlukan hanya dicetak di kanan atas, tidak diulang di Syarat & Ketentuan.
+- Kalimat pembuka: "Dengan ini kami memesan barang berikut …" (PO barang) atau "… layanan berikut …" (PO jasa).
+- Tabel PO tanpa kolom Disc (PO tidak punya diskon).
 - Penagihan: jasa berlangganan → faktur di awal bulan berjalan, tenggat bayar sampai tanggal 25 bulan berjalan; barang → faktur setelah barang diterima.
   Faktur tagihan beserta Faktur Pajak dikirim ke **finance@artawise.com**. Tidak ada kontak NOC di PO.
-- TTD: "Dipesan oleh" (PT Arta Teletama Teknologi) | "Disetujui dan dikonfirmasi oleh" (vendor).
+- TTD: kiri "Disetujui oleh," (vendor), kanan "Hormat kami," (PT Arta Teletama Teknologi).
 - Form PO Baru: Tanggal Diperlukan + Lokasi Pengiriman (vendor barang) atau Lokasi Instalasi (vendor jasa); item punya jenis (barang / jasa berlangganan; biaya awal = jasa tidak bulanan) dan satuan.
 
 ### Email (template)

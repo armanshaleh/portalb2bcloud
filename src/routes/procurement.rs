@@ -866,9 +866,6 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         })
         .collect();
     let mut terms: Vec<(String, String)> = vec![(t("Reference"), t("Please quote this PO number on your quotation and on your invoice."))];
-    if let Some(d) = po.delivery_date {
-        terms.push((t("Date Required"), long_date(d)));
-    }
     if let Some(l) = po.delivery_location.clone().filter(|s| !s.is_empty()) {
         let label = match (has_goods, has_service) {
             (true, false) => "Delivery Location",
@@ -880,7 +877,10 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
     if let (true, Some(m)) = (has_service, po.subscription_months) {
         terms.push((t("Subscription Period"), format!("{} {m} {}", t("Subscription services: minimum"), t("months from activation, as quoted."))));
     }
-    terms.push((t("Payment"), po.payment_terms.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))));
+    // Jasa dibayar sesuai kalimat penagihan (tanggal 25), jadi termin hanya dicetak untuk barang.
+    if !has_service {
+        terms.push((t("Payment"), po.payment_terms.clone().filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{} {} {}", t("Net"), v.payment_terms_days, t("days")))));
+    }
     let mut billing = Vec::new();
     if has_service {
         billing.push(t("Please issue the invoice at the start of the current month, with payment due by the 25th of the current month."));
@@ -945,7 +945,11 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         to_lead: po.attn.clone().or(v.pic_name.clone()).filter(|s| !s.is_empty()),
         to: Some((v.name.clone(), to_lines)),
         facts,
-        intro: Some(format!("{}\n{}", t("Dear Sir/Madam,"), t("We hereby confirm our order of your products/services with the details and terms below:"))),
+        intro: Some(format!("{}\n{}", t("Dear Sir/Madam,"), t(match (has_goods, has_service) {
+            (true, false) => "We hereby order the following goods with the details and terms below:",
+            (false, true) => "We hereby order the following services with the details and terms below:",
+            _ => "We hereby order the following goods and services with the details and terms below:",
+        }))),
         po: Some(sheet),
         terms: numbered,
         signers: vec![

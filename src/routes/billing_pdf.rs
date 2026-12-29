@@ -2431,8 +2431,8 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         y -= 3.0;
     }
     if let Some(po) = &doc.po {
-        // Sama dengan penawaran: No | Deskripsi | Jml | Harga Satuan | Disc | Jumlah, lalu Subtotal/DPP/PPN/Total.
-        let (c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 11.0, 131.0, 156.0, 168.5, right - 1.8);
+        // Seperti penawaran tanpa kolom Disc (PO tidak punya diskon): No | Deskripsi | Jml | Harga Satuan | Jumlah, lalu Subtotal/DPP/PPN/Total.
+        let (c_desc, c_qty, c_unit, c_amt) = (left + 11.0, 141.0, 167.0, right - 1.8);
         y -= 2.0;
         room!(20.0);
         pen.fill(left, y - 2.6, right - left, 7.4, NAVY);
@@ -2441,7 +2441,6 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pen.text(&t("Description"), 7.3, c_desc, y, true);
         pen.right(&t("Qty"), 7.3, c_qty, y, true);
         pen.right(&t("Unit price"), 7.3, c_unit, y, true);
-        pen.right("Disc", 7.3, c_disc, y, true);
         pen.right(&t("Amount"), 7.3, c_amt, y, true);
         y -= 8.2;
         for (i, (desc, kind, qty, unit, vat, total)) in po.rows.iter().enumerate() {
@@ -2455,9 +2454,6 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             }
             pen.right(qty, 7.6, c_qty, y, false);
             pen.right(&format_idr(*unit), 7.6, c_unit, y, false);
-            pen.color(MUTED);
-            pen.right("-", 7.6, c_disc, y, false);
-            pen.color(INK);
             pen.right(&format_idr(*total - *vat), 7.6, c_amt, y, false);
             pen.color(MUTED);
             pen.text(kind, 6.6, c_desc, y - h, false);
