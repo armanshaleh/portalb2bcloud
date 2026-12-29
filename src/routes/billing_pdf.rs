@@ -1452,7 +1452,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                 pen.text(&format!("NPWP {}", head.npwp), 7.4, left, py, false);
             }
         }
-        if calc::receipt_needs_stamp(ent, paid, doc.total) || doc.stamp_duty > 0 {
+        if paid && (calc::receipt_needs_stamp(ent, paid, doc.total) || doc.stamp_duty > 0) {
             let (bx, by) = (right - sw, y - SIGN_LINE + 1.6);
             pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.7, 0.72, 0.8, None)));
             pen.layer.set_outline_thickness(0.4);

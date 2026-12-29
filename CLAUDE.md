@@ -653,3 +653,4 @@ Menggantikan bagian lama bila bertentangan.
 ## Keputusan 29 Des 2026, bea meterai di faktur tagihan
 - Faktur tagihan perusahaan senilai Rp10 juta ke atas (termasuk PPN) menambah baris "Bea meterai" Rp10.000 ke total. Berlaku di semua jalur pembuatan faktur (trigger database, migrasi 0057). Perorangan tidak dikenai.
 - Faktur yang sudah terbit tidak diubah.
+- Kotak "Tempat meterai" hanya ada di faktur tagihan yang sudah lunas (paid invoice), tidak di faktur tagihan yang belum dibayar.

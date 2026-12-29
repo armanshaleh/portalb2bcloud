@@ -61,9 +61,9 @@ pub fn compute_totals_exempt(items: &[Line], exempt: i64, is_ent: bool) -> Total
     Totals { subtotal: t.subtotal, dpp, vat, stamp_duty: t.stamp_duty, total: t.subtotal + vat + t.stamp_duty }
 }
 
-/// Paid receipts of enterprise customers above Rp 10.000.000 get a stamp box; personal customers never do.
+/// Paid receipts of enterprise customers of Rp 10.000.000 and above get a stamp box; personal customers never do.
 pub fn receipt_needs_stamp(is_ent: bool, paid: bool, total: i64) -> bool {
-    is_ent && paid && total > STAMP_RECEIPT_THRESHOLD
+    is_ent && paid && total >= STAMP_RECEIPT_THRESHOLD
 }
 
 pub fn cycle_months(cycle: &str) -> i64 {
@@ -194,7 +194,7 @@ mod tests {
     #[test]
     fn stamp_only_on_paid_enterprise_receipts_above_10_juta() {
         assert!(receipt_needs_stamp(true, true, 10_000_001));
-        assert!(!receipt_needs_stamp(true, true, 10_000_000));
+        assert!(receipt_needs_stamp(true, true, 10_000_000));
         assert!(!receipt_needs_stamp(true, true, 7_500_000));
         assert!(!receipt_needs_stamp(true, false, 50_000_000));
         assert!(!receipt_needs_stamp(false, true, 50_000_000));
