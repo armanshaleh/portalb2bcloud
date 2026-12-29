@@ -664,3 +664,4 @@ Menggantikan bagian lama bila bertentangan.
 - Semua layanan yang memakai MSA menandatanganinya di depan: Cloud dan Network (General, Transit) bersama SOF; proyek Managed sebelum WO. SAC perusahaan Cloud/Network tidak bisa ditandatangani sebelum MSA sah.
 - Tanpa MSA: Partnership, Managed selain proyek, dan perorangan.
 - Portal tetap berbahasa Indonesia (menu "Surat Perintah Kerja"), judul dokumen cetak berbahasa Inggris (WORK ORDER, dst.). Tulisan "OTC" di portal dan dokumen diganti "NRC".
+- WO (dokumen internal): tanda tangan hanya "Diterbitkan oleh" (manager pembuat WO, kiri) dan "Diterima oleh" (teknisi lapangan atau PIC vendor, kanan), tanpa tanda tangan pelanggan. Alamat cukup di "Lokasi". SN, IP perangkat, dan Laporan berupa titik-titik sampai diisi.
