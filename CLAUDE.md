@@ -634,3 +634,5 @@ Menggantikan bagian lama bila bertentangan.
 - Bandwidth / transit: titik A dipilih pelanggan dari daftar titik interkoneksi, titik B perangkat pelanggan. Perangkat kita di titik A tetap diisi di SAC.
 - Titik interkoneksi diatur di Pengaturan > Perusahaan (daftar, tambah dan hapus satu per satu). Tidak ada daftar bawaan di kode. Bila kosong, form memberi tahu dan S&K mencetak "titik yang disepakati".
 - Halaman Pesanan sales menampilkan titik, koordinat, Target Aktif, dan lampiran pesanan (`/backend/orders/{id}/file`).
+- Pesanan Baru: pilih "Lini Layanan" dahulu, baru "Layanan". Lini yang perlu Verifikasi Lanjutan tampil nonaktif di pilihan lini.
+- Pesanan katalog memberi notifikasi portal dan email, sama seperti Permintaan Layanan. Penerima keduanya: manajer akun pelanggan, Administrator, dan C-level; pelanggan tanpa manajer akun diberitahukan ke seluruh sales.

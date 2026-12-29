@@ -50,6 +50,11 @@
 	const locked = (p: Product) => !!d?.needs_advanced && (p.service_line === 'CLOUD' || p.service_line === 'NETWORK');
 	const open = $derived((d?.products ?? []).filter((p) => !locked(p)));
 	const lockedLines = $derived([...new Set((d?.products ?? []).filter(locked).map((p) => p.service_line as string))]);
+	// Pesanan Baru: pilih lini dahulu, baru layanannya.
+	const openLines = $derived(Object.keys(LINE).filter((l) => open.some((p) => p.service_line === l)));
+	let pickedLine = $state('');
+	const orderLine = $derived(openLines.includes(pickedLine) ? pickedLine : (openLines[0] ?? ''));
+	const offered = $derived(open.filter((p) => p.service_line === orderLine));
 
 	let busy = $state(false);
 	let sent = $state(0); // mengosongkan isian lokasi & lampiran sesudah terkirim
@@ -67,7 +72,7 @@
 		const res = await postMultipart(url, new FormData(el));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { el.reset(); product = ''; line = 'NETWORK'; category = ''; sent += 1; pd.load(true); }
+		if (res.ok) { el.reset(); product = ''; pickedLine = ''; line = 'NETWORK'; category = ''; sent += 1; pd.load(true); }
 	}
 </script>
 
@@ -88,11 +93,12 @@
 				<section class="wz-card">
 					<CardHead title={t('New Order')} />
 					<form class="stack" onsubmit={(e) => send(e, '/user/orders')}>
-						<label class="wz-field"><span class="wz-label">{t('Service')}</span>
+						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" value={orderLine} onchange={(e) => { pickedLine = e.currentTarget.value; product = ''; }}>{#each openLines as l (l)}<option value={l}>{LINE[l]}</option>{/each}{#each lockedLines as l (l)}<option disabled>{LINE[l]} ({t('needs Advanced Verification')})</option>{/each}</select></label>
+							<label class="wz-field"><span class="wz-label">{t('Service')}</span>
 							<select class="wz-input" name="product_id" bind:value={product} required>
 								<option value="">{t('Choose a service…')}</option>
-								{#each open as p (p.id)}<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
-								{#each lockedLines as l (l)}<option disabled>— {LINE[l]} ({t('needs Advanced Verification')}) —</option>{/each}
+								{#each offered as p (p.id)}<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
+								
 							</select>
 						</label>
 						<div class="f2">

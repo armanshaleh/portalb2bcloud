@@ -406,10 +406,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
     let summary = format!("{name} · {}", need.chars().take(80).collect::<String>());
     // Sales: notifikasi di portal + email.
-    let sales: Vec<(Uuid, String)> = sqlx::query_as("SELECT id, email FROM users WHERE staff_level IS NOT NULL AND ('SALES' = ANY(divisions) OR staff_level IN ('ADMINISTRATOR', 'CLEVEL')) AND account_enabled(id)")
-        .fetch_all(&state.db)
-        .await
-        .unwrap_or_default();
+    let sales = sales_for(&state.db, c.id).await;
     for (uid, email) in &sales {
         sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'New service inquiry', $2, '/backend/orders?tab=INQUIRY')").bind(uid).bind(&summary).execute(&state.db).await?;
         // Kanvas e-inquiry.
@@ -451,6 +448,20 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     }
     audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;
     Ok(redirect_ok(back, "Inquiry sent. Our sales team will contact you."))
+}
+
+/// Penerima pemberitahuan penjualan: manajer akun pelanggan, Administrator, dan C-level.
+/// Pelanggan tanpa manajer akun diberitahukan ke seluruh sales.
+async fn sales_for(db: &sqlx::PgPool, customer: Uuid) -> Vec<(Uuid, String)> {
+    sqlx::query_as(
+        "SELECT u.id, u.email FROM users u, (SELECT account_manager_id AS am FROM customers WHERE id = $1) c
+         WHERE u.staff_level IS NOT NULL AND account_enabled(u.id)
+           AND (u.staff_level IN ('ADMINISTRATOR', 'CLEVEL') OR u.id = c.am OR (c.am IS NULL AND 'SALES' = ANY(u.divisions)))",
+    )
+    .bind(customer)
+    .fetch_all(db)
+    .await
+    .unwrap_or_default()
 }
 
 /// Kebutuhan lokasi kategori `c`; kosong mengikuti lini.
@@ -574,6 +585,50 @@ pub async fn create_order(State(state): State<AppState>, Client(user): Client, m
     .execute(&state.db)
     .await
     .map_err(|e| guard_to_flash(e.into(), back))?;
+    // Sales: notifikasi di portal + email, sama seperti permintaan layanan.
+    let (item, line): (String, String) = sqlx::query_as("SELECT name, service_line::text FROM products WHERE id = $1").bind(product).fetch_one(&state.db).await?;
+    let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
+    let summary = format!("{name} · {item} × {quantity}");
+    let badge = crate::mail::line_badge(Some(&line));
+    let (cycle_id, cycle_en) = match cycle.as_str() {
+        "QUARTERLY" => ("Triwulanan", "Quarterly"),
+        "ANNUALLY" => ("Tahunan", "Annually"),
+        _ => ("Bulanan", "Monthly"),
+    };
+    // Baris yang kosong tidak ikut dicetak.
+    let rows = |labels: [&str; 4]| {
+        let location = if site.point_a.is_empty() { site.location.as_str() } else if site.location.starts_with("Titik interkoneksi ") { "" } else { site.location.as_str() };
+        let target = if site.target_text.is_empty() { String::new() } else { crate::mail::one_line(&site.target_text) };
+        [(labels[0], crate::mail::one_line(location)), (labels[1], site.coords.clone()), (labels[2], site.point_a.clone()), (labels[3], site.point_b.clone())]
+            .into_iter()
+            .chain([("Target", target)])
+            .filter(|(_, v)| !v.trim().is_empty())
+            .map(|(k, v)| format!("\n| {k}: {v}"))
+            .collect::<String>()
+    };
+    let (files_id, files_en) = if stored.is_some() { ("\n| Lampiran: 1 file", "\n| Attachment: 1 file") } else { ("", "") };
+    let body = format!(
+        "@@ {badge}\n\n# Pesanan baru\n\n{} ({}) memesan layanan dari katalog:\n\n| Layanan: {}\n| Jumlah: {quantity}\n| Siklus tagihan: {cycle_id}{}{files_id}\n\n[[Buka di Pesanan]] {}/backend/orders",
+        crate::mail::one_line(&name),
+        c.customer_code,
+        crate::mail::one_line(&item),
+        rows(["Lokasi", "Titik koordinat", "Titik A", "Titik B"]),
+        state.cfg.app_url
+    );
+    let en = format!(
+        "# New Order\n\n{} ({}) ordered a service from the catalogue:\n\n| Service: {}\n| Quantity: {quantity}\n| Billing cycle: {cycle_en}{}{files_en}\n\n[[Open in Orders]] {}/backend/orders",
+        crate::mail::one_line(&name),
+        c.customer_code,
+        crate::mail::one_line(&item),
+        rows(["Location", "Coordinates", "Point A", "Point B"]),
+        state.cfg.app_url
+    );
+    let body = crate::mail::bilingual(&body, &en);
+    let subject = crate::mail::bilingual(&format!("[Wise Zone] Pesanan baru · {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New order · {}", crate::mail::one_line(&name)));
+    for (uid, email) in sales_for(&state.db, c.id).await {
+        sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'New order', $2, '/backend/orders')").bind(uid).bind(&summary).execute(&state.db).await?;
+        let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: &email, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
+    }
     Ok(redirect_ok(back, "Order submitted. We'll review it and send a quotation."))
 }
 
