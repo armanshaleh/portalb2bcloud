@@ -870,7 +870,12 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         terms.push((t("Date Required"), long_date(d)));
     }
     if let Some(l) = po.delivery_location.clone().filter(|s| !s.is_empty()) {
-        terms.push((t("Delivery / Installation Location"), l));
+        let label = match (has_goods, has_service) {
+            (true, false) => "Delivery Location",
+            (false, true) => "Installation Location",
+            _ => "Delivery / Installation Location",
+        };
+        terms.push((t(label), l));
     }
     if let (true, Some(m)) = (has_service, po.subscription_months) {
         terms.push((t("Subscription Period"), format!("{} {m} {}", t("Subscription services: minimum"), t("months from activation, as quoted."))));
@@ -886,7 +891,12 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
     billing.push(format!("{} {}.", t("Send the invoice together with the tax invoice (Faktur Pajak) to"), head.finance_email()));
     terms.push((t("Invoicing"), billing.join(" ")));
     terms.push((t("Confirmation"), t("Please return this order signed within 3 working days.")));
-    terms.push((t("Cancellation"), t("We may cancel this order if delivery or activation passes the agreed date.")));
+    let cancel = match (has_goods, has_service) {
+        (true, false) => "We may cancel this order if delivery passes the agreed date.",
+        (false, true) => "We may cancel this order if installation passes the agreed date.",
+        _ => "We may cancel this order if delivery or installation passes the agreed date.",
+    };
+    terms.push((t("Cancellation"), t(cancel)));
     if let Some(n) = po.notes.clone().filter(|s| !s.is_empty()) {
         terms.push((t("Notes"), n));
     }

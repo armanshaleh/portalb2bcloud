@@ -271,12 +271,12 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Tabel: No · Deskripsi Barang/Layanan (baris keterangan: Barang / Jasa berlangganan (bulanan) / Jasa berlangganan · dibayar sekali di awal) · Jumlah · Harga Satuan · PPN · Total; Grand Total + terbilang, di bawahnya "PPN 12% dihitung dari DPP 11/12." (rata kanan).
 - **Satuan Jumlah**: barang = pcs; local loop / IP transit = kapasitas (Mbps/Gbps); colocation = U.
 - Ketentuan (urut): Referensi ("Mohon cantumkan nomor PO ini pada penawaran dan faktur tagihan Anda"), Tanggal Diperlukan (barang tiba / layanan aktif),
-  Lokasi Pengiriman / Instalasi, Masa Berlangganan (khusus jasa berlangganan), Pembayaran, Penagihan, Konfirmasi (PO ditandatangani balik dalam 3 hari kerja), Pembatalan (pengiriman barang atau aktivasi melewati tanggal yang disepakati).
+  Lokasi Pengiriman (PO barang) atau Lokasi Instalasi (PO jasa), Masa Berlangganan (khusus jasa berlangganan), Pembayaran, Penagihan, Konfirmasi (PO ditandatangani balik dalam 3 hari kerja), Pembatalan (PO barang: pengiriman melewati tanggal yang disepakati; PO jasa: instalasi melewati tanggal yang disepakati).
 - Pembayaran: jasa berlangganan bulanan (biaya registrasi sekali di awal); barang sekali bayar.
 - Penagihan: jasa berlangganan → faktur di awal bulan berjalan, tenggat bayar sampai tanggal 25 bulan berjalan; barang → faktur setelah barang diterima.
   Faktur tagihan beserta Faktur Pajak dikirim ke **finance@artawise.com**. Tidak ada kontak NOC di PO.
 - TTD: "Dipesan oleh" (PT Arta Teletama Teknologi) | "Disetujui dan dikonfirmasi oleh" (vendor).
-- Form PO Baru: Tanggal Diperlukan + Lokasi Pengiriman / Instalasi; item punya jenis (barang / jasa berlangganan; biaya awal = jasa tidak bulanan) dan satuan.
+- Form PO Baru: Tanggal Diperlukan + Lokasi Pengiriman (vendor barang) atau Lokasi Instalasi (vendor jasa); item punya jenis (barang / jasa berlangganan; biaya awal = jasa tidak bulanan) dan satuan.
 
 ### Email (template)
 - Semua email memakai **logo Wise Zone** (bukan logo per lini); lini layanan tampil sebagai label kecil di kanan atas kartu (email sistem tanpa label).
