@@ -22,6 +22,7 @@ pub mod shared;
 pub mod spk;
 pub mod staff;
 
+use axum::extract::FromRequestParts;
 use crate::state::AppState;
 use axum::extract::{DefaultBodyLimit, Request, State};
 use axum::http::{header, HeaderValue, Method, StatusCode};
@@ -88,13 +89,29 @@ async fn session_expired() -> Response {
     )
 }
 
-/// Maintenance mode (kanvas "Sedang pemeliharaan"): with `MAINTENANCE_UNTIL` set (e.g. "03:00 WIB") every page shows the
-/// maintenance notice; static files, health check and machine endpoints keep working. Network services are not affected.
-async fn maintenance(req: Request, next: Next) -> Response {
-    let until = std::env::var("MAINTENANCE_UNTIL").ok().filter(|v| !v.trim().is_empty());
+/// Maintenance mode (kanvas "Sedang pemeliharaan"): switched on from Settings, or with `MAINTENANCE_UNTIL` (e.g. "03:00 WIB").
+/// Everyone sees the maintenance notice except Administrator and C-level; sign-in, static files, health check and machine
+/// endpoints keep working. Network services are not affected.
+async fn maintenance(State(state): State<AppState>, req: Request, next: Next) -> Response {
     let path = req.uri().path();
-    let Some(until) = until else { return next.run(req).await };
-    if path.starts_with("/static/") || path == "/healthz" || path.starts_with("/api/public/") {
+    let open = ["/static/", "/api/public/", "/app/_app/"].iter().any(|p| path.starts_with(p))
+        || ["/healthz", "/auth", "/auth/2fa", "/captcha.svg", "/logout", "/session-expired", "/api/v1/i18n"].contains(&path);
+    if open {
+        return next.run(req).await;
+    }
+    let env = |k: &str| std::env::var(k).ok().filter(|v| !v.trim().is_empty());
+    let (until, note) = match env("MAINTENANCE_UNTIL") {
+        Some(until) => (until, env("MAINTENANCE_NOTE").unwrap_or_default()),
+        // A database problem must not show the notice by itself.
+        None => match crate::settings::Maintenance::load(&state.db).await {
+            Ok(m) if m.on => (m.until, m.note),
+            _ => return next.run(req).await,
+        },
+    };
+    let (mut parts, body) = req.into_parts();
+    let user = crate::auth::MaybeUser::from_request_parts(&mut parts, &state).await;
+    let req = Request::from_parts(parts, body);
+    if matches!(user, Ok(crate::auth::MaybeUser(Some(ref u))) if matches!(u.level.as_deref(), Some("ADMINISTRATOR" | "CLEVEL"))) {
         return next.run(req).await;
     }
     let body = format!(
@@ -109,12 +126,14 @@ async fn maintenance(req: Request, next: Next) -> Response {
             icon: "settings",
             title: "Under maintenance",
             body: &body,
-            note: std::env::var("MAINTENANCE_NOTE").unwrap_or_default(),
+            note,
             action: None,
             warning: true,
         },
     );
     res.headers_mut().insert(header::RETRY_AFTER, HeaderValue::from_static("600"));
+    // Tells the app, already open in a browser, to reload into this page.
+    res.headers_mut().insert("x-wz-maintenance", HeaderValue::from_static("1"));
     res
 }
 
@@ -311,6 +330,7 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/audit-logs/export.csv", get(staff::audit_csv))
         .route("/backend/settings", get(settings_page::show).post(settings_page::save))
         .route("/backend/settings/email-interval", post(settings_page::save_interval))
+        .route("/backend/settings/maintenance", post(settings_page::save_maintenance))
         .route("/backend/quote-terms", get(quote_terms::editor))
         .route("/backend/quote-terms/new", post(quote_terms::create))
         .route("/backend/quote-terms/preview", post(quote_terms::preview))
@@ -354,7 +374,7 @@ pub fn router(state: AppState) -> Router {
         .layer(DefaultBodyLimit::max(MB))
         .merge(uploads)
         .fallback(not_found)
-        .layer(middleware::from_fn(maintenance))
+        .layer(middleware::from_fn_with_state(state.clone(), maintenance))
         .layer(middleware::from_fn(api_v1::json_actions))
         .layer(middleware::from_fn(api_v1::app_redirect))
         .layer(middleware::from_fn_with_state(state.clone(), same_origin))

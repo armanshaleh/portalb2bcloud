@@ -5,7 +5,7 @@ use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
 use crate::render::page;
 use crate::security::valid_email;
-use crate::settings::{seal_secret, CompanySettings, Mailbox, Office, SmtpProfile, SmtpProfiles};
+use crate::settings::{seal_secret, CompanySettings, Mailbox, Maintenance, Office, SmtpProfile, SmtpProfiles};
 use crate::state::AppState;
 use crate::util::{audit, len_between};
 use axum::extract::{Path, State};
@@ -96,13 +96,14 @@ pub async fn show(
     let mut offices = s.offices.clone();
     offices.resize(3, Office { label: String::new(), address: String::new() });
     let quote_terms = super::quote_terms::load_all(&state.db).await?;
+    let maintenance = Maintenance::load(&state.db).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "staff/settings.html",
         context! { title => "Company Settings", subtitle => "Letterhead, payment accounts and payment terms", phones => s.phone.split('/').map(str::trim).filter(|p| !p.is_empty()).map(String::from).collect::<Vec<_>>(), s, offices,
-                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search, quote_terms, terms_back => "/backend/settings" },
+                   updated_at => updated.as_ref().map(|u| u.0), updated_by => updated.and_then(|u| u.1), mailboxes, noreply, queue, queued, interval_secs, qpager, qcounts, qstatus => status, qsearch_enc => super::paging::encode(&search), qsearch => search, quote_terms, terms_back => "/backend/settings", maintenance },
     )
     .await
 }
@@ -379,6 +380,28 @@ pub async fn test_noreply(State(state): State<AppState>, Superuser(user): Superu
 #[derive(Deserialize)]
 pub struct IntervalForm {
     interval_secs: String,
+}
+
+#[derive(Deserialize)]
+pub struct MaintenanceForm {
+    on: Option<String>,
+    #[serde(default)]
+    until: String,
+    #[serde(default)]
+    note: String,
+}
+
+pub async fn save_maintenance(State(state): State<AppState>, Superuser(user): Superuser, Form(f): Form<MaintenanceForm>) -> AppResult<Response> {
+    let m = Maintenance { on: f.on.is_some(), until: f.until.trim().to_string(), note: f.note.trim().to_string() };
+    if m.on && !len_between(&m.until, 1, 40) {
+        return Err(AppError::flash(BACK, "Fill in the estimated finish time.".to_string()));
+    }
+    if m.until.chars().count() > 40 || m.note.chars().count() > 200 {
+        return Err(AppError::flash(BACK, "The finish time or note is too long.".to_string()));
+    }
+    m.save(&state.db, user.id).await?;
+    audit(&state.db, Some(user.id), Some(&user.email), "settings.maintenance", "settings", None, Some(serde_json::json!({ "on": m.on, "until": m.until }))).await?;
+    Ok(redirect_ok(BACK, if m.on { "Maintenance mode is on." } else { "Maintenance mode is off." }))
 }
 
 /// Seconds between two emails from the same account (1–60).

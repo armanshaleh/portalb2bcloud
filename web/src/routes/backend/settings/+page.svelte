@@ -34,7 +34,7 @@
 	type S = { phone: string; email_billing: string; email_sales: string; email_finance: string; email_procurement: string; email_legal: string; website: string; npwp: string; legal_name: string; peering_asn: string; interconnect_points: string; partner_bhp_pct: string; partner_uso_pct: string; noc_phone: string; noc_email: string; escalation: string; payment_info: string; payment_info_personal: string; due_cloud: number; due_network: number; due_managed: number; due_merged: number };
 	type Mb = { key: string; address: string; enabled: boolean; host: string; port: number; security: string; username: string; saved_pw: boolean; active: boolean };
 	type Q = { to_addr: string; subject: string; mailbox: string | null; via: string | null; status: string; attempts: number; last_error: string | null; created_at: string };
-	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[] };
+	type Data = { s: S; phones: string[]; offices: { label: string; address: string }[]; updated_at: string | null; updated_by: string | null; mailboxes: Mb[]; noreply: { from: string } | null; queue: Q[]; queued: number; interval_secs: number; qpager: PagerData; quote_terms: Tpl[]; maintenance: { on: boolean; until: string; note: string } };
 
 	const TABS = ['company', 'payments', 'email', 'terms'];
 	// Nama tab di alamat mengikuti labelnya.
@@ -55,6 +55,7 @@
 	let offices = $state<{ label: string; address: string }[]>([]);
 	let mbs = $state<Record<string, Record<string, string | boolean>>>({});
 	let interval = $state('2');
+	let mt = $state({ on: false, until: '', note: '' });
 	let testTo = $state('');
 	let initKey = '';
 	$effect(() => {
@@ -69,6 +70,7 @@
 		offices = d.offices.map((o) => ({ ...o }));
 		mbs = Object.fromEntries(d.mailboxes.map((m) => [m.key, { enabled: m.enabled, host: m.host, port: String(m.port), security: m.security, username: m.username, password: '', clear_password: false }]));
 		interval = String(d.interval_secs);
+		mt = { ...d.maintenance };
 		if (!testTo) testTo = session.me?.user.email ?? '';
 	});
 
@@ -170,6 +172,18 @@
 						</div>
 					</div>
 					{@render foot()}
+				</form>
+				<form class="of-wrap" onsubmit={(e) => { e.preventDefault(); act('mt', '/backend/settings/maintenance', { on: mt.on ? '1' : undefined, until: mt.until, note: mt.note }); }}>
+					<div style="display: flex; justify-content: space-between; gap: 12px; align-items: flex-start">
+						<div><p class="wz-label">{t('Maintenance Mode')}</p><p class="cap">{t('Customers and visitors see the maintenance page. Only the Administrator and C-level can still use the portal.')}</p></div>
+						{#if d.maintenance.on}<Badge tone="warning" text={t('Active')} />{/if}
+					</div>
+					<label class="check"><input type="checkbox" bind:checked={mt.on} /><span>{t('Turn on maintenance mode')}</span></label>
+					<div class="set-g" style="padding: 0">
+						<label class="set-f"><span class="wz-label">{t('Estimated Finish')}</span><input class="wz-input" maxlength="40" required={mt.on} placeholder="03:00 WIB" bind:value={mt.until} /></label>
+						<label class="set-f"><span class="wz-label">{t('Notes (optional)')}</span><input class="wz-input" maxlength="200" placeholder={t('Example: system upgrade')} bind:value={mt.note} /></label>
+					</div>
+					<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'mt'}><Icon name="device-floppy" class="wz-icon" />{t('Save')}</button></div>
 				</form>
 			{:else if tab === 'payments'}
 				<form onsubmit={(e) => { e.preventDefault(); saveSettings(); }}>

@@ -408,6 +408,35 @@ pub fn interconnect_list(v: &str) -> Vec<String> {
     v.split(',').map(|x| x.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|x| !x.is_empty()).collect()
 }
 
+/// Maintenance mode, switched on from Settings (`app_settings` key `maintenance`).
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct Maintenance {
+    pub on: bool,
+    pub until: String,
+    pub note: String,
+}
+
+impl Maintenance {
+    /// The saved switch; `MAINTENANCE_UNTIL` in the server environment turns it on regardless.
+    pub async fn load(db: &PgPool) -> AppResult<Self> {
+        let saved: Option<sqlx::types::Json<Maintenance>> = sqlx::query_scalar("SELECT value FROM app_settings WHERE key = 'maintenance'").fetch_optional(db).await?;
+        Ok(saved.map(|j| j.0).unwrap_or_default())
+    }
+
+    pub async fn save(&self, db: &PgPool, by: uuid::Uuid) -> AppResult<()> {
+        sqlx::query(
+            "INSERT INTO app_settings (key, value, updated_by) VALUES ('maintenance', $1, $2)
+             ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now()",
+        )
+        .bind(sqlx::types::Json(self))
+        .bind(by)
+        .execute(db)
+        .await?;
+        Ok(())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

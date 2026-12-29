@@ -3424,5 +3424,14 @@
   "No location": "Tanpa lokasi",
   "Remove point": "Hapus titik",
   "Offered as point A on orders, service requests and coverage checks, and printed on Wise Network quotations.": "Jadi pilihan titik A di pesanan, permintaan layanan, dan cek coverage, serta dicetak di penawaran Wise Network.",
-  "No interconnection point is set up yet. Add it in Settings.": "Titik interkoneksi belum diatur. Tambahkan di Pengaturan."
+  "No interconnection point is set up yet. Add it in Settings.": "Titik interkoneksi belum diatur. Tambahkan di Pengaturan.",
+  "Maintenance Mode": "Mode Pemeliharaan",
+  "Turn on maintenance mode": "Aktifkan mode pemeliharaan",
+  "Estimated Finish": "Perkiraan Selesai",
+  "Example: system upgrade": "Contoh: peningkatan sistem",
+  "Customers and visitors see the maintenance page. Only the Administrator and C-level can still use the portal.": "Pelanggan dan pengunjung melihat halaman sedang pemeliharaan. Hanya Administrator dan C-level yang tetap bisa memakai portal.",
+  "Fill in the estimated finish time.": "Isi perkiraan waktu selesai.",
+  "The finish time or note is too long.": "Perkiraan selesai atau catatan terlalu panjang.",
+  "Maintenance mode is on.": "Mode pemeliharaan aktif.",
+  "Maintenance mode is off.": "Mode pemeliharaan dimatikan."
 }

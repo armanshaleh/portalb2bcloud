@@ -637,3 +637,9 @@ Menggantikan bagian lama bila bertentangan.
 - Pesanan Baru: pilih "Lini Layanan" dahulu, baru "Layanan". Lini yang perlu Verifikasi Lanjutan tampil nonaktif di pilihan lini.
 - Pesanan katalog memberi notifikasi portal dan email, sama seperti Permintaan Layanan. Penerima keduanya: manajer akun pelanggan, Administrator, dan C-level; pelanggan tanpa manajer akun diberitahukan ke seluruh sales.
 - Label isian memakai "(Opsional)" dengan O besar, dan "Jenis Layanan" dengan huruf besar di tiap kata.
+
+## Keputusan 29 Des 2026, mode pemeliharaan di Pengaturan
+
+- Pengaturan > Perusahaan punya kartu "Mode Pemeliharaan": centang aktif, Perkiraan Selesai (wajib bila aktif), Catatan (Opsional), tombol Simpan sendiri. Hanya Administrator yang bisa membuka Pengaturan.
+- Saat aktif, Administrator dan C-level tetap bisa memakai portal; pelanggan, pengunjung, dan staf lain melihat halaman "Sedang pemeliharaan". Halaman masuk (/auth), berkas statis, /healthz, dan /api/public tetap jalan.
+- Env `MAINTENANCE_UNTIL` tetap berlaku dan menyalakan mode ini tanpa memandang pengaturan, dengan pengecualian akses yang sama.

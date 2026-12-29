@@ -20,12 +20,20 @@ export function signedIn() {
 	waiting = [];
 	w.forEach((done) => done());
 }
+/** Maintenance mode was switched on: reload so the server shows its notice. */
+function underMaintenance(res: Response) {
+	const on = res.headers.has('x-wz-maintenance');
+	if (on) location.reload();
+	return on;
+}
+
 const needsSignIn = (x: { auth?: boolean; ok?: boolean; redirect?: string } | null) =>
 	!!x && x.ok === false && (x.auth === true || !!x.redirect?.startsWith('/session-expired'));
 
 /** GET JSON; without a session the sign-in popup opens and the request is repeated afterwards. */
 export async function getJson<T>(url: string): Promise<T> {
 	const res = await fetch(url, { headers: { ...APP_HEADER, accept: 'application/json' }, credentials: 'same-origin' });
+	if (underMaintenance(res)) return new Promise<T>(() => {});
 	const type = res.headers.get('content-type') || '';
 	const data = type.includes('application/json') ? await res.json() : null;
 	if (res.status === 401 || needsSignIn(data) || (res.redirected && res.url.includes('/auth'))) {
@@ -54,6 +62,7 @@ export async function postForm(url: string, data: Record<string, string | string
 			body,
 			credentials: 'same-origin'
 		});
+		if (underMaintenance(res)) return new Promise<ActionResult>(() => {});
 		const type = res.headers.get('content-type') || '';
 		if (!type.includes('application/json')) return { ok: false, message: res.status === 403 ? 'Not allowed.' : 'Something went wrong. Try again.' };
 		const out = (await res.json()) as ActionResult;
@@ -73,6 +82,7 @@ export async function postMultipart(url: string, body: FormData): Promise<Action
 	clearPageCache();
 	try {
 		const res = await fetch(url, { method: 'POST', headers: { ...APP_HEADER, accept: 'application/json' }, body, credentials: 'same-origin' });
+		if (underMaintenance(res)) return new Promise<ActionResult>(() => {});
 		const type = res.headers.get('content-type') || '';
 		if (!type.includes('application/json')) return { ok: false, message: res.status === 413 ? 'The file is too large.' : 'Something went wrong. Try again.' };
 		const out = (await res.json()) as ActionResult;
