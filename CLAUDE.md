@@ -598,3 +598,32 @@ Menggantikan bagian lama bila bertentangan.
 - **NPWP** baru ada saat pendaftaran: kalau sama dengan pelanggan lain, pendaftaran tetap masuk dan C level serta Direktur diberi notifikasi untuk mengecek.
 - Pengundang atau pembuat prospek yang bukan sales (mis. Direktur) bisa memilih manajer akun; bawaannya "Saya sendiri". Sales selalu dirinya sendiri.
 - Data lama: manajer akun diisi dari pembuat penawaran terakhir, kalau belum ada dari yang mengundang / membuat prospek.
+
+## Keputusan 29 Des 2026, Wise Network (lokasi, penawaran, SOF, MSA; menggantikan bagian lama bila bertentangan)
+
+### Lokasi layanan
+- Bandwidth internet dan global transit & content: pelanggan memilih titik interkoneksi (daftar di Pengaturan, bawaan CYBER1, IDC 3D, MTEN) dan wajib mengisi Titik B (perangkat pelanggan). Titik A (perangkat kita) tidak diisi, dicatat di SAC.
+- Fiber optik internet: pelanggan mengisi alamat + koordinat (Titik B). Titik A (ke POP) dicatat di SAC.
+- Fiber optik backhaul: pelanggan mengisi Titik A (titik interkoneksi) dan Titik B (alamat + koordinat).
+- Calon pelanggan (belum member): sales yang mengisi di Cek Coverage pada halaman prospek. Cek coverage wajib sebelum penawaran Wise Network, kecuali perubahan layanan yang sudah berjalan.
+- Penawaran tidak mencetak Titik A sama sekali (backhaul: titik interkoneksi pilihan pelanggan tercetak sebagai Lokasi Layanan). SOF mencetak baris Titik A: "Dicantumkan di SAC" untuk bandwidth, transit, dan fiber internet.
+- Permintaan layanan Managed: lokasi opsional. Cloud: tanpa lokasi. Migrasi 0055.
+
+### Penawaran dan S&K
+- S&K dicetak dua kolom kanan-kiri dengan jarak baris normal; boleh 2 halaman, jangan dirapatkan.
+- NRC tidak punya "Rincian"; hanya MRC.
+- Tag S&K Network: `[fiber]`, `[interkoneksi]`, `[backhaul]`, `[internet]` (semua selain backhaul).
+- Backhaul: tanpa poin IP publik dan larangan jual; boleh mengangkut trafik pelanggan mereka, izin dan regulasi ditanggung pelanggan.
+- SHC dianggap disetujui bila sampai akhir masa uji coba tidak ada keluhan tertulis.
+- Berhenti sebelum kontrak habis: bayar penuh sisa masa kontrak, kecuali SLA tidak tercapai 3 bulan berturut-turut (Cloud dan Network).
+- Bahasa: kalimat lengkap dan formal, bukan potongan "A: B; C".
+
+### MSA
+- Pasal 4: penangguhan Cloud setelah 3 bulan tunggakan, Network dan Managed 1 bulan; tagihan baru tidak terbit selama ditangguhkan.
+- Pasal 5: potongan SLA = MRC ÷ jumlah hari bulan itu × jam gangguan di atas batas ÷ 24.
+- Pasal 10: biaya seluruh sisa masa kontrak. Istilah NRC, bukan OTC.
+- Meterai di ujung kiri garis tanda tangan (MSA, SPK mitra, kuitansi).
+
+### Belum dibahas
+- Partnership (SOF masih "masalah teknis"), penawaran Managed, transit masih kontrak maksimal 1 tahun.
+- Menunggu "kerjakan": Jenis layanan mengikuti kategori di Produk & Harga, dan pengaturan "Kebutuhan lokasi" per kategori.

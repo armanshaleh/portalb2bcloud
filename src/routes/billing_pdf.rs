@@ -229,6 +229,18 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
     if doc.doc_type == "QUO" {
         let monthly = items.iter().any(|i| i.line_kind == "MRC");
         extra.payment = Some(i18n::tr_in(lang, if monthly { "Monthly" } else { "One-time payment" }));
+        let descs: Vec<&str> = items.iter().map(|i| i.description.as_str()).collect();
+        let key = sk_key_for(&state.db, doc.service_line.as_deref(), &descs).await?;
+        extra.split = match doc.service_line.as_deref() {
+            Some("CLOUD") => true,
+            Some("NETWORK") => !is_kso_quote(&state.db, Some("NETWORK"), &descs).await?,
+            _ => false,
+        };
+        extra.transit = key == "TRANSIT";
+        let mrc_names: Vec<&str> = items.iter().filter(|i| i.line_kind == "MRC").map(|i| i.description.as_str()).collect();
+        extra.fiber = !extra.transit && is_fiber(&state.db, &mrc_names).await?;
+        extra.backhaul = extra.fiber && is_backhaul(&state.db, &mrc_names).await?;
+        extra.points = join_or(&crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points));
         if monthly && doc.service_line.as_deref() == Some("CLOUD") {
             let id = lang == "id";
             extra.payment = Some(
@@ -268,6 +280,28 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
                 .or(site),
             _ => site,
         };
+        if doc.service_line.as_deref() == Some("NETWORK") && !mrc_names.is_empty() {
+            let (pop, point_b): (String, String) = sqlx::query_as("SELECT k.pop, k.point_b FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1")
+                .bind(doc.id)
+                .fetch_optional(&state.db)
+                .await?
+                .unwrap_or_default();
+            let later = if lang == "id" { "Dicantumkan di SAC" } else { "Recorded in the SAC" };
+            let or = |v: String, d: &str| if v.trim().is_empty() { d.to_string() } else { v };
+            let place = extra.location.take().unwrap_or_default();
+            let place = place.split_once('\n').map(|(a, c)| format!("{a} ({c})")).unwrap_or(place);
+            // Titik A tidak dicetak di penawaran (rinciannya ada di SOF dan SAC).
+            if extra.fiber && is_backhaul(&state.db, &mrc_names).await? {
+                // Backhaul: lokasi layanan = titik interkoneksi pilihan pelanggan, titik B = last mile.
+                extra.sites.push(("Lokasi layanan", "Service location", or(pop, later)));
+                extra.sites.push(("Titik B", "Point B", or(place, "\u{2014}")));
+            } else if extra.fiber {
+                extra.sites.push(("Lokasi layanan", "Service location", or(place, "\u{2014}")));
+            } else {
+                extra.sites.push(("Lokasi layanan", "Service location", or(place.trim_start_matches("Titik interkoneksi ").to_string(), later)));
+                extra.sites.push(("Titik B", "Point B", or(point_b, "\u{2014}")));
+            }
+        }
     } else {
         if doc.is_recurring {
             let first = doc.issue_date.with_day(1).unwrap_or(doc.issue_date);
@@ -339,7 +373,8 @@ pub async fn preview_quotation(state: &AppState, line: &str, points: Vec<String>
     let bill = BillTo { nik: None, npwp: None, address: None, phone: Some("+62 812-0000-0000".into()), contact_name: Some("Nama PIC".into()), contact_email: Some("pic@contoh.co.id".into()), contact_phone: None };
     let sk = if points.is_empty() { None } else { Some(points) };
     let colo = (line == "CLOUD").then(|| "1 A".to_string());
-    let extra = BillExtra { rows: vec![("SKU".into(), String::new(), String::new())], contact_name: Some("Nama PIC".into()), colo, ..Default::default() };
+    let points_list = join_or(&crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points));
+    let extra = BillExtra { rows: vec![("SKU".into(), String::new(), String::new())], contact_name: Some("Nama PIC".into()), colo, split: matches!(line, "CLOUD" | "NETWORK"), points: points_list, ..Default::default() };
     let bytes = tokio::task::spawn_blocking(move || render(&doc, &items, &bill, "id", &head, sk, &extra))
         .await
         .map_err(|e| anyhow::anyhow!(e))?
@@ -626,6 +661,14 @@ const MONTHS: [&str; 12] = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Au
 /// line, signer, payment/location (quotation), period/references (invoice).
 #[derive(Default)]
 pub struct BillExtra {
+    /// Tata letak penawaran Cloud dan Network: satuan, jenis NRC/MRC, dua kotak total, S&K dua kolom.
+    pub split: bool,
+    /// Network fiber optik: diserahkan di lokasi pelanggan (selain itu di titik interkoneksi).
+    pub fiber: bool,
+    pub backhaul: bool,
+    pub transit: bool,
+    /// Titik interkoneksi dari Pengaturan, sudah dirangkai untuk S&K.
+    pub points: String,
     /// Penawaran colocation: daya bawaan produk ("10 A"); `None` = bukan colocation.
     pub colo: Option<String>,
     /// Per item: (SKU, product description, meta line e.g. "Wise Cloud · SVC-26-00004").
@@ -642,8 +685,71 @@ pub struct BillExtra {
     pub signer: Option<(String, String, Option<crate::signature::SigImage>)>,
     pub payment: Option<String>,
     pub location: Option<String>,
+    /// Network: baris lokasi (label id, label en, isi).
+    pub sites: Vec<(&'static str, &'static str, String)>,
     pub period: Option<String>,
     pub references: Vec<String>,
+}
+
+/// Wise Network fiber optik dikenali dari nama layanan bulanan atau kategorinya (fiber, serat, Metro Ethernet).
+pub async fn is_fiber(db: &sqlx::PgPool, mrc_names: &[&str]) -> Result<bool, sqlx::Error> {
+    named_like(db, mrc_names, &["fiber", "fibre", "serat", "metro"]).await
+}
+
+/// Backhaul menghubungkan titik interkoneksi (A) dengan last mile pelanggan (B).
+pub async fn is_backhaul(db: &sqlx::PgPool, mrc_names: &[&str]) -> Result<bool, sqlx::Error> {
+    named_like(db, mrc_names, &["backhaul"]).await
+}
+
+async fn named_like(db: &sqlx::PgPool, mrc_names: &[&str], words: &[&str]) -> Result<bool, sqlx::Error> {
+    let names: Vec<String> = mrc_names.iter().map(|n| n.trim().to_lowercase()).collect();
+    let categories: Vec<String> = sqlx::query_scalar("SELECT lower(c.name) FROM products p JOIN product_categories c ON c.id = p.category_id WHERE lower(p.name) = ANY($1)")
+        .bind(&names)
+        .fetch_all(db)
+        .await?;
+    Ok(names.iter().chain(&categories).any(|n| words.iter().any(|w| n.contains(w))))
+}
+
+/// "A, B, atau C".
+pub fn join_or(list: &[String]) -> String {
+    match list {
+        [] => String::new(),
+        [a] => a.clone(),
+        [a, b] => format!("{a} atau {b}"),
+        [head @ .., last] => format!("{}, atau {last}", head.join(", ")),
+    }
+}
+
+/// Titik bagi dua kolom yang paling seimbang: (jumlah poin di kiri, tinggi kolom tertinggi).
+fn balance(heights: &[f32]) -> (usize, f32) {
+    (0..=heights.len()).map(|c| (c, heights[..c].iter().sum::<f32>().max(heights[c..].iter().sum()))).min_by(|a, b| a.1.total_cmp(&b.1)).unwrap_or((0, 0.0))
+}
+
+/// Indeks akhir (eksklusif) poin yang muat dalam satu kolom setinggi `room`.
+fn fill_column(heights: &[f32], from: usize, limit: usize, room: f32) -> usize {
+    let mut used = 0.0;
+    from + heights[from..limit].iter().take_while(|h| { used += **h; used <= room }).count()
+}
+
+/// Poin `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk bandwidth internet, `[backhaul]` hanya untuk backhaul, `[internet]` selain backhaul.
+pub fn net_terms(points: &[String], fiber: bool, backhaul: bool, interconnect: &str) -> Vec<String> {
+    points
+        .iter()
+        .filter_map(|p| {
+            if let Some(rest) = p.strip_prefix("[fiber] ") {
+                fiber.then_some(rest)
+            } else if let Some(rest) = p.strip_prefix("[interkoneksi] ") {
+                (!fiber).then_some(rest)
+            } else if let Some(rest) = p.strip_prefix("[backhaul] ") {
+                backhaul.then_some(rest)
+            } else if let Some(rest) = p.strip_prefix("[internet] ") {
+                (!backhaul).then_some(rest)
+            } else {
+                Some(p.as_str())
+            }
+        })
+        .map(|p| p.replace("{titik_interkoneksi}", interconnect))
+        .collect()
 }
 
 /// Target aktif yang diisi pelanggan di inquiry penawaran ini.
@@ -725,8 +831,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     let mut layers = vec![pdf.get_page(p1).get_layer(l1)];
     let mut pen = Pen { layer: layers[0].clone(), regular: &regular, bold: &bold, italic: &italic };
     let (left, right) = (18.0_f32, 191.0_f32);
-    // Penawaran Cloud dipadatkan supaya muat satu halaman.
-    let bottom = if doc.doc_type == "QUO" && doc.service_line.as_deref() == Some("CLOUD") { 36.0_f32 } else { 47.0_f32 };
+    // Penawaran Cloud dan Network dipadatkan supaya muat satu halaman.
+    let bottom = 47.0_f32;
     let top = 246.0_f32;
     let label = match doc.doc_type.as_str() {
         // Judul dan nama dokumen selalu bahasa Inggris (keputusan 25 Des 2026).
@@ -751,9 +857,11 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     pen.text(&t("To"), 7.6, left, y, true);
     let mut ly = y - 4.4;
     pen.color(INK);
+    // Tata letak padat (Cloud/Network): jarak baris kepala dirapatkan supaya pelanggan terdaftar tetap satu halaman.
+    let step = 4.1;
     let mut line = |pen: &Pen, s: &str, b: bool| {
         pen.text(s, 7.6, left, ly, b);
-        ly -= 4.1;
+        ly -= step;
     };
     if let Some(n) = x.contact_name.as_deref().filter(|n| !n.is_empty()) {
         // Perorangan: kontak = pelanggan sendiri, jangan dicetak dua kali.
@@ -821,7 +929,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     y = ly.min(fy + 1.3) - 4.0;
 
     // ── Item table (navy head): No | Deskripsi (SKU kecil di bawah) | Jml | Harga Satuan | Disc | Jumlah
-    let split = quo && doc.service_line.as_deref() == Some("CLOUD");
+    let split = quo && x.split;
     let (c_no, c_sku, c_desc, c_qty, c_unit, c_disc, c_amt) = (left + 1.8, left + 9.0, left + 32.0, if split { 118.0 } else { 131.0 }, if split { 166.0 } else { 156.0 }, 168.5, right - 1.8);
     let desc_w = c_qty - 10.0 - c_desc;
     let table_head = |pen: &Pen, y: f32| {
@@ -938,6 +1046,19 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     // Cloud: NRC dan MRC dijumlah jadi satu; labelnya menyebut bahwa MRC yang dihitung hanya bulan pertama.
     let mixed = split && items.iter().any(|i| i.line_kind == "MRC") && items.iter().any(|i| i.line_kind != "MRC");
     let tl = if mixed { 112.0 } else { 128.0 };
+    // Network: lokasi layanan (alamat fiber atau titik interkoneksi) satu baris penuh di atas keterangan lain.
+    for (id, en, v) in &x.sites {
+        pen.color(INK);
+        pen.text(if lang == "id" { id } else { en }, 7.6, left, y, false);
+        pen.text(":", 7.6, left + 25.0, y, false);
+        for l in wrap_mm(v, 7.6, right - left - 28.0).into_iter().take(2) {
+            pen.text(&l, 7.6, left + 27.5, y, false);
+            y -= 3.9;
+        }
+    }
+    if !x.sites.is_empty() {
+        y -= 0.5;
+    }
     let block_top = y;
     if quo && !split {
         let mut qy = y;
@@ -1109,7 +1230,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
                 let valid_days = (valid_until - doc.issue_date).num_days();
                 let price = x.power_price.map(|p| format!(" sebesar {} per 1 A", format_idr(p))).unwrap_or_default();
                 let p: Vec<String> = p.iter().map(|s| s.replace("{harga_daya}", &price)).collect();
-                v.extend(doc_terms(&p, x.colo.as_deref(), doc.install_days).iter().map(|x| {
+                let p = net_terms(&p, x.fiber, x.backhaul, &x.points);
+                v.extend(doc_terms(&p, x.colo.as_deref(), doc.install_days.or(x.transit.then_some(30))).iter().map(|x| {
                     let x = fill_terms(x, valid_days, head.due_days(doc.service_line.as_deref()));
                     if ent { x } else { personal_terms(&x) }
                 }))
@@ -1149,48 +1271,46 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         pen.color(NAVY);
         pen.text(&t("Terms & conditions"), 7.8, left, y, true);
         y -= 4.8;
-        // Cloud: S&K dua kolom seimbang bila muat di halaman ini.
-        let col_w = (right - left - 5.0) / 2.0;
-        let heights: Vec<f32> = terms.iter().map(|x| wrap_mm(x, 6.3, col_w - 5.6).len() as f32 * 2.6 + 0.3).collect();
-        let total_h: f32 = heights.iter().sum();
-        let (mut acc, mut cut) = (0.0_f32, terms.len());
-        for (i, h) in heights.iter().enumerate() {
-            if acc + h / 2.0 >= total_h / 2.0 {
-                cut = i;
-                break;
-            }
-            acc += h;
-        }
-        let column_h = heights[..cut].iter().sum::<f32>().max(heights[cut..].iter().sum());
-        let two = split && y - column_h - 32.0 >= bottom - 2.0;
-        if two {
+        // Penawaran: S&K dua kolom kanan-kiri dengan jarak baris normal; boleh bersambung ke halaman berikutnya.
+        let col_w = (right - left - 6.0) / 2.0;
+        let wrapped: Vec<Vec<String>> = if quo { terms.iter().map(|x| wrap_mm(x, 6.9, col_w - 6.0)).collect() } else { Vec::new() };
+        let heights: Vec<f32> = wrapped.iter().map(|l| l.len() as f32 * 3.4 + 0.8).collect();
+        let note = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map_or(0.0, |n| 7.6 + wrap_mm(n, 6.9, right - left).len().min(6) as f32 * 3.4);
+        let mut from = 0;
+        while from < wrapped.len() {
+            let room = y - bottom;
+            let (cut, column_h) = balance(&heights[from..]);
+            // Sisa poin muat bersama tanda tangan: dibagi rata kiri dan kanan.
+            let (left_end, end, last) = if column_h + note + 40.0 <= room {
+                (from + cut, wrapped.len(), true)
+            } else {
+                // Belum muat: kolom diisi penuh, tiga poin terakhir ikut pindah supaya tanda tangan tidak sendirian.
+                let limit = wrapped.len().saturating_sub(3).max(from);
+                let left_end = fill_column(&heights, from, limit, room);
+                (left_end, fill_column(&heights, left_end, limit, room), false)
+            };
             let mut low = y;
-            for (col, range) in [0..cut, cut..terms.len()].into_iter().enumerate() {
-                let (x0, mut cy) = (left + col as f32 * (col_w + 5.0), y);
+            for (col, range) in [from..left_end, left_end..end].into_iter().enumerate() {
+                let (x0, mut cy) = (left + col as f32 * (col_w + 6.0), y);
                 for i in range {
                     pen.color(INK);
-                    pen.right(&format!("{}.", i + 1), 6.3, x0 + 3.9, cy, false);
-                    for l in wrap_mm(&terms[i], 6.3, col_w - 5.6) {
-                        pen.text(&l, 6.3, x0 + 5.4, cy, false);
-                        cy -= 2.6;
+                    pen.right(&format!("{}.", i + 1), 6.9, x0 + 4.2, cy, false);
+                    for l in &wrapped[i] {
+                        pen.text(l, 6.9, x0 + 6.0, cy, false);
+                        cy -= 3.4;
                     }
-                    cy -= 0.3;
+                    cy -= 0.8;
                 }
                 low = low.min(cy);
             }
-            // Ruang untuk tanda tangan: jarak ke S&K dirapatkan.
-            y = low + 1.0;
-        }
-        for (i, term) in terms.iter().enumerate().filter(|_| !two) {
-            let ls = wrap_mm(term, 6.9, right - left - 6.0);
-            // Penawaran: tanda tangan tidak boleh sendirian di halaman baru, tiga poin terakhir ikut pindah bersamanya.
-            if quo && i == terms.len().saturating_sub(3) {
-                let tail: f32 = terms[i..].iter().map(|x| wrap_mm(x, 6.9, right - left - 6.0).len() as f32 * 3.4 + 0.5).sum();
-                let note = doc.notes.as_deref().filter(|n| !n.trim().is_empty()).map_or(0.0, |n| 7.6 + wrap_mm(n, 6.9, right - left).len().min(6) as f32 * 3.4);
-                if y - (tail + 3.0 + note + 44.0) < bottom {
-                    y = new_page!();
-                }
+            y = low;
+            from = end;
+            if !last {
+                y = new_page!();
             }
+        }
+        for (i, term) in terms.iter().enumerate().filter(|_| !quo) {
+            let ls = wrap_mm(term, 6.9, right - left - 6.0);
             if y - ls.len() as f32 * 3.4 < bottom {
                 y = new_page!();
             }
@@ -1221,8 +1341,8 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
     }
 
     // ── Signatures (block 58 mm; signature space 18 mm, line, "Name · Role")
-    let block_h = if split { 29.0 } else { 36.0 };
-    if y - block_h < bottom - if split { 2.0 } else { 0.0 } {
+    let block_h = 36.0;
+    if y - block_h < bottom {
         y = new_page!();
     }
     let sw = 58.0;
@@ -1268,15 +1388,15 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             }
         }
         if calc::receipt_needs_stamp(ent, paid, doc.total) || doc.stamp_duty > 0 {
-            let (bx, by) = (right - sw - 26.0, y - SIGN_LINE + 1.6);
+            let (bx, by) = (right - sw, y - SIGN_LINE + 1.6);
             pen.layer.set_outline_color(Color::Rgb(Rgb::new(0.7, 0.72, 0.8, None)));
             pen.layer.set_outline_thickness(0.4);
             pen.layer.set_line_dash_pattern(printpdf::LineDashPattern { dash_1: Some(2), gap_1: Some(1), ..Default::default() });
-            pen.layer.add_rect(Rect::new(Mm(bx), Mm(by), Mm(bx + 21.0), Mm(by + 15.0)).with_mode(PaintMode::Stroke));
+            pen.layer.add_rect(Rect::new(Mm(bx), Mm(by), Mm(bx + 24.0), Mm(by + 15.0)).with_mode(PaintMode::Stroke));
             pen.layer.set_line_dash_pattern(printpdf::LineDashPattern::default());
             pen.color(MUTED);
-            pen.text(&t("Stamp"), 6.0, bx + 6.0, by + 8.6, false);
-            pen.text(&t("duty"), 6.0, bx + 7.0, by + 5.4, false);
+            pen.text(&t("Stamp"), 6.0, bx + 7.5, by + 8.6, false);
+            pen.text(&t("duty"), 6.0, bx + 8.5, by + 5.4, false);
         }
         sign(&pen, right - sw, y, &t("Sincerely,"), &head.seller_name(ent), &sname, &srole, simg);
     }
@@ -1489,7 +1609,6 @@ const SIGN_IMG_H: f32 = 15.0;
 
 fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
     let two = doc.bilingual;
-    let t = |s: &str| if two { bi(&i18n::tr_in("id", s), s) } else { i18n::tr_in(lang, s) };
     let (left, right) = (18.0_f32, 191.0_f32);
         let n = doc.signers.len().min(3) as f32;
         let col = (right - left) / n;
@@ -1510,12 +1629,17 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
             pen.color(INK);
             put(&s.org, 7.6, sy - 4.1, false);
             if s.stamp {
-                // Meterai tempel di ruang tanda tangan pihak itu, supaya tanda tangan mengenainya.
-                let bx = match align { 0 => anchor + 4.0, 2 => anchor - 34.0, _ => anchor - 13.0 };
+                // Meterai tempel di ujung kiri garis tanda tangan pihak itu, supaya tanda tangan mengenainya.
+                let half = if doc.signers.len() > 2 { 25.0 } else { 29.0 };
+                let bx = match align { 0 => anchor, 2 => anchor - half * 2.0, _ => anchor - half };
                 pen.frame(bx, sy - 23.4, 24.0, 15.0, 0.62);
                 pen.color(MUTED);
-                for (j, l) in [t("Stamp duty"), format_idr(calc::STAMP_DUTY)].iter().enumerate() {
-                    pen.text(l, 6.4, bx + 12.0 - width_mm(&ascii(l), 6.4, false) / 2.0, sy - 15.2 - j as f32 * 3.2, false);
+                // Dua bahasa ditumpuk supaya muat di dalam kotak.
+                let mut lines: Vec<String> = if two { vec![i18n::tr_in("id", "Stamp duty"), "Stamp duty".to_string()] } else { vec![i18n::tr_in(lang, "Stamp duty")] };
+                lines.push(format_idr(calc::STAMP_DUTY));
+                let top = sy - 15.9 + (lines.len() as f32 - 1.0) * 1.5;
+                for (j, l) in lines.iter().enumerate() {
+                    pen.text(l, 6.4, bx + 12.0 - width_mm(&ascii(l), 6.4, false) / 2.0, top - j as f32 * 3.0, false);
                 }
             }
             if let Some(img) = &s.image {
@@ -2591,6 +2715,20 @@ mod file_name_tests {
     fn personal_terms_drop_vat_and_company() {
         let terms: Vec<String> = ["CLOUD", "MANAGED"].iter().flat_map(|k| super::sk_default(k)).map(|x| super::personal_terms(&x)).collect();
         assert!(terms.iter().all(|x| !x.contains("PPN 12%") && !x.contains("meterai")), "{terms:?}");
+    }
+
+    #[test]
+    fn network_terms_follow_the_service() {
+        let all = super::sk_default("NETWORK");
+        let fiber = super::net_terms(&all, true, false, "CYBER1");
+        let link = super::net_terms(&all, false, false, "CYBER1 atau IDC 3D");
+        assert!(fiber.iter().chain(&link).all(|x| !x.starts_with('[') && !x.contains("{titik")));
+        assert!(fiber.iter().any(|x| x.contains("perizinan area")) && !fiber.iter().any(|x| x.contains("CYBER1")));
+        assert!(link.iter().any(|x| x.contains("CYBER1 atau IDC 3D")));
+        for key in ["NETWORK", "TRANSIT"] {
+            let t = super::sk_default(key).join(" ");
+            assert!(t.contains("penuh sisa masa kontrak") && t.contains("1 (satu) bulan") && t.contains("uji coba 7") && !t.contains("50%"));
+        }
     }
 
     #[test]

@@ -319,7 +319,11 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Client(us
         .bind(c.id)
         .fetch_one(&state.db)
         .await?;
-    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, inquiries, level, needs_advanced, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
+    page(&state, &headers, Some(&user), "client/orders.html", context! { title => "Order Service", subtitle => "Catalogue & service inquiries", products, orders, verified, interconnect_points => crate::settings::interconnect_list(&interconnect_setting(&state).await?), inquiries, level, needs_advanced, tab => if q.tab.as_deref() == Some("inquiry") { "inquiry" } else { "catalog" } }).await
+}
+
+async fn interconnect_setting(state: &AppState) -> AppResult<String> {
+    Ok(crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points)
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -352,7 +356,49 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     if need.chars().count() < 10 {
         return Err(AppError::flash(back, "Describe what you need (at least 10 characters)."));
     }
-    let (location, target) = (clip("location", 300), clip("target", 100));
+    let (mut location, target) = (clip("location", 300), clip("target", 100));
+    // Network: alamat dan titik koordinat wajib (bahan cek coverage). Managed: alamat opsional. Cloud: di data center kami, tanpa lokasi.
+    let mut coords = String::new();
+    let mut net_type = String::new();
+    let mut point_b = String::new();
+    let mut point_a = String::new();
+    match line.as_str() {
+        // Bandwidth internet dan transit diserahkan di titik interkoneksi kami, bukan di lokasi pelanggan.
+        "NETWORK" if matches!(f.text("net_type").as_str(), "BANDWIDTH" | "TRANSIT") => {
+            net_type = f.text("net_type");
+            let point = f.text("interconnect");
+            if !crate::settings::interconnect_list(&interconnect_setting(&state).await?).contains(&point) {
+                return Err(AppError::flash(back, "Choose an interconnection point."));
+            }
+            location = format!("Titik interkoneksi {point}");
+            point_b = clip("point_b", 160);
+            if point_b.is_empty() {
+                return Err(AppError::flash(back, "Fill in point B (your device)."));
+            }
+        }
+        "NETWORK" => {
+            net_type = f.text("net_type");
+            if !matches!(net_type.as_str(), "FIBER" | "BACKHAUL") {
+                return Err(AppError::flash(back, "Choose the service type."));
+            }
+            // Backhaul: titik A juga permintaan pelanggan.
+            if net_type == "BACKHAUL" {
+                point_a = f.text("interconnect");
+                if !crate::settings::interconnect_list(&interconnect_setting(&state).await?).contains(&point_a) {
+                    return Err(AppError::flash(back, "Choose an interconnection point."));
+                }
+            }
+            if location.is_empty() {
+                return Err(AppError::flash(back, "Fill in the service location."));
+            }
+            coords = match super::docs::parse_coords(&f.text("coords")) {
+                Some((lat, lng)) => format!("{lat:.6}, {lng:.6}"),
+                None => return Err(AppError::flash(back, "Coordinates must look like -6.208815, 106.829437 (latitude, longitude).")),
+            };
+        }
+        "CLOUD" => location.clear(),
+        _ => {}
+    }
     // Target aktif berupa tanggal dari pemilih tanggal; dipakai di penawaran dan SOF.
     let target_date = match target.as_str() {
         "" => None,
@@ -368,8 +414,8 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         stored = Some((st.path, st.kind.mime().to_string(), file.file_name.chars().take(160).collect::<String>()));
     }
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, attachment_path, attachment_mime, attachment_name)
-         VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, $9) RETURNING id",
+        "INSERT INTO service_inquiries (customer_id, created_by, service_line, need, location, target, attachment_path, attachment_mime, attachment_name, coords, net_type, point_b, point_a)
+         VALUES ($1, $2, $3::service_line, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id",
     )
     .bind(c.id)
     .bind(user.id)
@@ -380,6 +426,10 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     .bind(stored.as_ref().map(|s| &s.0))
     .bind(stored.as_ref().map(|s| &s.1))
     .bind(stored.as_ref().map(|s| &s.2))
+    .bind(&coords)
+    .bind(&net_type)
+    .bind(&point_b)
+    .bind(&point_a)
     .fetch_one(&state.db)
     .await?;
     let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
@@ -395,9 +445,15 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         let badge = crate::mail::line_badge(Some(&line));
         let dash = |v: &str| if v.trim().is_empty() { "-".to_string() } else { crate::mail::one_line(v) };
         let files = if stored.is_some() { "\n| Lampiran: 1 file" } else { "" };
+        let point = |label: &str| match (coords.is_empty(), point_b.is_empty()) {
+            (false, _) => format!("\n| {label}: {coords}{}", if point_a.is_empty() { String::new() } else { format!("\n| Titik A / Point A: {point_a}") }),
+            (_, false) => format!("\n| Titik B / Point B: {point_b}"),
+            _ => String::new(),
+        };
+        let (point_id, point_en) = (point("Titik koordinat"), point("Coordinates"));
         let body = format!(
             "@@ {badge}\n\n# Permintaan Layanan baru\n\n{} ({}) mengirim kebutuhan di luar katalog:\n\n\
-             | Lini: {badge}\n| Kebutuhan: {}\n| Lokasi: {}\n| Target Aktif: {}{files}\n\n[[Buka di Pesanan]] {}/backend/orders?tab=INQUIRY",
+             | Lini: {badge}\n| Kebutuhan: {}\n| Lokasi: {}{point_id}\n| Target Aktif: {}{files}\n\n[[Buka di Pesanan]] {}/backend/orders?tab=INQUIRY",
             crate::mail::one_line(&name),
             c.customer_code,
             dash(&need),
@@ -408,7 +464,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
         let files_en = if stored.is_some() { "\n| Attachment: 1 file" } else { "" };
         let en = format!(
             "# New Service Inquiry\n\n{} ({}) sent a need outside the catalogue:\n\n\
-             | Line: {badge}\n| Need: {}\n| Location: {}\n| Target Active: {}{files_en}\n\n[[Open in Orders]] {}/backend/orders?tab=INQUIRY",
+             | Line: {badge}\n| Need: {}\n| Location: {}{point_en}\n| Target Active: {}{files_en}\n\n[[Open in Orders]] {}/backend/orders?tab=INQUIRY",
             crate::mail::one_line(&name),
             c.customer_code,
             dash(&need),

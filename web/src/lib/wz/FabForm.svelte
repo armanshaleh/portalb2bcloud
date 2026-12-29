@@ -83,6 +83,7 @@
 				<label class="wz-field"><span class="wz-label">Jumbo Frame</span><select class="wz-input" bind:value={f.tech_jumbo}>{#each ['Tidak', 'Ya'] as o (o)}<option value={o}>{o === 'Ya' ? t('Yes') : t('No')}</option>{/each}</select></label>
 				<label class="wz-field"><span class="wz-label">MTU</span><input class="wz-input" inputmode="numeric" maxlength="5" bind:value={f.tech_mtu} placeholder="1500" /></label>
 			</div>
+			<label class="wz-field"><span class="wz-label">{t('Point B (your device)')} ({t('Optional')})</span><input class="wz-input" maxlength="160" bind:value={f.point_b} placeholder="APJII E7" /><p class="wz-hint">{t('For bandwidth internet and IP transit.')}</p></label>
 			{#if d.variant === 'NETWORK'}
 				<label class="wz-field"><span class="wz-label">Reverse DNS (PTR)</span><textarea class="wz-input" rows="3" maxlength="600" bind:value={f.tech_rdns} placeholder="103.255.255.254 mail.example.co.id"></textarea><p class="wz-hint">{t('One per line: IP address, space, host name. At most 5.')}</p></label>
 				<div class="f2">

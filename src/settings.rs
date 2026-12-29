@@ -42,6 +42,9 @@ pub struct CompanySettings {
     /// ASN kita untuk peering, dicetak di SOF dan SAC IP Transit.
     #[serde(default)]
     pub peering_asn: String,
+    /// Titik interkoneksi Wise Network (dipisah koma): pilihan di permintaan layanan dan dicetak di S&K.
+    #[serde(default)]
+    pub interconnect_points: String,
     /// Persentase setoran BHP dan USO bawaan, dicetak di SOF Internet Partnership (bisa diganti per SOF).
     #[serde(default)]
     pub partner_bhp_pct: String,
@@ -85,6 +88,7 @@ impl CompanySettings {
             npwp: cfg.company_npwp.clone(),
             legal_name: String::new(),
             peering_asn: String::new(),
+            interconnect_points: String::new(),
             partner_bhp_pct: String::new(),
             partner_uso_pct: String::new(),
             noc_phone: String::new(),
@@ -393,6 +397,12 @@ fn lines(s: &str) -> String {
     s.split(['\n', ';']).map(str::trim).filter(|l| !l.is_empty()).collect::<Vec<_>>().join("\n")
 }
 
+/// Daftar titik interkoneksi dari Pengaturan; kosong = isi awal.
+pub fn interconnect_list(v: &str) -> Vec<String> {
+    let list: Vec<String> = v.split(',').map(|x| x.split_whitespace().collect::<Vec<_>>().join(" ")).filter(|x| !x.is_empty()).collect();
+    if list.is_empty() { vec!["CYBER1".into(), "IDC 3D".into(), "MTEN".into()] } else { list }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,6 +419,7 @@ mod tests {
             npwp: String::new(),
             legal_name: String::new(),
             peering_asn: String::new(),
+            interconnect_points: String::new(),
             partner_bhp_pct: String::new(),
             partner_uso_pct: String::new(),
             noc_phone: String::new(),

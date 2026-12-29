@@ -163,6 +163,14 @@ pub async fn merge_invoices(State(state): State<AppState>, Staff(user): Staff, P
     Ok(redirect_ok(&back, if on { "Invoices will be merged into one." } else { "Invoices will be split per service line." }))
 }
 
+/// Alamat dan titik dari permintaan Wise Network yang masih terbuka, untuk mengisi awal cek coverage.
+async fn coverage_suggest(db: &sqlx::PgPool, customer: Uuid) -> AppResult<Option<(String, String, String, String, String)>> {
+    Ok(sqlx::query_as("SELECT location, coords, point_b, point_a, net_type FROM service_inquiries WHERE customer_id = $1 AND service_line = 'NETWORK' AND status = 'OPEN' AND location <> '' ORDER BY created_at DESC LIMIT 1")
+        .bind(customer)
+        .fetch_optional(db)
+        .await?)
+}
+
 pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let c: CustomerDetail = sqlx::query_as(
         "SELECT id, user_id, customer_code, customer_type::text AS customer_type, status::text AS status, company_name, npwp_number, nib_number,
@@ -235,7 +243,7 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
         &headers,
         Some(&user),
         "staff/customer.html",
-        context! { title, subtitle => c.verified_email.clone(), manager, can_move => user.caps.approve, managers, c, contacts, documents, notes, services, kyc, promises => super::collections::promises_for(&state, id).await?, coverage => super::coverage::list(&state.db, None, Some(id)).await?, can_check => user.caps.sales },
+        context! { title, subtitle => c.verified_email.clone(), manager, can_move => user.caps.approve, managers, c, contacts, documents, notes, services, kyc, promises => super::collections::promises_for(&state, id).await?, coverage => super::coverage::list(&state.db, None, Some(id)).await?, can_check => user.caps.sales, coverage_suggest => coverage_suggest(&state.db, id).await?, interconnect_points => crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points) },
     )
     .await
 }
@@ -1367,7 +1375,7 @@ pub async fn orders(State(state): State<AppState>, headers: HeaderMap, Staff(use
         _ => "",
     };
     let mut inquiries: Vec<InquiryRow> = sqlx::query_as(
-        "SELECT i.id, i.customer_id, i.service_line::text AS service_line, i.need, i.location, i.target, i.status, i.review_note, i.attachment_name,
+        "SELECT i.id, i.customer_id, i.service_line::text AS service_line, i.need, i.location, i.coords, i.net_type, i.point_b, i.point_a, i.target, i.status, i.review_note, i.attachment_name,
                 c.customer_code, COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, d.doc_number, i.quotation_id, i.created_at
          FROM service_inquiries i JOIN customers c ON c.id = i.customer_id LEFT JOIN billing_documents d ON d.id = i.quotation_id
          WHERE i.status = $1 ORDER BY i.created_at DESC LIMIT 200",
@@ -1420,6 +1428,10 @@ struct InquiryRow {
     doc_number: Option<String>,
     quotation_id: Option<Uuid>,
     created_at: DateTime<Utc>,
+    coords: String,
+    net_type: String,
+    point_b: String,
+    point_a: String,
 }
 
 #[derive(Deserialize)]

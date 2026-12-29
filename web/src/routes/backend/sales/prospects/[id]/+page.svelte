@@ -27,7 +27,7 @@
 
 	type P = { id: string; customer_type: string; name: string; email: string; phone: string; pic_name: string; notes: string | null; status: string; customer_id: string | null };
 	type Q = { id: string; doc_number: string | null; service_line: string | null; issue_date: string; sent_at: string | null; accepted_at: string | null; total: number; status: string };
-	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; can_check: boolean; manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean };
+	type Data = { p: P; quotes: Q[]; invitation: [string, boolean, boolean] | null; coverage: Check[]; interconnect_points: string[]; can_check: boolean; manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/sales/prospects/${id}`);
 	onMount(() => pd.load());
@@ -79,7 +79,7 @@
 	{:else if d}
 		<div class="g gmain">
 			<div class="stack">
-			<CoverageCard checks={d.coverage} prospectId={d.p.id} canAdd={d.can_check && ['OPEN', 'INVITED', 'LOST'].includes(d.p.status)} onsaved={() => pd.load(true)} />
+			<CoverageCard checks={d.coverage} prospectId={d.p.id} points={d.interconnect_points} canAdd={d.can_check && ['OPEN', 'INVITED', 'LOST'].includes(d.p.status)} onsaved={() => pd.load(true)} />
 			<section class="wz-card">
 				<CardHead title={t('Quotations')}>{#if canQuote}<a class="wz-btn wz-btn--primary wz-btn--sm" href="/app/backend/billing/new?prospect={d.p.id}" style="color: var(--primary-ink)"><Icon name="plus" class="wz-icon" />{t('New Quotation')}</a>{/if}</CardHead>
 				{#if d.quotes.length}

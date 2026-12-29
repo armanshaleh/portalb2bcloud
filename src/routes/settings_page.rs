@@ -136,6 +136,8 @@ pub struct SettingsForm {
     #[serde(default)]
     peering_asn: String,
     #[serde(default)]
+    interconnect_points: String,
+    #[serde(default)]
     partner_bhp_pct: String,
     #[serde(default)]
     partner_uso_pct: String,
@@ -189,6 +191,10 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
     if legal_name.chars().count() > 120 || peering_asn.chars().count() > 60 {
         return Err(bad("The company name or peering ASN is too long."));
     }
+    let interconnect_points = f.interconnect_points.trim().to_string();
+    if interconnect_points.chars().count() > 200 {
+        return Err(bad("The interconnection point list is too long."));
+    }
     let (partner_bhp_pct, partner_uso_pct) = (f.partner_bhp_pct.trim().to_string(), f.partner_uso_pct.trim().to_string());
     if !crate::settings::valid_pct(&partner_bhp_pct) || !crate::settings::valid_pct(&partner_uso_pct) {
         return Err(bad("BHP and USO are percentages from 0 to 100."));
@@ -236,6 +242,7 @@ pub async fn save(State(state): State<AppState>, Superuser(user): Superuser, For
         npwp,
         legal_name,
         peering_asn,
+        interconnect_points,
         partner_bhp_pct,
         partner_uso_pct,
         noc_phone,

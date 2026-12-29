@@ -30,7 +30,7 @@
 	type Doc = { id: string; doc_type: string; original_name: string; file_size: number; status: string; review_note: string | null };
 	type Ct = { contact_type: string; name: string; position: string | null; email: string; phone: string | null };
 	type Svc = { id: string; service_name: string; service_code: string; service_line: string | null; billing_cycle: string; rack: string | null; u_position: string | null; ip_addresses: string | null; unit_price: number; status: string };
-	type Data = { manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean; coverage: Check[]; can_check: boolean; c: C; contacts: Ct[]; documents: Doc[]; notes: { note: string; author_email: string | null; created_at: string }[]; services: Svc[]; kyc: Record<string, string | null>; promises: { promise_date: string; note: string | null; created_by_name: string | null; created_at: string }[] };
+	type Data = { manager: { id: string; name: string } | null; managers: { id: string; name: string }[]; can_move: boolean; coverage: Check[]; can_check: boolean; interconnect_points: string[]; coverage_suggest: [string, string, string, string, string] | null; c: C; contacts: Ct[]; documents: Doc[]; notes: { note: string; author_email: string | null; created_at: string }[]; services: Svc[]; kyc: Record<string, string | null>; promises: { promise_date: string; note: string | null; created_by_name: string | null; created_at: string }[] };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/customers/${id}`);
 	onMount(() => pd.load());
@@ -105,7 +105,7 @@
 					</form>
 				</section>
 			{/if}
-			<CoverageCard checks={d.coverage} customerId={c.id} canAdd={d.can_check} onsaved={() => pd.load(true)} />
+			<CoverageCard checks={d.coverage} customerId={c.id} canAdd={d.can_check} suggest={d.coverage_suggest} points={d.interconnect_points} onsaved={() => pd.load(true)} />
 			<section class="wz-card">
 				<CardHead title={t('Internal Notes')} sub={t('Hidden from customers.')} />
 				<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/notes`, { note }, () => (note = '')); }}><textarea class="wz-input" rows="3" bind:value={note} maxlength="2000" placeholder={t('Add an internal note…')} required aria-label={t('Internal Notes')}></textarea><div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div></form>

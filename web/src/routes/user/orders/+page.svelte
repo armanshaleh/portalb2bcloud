@@ -9,6 +9,7 @@
 	 * Tablet/HP: satu kolom, form di atas.
 	 */
 	import '$lib/pages/c-orders-basic.css';
+	import MapPicker from '$lib/wz/MapPicker.svelte';
 	import '$lib/pages/c-inquiry.css';
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
@@ -31,7 +32,7 @@
 	type Product = { id: string; name: string; unit_price: number; setup_fee: number; service_line: string | null };
 	type Order = { product_name: string; quantity: number; billing_cycle: string; created_at: string; notes: string | null; review_note: string | null; doc_number: string | null; status: string };
 	type Inq = { service_line: string; need: string; location: string; target: string; status: string; review_note: string | null; doc_number: string | null; attachment_name: string | null; created_at: string };
-	type Data = { products: Product[]; orders: Order[]; inquiries: Inq[]; verified: boolean; level: string | null; needs_advanced: boolean };
+	type Data = { products: Product[]; orders: Order[]; inquiries: Inq[]; verified: boolean; interconnect_points: string[]; level: string | null; needs_advanced: boolean };
 	const pd = new PageData<Data>(() => '/user/orders');
 	onMount(() => pd.load());
 	const d = $derived(pd.data);
@@ -60,6 +61,12 @@
 		if (res.ok) { form = { product_id: '', quantity: '1', billing_cycle: 'MONTHLY', notes: '' }; pd.load(true); }
 	}
 	let fileName = $state('');
+	// Network: alamat + titik koordinat wajib. Managed: alamat opsional. Cloud: tanpa lokasi.
+	let line = $state('NETWORK');
+	let coords = $state('');
+	const NET_TYPE: Record<string, string> = { FIBER: 'Fibre optic internet', BACKHAUL: 'Fibre optic backhaul', BANDWIDTH: 'Internet bandwidth', TRANSIT: 'Global transit & content' };
+	let netType = $state('FIBER');
+	let picker = $state<MapPicker>();
 	async function inquiry(e: SubmitEvent) {
 		e.preventDefault();
 		const el = e.currentTarget as HTMLFormElement;
@@ -67,7 +74,7 @@
 		const res = await postMultipart('/user/inquiries', new FormData(el));
 		busy = false;
 		toast(res.message ?? '', res.ok ? 'success' : 'error');
-		if (res.ok) { el.reset(); fileName = ''; pd.load(true); }
+		if (res.ok) { el.reset(); fileName = ''; line = 'NETWORK'; netType = 'FIBER'; coords = ''; pd.load(true); }
 	}
 </script>
 
@@ -139,9 +146,28 @@
 				<section class="wz-card">
 					<CardHead title={t('Service Inquiry')} sub={t("Need something that isn't in the catalogue? Tell us here.")} />
 					<form class="stack" onsubmit={inquiry}>
-						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" name="service_line">{#each Object.entries(LINE) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" name="service_line" bind:value={line}>{#each Object.entries(LINE) as [k, v] (k)}<option value={k}>{v}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Requirement')}</span><textarea class="wz-input" name="need" rows="3" maxlength="2000" required placeholder={t('Example: dedicated internet 100 Mbps, 2 public IPs')}></textarea></label>
-						<label class="wz-field"><span class="wz-label">{t('Location')}</span><input class="wz-input" name="location" maxlength="300" placeholder={t('Address or building (optional)')} /></label>
+						{#if line === 'NETWORK'}
+							<label class="wz-field"><span class="wz-label">{t('Service type')}</span><select class="wz-input" name="net_type" bind:value={netType}>{#each Object.entries(NET_TYPE) as [k, v] (k)}<option value={k}>{t(v)}</option>{/each}</select></label>
+						{/if}
+						{#if line === 'NETWORK' && (netType === 'BANDWIDTH' || netType === 'TRANSIT')}
+							<label class="wz-field"><span class="wz-label">{t('Service location')}</span><select class="wz-input" name="interconnect" required>{#each d?.interconnect_points ?? [] as p (p)}<option value={p}>{p}</option>{/each}</select></label>
+							<label class="wz-field"><span class="wz-label">{t('Point B (your device)')}</span><input class="wz-input" name="point_b" required maxlength="160" placeholder="APJII E7" /></label>
+						{:else if line === 'NETWORK'}
+							{#if netType === 'BACKHAUL'}
+								<label class="wz-field"><span class="wz-label">{t('Point A (interconnection point)')}</span><select class="wz-input" name="interconnect" required>{#each d?.interconnect_points ?? [] as p (p)}<option value={p}>{p}</option>{/each}</select></label>
+							{/if}
+							<label class="wz-field"><span class="wz-label">{t('Point B (customer location)')}</span><input class="wz-input" name="location" maxlength="300" required placeholder={t('Jl. Contoh No. 1, South Jakarta')} /></label>
+							<div class="wz-field">
+								<span class="wz-label">{t('Location coordinates')}</span>
+								{#key d?.inquiries.length}<MapPicker bind:this={picker} bind:value={coords} />{/key}
+								<input class="wz-input" name="coords" style="margin-top: 8px" maxlength="60" required aria-label={t('Location coordinates')} placeholder="-6.208815, 106.829437" bind:value={coords} onchange={() => picker?.moveTo(coords)} />
+								<p class="cap" style="margin: 6px 0 0">{t('Click the map, drag the pin, or paste coordinates from Google Maps.')}</p>
+							</div>
+						{:else if line === 'MANAGED'}
+							<label class="wz-field"><span class="wz-label">{t('Location (Optional)')}</span><input class="wz-input" name="location" maxlength="300" placeholder={t('Address or building (optional)')} /></label>
+						{/if}
 						<label class="wz-field"><span class="wz-label">{t('Target Active')}</span><input data-empty class="wz-input" name="target" type="date" /></label>
 						<div class="wz-field"><span class="wz-label">{t('Attachment (Optional)')}</span>
 							<label class="row" style="border: 1px dashed var(--line-strong); border-radius: 12px; padding: 10px 12px; background: var(--surface-2); flex-wrap: nowrap; cursor: pointer">

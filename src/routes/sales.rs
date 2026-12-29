@@ -193,7 +193,7 @@ pub async fn prospect(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/prospect.html",
-        context! { title, subtitle => "Prospect", p, quotes, invitation, coverage => super::coverage::list(&state.db, Some(id), None).await?, can_check => user.caps.sales, manager, can_move => user.caps.approve, managers },
+        context! { title, subtitle => "Prospect", p, quotes, invitation, coverage => super::coverage::list(&state.db, Some(id), None).await?, can_check => user.caps.sales, manager, can_move => user.caps.approve, managers , interconnect_points => crate::settings::interconnect_list(&crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.interconnect_points) },
     )
     .await
 }

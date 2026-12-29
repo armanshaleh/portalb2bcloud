@@ -7,68 +7,71 @@ Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk pen
 
 ## Wise Cloud — General (16 poin)
 Poin bertanda `[colo]` hanya dicetak pada penawaran colocation. `{daya}`, `{harga_daya}`, `{tahan_perangkat}`, dan `{instalasi}` diisi sistem.
-1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
-2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah di luar masa penawaran.
-3. NRC belum termasuk layanan tambahan, material tambahan, dan biaya dari pengelola gedung; biaya tersebut ditanggung pelanggan.
-4. Pembayaran dilakukan di muka. Faktur tagihan NRC terbit setelah SOF ditandatangani, dan instalasi dimulai setelah pembayarannya diterima. Faktur tagihan MRC pertama terbit pada tanggal 1 setelah SAC, berisi prorata sejak tanggal SAC dan periode berjalan; apabila SAC jatuh pada tanggal 1, tidak ada prorata. Faktur tagihan berikutnya terbit setiap tanggal 1 sesuai periode pembayaran pada penawaran ini, dengan jatuh tempo {jatuh_tempo} hari.
-5. Apabila tagihan tidak dibayar 3 bulan berturut-turut, layanan ditangguhkan dan penerbitan tagihan baru dihentikan sampai tunggakan dilunasi{tahan_perangkat}.
-6. Instalasi selesai {instalasi} sejak SOF dan MSA ditandatangani serta pembayaran NRC diterima. Aktivasi dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 (tujuh) hari.
-7. [colo] Pemakaian daya di atas {daya} ditagih{harga_daya}, dihitung dari pemakaian tertinggi pada bulan tersebut, dengan faktur tagihan terpisah.
-8. SLA ketersediaan layanan 99,5% per bulan di luar pemeliharaan terjadwal. Potongan = MRC ÷ jumlah hari pada bulan itu × jam gangguan di atas batas SLA ÷ 24. Gangguan akibat perangkat pelanggan, pihak ketiga, atau kejadian di luar kendali kami (bencana alam, banjir, kebakaran, huru-hara) tidak dihitung.
-9. Pemantauan dan penanganan gangguan dilakukan 24/7 oleh NOC.
-10. Pencadangan data menjadi tanggung jawab pelanggan.
-11. [colo] Kunjungan ke data center dijadwalkan lewat tiket dan didampingi petugas.
-12. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
-13. Masa kontrak minimal 1 (satu) tahun dan diperpanjang otomatis. Permohonan berhenti berlangganan diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga perpanjangan diberitahukan 60 hari sebelumnya.
-14. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali SLA tidak tercapai 3 bulan berturut-turut.
-15. Tanggung jawab ganti rugi kami paling banyak senilai 1 (satu) bulan biaya layanan, hanya apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, atau kerugian tidak langsung lainnya.
-16. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
+1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
+2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
+3. NRC belum termasuk layanan tambahan, material tambahan, dan biaya dari pengelola gedung. Seluruh biaya tersebut ditanggung pelanggan.
+4. Pembayaran dilakukan di muka. Faktur tagihan NRC terbit setelah SOF ditandatangani, dan instalasi dimulai setelah pembayarannya kami terima. Faktur tagihan MRC pertama terbit pada tanggal 1 setelah SAC, berisi biaya prorata sejak tanggal SAC serta biaya periode berjalan. Apabila SAC jatuh pada tanggal 1, tidak ada prorata. Faktur tagihan berikutnya terbit setiap tanggal 1 sesuai periode pembayaran pada penawaran ini, dengan jatuh tempo {jatuh_tempo} hari.
+5. Apabila tagihan tidak dibayar selama 3 bulan berturut-turut, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi{tahan_perangkat}.
+6. Instalasi diselesaikan {instalasi} sejak SOF dan MSA ditandatangani serta pembayaran NRC kami terima. Aktivasi dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 (tujuh) hari.
+7. [colo] Pemakaian daya di atas {daya} ditagih{harga_daya} berdasarkan pemakaian tertinggi pada bulan tersebut, melalui faktur tagihan terpisah.
+8. SLA ketersediaan layanan 99,5% per bulan, di luar pemeliharaan terjadwal. Potongan tagihan = MRC ÷ jumlah hari pada bulan tersebut × jam gangguan di atas batas SLA ÷ 24. Gangguan akibat perangkat pelanggan, pihak ketiga, atau kejadian di luar kendali kami (bencana alam, banjir, kebakaran, huru-hara) tidak diperhitungkan.
+9. NOC kami memantau dan menangani gangguan selama 24 jam setiap hari.
+10. Pencadangan data merupakan tanggung jawab pelanggan.
+11. [colo] Kunjungan ke data center dijadwalkan melalui tiket dan didampingi petugas.
+12. Layanan dilarang digunakan untuk kegiatan yang melanggar hukum.
+13. Masa kontrak minimal 1 (satu) tahun dan diperpanjang otomatis. Permohonan berhenti berlangganan diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga untuk perpanjangan diberitahukan 60 hari sebelumnya.
+14. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib melunasi seluruh sisa masa kontrak, kecuali apabila SLA tidak tercapai selama 3 bulan berturut-turut.
+15. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
+16. Hal yang belum diatur dalam penawaran ini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
-## Wise Network General (21 poin)
-1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
-2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
-3. Biaya instalasi belum termasuk penarikan kabel tambahan, penanaman tiang, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruh biaya tersebut dibebankan kepada pelanggan.
-4. Biaya instalasi dibayar lunas di muka atau uang muka 70% dan pelunasan 30% setelah SHC. MRC dibayar di muka: faktur tagihan terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
-5. Instalasi diselesaikan dalam 1–30 hari kerja, paling lambat 60 hari kerja, sejak SOF ditandatangani dan biaya instalasi diterima. Pelanggan membantu kelancaran pekerjaan di lokasi, termasuk perizinan area.
-6. Pelanggan memberikan akses ke lokasi bagi teknisi kami untuk instalasi, pemeliharaan, dan penanganan gangguan. Keterlambatan karena akses tidak diberikan tidak dihitung dalam SLA.
-7. SLA ketersediaan layanan sebesar 99% per bulan, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
-8. SLA tidak berlaku untuk gangguan yang disebabkan oleh pihak ketiga, seperti galian atau kabel terpotong, maupun kondisi di luar kendali kami. Gangguan tersebut tetap ditangani secepatnya oleh NOC.
-9. Pemantauan jaringan dan penanganan gangguan dilakukan 24/7 oleh NOC.
-10. Layanan menggunakan rasio unggah/unduh 1:1, dengan antarmuka port RJ45 untuk kapasitas di bawah 1 Gbps dan SFP+ untuk kapasitas 1 Gbps ke atas.
-11. Untuk layanan tanpa jalur akses, titik interkoneksi layanan kami berada di lokasi (CYBER1, IDC 3D, atau MTEN); media transmisi dan biaya interkoneksi menuju lokasi tersebut menjadi tanggungan pelanggan.
-12. Untuk layanan dengan jalur akses serat optik, perangkat jaringan di lokasi pelanggan adalah milik kami dan wajib dikembalikan paling lambat 14 hari setelah layanan berakhir. Kerusakan atau kehilangan perangkat akibat kelalaian pelanggan menjadi tanggungan pelanggan.
-13. Alamat IP publik diberikan sesuai paket, tetap menjadi milik kami, dan tidak dapat ditukar; penambahan dapat diajukan melalui tim sales. Apabila alamat IP masuk daftar hitam (blacklist) akibat spam dari sisi pelanggan, hal tersebut di luar tanggung jawab kami.
-14. Penambahan kapasitas (bandwidth) dapat diajukan kapan saja melalui tim sales. Pengurangan kapasitas hanya dapat diajukan setelah masa kontrak minimal berakhir, kecuali kembali ke kapasitas awal berlangganan setelah sebelumnya dilakukan penambahan.
-15. Pemindahan lokasi layanan dianggap sebagai instalasi baru dan dikenakan NRC baru sesuai penawaran tersendiri.
-16. Keamanan jaringan dan perangkat di sisi pelanggan menjadi tanggung jawab pelanggan. Kami berhak membatasi atau mengisolasi trafik yang mengganggu jaringan, seperti serangan DDoS, spam, atau malware, tanpa pemberitahuan terlebih dahulu.
-17. Layanan hanya untuk penggunaan sendiri dan tidak boleh dijual kembali, disewakan, atau dibagikan kepada pihak lain tanpa perjanjian "Internet Partnership" dengan kami. Pelanggaran ketentuan ini dikenakan sanksi bertahap berupa isolasi layanan, denda, hingga pemutusan layanan. Segala temuan, sanksi, atau tuntutan dari regulator maupun pihak lain menjadi tanggung jawab pelanggan sepenuhnya.
-18. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
-19. Masa kontrak minimal 1 (satu) tahun dan diperpanjang secara otomatis setiap 1 (satu) tahun. Permohonan berhenti berlangganan diajukan paling lambat 30 hari sebelum masa kontrak berakhir.
-20. Pemutusan kontrak secara sepihak oleh pelanggan sebelum masa kontrak berakhir dikenakan denda 50% × MRC × sisa masa kontrak, kecuali karena masalah teknis dari pihak kami.
-21. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
+## Wise Network General — bandwidth internet & fiber optik
+Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk bandwidth internet, `[backhaul]` hanya untuk fiber optik backhaul, `[internet]` untuk semua selain backhaul. `{titik_interkoneksi}` dari Pengaturan.
+1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
+2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
+3. [fiber] NRC belum termasuk kabel tambahan, penanaman tiang, material tambahan, dan biaya pengelola gedung atau area.
+4. [backhaul] Biaya interkoneksi atau cross-connect di titik A ditanggung pelanggan.
+5. [interkoneksi] NRC belum termasuk media transmisi, biaya interkoneksi, port tambahan, dan biaya pengelola gedung atau data center.
+6. Pembayaran dilakukan di muka. NRC dibayar lunas, atau 70% di muka dan 30% setelah SHC. Faktur tagihan MRC terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Faktur tagihan pertama terbit setelah SHC, berisi biaya prorata sejak SHC serta biaya periode berjalan.
+7. Apabila tagihan belum dibayar selama 1 (satu) bulan, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi.
+8. Instalasi diselesaikan {instalasi} sejak SOF ditandatangani dan NRC dibayar, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
+9. [fiber] Pelanggan menyediakan akses lokasi dan membantu pengurusan perizinan area. Keterlambatan akses tidak diperhitungkan dalam SLA.
+10. Setelah SAC, berlaku uji coba 7 hari tanpa biaya yang diperpanjang 3 hari secara berulang selama gangguan belum teratasi. Selama uji coba, kontrak tidak dapat dibatalkan. SHC dianggap disetujui apabila tidak ada keluhan tertulis sampai masa uji coba berakhir. Masa kontrak dan MRC dimulai sejak SHC.
+11. SLA ketersediaan layanan 99% per bulan. Potongan tagihan = MRC ÷ jumlah hari pada bulan tersebut × jam gangguan di atas batas SLA ÷ 24. Tidak diperhitungkan: pemeliharaan terjadwal, perangkat pelanggan, pihak ketiga (termasuk kabel terpotong), tindakan pemerintah, dan kejadian di luar kendali kami.
+12. NOC kami menangani gangguan selama 24 jam setiap hari. Rasio bandwidth 1:1, menggunakan port RJ45 untuk kapasitas di bawah 1 Gbps dan SFP+ mulai 1 Gbps.
+13. [interkoneksi] Layanan diserahkan di titik interkoneksi kami ({titik_interkoneksi}).
+14. [fiber] Perangkat kami di lokasi pelanggan tetap milik kami dan dikembalikan paling lambat 14 hari setelah layanan berakhir. Kerusakan atau kehilangan akibat kelalaian pelanggan ditanggung pelanggan.
+15. [internet] IP publik diberikan sesuai paket, tetap milik kami, dan tidak dapat ditukar. Daftar hitam akibat spam dari pelanggan bukan tanggung jawab kami.
+16. Kapasitas dapat ditambah kapan saja. Penurunan kapasitas hanya dapat dilakukan setelah masa kontrak minimal, kecuali kembali ke kapasitas awal.
+17. [fiber] Pemindahan lokasi dianggap sebagai instalasi baru dan dikenakan NRC baru.
+18. Keamanan di sisi pelanggan merupakan tanggung jawab pelanggan. Kami berhak mengisolasi trafik yang mengganggu (DDoS, spam, malware) tanpa pemberitahuan. Layanan dilarang digunakan untuk kegiatan yang melanggar hukum.
+19. [internet] Layanan hanya untuk pemakaian sendiri. Tanpa perjanjian Internet Partnership, layanan dilarang dijual, disewakan, atau dibagikan. Pelanggaran dikenai isolasi, denda, hingga pemutusan, dan sanksi dari regulator ditanggung pelanggan.
+20. [backhaul] Layanan boleh digunakan untuk mengangkut trafik milik pelanggan Anda. Perizinan, kewajiban kepada regulator, dan tanggung jawab kepada pelanggan akhir ditanggung pelanggan.
+21. Masa kontrak minimal 1 (satu) tahun dan diperpanjang otomatis. Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga untuk perpanjangan diberitahukan 60 hari sebelumnya.
+22. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali apabila SLA tidak tercapai selama 3 bulan berturut-turut.
+23. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
+24. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani setelah SHC.
 
-## Wise Network Transit (21 poin)
-1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
-2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah sewaktu-waktu di luar masa penawaran.
-3. Biaya instalasi belum termasuk media transmisi, biaya interkoneksi, port tambahan, material tambahan, serta biaya dari pengelola gedung atau data center; seluruh biaya tersebut dibebankan kepada pelanggan.
-4. Pembayaran dilakukan secara prabayar (bayar di muka): faktur tagihan terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Tagihan yang belum dibayar selama 3 bulan berturut-turut dapat mengakibatkan penangguhan layanan.
-5. Aktivasi layanan diselesaikan paling lambat 30 hari kerja sejak SOF ditandatangani, biaya instalasi diterima, dan data BGP pelanggan lengkap.
-6. SLA ketersediaan layanan berkisar 95%–99,5% per bulan sesuai paket yang tercantum di SOF, di luar pemeliharaan terjadwal. Jika SLA tidak tercapai, pelanggan berhak atas kredit tagihan sesuai MSA.
-7. SLA tidak berlaku untuk gangguan yang disebabkan oleh pihak ketiga, termasuk penyedia upstream, IX, atau data center, maupun kondisi di luar kendali kami. Gangguan tersebut tetap ditangani secepatnya oleh NOC.
-8. Pemantauan jaringan dan penanganan gangguan dilakukan 24/7 oleh NOC.
-9. Titik interkoneksi layanan kami berada di lokasi (CYBER1, IDC 3D, atau MTEN) dengan antarmuka port 1 Gbps atau 10 Gbps (SFP/SFP+) dan rasio unggah/unduh 1:1.
-10. Layanan menggunakan sesi BGP. Pelanggan wajib memiliki ASN dan blok alamat IP yang terdaftar atas namanya di lembaga registri internet (RIR/NIR) seperti APNIC, IDNIC, atau RIPE NCC, serta objek route dan RPKI yang valid.
-11. Layanan mendukung BGP Community untuk pengaturan rute serta peering BGP untuk downstream pelanggan.
-12. Setiap sesi BGP dibatasi dengan "Maximum Prefix" sebanyak 2 × /24 dan "AS Path Length" paling panjang 10. Apabila batas tersebut terlampaui, sesi BGP dapat terputus secara otomatis.
-13. Penambahan prefiks wajib diajukan terlebih dahulu kepada kami untuk didaftarkan pada filter sebelum dapat diumumkan.
-14. Untuk pelanggan penyedia jasa internet (ISP), layanan IP Transit hanya dapat digunakan sebagai jalur cadangan (secondary path), bukan jalur utama.
-15. Penambahan kapasitas dapat diajukan kapan saja melalui tim sales. Pengurangan kapasitas hanya dapat diajukan setelah masa kontrak berakhir, kecuali kembali ke kapasitas awal berlangganan setelah sebelumnya dilakukan penambahan.
-16. Keamanan jaringan di sisi pelanggan menjadi tanggung jawab pelanggan. Kami berhak membatasi, mengalihkan (blackhole), atau mengisolasi trafik yang mengganggu jaringan, seperti serangan DDoS, spam, atau malware, tanpa pemberitahuan terlebih dahulu.
-17. Layanan dapat dijual kembali oleh pelanggan, baik sebagian maupun seluruhnya. Seluruh perizinan, kewajiban kepada regulator, serta tanggung jawab kepada pelanggan akhir menjadi tanggungan pelanggan sepenuhnya.
-18. Layanan tidak boleh digunakan untuk kegiatan yang melanggar hukum.
-19. Masa kontrak maksimal 1 (satu) tahun sesuai yang tercantum di SOF, dan diperpanjang secara otomatis dengan jangka waktu yang sama. Permohonan berhenti berlangganan diajukan paling lambat 30 hari sebelum masa kontrak berakhir.
-20. Pemutusan kontrak secara sepihak oleh pelanggan sebelum masa kontrak berakhir dikenakan denda 50% × MRC × sisa masa kontrak, kecuali karena masalah teknis dari pihak kami.
-21. Ketentuan lain yang belum diatur di sini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA).
+## Wise Network Transit — global transit & content
+`{titik_interkoneksi}` dari Pengaturan.
+1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
+2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
+3. NRC belum termasuk media transmisi, biaya interkoneksi, port dan material tambahan, serta biaya pengelola gedung atau data center.
+4. Pembayaran dilakukan di muka. NRC dibayar lunas, atau 70% di muka dan 30% setelah SHC. Faktur tagihan MRC terbit setiap tanggal 1 dengan jatuh tempo {jatuh_tempo} hari. Faktur tagihan pertama terbit setelah SHC, berisi biaya prorata sejak SHC serta biaya periode berjalan.
+5. Apabila tagihan belum dibayar selama 1 (satu) bulan, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi.
+6. Aktivasi diselesaikan {instalasi} sejak SOF ditandatangani, NRC dibayar, dan data BGP lengkap, lalu dicatat dalam SAC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 hari.
+7. Setelah SAC, berlaku uji coba 7 hari tanpa biaya yang diperpanjang 3 hari secara berulang selama gangguan belum teratasi. Selama uji coba, kontrak tidak dapat dibatalkan. SHC dianggap disetujui apabila tidak ada keluhan tertulis sampai masa uji coba berakhir. Masa kontrak dan MRC dimulai sejak SHC.
+8. SLA ketersediaan layanan 95%–99,5% per bulan sesuai paket pada SOF. Potongan tagihan = MRC ÷ jumlah hari pada bulan tersebut × jam gangguan di atas batas SLA ÷ 24. Tidak diperhitungkan: pemeliharaan terjadwal, perangkat pelanggan, pihak ketiga (termasuk upstream, IX, dan data center), tindakan pemerintah, dan kejadian di luar kendali kami.
+9. Layanan diserahkan di titik interkoneksi kami ({titik_interkoneksi}) melalui port 1 atau 10 Gbps (SFP/SFP+) dengan rasio 1:1. NOC kami menangani gangguan selama 24 jam setiap hari.
+10. Layanan menggunakan sesi BGP. Pelanggan wajib memiliki ASN dan blok IP atas namanya sendiri di RIR/NIR (APNIC, IDNIC, RIPE NCC), dengan objek route dan RPKI yang valid. BGP Community dan peering downstream didukung.
+11. Maximum Prefix 2 × /24 dan AS Path Length maksimal 10. Apabila terlampaui, sesi dapat terputus. Prefiks baru harus diajukan terlebih dahulu agar didaftarkan pada filter.
+12. Bagi penyedia jasa internet (ISP), IP Transit hanya digunakan sebagai jalur cadangan, bukan jalur utama.
+13. Kapasitas dapat ditambah kapan saja. Penurunan kapasitas hanya dapat dilakukan setelah masa kontrak berakhir, kecuali kembali ke kapasitas awal.
+14. Keamanan di sisi pelanggan merupakan tanggung jawab pelanggan. Kami berhak membatasi, mengalihkan (blackhole), atau mengisolasi trafik yang mengganggu (DDoS, spam, malware) tanpa pemberitahuan. Layanan dilarang digunakan untuk kegiatan yang melanggar hukum.
+15. Layanan boleh dijual kembali. Perizinan, kewajiban kepada regulator, dan tanggung jawab kepada pelanggan akhir ditanggung pelanggan.
+16. Masa kontrak maksimal 1 (satu) tahun sesuai SOF dan diperpanjang otomatis dengan jangka waktu yang sama. Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir. Perubahan harga untuk perpanjangan diberitahukan 60 hari sebelumnya.
+17. Pelanggan yang berhenti sebelum masa kontrak berakhir wajib membayar penuh sisa masa kontrak, kecuali apabila SLA tidak tercapai selama 3 bulan berturut-turut.
+18. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
+19. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani setelah SHC.
 
 ## Wise Network Partnership — pihak disebut "Agen" (23 poin)
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.

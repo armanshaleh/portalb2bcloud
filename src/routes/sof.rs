@@ -121,6 +121,9 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
     let transit = variant == "TRANSIT";
     let network = matches!(variant, "NETWORK" | "TRANSIT") && !partnership;
     let cloud = variant == "CLOUD";
+    // Bandwidth internet diserahkan di titik interkoneksi, seperti transit: tanpa titik terminasi di lokasi pelanggan.
+    let mrc_names: Vec<&str> = items.iter().filter(|i| i.line_kind == "MRC").map(|i| i.description.as_str()).collect();
+    let bandwidth = network && !transit && !super::billing_pdf::is_fiber(&state.db, &mrc_names).await?;
     let c: Customer = sqlx::query_as(
         "SELECT customer_code, company_name, full_name, npwp_number, nib_number, kemenkumham_sk, kemenkumham_sk_date, director_name, director_ktp_number,
                 ktp_number, director_birth_place, director_birth_date, director_ktp_address, director_position, director_phone, director_email,
@@ -296,7 +299,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             .map(|(k, i)| {
                 let p = product(k);
                 let sku = p.code.clone().unwrap_or_else(|| if mrc { "MRC".into() } else { "NRC".into() });
-                SofItem { name: i.description.clone(), meta: format!("{sku} · {} {} × {}", i.quantity.normalize(), p.uom.clone().unwrap_or_else(|| "unit".into()), money(i.unit_price)), bullets: if cloud && !mrc { Vec::new() } else { bullets(&p.description.unwrap_or_default()) }, amount: i.amount }
+                SofItem { name: i.description.clone(), meta: format!("{sku} · {} {} × {}", i.quantity.normalize(), p.uom.clone().unwrap_or_else(|| "unit".into()), money(i.unit_price)), bullets: if !mrc && !project { Vec::new() } else { bullets(&p.description.unwrap_or_default()) }, amount: i.amount }
             })
             .collect()
     };
@@ -311,7 +314,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         b.push(SofBlock::Items(vec![SofItem { name: bi("Nilai proyek (belum termasuk PPN)", "Project value (excluding VAT)"), meta: String::new(), bullets: Vec::new(), amount: nrc }]));
     } else {
         if nrc > 0 {
-            let hint = if cloud { bi("ditagih setelah formulir ditandatangani, sebelum instalasi", "billed after signing, before installation") } else { bi("dibayar di awal, sebelum instalasi dimulai", "paid up front, before installation") };
+            let hint = if doc.field("otc_terms") == "DP70" { bi("70% sebelum instalasi, 30% setelah SHC", "70% before installation, 30% after SHC") } else if doc.field("otc_terms") == "STAGED" { bi("dibayar sesuai termin", "paid per instalment") } else if cloud { bi("ditagih setelah formulir ditandatangani, sebelum instalasi", "billed after signing, before installation") } else { bi("dibayar di awal, sebelum instalasi dimulai", "paid up front, before installation") };
             b.push(SofBlock::Sub(bi("NRC (sekali bayar)", "NRC (one-time)"), Some(hint)));
             b.push(SofBlock::Items(otc_rows));
         }
@@ -552,7 +555,19 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
     }
     let location = products.iter().find_map(|p| p.location.clone().filter(|l| !l.trim().is_empty())).unwrap_or_else(|| if cloud { String::new() } else { doc.field("install_address") });
     let service_row = pair("Layanan", "Service", service.join(", "));
-    let location_row = pair("Lokasi", "Location", dash(&location));
+    let location_row = if bandwidth || transit {
+        let point: Option<String> = sqlx::query_scalar("SELECT NULLIF(k.address, '') FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1")
+            .bind(doc.quotation_id)
+            .fetch_optional(&state.db)
+            .await?
+            .flatten();
+        pair("Titik A (interkoneksi)", "Point A (interconnection)", dash(point.unwrap_or_default().trim_start_matches("Titik interkoneksi ")))
+    } else if network {
+        pair("Titik B (last mile)", "Point B (last mile)", dash(&location))
+    } else {
+        pair("Lokasi", "Location", dash(&location))
+    };
+    let plain_location = location_row.clone();
     let schedule = planned.map(long_bi).unwrap_or_else(|| "—".into());
     let install = match quote.install_days {
         Some(d) => bi(&format!("Maksimal {d} hari kerja"), &format!("At most {d} working days")),
@@ -566,6 +581,16 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         if nrc > 0 {
             id.push_str(" serta pembayaran NRC diterima");
             en.push_str(" and the one-time fee is received");
+        }
+        bi(&id, &en)
+    } else if network {
+        // Titik mulai hitungan sama dengan S&K penawaran.
+        let (mut id, mut en) = (halves(&install).0.to_string(), halves(&install).1.to_string());
+        match (transit, nrc > 0) {
+            (true, true) => { id.push_str(" sejak formulir ditandatangani, NRC dibayar, dan data BGP lengkap"); en.push_str(" after this form is signed, the one-time fee is paid and BGP data is complete"); }
+            (true, false) => { id.push_str(" sejak formulir ditandatangani dan data BGP lengkap"); en.push_str(" after this form is signed and BGP data is complete"); }
+            (false, true) => { id.push_str(" sejak formulir ditandatangani dan NRC dibayar"); en.push_str(" after this form is signed and the one-time fee is paid"); }
+            (false, false) => { id.push_str(" sejak formulir ditandatangani"); en.push_str(" after this form is signed"); }
         }
         bi(&id, &en)
     } else {
@@ -618,11 +643,35 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             ],
         )
     } else if transit {
-        let install = bi(&format!("{} sejak instalasi dibayar dan data BGP lengkap", halves(&install).0), &format!("{} after installation is paid and BGP data is complete", halves(&install).1));
-        (vec![service_row, pair("Waktu Instalasi", "Installation Time", install), pair("Jadwal Instalasi", "Installation Date", schedule)], vec![since("SHC", "SHC"), sla_row, terms_row])
+        (vec![service_row, location_row, pair("Waktu Instalasi", "Installation Time", install), pair("Jadwal Instalasi", "Installation Date", schedule)], vec![since("SHC", "SHC"), sla_row, terms_row])
     } else {
         (vec![service_row, location_row, pair(time_label.0, time_label.1, install), pair("Jadwal Instalasi", "Installation Date", schedule)], vec![since("SHC", "SHC"), sla_row, terms_row])
     };
+    // Network: titik A sisi kami dicatat di SAC (kecuali backhaul, diminta pelanggan); titik B sisi pelanggan.
+    if network && !partnership {
+        let (address, coords, pop, point_b): (String, String, String, String) = sqlx::query_as("SELECT k.address, k.coords, k.pop, k.point_b FROM billing_documents d JOIN coverage_checks k ON k.id = d.coverage_id WHERE d.id = $1")
+            .bind(doc.quotation_id)
+            .fetch_optional(&state.db)
+            .await?
+            .unwrap_or_default();
+        let later = bi("Dicantumkan di SAC", "Recorded in the SAC");
+        let or = |v: &str, d: &str| if v.trim().is_empty() { d.to_string() } else { v.to_string() };
+        let rows = if bandwidth || transit {
+            let filled = doc.field("point_b");
+            vec![
+                pair("Lokasi Layanan", "Service Location", or(address.trim_start_matches("Titik interkoneksi "), &later)),
+                pair("Titik A", "Point A", later.clone()),
+                pair("Titik B", "Point B", or(if filled.is_empty() { &point_b } else { &filled }, "—")),
+            ]
+        } else {
+            let a = if super::billing_pdf::is_backhaul(&state.db, &mrc_names).await? { or(&pop, "—") } else { later.clone() };
+            let end = [address.as_str(), coords.as_str()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
+            vec![pair("Titik A", "Point A", a), pair("Titik B", "Point B", or(&end, &or(&location, "—")))]
+        };
+        if let Some(i) = lhs.iter().position(|r| *r == plain_location) {
+            lhs.splice(i..=i, rows);
+        }
+    }
     b.push(SofBlock::Cols(std::mem::take(&mut lhs), std::mem::take(&mut rhs)));
     if cloud && !doc.field("device_list").is_empty() {
         b.push(SofBlock::Wide(vec![pair("Daftar Perangkat", "Device List", doc.field("device_list"))]));
@@ -645,12 +694,14 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             if !doc.field("tech_rdns").trim().is_empty() {
                 b.push(SofBlock::Wide(vec![("Reverse DNS (PTR)".into(), doc.field("tech_rdns"))]));
             }
+            if !bandwidth {
             bar(&mut b, &mut n, "Titik terminasi", "Termination points", Some(bi("(diisi pelanggan)", "(filled in by the customer)")));
             b.push(SofBlock::Sub2(bi("Lokasi pelanggan", "Customer site"), bi("Akses lokasi", "Site access")));
             b.push(SofBlock::Cols(
                 vec![pair("Nama Lokasi", "Site Name", f("site_name")), pair("Koordinat", "Coordinates", f("site_coords")), pair("Gedung / Lantai / Ruang", "Building / Floor / Room", f("site_building")), pair("Tempat Perangkat", "Device Location", f("site_device"))],
                 vec![pair("Pengelola Gedung", "Building Management", f("site_bm")), pair("Jam Akses", "Access Hours", f("site_hours")), pair("Persyaratan Gedung", "Building Requirements", f("site_rules"))],
             ));
+            }
         }
     }
 
@@ -674,7 +725,9 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
     } else if subscription {
         bi("Layanan dihentikan apabila tagihan belum dibayar 1 bulan", "Service stops when an invoice is unpaid for 1 month")
     } else if cloud {
-        bi("Layanan ditangguhkan apabila tagihan belum dibayar 3 bulan berturut-turut; tagihan baru dihentikan sampai tunggakan dilunasi", "Service is suspended when invoices are unpaid 3 months in a row; no new invoices are issued until the arrears are paid")
+        bi("Apabila tagihan belum dibayar selama 3 bulan berturut-turut, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi", "Service is suspended when invoices are unpaid 3 months in a row; no new invoices are issued until the arrears are paid")
+    } else if network {
+        bi("Apabila tagihan belum dibayar selama 1 bulan, layanan ditangguhkan dan tagihan baru tidak diterbitkan sampai tunggakan dilunasi", "Service is suspended when an invoice is unpaid for 1 month; no new invoices are issued until the arrears are paid")
     } else {
         bi("Layanan ditangguhkan apabila tagihan belum dibayar 1 bulan", "Service is suspended when an invoice is unpaid for 1 month")
     };
@@ -712,7 +765,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             bi("Pekerjaan di luar lingkup pengelolaan, termasuk penggantian suku cadang di luar garansi, ditagihkan terpisah setelah disetujui pelanggan.", "Work outside the scope, including out-of-warranty spare parts, is billed separately after the customer approves it."),
             bi("Layanan berjalan bulanan tanpa masa kontrak minimum. Permohonan berhenti diajukan paling lambat 30 hari sebelum tanggal berhenti; tagihan berjalan hingga tanggal tersebut.", "The service runs monthly with no minimum term. A request to stop is submitted at least 30 days before the stop date; billing continues until then."),
             bi("Kunjungan dilakukan ke lokasi yang terjangkau dari domisili teknisi kami dan mengikuti jadwal teknisi kami; akses dan fasilitas di lokasi disediakan pelanggan.", "Visits cover sites reachable from our technician's base and follow our technician's schedule; the customer provides access and facilities."),
-            bi("Apabila tagihan belum dibayar 1 (satu) bulan, seluruh pekerjaan dan penanganan dihentikan; dokumentasi, konfigurasi, dan layanan akses dari kami ditahan (kata sandi utama perangkat tetap dapat digunakan pelanggan); tagihan baru tidak diterbitkan sampai tunggakan dilunasi.", "If an invoice is unpaid for one (1) month, all work stops; our documentation, configuration and access services are withheld (the customer keeps the devices' main passwords); no new invoices are issued until the arrears are paid."),
+            bi("Apabila tagihan belum dibayar selama 1 (satu) bulan, seluruh pekerjaan dan penanganan dihentikan. Dokumentasi, konfigurasi, dan layanan akses dari kami ditahan, sedangkan kata sandi utama perangkat tetap dapat digunakan pelanggan. Tagihan baru tidak diterbitkan sampai tunggakan dilunasi.", "If an invoice is unpaid for one (1) month, all work stops; our documentation, configuration and access services are withheld (the customer keeps the devices' main passwords); no new invoices are issued until the arrears are paid."),
         ]));
     }
     if project {
@@ -793,10 +846,11 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         s.push(cap);
     } else {
         s.push(bi(
-            "Kami menyiapkan dan mengaktifkan layanan sesuai rincian formulir ini. Selesainya instalasi dicatat dalam SAC, dilanjutkan uji coba 7 hari. Setelah uji coba selesai dan layanan sesuai, para pihak menandatangani SHC; masa kontrak dan penagihan dimulai sejak SHC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 (tujuh) hari. Apabila tidak ada keluhan tertulis selama masa uji coba, SHC dianggap disetujui dan penagihan dimulai. Setelah SHC ditandatangani, para pihak menandatangani MSA. Selama MSA belum ditandatangani, formulir ini, penawaran, SAC, dan SHC menjadi dasar layanan dan penagihan.",
-            "We prepare and activate the service as detailed here. Completion of installation is recorded in the SAC, followed by a 7-day trial. When the trial ends and the service is as specified, the parties sign the SHC; the term and billing start from it. The SAC is deemed approved if not returned within 7 days. With no written complaint during the trial, the SHC is deemed approved and billing starts. After the SHC, the parties sign the MSA. Until then this form, the quotation, the SAC and the SHC are the basis of service and billing.",
+            "Kami menyiapkan dan mengaktifkan layanan sesuai rincian formulir ini. Selesainya instalasi dicatat dalam SAC, dilanjutkan uji coba 7 hari. Selama gangguan belum teratasi, uji coba diperpanjang 3 hari secara berulang. Setelah uji coba selesai dan layanan sesuai, para pihak menandatangani SHC; masa kontrak dan penagihan dimulai sejak SHC. SAC dianggap disetujui apabila tidak dikembalikan dalam 7 (tujuh) hari. Apabila tidak ada keluhan tertulis selama masa uji coba, SHC dianggap disetujui dan penagihan dimulai. Setelah SHC ditandatangani, para pihak menandatangani MSA. Selama MSA belum ditandatangani, formulir ini, penawaran, SAC, dan SHC menjadi dasar layanan dan penagihan.",
+            "We prepare and activate the service as detailed here. Completion of installation is recorded in the SAC, followed by a 7-day trial. While an issue remains unsolved, the trial is extended by 3 days, repeatedly until it is solved. When the trial ends and the service is as specified, the parties sign the SHC; the term and billing start from it. The SAC is deemed approved if not returned within 7 days. With no written complaint during the trial, the SHC is deemed approved and billing starts. After the SHC, the parties sign the MSA. Until then this form, the quotation, the SAC and the SHC are the basis of service and billing.",
         ));
-        s.push(bi(&format!("Biaya instalasi yang sudah dibayar tidak dapat dikembalikan. Setelah formulir ini ditandatangani, pelanggan wajib melanjutkan proses hingga layanan diterima dengan baik dan SHC ditandatangani; selama uji coba, kami menyelesaikan setiap kendala hingga layanan berjalan sesuai rincian formulir ini. {}", early.0), &format!("Installation fees already paid are not refunded. After signing this form the customer sees the process through until the service is accepted and the SHC is signed; during the trial we resolve every issue until the service works as detailed here. {}", early.1)));
+        let early = ("Pemutusan sebelum masa kontrak berakhir dikenakan biaya sebesar seluruh sisa masa kontrak (MRC × sisa bulan), kecuali SLA tidak tercapai 3 bulan berturut-turut.", "Ending before the contract term expires costs the whole remaining term (monthly fee × remaining months), unless the SLA is missed 3 months in a row.");
+        s.push(bi(&format!("Biaya instalasi yang sudah dibayar tidak dapat dikembalikan. Setelah formulir ini ditandatangani, pelanggan wajib melanjutkan proses hingga layanan diterima dengan baik dan SHC ditandatangani; selama uji coba, kami menyelesaikan setiap kendala hingga layanan berjalan sesuai rincian formulir ini. {} Permohonan berhenti diajukan paling lambat 30 hari sebelum masa kontrak berakhir.", early.0), &format!("Installation fees already paid are not refunded. After signing this form the customer sees the process through until the service is accepted and the SHC is signed; during the trial we resolve every issue until the service works as detailed here. {} A request to stop is submitted at least 30 days before the term ends.", early.1)));
         s.push(bi("Perangkat milik pelanggan menjadi tanggung jawab pelanggan. Gangguan akibat tindakan pemerintah, termasuk undang-undang, peraturan, atau perintah otoritas yang berlaku, berada di luar SLA.", "Customer equipment is the customer's responsibility. Disruption caused by government action, including laws, regulations or orders of a competent authority, is outside the SLA."));
         s.push(sla_credit);
         s.push(both("Perubahan layanan (naik atau turun kapasitas maupun pindah lokasi) mengikuti S&K, diajukan melalui sistem atau tim penjualan, dan dicatat sebagai revisi formulir ini.", "Service changes (capacity up or down, or relocation) follow the Terms, are requested through the system or sales, and are recorded as a revision of this form.", &changes));

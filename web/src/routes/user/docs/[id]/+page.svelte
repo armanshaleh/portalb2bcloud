@@ -35,7 +35,7 @@
 	async function load(silent = false) {
 		await pd.load(silent);
 		if (pd.data) {
-			const keys = ['device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_ip_mode', 'tech_ipv6', 'tech_jumbo', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix'];
+			const keys = ['device_list', 'install_address', 'site_coords', 'site_pic', 'site_phone', 'install_date', 'install_time', 'tech_ip_mode', 'tech_ipv6', 'tech_jumbo', 'tech_mtu', 'tech_rdns', 'site_name', 'site_building', 'site_device', 'site_backup', 'site_bm', 'site_hours', 'site_rules', 'point_b', 'bgp_asn', 'bgp_asset', 'bgp_prefix', 'bgp_down_asn', 'bgp_down_prefix'];
 			const base: Record<string, string> = Object.fromEntries(keys.map((k) => [k, '']));
 			f = { ...base, otc_terms: 'FULL', tech_ip_mode: 'Routing', tech_ipv6: 'Tidak', tech_jumbo: 'Tidak', ...pd.data.doc.data };
 		}
