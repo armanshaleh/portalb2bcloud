@@ -1450,9 +1450,9 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             Some(brand) => (brand, doc.accepted_name.as_deref().unwrap_or(&doc.customer_name)),
             None => (doc.customer_name.as_str(), doc.accepted_name.as_deref().unwrap_or("")),
         };
-        sign(&pen, left, y, &t("Approved by,"), org, name, "", None);
+        sign(&pen, right - sw, y, &t("Approved by,"), org, name, "", None);
         let seller = if split && !ent { line_name(doc.service_line.as_deref()).to_string() } else { head.seller_name(ent) };
-        sign(&pen, right - sw, y, &t("Sincerely,"), &seller, &sname, &srole, simg);
+        sign(&pen, left, y, &t("Sincerely,"), &seller, &sname, &srole, simg);
     } else {
         let payment = head.payment_lines(ent);
         if !payment.is_empty() {

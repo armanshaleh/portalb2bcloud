@@ -2050,6 +2050,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         closing,
         paraf: matches!(kind, "PKS" | "SPKM"),
         signers: if cert { cert_signers } else { vec![
+            Signer { caption: internal_caption, org: company.seller_name(ent), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
             Signer {
                 caption: t("Customer,"),
                 org: doc.customer_name.clone(),
@@ -2059,7 +2060,6 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                 note: personal_note,
                 image: None,
             },
-            Signer { caption: internal_caption, org: company.seller_name(ent), name: approver_name.unwrap_or_default(), role: internal_role, stamp: false, note: None, image },
         ] },
         ..Default::default()
     };
@@ -2073,8 +2073,8 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         fdoc.items = Vec::new();
         fdoc.totals = Vec::new();
         fdoc.terms = Vec::new();
-        let mut ours = fdoc.signers.pop();
         let mut theirs = fdoc.signers.pop();
+        let mut ours = fdoc.signers.pop();
         if let (Some(o), Some(c)) = (ours.as_mut(), theirs.as_mut()) {
             o.caption = bi("Pihak Pertama", "First Party");
             // Pihak Pertama = Direktur (akun tingkat Direktur). Tanda tangan penyetuju lain tidak boleh menempel pada namanya.

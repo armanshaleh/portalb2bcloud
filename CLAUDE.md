@@ -277,7 +277,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Tabel PO tanpa kolom Disc (PO tidak punya diskon).
 - Penagihan: jasa berlangganan → faktur di awal bulan berjalan, tenggat bayar sampai tanggal 25 bulan berjalan; barang → faktur setelah barang diterima.
   Faktur tagihan beserta Faktur Pajak dikirim ke **finance@artawise.com**. Tidak ada kontak NOC di PO.
-- TTD: kiri "Disetujui oleh," (vendor), kanan "Hormat kami," (PT Arta Teletama Teknologi).
+- TTD: kiri "Hormat kami," (PT Arta Teletama Teknologi), kanan "Disetujui oleh," (vendor).
 - Form PO Baru: Tanggal Diperlukan + Lokasi Pengiriman (vendor barang) atau Lokasi Instalasi (vendor jasa); item punya jenis (barang / jasa berlangganan; biaya awal = jasa tidak bulanan) dan satuan.
 
 ### Email (template)
@@ -516,7 +516,7 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 ### Format cetakan
 - Judul dan nama dokumen bahasa Inggris: QUOTATION, SERVICE ORDER FORM (SOF), INVOICE, PAID INVOICE, WORK ORDER (WO, dulu SPK), SERVICE ACTIVATION CERTIFICATE (SAC), SERVICE HANDOVER CERTIFICATE (SHC), PURCHASE ORDER. Isi dokumen tetap mengikuti bahasa akun. Menggantikan catatan judul cetak bahasa Indonesia dan "KUITANSI".
 - QUOTATION, INVOICE, PAID INVOICE, PURCHASE ORDER satu format: kop logo lini, "Kepada" kiri dan fakta kanan, satu tabel No · SKU (khusus penawaran dan faktur tagihan) · Deskripsi · Jml · Harga Satuan · Disc · Jumlah, Subtotal · DPP · PPN · Total · Terbilang, "Syarat & Ketentuan" bernomor.
-- Tanda tangan: QUOTATION dan PURCHASE ORDER dua pihak (kiri "Disetujui oleh," pelanggan/vendor; kanan "Hormat kami," kami). INVOICE dan PAID INVOICE hanya kami; PAID INVOICE dengan cap LUNAS.
+- Tanda tangan dua pihak di semua dokumen: kita selalu di kiri, pihak kedua di kanan. QUOTATION dan PURCHASE ORDER: kiri "Hormat kami," (kami), kanan "Disetujui oleh," (pelanggan/vendor). INVOICE dan PAID INVOICE hanya kami; PAID INVOICE dengan cap LUNAS.
 - SOF, WO, SAC, SHC satu format: kotak 4 sel (ID Pelanggan, Lini Layanan, Jenis Pesanan/Jadwal/Tanggal Aktivasi/Serah Terima, Manajer Akun), lalu 1. Para pihak, 2. Referensi, 3. Data layanan, lalu bagian khusus per dokumen, tanda tangan dua pihak di bawah. SAC tanpa kolom tanda tangan teknisi.
 - Judul bagian huruf kalimat. Bilah di atas tabel menyatu jadi kepala tabel (tidak ada tabel dobel).
 - SHC: kotak hijau "LULUS UJI COBA" (atau "BERFUNGSI DENGAN BAIK" tanpa uji coba / Cloud) tepat sebelum tanda tangan.

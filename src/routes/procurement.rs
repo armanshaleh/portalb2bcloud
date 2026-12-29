@@ -953,8 +953,8 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         po: Some(sheet),
         terms: numbered,
         signers: vec![
-            Signer { caption: t("Approved by,"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
             Signer { caption: t("Sincerely,"), org: head.legal_name(), name: approver_name.unwrap_or_default(), role: (if po.total > CTO_PO_LIMIT { "Direktur" } else { "CTO" }).into(), stamp: false, note: None, image },
+            Signer { caption: t("Approved by,"), org: v.name.clone(), name: po.attn.clone().or(v.pic_name.clone()).unwrap_or_default(), role: t("Vendor"), stamp: false, note: None, image: None },
         ],
         ..Default::default()
     };
