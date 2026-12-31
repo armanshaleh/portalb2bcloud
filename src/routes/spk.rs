@@ -360,7 +360,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     .fetch_one(&mut *tx)
     .await?;
     if let Some(info) = &info {
-        sqlx::query("UPDATE work_orders SET is_colo = true, job_type = $2, colo = $3, lead_id = $4 WHERE id = $1").bind(id).bind(job).bind(info).bind(lead).execute(&mut *tx).await?;
+        sqlx::query("UPDATE work_orders SET is_colo = true, job_type = $2, colo = $3, lead_id = $4, site_address = COALESCE(NULLIF($3->>'location', ''), site_address) WHERE id = $1").bind(id).bind(job).bind(info).bind(lead).execute(&mut *tx).await?;
     }
     for t in &techs {
         sqlx::query("INSERT INTO work_order_assignees (work_order_id, user_id) VALUES ($1, $2)").bind(id).bind(t).execute(&mut *tx).await?;

@@ -89,20 +89,21 @@
 	{:else if pd.loading && !d}
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 320px"></section><section class="wz-card wz-skel" style="height: 320px"></section></div>
 	{:else if d && wo}
-		<div class="g gmain">
+		<div class={d.colo ? 'stack' : 'g gmain'}>
 			<section class="wz-card">
 				<CardHead title={t('Work Order')} sub={wo.wo_number} />
 				<dl class="kv">
 					<dt>{t('Customer')}</dt><dd>{wo.customer_name}, {wo.customer_code}</dd>
 					{#if wo.ba_number}<dt>{t('Reference')}</dt><dd>{#if caps.noc || caps.approve}<a class="code" href="/app/backend/docs/{wo.ba_id}">{wo.ba_number}</a>{:else}{wo.ba_number}{/if}</dd>{/if}
 					<dt>{t('Schedule')}</dt><dd>{wo.scheduled_at ? datetime(wo.scheduled_at) : '-'}</dd>
-					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{', '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{', '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '-'}{/if}</dd>
+					{#if !d.colo}<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{', '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{', '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '-'}{/if}</dd>{/if}
 					{#if wo.instructions}<dt>{t('Instructions')}</dt><dd style="white-space: pre-line">{wo.instructions}</dd>{/if}
 					{#if wo.started_at}<dt>{t('On the Way')}</dt><dd>{datetime(wo.started_at)}</dd>{/if}
 					{#if wo.arrived_at}<dt>{t('On Site')}</dt><dd>{datetime(wo.arrived_at)}</dd>{/if}
 					{#if wo.completed_at}<dt>{t('Completed')}</dt><dd>{datetime(wo.completed_at)}</dd>{/if}
 				</dl>
 			</section>
+			{#if !d.colo}
 			<section class="wz-card">
 				<CardHead title={t('Installation Site')} />
 				<dl class="kv">
@@ -112,9 +113,10 @@
 					<dt>{t('Phone')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}-{/if}</dd>
 				</dl>
 			</section>
+			{/if}
 		</div>
 		{#if d.colo}
-			<ColoWo {id} colo={d.colo} canEdit={d.can_work} onsaved={() => pd.load(true)} />
+			<ColoWo {id} colo={d.colo} site={{ pic: wo.site_pic, phone: wo.site_phone }} canEdit={d.can_work} onsaved={() => pd.load(true)} />
 		{:else if d.materials.length || d.checklist.length}
 			<div class="g g2">
 				{#if d.materials.length}
@@ -143,7 +145,7 @@
 				{#if wo.photo_count < d.min_photos}<p class="wz-hint">{t('At least 3 photos are needed before the work order can be closed.')} ({wo.photo_count}/{d.min_photos})</p>{/if}
 			</section>
 		{/if}
-		<div class="g g2">
+		<div class={d.colo ? 'stack' : 'g g2'}>
 			<section class="wz-card">
 				<CardHead title={t('Photos & Files')} sub="{wo.photo_count} {t('photos')}" />
 				{#if photos.length}<div class="photo-grid">{#each photos as f (f.id)}<a href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><img src="/files/spk/{wo.id}/f/{f.id}" alt={f.original_name} loading="lazy" /></a>{/each}</div>{/if}

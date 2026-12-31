@@ -504,8 +504,7 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     if !done {
         doc.summary = Some((summary_head, (String::new(), String::new())));
         b.push(bar(&mut n, &t("Lokasi", "Location")));
-        let mut rows = vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("Lokasi", "Location"), location), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Rack / PDU", "Rack / PDU"), rack)];
-        vr_rows(&mut rows);
+        let rows = vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("Lokasi", "Location"), location), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Rack / PDU", "Rack / PDU"), rack)];
         b.push(SofBlock::Kv(filled(rows)));
         b.push(bar(&mut n, &t("Teknisi", "Technicians")));
         b.push(table(&team_cols, team_rows));
@@ -516,6 +515,11 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
         ));
         b.push(bar(&mut n, &access_title));
         b.push(table(&port_cols, net_rows));
+        let mut rows = Vec::new();
+        vr_rows(&mut rows);
+        if !rows.is_empty() {
+            b.push(SofBlock::Kv(filled(rows)));
+        }
         if !bmc.is_empty() {
             b.push(bar(&mut n, &with("BMC", &bmc_title)));
             b.push(table(&[("No", 10.0), ("Port", 30.0), ("IP", 0.0)], bmc.iter().map(|d| vec![d.no.to_string(), or_dash(text(&d.data, "bmc_port")), or_dash(text(&d.data, "bmc_ip"))]).collect()));
@@ -532,13 +536,17 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
         b.push(bar(&mut n, &t("Data pelanggan", "Customer data")));
         b.push(SofBlock::Kv(filled(vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Penawaran", "Quotation"), c.quote_no.clone()), (t("Formulir Berlangganan", "Subscription form"), c.sof_no.clone())])));
         b.push(bar(&mut n, &t("Rincian layanan", "Service details")));
-        let mut rows = vec![
+        let rows = vec![
             (t("Layanan", "Service"), c.service.clone()), (t("No. rack", "Rack"), info("rack")), (t("Lokasi", "Location"), info("location")), (t("Sisi rack", "Rack side"), info("rack_side")),
             (t("Ruang / baris", "Room / row"), info("room_row")), (t("PDU / outlet", "PDU / outlet"), info("pdu")), (t("Daya", "Power"), info("power")), (t("Akses", "Access"), access.clone()),
             (t("IPv6", "IPv6"), info("ipv6")), (t("Bandwidth", "Bandwidth"), info("bandwidth")), (t("DNS", "DNS"), info("dns")), (t("Pemakaian daya", "Power usage"), info("usage")),
         ];
-        vr_rows(&mut rows);
         b.push(SofBlock::Kv(filled(rows)));
+        let mut rows = Vec::new();
+        vr_rows(&mut rows);
+        if !rows.is_empty() {
+            b.push(SofBlock::Kv(filled(rows)));
+        }
         b.push(bar(&mut n, &t("Perangkat pelanggan", "Customer devices")));
         b.push(table(
             &[("No", 10.0), ("Jenis", 22.0), ("Nama", 24.0), ("Merek / model", 0.0), ("SN", 34.0), ("U", 12.0), ("Daya (A)", 18.0)],
