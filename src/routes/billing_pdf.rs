@@ -1561,8 +1561,6 @@ pub struct FormDoc {
     /// Letterhead email (defaults to the billing address).
     pub email: Option<String>,
     pub issue_date: chrono::NaiveDate,
-    /// Baris status di bawah tanggal (Work Order).
-    pub status: Option<String>,
     pub sections: Vec<(String, Vec<(String, String)>)>,
     /// (line kind, description, quantity, unit price, amount)
     pub items: Vec<(String, String, String, i64, i64)>,
@@ -2572,9 +2570,6 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
         let date = if n > 1 { format!("{} {}, {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
         pg.right(&date, 6.9, right, 253.9 - shift, false);
-        if let Some(status) = &doc.status {
-            pg.right(status, 6.9, right, 250.3 - shift, true);
-        }
         draw_footer_opts(&pg, head, doc.paraf);
     }
     pdf.save_to_bytes()

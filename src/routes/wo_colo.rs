@@ -499,8 +499,8 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     let mut n = 0;
     let mut b: Vec<SofBlock> = Vec::new();
     let filled = |rows: Vec<(String, String)>| rows.into_iter().map(|(k, v)| (k, or_dash(v))).collect::<Vec<_>>();
-    doc.status = Some(format!("Status: {}", if done { t("Selesai", "Completed") } else { t("Terbit", "Issued") }));
-    let summary_head = vec![(t("ID Pelanggan", "Customer ID"), w.customer_code.clone()), (t("Jenis Pekerjaan", "Type of work"), or_dash(job)), (t("Jadwal", "Schedule"), c.schedule.clone())];
+    let status = if done { t("Selesai", "Completed") } else { t("Terbit", "Issued") };
+    let summary_head = vec![(t("ID Pelanggan", "Customer ID"), w.customer_code.clone()), (t("Jenis Pekerjaan", "Type of work"), or_dash(job)), (t("Jadwal", "Schedule"), c.schedule.clone()), ("Status".to_string(), status)];
     if !done {
         doc.summary = Some((summary_head, (String::new(), String::new())));
         b.push(bar(&mut n, &t("Lokasi", "Location")));

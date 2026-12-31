@@ -679,4 +679,5 @@ Menggantikan bagian lama bila bertentangan.
 - Password (vRouter, BMC) disimpan terenkripsi, tidak pernah dicetak, setiap dibuka tercatat di log audit. Login vRouter: NOC dan pelanggan. BMC sementara diisi teknisi; NOC menyimpan password baru dan yang sementara terhapus. Pelanggan tidak melihat BMC.
 - IP Akses Privat diisi pelanggan di halaman SOF, dikonfirmasi teknisi.
 - Selesai hanya bisa jika semua checklist dicentang, nama/merek/SN/posisi U semua perangkat terisi, dan minimal 3 foto.
+- Status dicetak sebagai kolom keempat di kotak ringkasan (ID Pelanggan, Jenis Pekerjaan, Jadwal, Status), bukan di bawah tanggal.
 - PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.
