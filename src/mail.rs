@@ -172,7 +172,7 @@ mod tests {
         let company: CompanySettings = serde_json::from_str(r#"{"phone":"+62 1","email":"a@b.c","website":"w.id","npwp":"","offices":[],"payment_info":"","payment_info_personal":"","due_cloud":7,"due_network":14,"due_managed":21,"due_merged":7}"#).unwrap();
         let company = CompanySettings { offices: vec![Office { label: "Kantor A".into(), address: "Jl. Satu\nBekasi".into() }], ..company };
         let html = html_email_with(body, "Wise Zone <billing@artawise.com>", Some("INV-1.pdf"), &company);
-        assert!(html.contains("Kantor A</b>Jl. Satu<br>Bekasi") && html.contains("w.id · +62 1"));
+        assert!(html.contains("Kantor A</b>Jl. Satu<br>Bekasi") && html.contains("w.id, +62 1"));
         assert!(html.contains("Faktur tagihan terbit</h1>") && html.contains("INV-1.pdf") && html.contains(">Lihat Faktur</a>") && html.contains("Wise Cloud</span>"));
         assert_eq!(plain_text(body), "# Faktur tagihan terbit".trim_start_matches("# ").to_string() + "\n\nYth. PT A,\n\nNomor: INV-1\nTotal: Rp 1\n\nLihat Faktur: https://x/y\n\nCatatan");
         // Pratinjau manual: EMAIL_PREVIEW=/tmp/x.html cargo test email_markup_renders
@@ -188,8 +188,8 @@ fn esc(s: &str) -> String {
 }
 
 /// Email body markup (one block per paragraph, blank line between blocks), rendered like the e-* boards on the canvas:
-/// `@@ Wise Cloud` badge beside the logo · `# Judul` heading · `| Label: Nilai` rows of the summary box ·
-/// `[[Tombol]] https://…` primary button · `~ catatan` small grey note. Anything else is a paragraph.
+/// `@@ Wise Cloud` badge beside the logo, `# Judul` heading, `| Label: Nilai` rows of the summary box, 
+/// `[[Tombol]] https://…` primary button, `~ catatan` small grey note. Anything else is a paragraph.
 /// The plain-text part drops the markers (`plain_text`).
 pub fn plain_text(body: &str) -> String {
     body.lines()
@@ -360,7 +360,7 @@ pub fn html_email_with(body: &str, from: &str, attachment: Option<&str>, company
             )
         })
         .collect();
-    let contact: String = [&company.website, &company.phone].iter().filter(|v| !v.trim().is_empty()).map(|v| format!(" · {}", esc(v.trim()))).collect();
+    let contact: String = [&company.website, &company.phone].iter().filter(|v| !v.trim().is_empty()).map(|v| format!(", {}", esc(v.trim()))).collect();
     let noreply = if sender.starts_with("no-reply") { ". Mohon jangan membalas email ini / Please do not reply" } else { "" };
     format!(
         r#"<!doctype html><html><body style="margin:0;background:#eef2f8;font-family:Arial,Helvetica,sans-serif;color:#1b2552">

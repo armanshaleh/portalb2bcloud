@@ -12,7 +12,7 @@
 <script src="/static/theme.js?v={{ asset_v }}"></script>
 <link rel="stylesheet" href="/static/wz-file.css?v={{ asset_v }}">
 <script src="/static/wz-file.js?v={{ asset_v }}" defer></script>
-<title>{% block title %}{{ t("Sign in") }}{% endblock %} · {{ brand_name }}</title>
+<title>{% block title %}{{ t("Sign in") }}{% endblock %} - {{ brand_name }}</title>
 </head>
 <body>
 {# Halaman masuk/registrasi = markup kanvas Wise Zone (.auth, .auth__brand, .auth__form, .auth__card). #}
@@ -26,7 +26,7 @@
       <p>{{ t("Orders, documents, billing and support for every Wise service, in one secure place.") }}</p>
       <div class="auth__lines"><span>Wise Cloud</span><span>Wise Network</span><span>Wise Managed</span></div>
     </div>
-    <p class="cap" style="color: color-mix(in srgb, var(--canvas) 60%, transparent)">{{ brand_legal }} · {{ brand_tagline }}</p>
+    <p class="cap" style="color: color-mix(in srgb, var(--canvas) 60%, transparent)">{{ brand_legal }} - {{ brand_tagline }}</p>
   </div>
   <div class="auth__form">
     <div class="auth__card{% block cardcls %}{% endblock %}">

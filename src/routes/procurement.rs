@@ -362,7 +362,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
             s => p.status == s,
         })
         .collect();
-    page(&state, &headers, Some(&user), "staff/procurement.html", context! { title => "Procurement", subtitle => "Purchase orders · vendors · costs", pos, counts, status }).await
+    page(&state, &headers, Some(&user), "staff/procurement.html", context! { title => "Procurement", subtitle => "Purchase orders, vendors, costs", pos, counts, status }).await
 }
 
 async fn form_options(state: &AppState) -> AppResult<(Vec<Vendor>, Vec<serde_json::Value>, Vec<serde_json::Value>)> {
@@ -381,8 +381,8 @@ async fn form_options(state: &AppState) -> AppResult<(Vec<Vendor>, Vec<serde_jso
     .await?;
     Ok((
         vendors,
-        quotes.into_iter().map(|(id, n, c)| serde_json::json!({ "id": id, "label": format!("{n} · {c}") })).collect(),
-        services.into_iter().map(|(id, code, name, c)| serde_json::json!({ "id": id, "label": format!("{code} · {name} · {c}") })).collect(),
+        quotes.into_iter().map(|(id, n, c)| serde_json::json!({ "id": id, "label": format!("{n} - {c}") })).collect(),
+        services.into_iter().map(|(id, code, name, c)| serde_json::json!({ "id": id, "label": format!("{code} - {name} - {c}") })).collect(),
     ))
 }
 
@@ -515,7 +515,7 @@ async fn after_save(state: &AppState, id: Uuid, submit: bool, user: &CurrentUser
         sqlx::query("UPDATE purchase_orders SET status = 'PENDING_APPROVAL', revision_note = NULL WHERE id = $1 AND status = 'DRAFT'").bind(id).execute(&state.db).await?;
         audit(&state.db, Some(user.id), Some(&user.email), "po.submitted", "purchase_order", Some(id), Some(serde_json::json!({ "total": total }))).await?;
         let roles: &[&str] = if total > CTO_PO_LIMIT { &["direktur"] } else { &["direktur", "cto"] };
-        notify_roles(state, roles, "Purchase order awaiting approval", &format!("{number} · {}", format_idr(total)), &format!("/backend/procurement/{id}")).await?;
+        notify_roles(state, roles, "Purchase order awaiting approval", &format!("{number}, {}", format_idr(total)), &format!("/backend/procurement/{id}")).await?;
     }
     Ok(())
 }
@@ -659,7 +659,7 @@ pub async fn send(State(state): State<AppState>, Staff(user): Staff, Path(id): P
         let company = Letterhead::load(&state.db, &state.cfg).await?;
         let reply_to = company.procurement_email().to_string();
         let legal = company.legal_name();
-        let subject = crate::mail::bilingual(&format!("Pesanan Pembelian {number} · {legal}"), &format!("Purchase Order {number} · {legal}"));
+        let subject = crate::mail::bilingual(&format!("Pesanan Pembelian {number} - {legal}"), &format!("Purchase Order {number} - {legal}"));
         // Kanvas e-po: ringkasan Nomor PO, Item, Grand Total, Tanggal Diperlukan.
         let item_names: Vec<String> = sqlx::query_scalar("SELECT description FROM po_items WHERE po_id = $1 ORDER BY sort_order").bind(po.id).fetch_all(&state.db).await.unwrap_or_default();
         let line = crate::mail::line_badge(po.service_line.as_deref());
@@ -784,7 +784,7 @@ pub async fn step(State(state): State<AppState>, Staff(user): Staff, Path((id, a
             .bind(&note)
             .execute(&state.db)
             .await?;
-            notify_roles(&state, &["direktur", "cto", "admin"], "Vendor invoice to pay", &format!("{} · {}", po.po_number.clone().unwrap_or_default(), format_idr(amount)), &back).await?;
+            notify_roles(&state, &["direktur", "cto", "admin"], "Vendor invoice to pay", &format!("{}, {}", po.po_number.clone().unwrap_or_default(), format_idr(amount)), &back).await?;
         }
         _ => {
             let date = parse_date(&f.text("paid_at"));
@@ -859,7 +859,7 @@ async fn build_pdf(state: &AppState, po: &Po, viewer: Option<&str>) -> AppResult
         .iter()
         .enumerate()
         .map(|(n, i)| {
-            let kind = if i.item_kind == "SERVICE" { if i.monthly { t("Subscription service (monthly)") } else { t("Subscription service · paid once up front") } } else { t("Goods") };
+            let kind = if i.item_kind == "SERVICE" { if i.monthly { t("Subscription service (monthly)") } else { t("Subscription service, paid once up front") } } else { t("Goods") };
             let share = if !po.with_vat { 0 } else if n + 1 == items.len() || po.subtotal == 0 { vat_left } else { (i.amount as i128 * po.vat as i128 / po.subtotal as i128) as i64 };
             vat_left -= share;
             (i.description.clone(), kind, format!("{} {}", i.quantity.normalize(), i.unit), i.unit_price, share, i.amount + share)
@@ -1063,7 +1063,7 @@ pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(use
         Some(&user),
         "staff/procurement_report.html",
         context! {
-            title => "Reports", subtitle => "CAPEX · OPEX · HPP from purchase orders (before VAT)", report_tab => "costs", years, year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
+            title => "Reports", subtitle => "CAPEX, OPEX, HPP from purchase orders (before VAT)", report_tab => "costs", years, year, month_rows, vendor_rows, line_rows, project_rows, service_rows,
             totals => context! { capex => totals[0], opex => totals[1], hpp => totals[2], total => totals[0] + totals[1] + totals[2] }, commitment,
         },
     )

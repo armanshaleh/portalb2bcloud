@@ -19,7 +19,7 @@ function wzToast(msg) {
   function show(i) {
     n = i; steps.forEach(function (s, k) { s.hidden = k !== i; });
     [].forEach.call(bars, function (b, k) { b.classList.toggle("on", k <= i); });
-    cap.innerHTML = ""; cap.append(L.stepWord + " " + (i + 1) + " " + L.of + " " + steps.length + " · "); var bb = document.createElement("b"); bb.textContent = steps[i].dataset.name; cap.append(bb); if (i < last) cap.append(" · " + L.nextWord + ": " + steps[i + 1].dataset.name);
+    cap.innerHTML = ""; cap.append(L.stepWord + " " + (i + 1) + " " + L.of + " " + steps.length + ": "); var bb = document.createElement("b"); bb.textContent = steps[i].dataset.name; cap.append(bb); if (i < last) cap.append(". " + L.nextWord + ": " + steps[i + 1].dataset.name);
     prev.style.visibility = i ? "visible" : "hidden"; next.hidden = i === last; sub.hidden = i !== last;
     if (i === last) summary();
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -90,8 +90,8 @@ function wzToast(msg) {
     var who = function (k) { return f.elements.billing_same.checked ? v(personal ? { name: "full_name", email: "" }[k] : "director_" + k) : v("billing_" + k); };
     var mail = who("email") || f.querySelector("input[type=email][readonly]").value;
     var rows = personal
-      ? [[steps[1].dataset.name, [v("full_name"), v("brand_name"), intl(v("phone"))].filter(Boolean).join(" · ")], [steps[2].dataset.name, who("name") + " · " + mail]]
-      : [[steps[1].dataset.name, v("director_name") + " · " + v("director_position")], [steps[2].dataset.name, v("company_name") + " · NPWP " + v("npwp_number") + " · " + v("city")], [steps[3].dataset.name, who("name") + " · " + mail]];
+      ? [[steps[1].dataset.name, [v("full_name"), v("brand_name"), intl(v("phone"))].filter(Boolean).join(", ")], [steps[2].dataset.name, who("name") + ", " + mail]]
+      : [[steps[1].dataset.name, v("director_name") + ", " + v("director_position")], [steps[2].dataset.name, v("company_name") + ", NPWP " + v("npwp_number") + ", " + v("city")], [steps[3].dataset.name, who("name") + ", " + mail]];
     rows.push([steps[last - 1].dataset.name, docs + " " + L.files]);
     var box = f.querySelector("[data-summary]"); box.innerHTML = "";
     rows.forEach(function (r, k) { var d = document.createElement("div"); d.className = "rg-sum"; var h = document.createElement("div"); h.className = "h"; h.textContent = r[0]; var a = document.createElement("a"); a.href = "#"; a.textContent = L.change; a.onclick = function (e) { e.preventDefault(); show(k + 1); }; h.appendChild(a); var p = document.createElement("p"); p.textContent = r[1]; d.appendChild(h); d.appendChild(p); box.appendChild(d); });
@@ -109,7 +109,7 @@ function wzToast(msg) {
       var who = personal
         ? [v("full_name"), intl(v("phone")), f.querySelector("input[type=email][readonly]").value]
         : [v("director_name"), v("director_position"), intl(v("director_phone")), v("director_email")];
-      note.textContent = sec.dataset.uses + " " + who.filter(Boolean).join(" · ");
+      note.textContent = sec.dataset.uses + " " + who.filter(Boolean).join(", ");
     });
   }
   sec.querySelectorAll("[data-same]").forEach(function (c) { c.addEventListener("change", contacts); });

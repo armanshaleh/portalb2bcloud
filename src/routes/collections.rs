@@ -70,7 +70,7 @@ pub async fn add_promise(State(state): State<AppState>, Staff(user): Staff, Path
         .fetch_one(&state.db)
         .await?;
     // An open suspend task waits until the promise date.
-    sqlx::query("UPDATE noc_tasks SET status = 'DISMISSED', closed_by = $2, closed_at = now(), detail = COALESCE(detail, '') || ' · janji bayar ' || $3 WHERE customer_id = $1 AND kind = 'SUSPEND' AND status = 'OPEN'")
+    sqlx::query("UPDATE noc_tasks SET status = 'DISMISSED', closed_by = $2, closed_at = now(), detail = COALESCE(detail, '') || ', janji bayar ' || $3 WHERE customer_id = $1 AND kind = 'SUSPEND' AND status = 'OPEN'")
         .bind(id)
         .bind(user.id)
         .bind(date.format("%d/%m/%Y").to_string())
@@ -122,7 +122,7 @@ pub async fn run_suspend_tasks(state: &AppState) -> AppResult<u32> {
     .await?;
     let mut created = 0;
     for (customer_id, months, owed) in rows {
-        let detail = format!("{months} bulan belum dibayar · {}", crate::render::format_idr(owed));
+        let detail = format!("{months} bulan belum dibayar, {}", crate::render::format_idr(owed));
         let id: Option<Uuid> = sqlx::query_scalar("INSERT INTO noc_tasks (kind, customer_id, detail) VALUES ('SUSPEND', $1, $2) ON CONFLICT DO NOTHING RETURNING id")
             .bind(customer_id)
             .bind(&detail)

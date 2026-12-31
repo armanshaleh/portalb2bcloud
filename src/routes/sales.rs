@@ -327,7 +327,7 @@ pub async fn send_quotation(State(state): State<AppState>, headers: HeaderMap, S
         let body = crate::mail::bilingual(&body, &en);
         let reply_to = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.sales_email().to_string();
         let (pdf, file) = build_pdf(&state, doc, None).await?;
-        let subject = { let tail = if line.is_empty() { number.to_string() } else { format!("{number} · {line}") }; crate::mail::bilingual(&format!("Penawaran Harga {tail}"), &format!("Quotation {tail}")) };
+        let subject = { let tail = if line.is_empty() { number.to_string() } else { format!("{number} - {line}") }; crate::mail::bilingual(&format!("Penawaran Harga {tail}"), &format!("Quotation {tail}")) };
         let out = crate::mail::Outgoing {
             mailbox: Some(crate::settings::Mailbox::Sales),
             to: &to,
@@ -414,7 +414,7 @@ async fn accept(state: &AppState, doc: &BillingDoc, via: &str, name: &str, terms
         "INSERT INTO notifications (user_id, title, body, link)
          SELECT DISTINCT user_id, 'Quotation accepted', $1, $2 FROM user_roles WHERE role IN ('direktur', 'cto', 'manager')",
     )
-    .bind(format!("{number} · {}", doc.customer_name))
+    .bind(format!("{number}, {}", doc.customer_name))
     .bind(format!("/backend/billing/{}", doc.id))
     .execute(&state.db)
     .await?;

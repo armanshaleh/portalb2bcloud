@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Tiket staf (board kanvas ticket)
-	 * Header: kembali · nomor tiket + lencana · "kategori · pelanggan · dibuka …".
+	 * Header: kembali, nomor tiket + lencana, "kategori, pelanggan, dibuka …".
 	 * g.gmain kiri: kartu tiket (subjek + aksi Tolak / Mulai Proses / Setujui (& Terbitkan E-Pass) / menu Tutup, deskripsi,
 	 *   rincian kategori, lampiran) → Percakapan (pesan staf di kanan) → Balasan. Kanan: Info Tiket + kode E-Pass.
 	 */
@@ -34,7 +34,7 @@
 	const tone = (s: string) => (['APPROVED', 'CLOSED'].includes(s) ? 'success' : s === 'REJECTED' ? 'danger' : s === 'IN_PROGRESS' ? 'info' : 'warning');
 	$effect(() => {
 		if (!tk) return;
-		setHead(tk.ticket_no ?? t('Ticket'), [t(CATEGORY[tk.category] ?? tk.category), tk.customer_name, `${t('opened')} ${datetime(tk.created_at)}`].join(' · '), {
+		setHead(tk.ticket_no ?? t('Ticket'), [t(CATEGORY[tk.category] ?? tk.category), tk.customer_name, `${t('opened')} ${datetime(tk.created_at)}`].join(', '), {
 			back: `${base}/backend/tickets`, mobileTitle: 'Ticket', badges: [{ tone: tone(tk.status), text: NAMES[tk.status] ?? tk.status }]
 		});
 	});
@@ -105,7 +105,7 @@
 					<CardHead title={t('Conversation')} />
 					<div class="stack">
 						{#each d.messages as m (m.id)}
-							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-wrap">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? (m.author ?? t('Wise Zone NOC')) : (m.author ?? t('Customer'))} · {datetime(m.created_at)}</small></div>
+							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-wrap">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? (m.author ?? t('Wise Zone NOC')) : (m.author ?? t('Customer'))}, {datetime(m.created_at)}</small></div>
 						{:else}
 							<p class="cap">{t('No replies yet.')}</p>
 						{/each}

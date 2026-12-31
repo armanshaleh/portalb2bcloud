@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Prospek (board kanvas prospect)
-	 * Header: kembali · nama + lencana status · subjudul undangan · tombol Buka Pelanggan (bila terdaftar).
+	 * Header: kembali, nama + lencana status, subjudul undangan, tombol Buka Pelanggan (bila terdaftar).
 	 * g.gmain: kiri Penawaran (+ SPH Baru di kepala kartu bila Aktif/Diundang, daftar SPH + status); kanan Prospek
 	 *   (form ubah bila Aktif/Batal, selain itu kv) + zona "Tandai Batal" / "Buka Lagi". Tablet/HP satu kolom.
 	 */
@@ -37,7 +37,7 @@
 		if (!d) return;
 		const s = prospectStatus(d.p.status);
 		const inv = d.invitation;
-		const sub = inv ? `${t('Invitation sent')} ${datetime(inv[0])} · ${t(inv[1] ? 'registered' : inv[2] ? 'expired' : 'awaiting sign-up')}` : t('Prospect');
+		const sub = inv ? `${t('Invitation sent')} ${datetime(inv[0])}, ${t(inv[1] ? 'registered' : inv[2] ? 'expired' : 'awaiting sign-up')}` : t('Prospect');
 		setHead(d.p.name, sub, {
 			back: `${base}/backend/sales`, mobileTitle: 'Prospect Details', badges: [{ tone: s[0], text: s[1] }, ...(d.p.status === 'OPEN' && d.coverage[0]?.result === 'NOT_COVERED' ? [{ tone: 'danger' as const, text: 'Not Covered' }] : [])],
 			btns: d.p.customer_id ? [{ href: `/app/backend/customers/${d.p.customer_id}`, icon: 'external-link', label: 'Open Customer' }] : []
@@ -86,7 +86,7 @@
 					<ul class="wz-list">
 						{#each d.quotes as x (x.id)}
 							{@const s = docStatus(x.status)}
-							<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{LINE[x.service_line ?? ''] ?? '—'} · {date(x.issue_date)}{#if x.sent_at}{' · '}{t('sent')} {date(x.sent_at)}{/if}{#if x.accepted_at}{' · '}{t('accepted')} {date(x.accepted_at)}{/if}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span>{#if x.accepted_at}<Badge tone="success" text={t('Accepted by customer')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
+							<li><a class="wz-lrow" href="/app/backend/billing/{x.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{x.doc_number ?? t('Draft')}</p><p class="wz-lrow__meta">{LINE[x.service_line ?? ''] ?? '—'}, {date(x.issue_date)}{#if x.sent_at}{', '}{t('sent')} {date(x.sent_at)}{/if}{#if x.accepted_at}{', '}{t('accepted')} {date(x.accepted_at)}{/if}</p></div><div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(x.total)}</span></span>{#if x.accepted_at}<Badge tone="success" text={t('Accepted by customer')} />{:else}<Badge tone={s[0]} text={t(s[1])} />{/if}</div></a></li>
 						{/each}
 					</ul>
 				{:else}

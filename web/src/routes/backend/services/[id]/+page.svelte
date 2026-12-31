@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Layanan staf (board kanvas service / service-pending / service-suspended / service-trial)
-	 * Header: kembali · kode layanan + lencana · "pelanggan". Banner ditangguhkan / pelanggan belum aktif.
+	 * Header: kembali, kode layanan + lencana, "pelanggan". Banner ditangguhkan / pelanggan belum aktif.
 	 * g.g2: kiri Status (masa uji coba, SAC/SHC, periode tagihan, Aktifkan, zona bahaya Tangguhkan/Hentikan) + Perubahan
 	 *   Layanan (upgrade/downgrade); kanan Rincian & Inventaris (form). Bawah: Riwayat Tiket.
 	 */
@@ -38,7 +38,7 @@
 	$effect(() => {
 		if (!s) return;
 		const b = SL[s.status] ?? ['neutral', s.status];
-		setHead(s.service_code, `${s.customer_code} · ${s.customer_name}`, { back: `${base}/backend/services`, mobileTitle: 'Service', badges: [{ tone: b[0], text: b[1] }], btns: [{ href: `/app/backend/customers/${s.customer_id}`, icon: 'external-link', label: 'Open Customer' }] });
+		setHead(s.service_code, `${s.customer_code}, ${s.customer_name}`, { back: `${base}/backend/services`, mobileTitle: 'Service', badges: [{ tone: b[0], text: b[1] }], btns: [{ href: `/app/backend/customers/${s.customer_id}`, icon: 'external-link', label: 'Open Customer' }] });
 	});
 	const KEYS = ['product_id', 'service_line', 'service_name', 'billing_cycle', 'unit_price', 'setup_fee', 'vlan', 'rack', 'u_position', 'ip_addresses', 'next_invoice_date', 'notes'];
 	let f = $state<Record<string, string>>({});
@@ -84,8 +84,8 @@
 						<dt>{t('Created')}</dt><dd>{datetime(s.created_at)}</dd>
 						<dt>{t(d.trial ? 'Activated (SAC)' : 'Activated')}</dt><dd>{d.trial ? date(d.trial.activation) : s.activated_at ? datetime(s.activated_at) : '—'}</dd>
 						{#if d.trial}
-							<dt>{t('Trial')}</dt><dd>{#if d.trial.held}{t('Extended · ticket open')}{:else}{t('Day')} {d.trial.day} {t('of')} {d.trial.days_total} · {t('until')} {date(d.trial.until)}{/if}</dd>
-							<dt>SHC</dt><dd>{#if d.trial.held}{t('On hold')}{:else}{t('Automatic')} {date(d.trial.auto_date)}{/if} · <a href="/app/backend/docs/{d.trial.bast_id}">{t('open')}</a></dd>
+							<dt>{t('Trial')}</dt><dd>{#if d.trial.held}{t('Extended, ticket open')}{:else}{t('Day')} {d.trial.day} {t('of')} {d.trial.days_total}, {t('until')} {date(d.trial.until)}{/if}</dd>
+							<dt>SHC</dt><dd>{#if d.trial.held}{t('On hold')}{:else}{t('Automatic')} {date(d.trial.auto_date)}{/if}, <a href="/app/backend/docs/{d.trial.bast_id}">{t('open')}</a></dd>
 						{/if}
 						{#if s.suspended_at}<dt>{t('Suspended')}</dt><dd>{datetime(s.suspended_at)}</dd>{/if}
 						{#if s.terminated_at}<dt>{t('Terminated')}</dt><dd>{datetime(s.terminated_at)}</dd>{/if}
@@ -103,10 +103,10 @@
 				{#if s.status === 'ACTIVE' || d.changes.length || d.pending}
 					<section class="wz-card" id="change">
 						<CardHead title={t('Service Change')} />
-						{#if d.pending}<WzBanner tone="info" icon="info-circle">{t('Scheduled change')}: <b style="display: inline">{d.pending.name}</b> · {idr(d.pending.price)} {t('from')} {date(d.pending.from)}</WzBanner>{/if}
-						{#if d.changes.length}<ul class="wz-list">{#each d.changes as c (c.id)}{@const b = docStatus(c.status)}<li><a class="wz-lrow" href="/app/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.number}</p><p class="wz-lrow__meta">→ {c.new_name} · {t('effective')} {date(c.effective)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>{/if}
+						{#if d.pending}<WzBanner tone="info" icon="info-circle">{t('Scheduled change')}: <b style="display: inline">{d.pending.name}</b>, {idr(d.pending.price)} {t('from')} {date(d.pending.from)}</WzBanner>{/if}
+						{#if d.changes.length}<ul class="wz-list">{#each d.changes as c (c.id)}{@const b = docStatus(c.status)}<li><a class="wz-lrow" href="/app/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.number}</p><p class="wz-lrow__meta">→ {c.new_name}, {t('effective')} {date(c.effective)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>{/if}
 						{#if s.status === 'ACTIVE' && (caps.sales || caps.finance)}
-							<p class="cap">{t('Now')}: {s.service_name} · {idr(s.unit_price)} / {t('month')}. {t('An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.')}</p>
+							<p class="cap">{t('Now')}: {s.service_name}, {idr(s.unit_price)} / {t('month')}. {t('An upgrade can start right away (difference billed pro-rata); a downgrade starts on the 1st of next month.')}</p>
 							<a class="wz-btn wz-btn--outline wz-btn--sm" style="width: max-content" href="{base}/backend/billing/new?change={s.id}"><Icon name="plus" class="wz-icon" />{t('Create Change Quotation')}</a>
 						{/if}
 					</section>
@@ -123,7 +123,7 @@
 					<p class="cap">{t('Terminated services are read-only.')}</p>
 				{:else}
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/services/${s.id}`, { ...f, setup_billed: setupBilled ? '1' : undefined }); }}>
-						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input placeholder="Internet Dedicated 100 Mbps" class="wz-input" bind:value={f.service_name} maxlength="160" required /></label>
 						<div class="f2">
@@ -145,7 +145,7 @@
 		</div>
 		<section class="wz-card">
 			<CardHead title={t('Ticket History')} sub="{d.tickets.length} {t('tickets')}" />
-			{#if d.tickets.length}<ul class="wz-list">{#each d.tickets as tk (tk.id)}{@const b = docStatus(tk.status)}<li><a class="wz-lrow" href="{base}/backend/tickets/{tk.id}"><div style="min-width: 0"><p class="wz-lrow__title">{tk.subject}</p><p class="wz-lrow__meta"><span class="code">{tk.no ?? '—'}</span> · {datetime(tk.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>
+			{#if d.tickets.length}<ul class="wz-list">{#each d.tickets as tk (tk.id)}{@const b = docStatus(tk.status)}<li><a class="wz-lrow" href="{base}/backend/tickets/{tk.id}"><div style="min-width: 0"><p class="wz-lrow__title">{tk.subject}</p><p class="wz-lrow__meta"><span class="code">{tk.no ?? '—'}</span>, {datetime(tk.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>
 			{:else}<p class="muted">{t('No tickets linked to this service yet.')}</p>{/if}
 		</section>
 	{/if}

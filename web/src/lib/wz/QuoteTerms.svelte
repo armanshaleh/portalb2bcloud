@@ -2,7 +2,7 @@
 	/*
 	 * KONTRAK LAYOUT — Editor S&K Penawaran (board kanvas settings-sk), dipakai tab Pengaturan dan halaman /backend/quote-terms (C Level)
 	 * Desktop: skp-g 2 kolom: kiri daftar template per lini (+ Tambah Template), kanan editor. Tablet/HP: daftar jadi dua select
-	 *   (Lini Layanan + Template). Editor: lini kecil · nama template · terakhir diubah; Pratinjau Penawaran (PDF tab baru),
+	 *   (Lini Layanan + Template). Editor: lini kecil, nama template, terakhir diubah; Pratinjau Penawaran (PDF tab baru),
 	 *   Kembalikan bawaan / Hapus (template tambahan); Nama Template; banner; poin bernomor dengan pegangan seret (juga Alt+↑/↓);
 	 *   Tambah Poin; kaki wz-foot (Terakhir Diubah + Simpan Pengaturan). Poin panjang = textarea membungkus.
 	 */
@@ -106,7 +106,7 @@
 			</div></div>
 			<div class="skp-h">
 				<div style="min-width: 0"><p class="cap" style="margin: 0">{lineName(cur.line)}</p><h3>{nameOf(cur)}</h3>
-					<p class="cap">{#if cur.custom && cur.updated_at}{t('Last changed')}{cur.updated_by ? ` ${t('by')} ${cur.updated_by}` : ''} · {datetime(cur.updated_at)}{:else}{t('Default terms (not edited yet)')}{/if}</p></div>
+					<p class="cap">{#if cur.custom && cur.updated_at}{t('Last changed')}{cur.updated_by ? ` ${t('by')} ${cur.updated_by}` : ''}, {datetime(cur.updated_at)}{:else}{t('Default terms (not edited yet)')}{/if}</p></div>
 				<div class="row">
 					<button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => previewForm?.submit()}><Icon name="eye" class="wz-icon" />{t('Preview Quotation')}</button>
 					{#if cur.builtin && cur.custom}<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (resetOpen = true)}><Icon name="arrow-back-up" class="wz-icon" />{t('Restore default')}</button>{/if}
@@ -135,13 +135,13 @@
 			</form>
 		</div>
 			<div class="wz-foot" style="grid-column: 1 / -1">
-				<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{cur.custom && cur.updated_at ? `${datetime(cur.updated_at)}${cur.updated_by ? ` · ${cur.updated_by}` : ''}` : t('Default terms (not edited yet)')}</b></div>
+				<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{cur.custom && cur.updated_at ? `${datetime(cur.updated_at)}${cur.updated_by ? `, ${cur.updated_by}` : ''}` : t('Default terms (not edited yet)')}</b></div>
 				<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => save()}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
 			</div>
 	{/if}
 </div>
 
-<WzDialog bind:open={resetOpen} danger title={t('Restore the default terms for this template?')} desc={cur ? `${lineName(cur.line)} · ${nameOf(cur)}` : ''} yes={t('Restore default')} busy={busy} onconfirm={async () => { await save({ reset: '1' }); resetOpen = false; }} />
+<WzDialog bind:open={resetOpen} danger title={t('Restore the default terms for this template?')} desc={cur ? `${lineName(cur.line)}, ${nameOf(cur)}` : ''} yes={t('Restore default')} busy={busy} onconfirm={async () => { await save({ reset: '1' }); resetOpen = false; }} />
 <WzDialog bind:open={delOpen} danger title={t('Delete this template?')} desc={t('This cannot be undone.')} code={cur?.name ?? ''} yes={t('Delete')} busy={busy} onconfirm={del} />
 <WzDialog bind:open={addOpen} onclose={() => (addFor = '')} title={t('Add Template')} desc={lineName(addFor)} yes={t('Add')} busy={busy} onconfirm={() => { if (addName.trim().length >= 2) addTpl(); }}>
 	<label class="wz-field"><span class="wz-label">{t('Template Name')}</span><input class="wz-input" bind:value={addName} minlength="2" maxlength="60" required placeholder={t('Template name, e.g. Custom')} /></label>

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail PO (board kanvas po)
-	 * Header: kembali · nomor PO + lencana status · "vendor" · aksi PDF.
+	 * Header: kembali, nomor PO + lencana status, "vendor", aksi PDF.
 	 * Draf: banner revisi (bila ada) + kartu isian PO (sama dengan PO Baru) + zona Batalkan PO.
 	 * Lainnya: g.gmain — kiri kartu PO (kv vendor/tanggal/pembayaran/SPH/layanan, tabel item, total) + Berkas; kanan Langkah
 	 *   (timeline) + Langkah Berikutnya (setujui/revisi, kirim ke vendor, konfirmasi, terima, faktur vendor, bayar).
@@ -44,7 +44,7 @@
 		const LN: Record<string, string> = { NETWORK: 'Wise Network', CLOUD: 'Wise Cloud', MANAGED: 'Wise Managed' };
 		const badges = [{ tone: s[0], text: s[1] }];
 		if (po.service_line && LN[po.service_line]) badges.push({ tone: 'neutral', text: LN[po.service_line] });
-		setHead(po.po_number ?? t('Draft'), [po.vendor_name, po.attn ? `Attn ${po.attn}` : '', po.order_date ? `${t('ordered')} ${date(po.order_date)}` : '', d?.items?.[0]?.description ?? ''].filter(Boolean).join(' · '), { back: `${base}/backend/procurement`, mobileTitle: 'Purchase Order', badges, acts: [{ href: `/files/po/${po.id}/pdf`, icon: 'download', label: 'PDF' }] });
+		setHead(po.po_number ?? t('Draft'), [po.vendor_name, po.attn ? `Attn ${po.attn}` : '', po.order_date ? `${t('ordered')} ${date(po.order_date)}` : '', d?.items?.[0]?.description ?? ''].filter(Boolean).join(', '), { back: `${base}/backend/procurement`, mobileTitle: 'Purchase Order', badges, acts: [{ href: `/files/po/${po.id}/pdf`, icon: 'download', label: 'PDF' }] });
 	});
 	let f = $state<Record<string, string>>({});
 	let lines = $state<PoLine[]>([]);
@@ -91,10 +91,10 @@
 	$effect(() => { if (po) { inv = String(po.total); paid = String(po.vendor_invoice_amount ?? po.total); } });
 	type Step = [boolean, string, string];
 	const steps = $derived<Step[]>(po ? [
-		[!!po.approved_at, 'Approved', `${po.approved_at ? datetime(po.approved_at) : ''}${po.approved_name ? ` · ${po.approved_name}` : ''}`],
+		[!!po.approved_at, 'Approved', `${po.approved_at ? datetime(po.approved_at) : ''}${po.approved_name ? `, ${po.approved_name}` : ''}`],
 		[!!po.sent_at, 'Sent to Vendor', po.sent_at ? datetime(po.sent_at) : ''],
 		[!!po.confirmed_at, 'Confirmed by Vendor', po.confirmed_at ? datetime(po.confirmed_at) : ''],
-		[!!po.received_at, 'Received', `${po.received_at ? datetime(po.received_at) : ''}${po.received_note ? ` · ${po.received_note}` : ''}`]
+		[!!po.received_at, 'Received', `${po.received_at ? datetime(po.received_at) : ''}${po.received_note ? `, ${po.received_note}` : ''}`]
 	] : []);
 </script>
 
@@ -118,7 +118,7 @@
 					<CardHead title={t('Items')} />
 					<div class="wz-table-wrap"><table class="wz-table wz-lines">
 						<thead><tr><th>{t('Description')}</th><th class="num c-qty">{t('Qty')}</th><th class="num c-price">{t('Unit Price')}</th><th class="num">{t('Amount')}</th></tr></thead>
-						<tbody>{#each d.items as i, k (k)}<tr><td class="desc"><b>{i.description}</b><small>{i.cost_class} · {t(i.monthly ? 'monthly' : 'one-time')}</small></td><td class="num c-qty">{i.quantity} {i.unit}</td><td class="num c-price">{idr(i.unit_price)}</td><td class="num">{idr(i.amount)}</td></tr>{/each}</tbody>
+						<tbody>{#each d.items as i, k (k)}<tr><td class="desc"><b>{i.description}</b><small>{i.cost_class}, {t(i.monthly ? 'monthly' : 'one-time')}</small></td><td class="num c-qty">{i.quantity} {i.unit}</td><td class="num c-price">{idr(i.unit_price)}</td><td class="num">{idr(i.amount)}</td></tr>{/each}</tbody>
 					</table></div>
 					<dl class="wz-totals"><dt>{t('Subtotal')}</dt><dd><span class="rp">{idr(po.subtotal)}</span></dd>
 						{#if po.with_vat}<dt>{t('PPN 12% (DPP 11/12)')}</dt><dd><span class="rp">{idr(po.vat)}</span></dd>{/if}
@@ -127,7 +127,7 @@
 				<section class="wz-card">
 					<CardHead title={t('Files')} sub="{d.files.length} {t('files')}" />
 					{#if d.files.length}
-						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={x.original_name}>{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)} · {date(x.created_at)}{#if x.uploaded_by_name}{' · '}{x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.files as x (x.id)}<li><a class="wz-lrow" href="/files/po/{po.id}/f/{x.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={x.original_name}>{x.original_name}</p><p class="wz-lrow__meta">{t(FILE_KIND[x.kind] ?? x.kind)}, {date(x.created_at)}{#if x.uploaded_by_name}{', '}{x.uploaded_by_name}{/if}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li>{/each}</ul>
 					{:else}<p class="muted">{t('No files yet.')}</p>{/if}
 				</section>
 			</div><div class="stack">
@@ -137,8 +137,8 @@
 						{#each steps as [done, title, cap] (title)}
 							<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!done}><Icon name={done ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t(title)}</p><p class="cap">{done ? cap : '—'}</p></div></div>
 						{/each}
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no} · <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note}{' · '}{po.invoice_match_note}{/if}{:else}—{/if}</p></div></div>
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.paid_at}><Icon name={po.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{po.paid_at ? `${date(po.paid_at)}${po.paid_ref ? ` · ${po.paid_ref}` : ''}` : '—'}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no}, <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note}{', '}{po.invoice_match_note}{/if}{:else}—{/if}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.paid_at}><Icon name={po.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{po.paid_at ? `${date(po.paid_at)}${po.paid_ref ? `, ${po.paid_ref}` : ''}` : '—'}</p></div></div>
 					</div>
 				</section>
 				<div class="wz-card">

@@ -115,7 +115,7 @@ async fn notify_roles(state: &AppState, roles: &[&str], title: &str, body: &str,
 // ───────────── Automatic creation ─────────────
 
 /// Cara bayar yang boleh dipilih saat menyetujui penawaran. Hanya Wise Managed yang memilih di sini
-/// (Network memilih di Formulir Berlangganan): proyek besar lunas / 50 · 30 · 20, barang saja lunas / DP 70% (kurir kami),
+/// (Network memilih di Formulir Berlangganan): proyek besar lunas / 50/30/20, barang saja lunas / DP 70% (kurir kami),
 /// jasa sekali bayar dan jasa bulanan tanpa pilihan lain.
 pub async fn payment_options(state: &AppState, quotation_id: Uuid, line: Option<&str>, dp70_allowed: bool) -> AppResult<Vec<&'static str>> {
     if line != Some("MANAGED") {
@@ -128,7 +128,7 @@ pub async fn payment_options(state: &AppState, quotation_id: Uuid, line: Option<
     Ok(if goods_only && dp70_allowed { vec!["FULL", "DP70"] } else { vec!["FULL"] })
 }
 
-/// Proyek Wise Managed (pekerjaan jasa di atas nilai ini) memakai SOF, MSA, dan termin 50 · 30 · 20.
+/// Proyek Wise Managed (pekerjaan jasa di atas nilai ini) memakai SOF, MSA, dan termin 50/30/20.
 pub const PROJECT_MIN_TOTAL: i64 = 50_000_000;
 
 /// "PARTNERSHIP" (Wise Network kemitraan), "PROJECT" (Wise Managed bernilai besar) or "" for the ordinary flow.
@@ -329,7 +329,7 @@ async fn ensure_line_fab(state: &AppState, quotation_id: Uuid, line: &str, actor
     .await?;
     let Some((id, number)) = inserted else { return Ok(None) };
     audit(&state.db, actor.map(|a| a.0), actor.map(|a| a.1), "doc.created", "service_doc", Some(id), Some(serde_json::json!({ "kind": "FAB", "number": number, "quotation": quote_no }))).await?;
-    notify_user(state, user_id, "Complete your subscription form", &format!("{number} · {quote_no}"), &format!("/user/docs/{id}")).await?;
+    notify_user(state, user_id, "Complete your subscription form", &format!("{number}, {quote_no}"), &format!("/user/docs/{id}")).await?;
     Ok(Some(id))
 }
 
@@ -472,7 +472,7 @@ pub fn otc_percents(terms: &str, custom: &str) -> Result<Vec<i64>, &'static str>
 }
 
 /// The instalments with the milestone that issues each invoice: "BA" (the signed form or order), "SPK" (work order
-/// issued), "BAA" or "BAST". 50 · 30 · 20: Managed projects 30% at the work order and 20% after SHC; Partnership 30% at
+/// issued), "BAA" or "BAST". 50/30/20: Managed projects 30% at the work order and 20% after SHC; Partnership 30% at
 /// the internal work order and 20% after SAC (no handover). Orders made before 24 Des keep 30% after SAC, 20% after SHC.
 /// DP 70% → 30% after SHC (goods: on delivery).
 pub fn termin_plan(terms: &str, custom: &str, flow: &str) -> Vec<(i64, &'static str)> {
@@ -622,7 +622,7 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
              SELECT DISTINCT user_id, 'NRC invoice awaiting approval', $1, '/backend/billing?tab=pending' FROM user_roles
              WHERE role IN ('direktur', 'cto', 'admin') AND account_enabled(user_id)",
         )
-        .bind(format!("{} · {number}", created.join(", ")))
+        .bind(format!("{}, {number}", created.join(", ")))
         .execute(&mut *tx)
         .await?;
     }
@@ -639,7 +639,7 @@ pub async fn first_instalment_paid(state: &AppState, ba_id: Uuid) -> AppResult<b
     Ok(st.is_none_or(|s| s == "PAID"))
 }
 
-/// The instalment due when the work order is issued (second part of 50 · 30 · 20).
+/// The instalment due when the work order is issued (second part of 50/30/20).
 pub async fn on_work_order_issued(state: &AppState, ba_id: Uuid, actor: (Uuid, &str)) -> AppResult<()> {
     let ba = load(state, ba_id).await?;
     create_otc_invoices_by(state, &ba, "SPK", Some(actor)).await?;
@@ -864,7 +864,7 @@ async fn save_followup_doc(state: &AppState, doc: &ServiceDoc, f: &DocForm, acto
             "BAA" => &["direktur", "cto", "manager"],
             _ => &["direktur", "cto"],
         };
-        notify_roles(state, roles, "Document awaiting approval", &format!("{number} · {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
+        notify_roles(state, roles, "Document awaiting approval", &format!("{number}, {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
     }
     Ok(submit)
 }
@@ -1279,7 +1279,7 @@ pub async fn run_auto_bast(state: &AppState) -> AppResult<u32> {
         let doc = load(state, id).await?;
         bast_signed(state, &doc, None).await?;
         let body = format!(
-            "{} · Masa uji coba selesai tanpa kendala; SHC disahkan otomatis per {}. Penagihan bulanan dimulai dari tanggal tersebut.",
+            "{}, Masa uji coba selesai tanpa kendala; SHC disahkan otomatis per {}. Penagihan bulanan dimulai dari tanggal tersebut.",
             doc.doc_number.clone().unwrap_or_default(),
             handover.format("%d/%m/%Y")
         );
@@ -1347,7 +1347,7 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     if submit && date.is_empty() {
         return Err(AppError::flash(back, "Choose the preferred installation date."));
     }
-    // Managed proyek & Partnership: lunas atau 50 · 30 · 20. Network General/Transit: lunas atau DP 70% + 30%.
+    // Managed proyek & Partnership: lunas atau 50/30/20. Network General/Transit: lunas atau DP 70% + 30%.
     let flow = doc.field("flow");
     // Proyek: pilihan sudah diambil saat penawaran disetujui; tetap dipakai bila formulir tidak mengirim pilihan.
     let kept = doc.field("otc_terms");
@@ -1423,7 +1423,7 @@ async fn save_fab(state: &AppState, doc: &ServiceDoc, f: &DocForm, actor: &Curre
     audit(&state.db, Some(actor.id), Some(&actor.email), if submit { "doc.submitted" } else { "doc.saved" }, "service_doc", Some(doc.id), None).await?;
     if submit {
         let number = doc.doc_number.clone().unwrap_or_default();
-        notify_roles(state, &["direktur", "cto"], "Subscription form awaiting approval", &format!("{number} · {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
+        notify_roles(state, &["direktur", "cto"], "Subscription form awaiting approval", &format!("{number}, {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
     }
     Ok(submit)
 }
@@ -1495,7 +1495,7 @@ async fn sign(state: &AppState, doc: &ServiceDoc, f: &FormData, via: &str, actor
         "FAB" => "Subscription form signed",
         _ => "Document signed",
     };
-    notify_roles(state, &["direktur", "cto", "manager", "admin"], title, &format!("{number} · {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
+    notify_roles(state, &["direktur", "cto", "manager", "admin"], title, &format!("{number}, {}", doc.customer_name), &format!("/backend/docs/{}", doc.id)).await?;
     let signed = load(state, doc.id).await?;
     after_signed(state, &signed, actor).await
 }
@@ -1618,9 +1618,9 @@ pub async fn staff_review(State(state): State<AppState>, Staff(user): Staff, Pat
             sqlx::query("UPDATE service_docs SET status = 'DRAFT', revision_note = $2 WHERE id = $1 AND status = 'PENDING_APPROVAL'").bind(id).bind(&note).execute(&state.db).await?;
             audit(&state.db, Some(user.id), Some(&user.email), "doc.returned", "service_doc", Some(id), Some(serde_json::json!({ "note": note }))).await?;
             if doc.doc_kind != "FAB" {
-                notify_roles(&state, &["manager", "cto", "direktur"], "Document needs a correction", &format!("{number} · {note}"), &format!("/backend/docs/{id}")).await?;
+                notify_roles(&state, &["manager", "cto", "direktur"], "Document needs a correction", &format!("{number}, {note}"), &format!("/backend/docs/{id}")).await?;
             } else {
-                notify_user(&state, doc.customer_user_id, "Subscription form needs a correction", &format!("{number} · {note}"), &format!("/user/docs/{id}")).await?;
+                notify_user(&state, doc.customer_user_id, "Subscription form needs a correction", &format!("{number}, {note}"), &format!("/user/docs/{id}")).await?;
             }
             Ok(redirect_ok(&back, "Sent back for correction."))
         }
@@ -1800,10 +1800,10 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         // Formulir Berlangganan (kanvas): data penanggung jawab dan legalitas lengkap (migrasi 0026/0027).
         let x: (Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
             "SELECT NULLIF(concat_ws(', ', director_birth_place, to_char(director_birth_date, 'DD-MM-YYYY')), ''),
-                    NULLIF(concat_ws(' · ', director_position, director_phone, director_email), ''),
+                    NULLIF(concat_ws(', ', director_position, director_phone, director_email), ''),
                     website,
-                    NULLIF(concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary), ''),
-                    CASE WHEN no_akta_perubahan THEN '-' ELSE NULLIF(concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary), '') END,
+                    NULLIF(concat_ws(', ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary), ''),
+                    CASE WHEN no_akta_perubahan THEN '-' ELSE NULLIF(concat_ws(', ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary), '') END,
                     to_char(kemenkumham_sk_date, 'DD-MM-YYYY')
              FROM customers WHERE id = $1",
         )
@@ -1812,7 +1812,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         .await?;
         for (label, v) in [
             (t("Place / Date of Birth"), x.0),
-            (t("Position · Mobile · Email"), x.1),
+            (t("Position, Mobile, Email"), x.1),
             (t("Website"), x.2),
             (t("Deed of Establishment"), x.3),
             (t("Amendment Deed"), x.4),
@@ -1833,7 +1833,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         .iter()
         .map(|(kind, name, email, phone)| {
             let label = if kind == "BILLING" { t("Billing contact") } else { t("Technical contact") };
-            (label, [Some(name.clone()), Some(email.clone()), phone.as_deref().map(crate::util::intl_phone)].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · "))
+            (label, [Some(name.clone()), Some(email.clone()), phone.as_deref().map(crate::util::intl_phone)].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))
         })
         .collect();
     let cloud = doc.service_line.as_deref() == Some("CLOUD");
@@ -1911,7 +1911,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
             let start = NaiveDate::parse_from_str(&doc.field("start_date"), "%Y-%m-%d").ok();
             let end = start.map(|d| d + chrono::Months::new(months.max(1) as u32) - Duration::days(1));
             let long = |d: Option<NaiveDate>| d.map(|d| dmy_bi(&d.format("%Y-%m-%d").to_string())).unwrap_or_else(|| "-".into());
-            facts.push((t("Service line"), format!("{line_name} · Internet Partnership")));
+            facts.push((t("Service line"), format!("{line_name}, Internet Partnership")));
             facts.push((t("Validity"), format!("{} – {}", long(start), long(end))));
             sections.push((t("Internet Partnership"), vec![(t("Partnership area"), doc.field("partner_area")), (t("Partner fee"), doc.field("partner_share").replace('\n', "; ")), (t("Reference"), quote_no.clone())]));
             articles = spkm_articles();
@@ -1945,7 +1945,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
                         _ => t("after the handover report (SHC)"),
                     };
                     let label = if n == 1 { t("Paid in full") } else { format!("{} {}/{} ({p}%)", t("Instalment"), i + 1, n) };
-                    rows.push((label, format!("{} · {due}", crate::render::format_idr(*part))));
+                    rows.push((label, format!("{}, {due}", crate::render::format_idr(*part))));
                 }
                 sections.push((t("Installation payment"), rows));
             }
@@ -1999,7 +1999,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     // SAC/SHC/MSA (kanvas): Pihak Pertama (kita, kiri) | Pihak Kedua (pelanggan, kanan); SHC otomatis → catatan disahkan otomatis.
     let cert_signers = if cert {
         let auto_note = (kind == "BAST" && doc.field("auto_signed") == "1")
-            .then(|| format!("{} {} · {}", t("Approved automatically"), dmy_bi(&doc.field("handover_date")), t("the trial ended without complaints.")));
+            .then(|| format!("{} {}, {}", t("Approved automatically"), dmy_bi(&doc.field("handover_date")), t("the trial ended without complaints.")));
         let goods = kind == "BAST" && doc.service_line.as_deref() == Some("MANAGED");
         vec![
             Signer {
@@ -2027,7 +2027,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
     let personal_note = if ent {
         None
     } else if let (Some(name), Some(at)) = (doc.signed_name.clone(), doc.signed_at) {
-        Some(format!("{} {name} · {}", t("Approved electronically by"), at.format("%d/%m/%Y %H:%M UTC")))
+        Some(format!("{} {name}, {}", t("Approved electronically by"), at.format("%d/%m/%Y %H:%M UTC")))
     } else {
         Some(t("Approved with the Agree button in the Wise Zone portal."))
     };
@@ -2282,7 +2282,7 @@ pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Cl
     let doc = load(&state, id).await?;
     bast_signed(&state, &doc, Some((user.id, user.email.as_str()))).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "doc.bast_customer_approved", "service_doc", Some(id), Some(serde_json::json!({ "number": doc.doc_number, "handover_date": today }))).await?;
-    notify_roles(&state, &["direktur", "cto", "admin"], "Handover approved by the customer", &format!("{} · {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name), &format!("/backend/docs/{id}")).await?;
+    notify_roles(&state, &["direktur", "cto", "admin"], "Handover approved by the customer", &format!("{}, {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name), &format!("/backend/docs/{id}")).await?;
     Ok(redirect_ok(back, "Thank you — the handover is approved and regular billing starts today."))
 }
 

@@ -3,7 +3,7 @@
 	 * KONTRAK LAYOUT — Pesan Layanan (board kanvas c-orders / c-orders-basic / c-inquiry)
 	 * Tab Katalog / Permintaan Layanan (+jumlah; HP jadi select).
 	 * Katalog: g.gside — kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, isian lokasi sesuai kategori, Target Aktif, Lampiran, Catatan, cap harga final, Kirim lebar penuh);
-	 *   kanan "Pesanan Saya" (wz-list: produk × jumlah, "siklus · tanggal · SPH/catatan", lencana status).
+	 *   kanan "Pesanan Saya" (wz-list: produk × jumlah, "siklus, tanggal, SPH/catatan", lencana status).
 	 *   Level Dasar: banner peringatan di atas grid + kartu kanan "Level Verifikasi" (lini aktif/terkunci, tombol Lengkapi).
 	 * Permintaan Layanan: kiri form (Lini Layanan, Kebutuhan, Jenis Layanan dari kategori, isian lokasi, Target Aktif, Lampiran dropzone) ; kanan "Permintaan Saya".
 	 * Tablet/HP: satu kolom, form di atas.
@@ -97,7 +97,7 @@
 							<label class="wz-field"><span class="wz-label">{t('Service')}</span>
 							<select class="wz-input" name="product_id" bind:value={product} required>
 								<option value="">{t('Choose a service…')}</option>
-								{#each offered as p (p.id)}<option value={p.id}>{p.name} · {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
+								{#each offered as p (p.id)}<option value={p.id}>{p.name} - {idr(p.unit_price)}{t('/mo')}{#if p.setup_fee} + setup {idr(p.setup_fee)}{/if}</option>{/each}
 								
 							</select>
 						</label>
@@ -131,7 +131,7 @@
 								<ul class="wz-list">
 									{#each d.orders as o, i (i)}
 										{@const s = st(o.status)}
-										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)} · {date(o.created_at)}{#if o.location && !o.location.startsWith('Titik interkoneksi ')}{' · '}{o.location}{/if}{#if o.point_a}{' · '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{' · '}{t('Point B')}: {o.point_b}{/if}{#if o.target}{' · '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.doc_number}{' · '}{t('Quotation')} <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes}{' · '}{o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+										<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p><p class="wz-lrow__meta">{t(CYCLE[o.billing_cycle] ?? o.billing_cycle)}, {date(o.created_at)}{#if o.location && !o.location.startsWith('Titik interkoneksi ')}{', '}{o.location}{/if}{#if o.point_a}{', '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{', '}{t('Point B')}: {o.point_b}{/if}{#if o.target}{', '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.doc_number}{', '}{t('Quotation')} <span class="code">{o.doc_number}</span>{:else if o.review_note || o.notes}{', '}{o.review_note || o.notes}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 									{/each}
 								</ul>
 							{:else}
@@ -162,7 +162,7 @@
 						<ul class="wz-list">
 							{#each d.inquiries as q, i (i)}
 								{@const s = st(q.status)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line} · {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number}{' · '}{t('Quotation')} <span class="code">{q.doc_number}</span>{:else}{#if q.location}{' · '}{q.location}{/if}{#if q.target}{' · '}{t('Target Active')} {targetText(q.target)}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[q.service_line] ?? q.service_line}, {q.need}</p><p class="wz-lrow__meta">{date(q.created_at)}{#if q.doc_number}{', '}{t('Quotation')} <span class="code">{q.doc_number}</span>{:else}{#if q.location}{', '}{q.location}{/if}{#if q.target}{', '}{t('Target Active')} {targetText(q.target)}{/if}{/if}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></div></li>
 							{/each}
 						</ul>
 					{:else}

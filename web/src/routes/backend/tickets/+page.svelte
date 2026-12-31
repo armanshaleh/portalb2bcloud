@@ -2,7 +2,7 @@
 	/*
 	 * KONTRAK LAYOUT — Antrean Tiket staf (board kanvas tickets)
 	 * Satu kartu: tab status (Terbuka/Diproses/Disetujui/Ditolak/Ditutup/Semua; select di bawah 620px) → daftar subjek,
-	 *   "kode · kategori · pelanggan (kode) · tanggal", lencana status.
+	 *   "kode, kategori, pelanggan (kode), tanggal", lencana status.
 	 */
 	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/tickets.css';
@@ -41,7 +41,7 @@
 			{:else if d && d.shown.length}
 				<ul class="wz-list">
 					{#each d.shown as it (it.id)}
-						<li><a class="wz-lrow" href="/app/backend/tickets/{it.id}"><div style="min-width: 0"><p class="wz-lrow__title">{it.subject}</p><p class="wz-lrow__meta"><span class="code">{it.ticket_no}</span> · {t(CATEGORY[it.category] ?? it.category)} · {it.customer_name} ({it.customer_code}) · {date(it.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={tone(it.status)} text={t(NAMES[it.status] ?? it.status)} /></div></a></li>
+						<li><a class="wz-lrow" href="/app/backend/tickets/{it.id}"><div style="min-width: 0"><p class="wz-lrow__title">{it.subject}</p><p class="wz-lrow__meta"><span class="code">{it.ticket_no}</span>, {t(CATEGORY[it.category] ?? it.category)}, {it.customer_name} ({it.customer_code}), {date(it.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={tone(it.status)} text={t(NAMES[it.status] ?? it.status)} /></div></a></li>
 					{/each}
 				</ul>
 			{:else}

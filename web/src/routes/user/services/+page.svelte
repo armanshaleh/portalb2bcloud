@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Layanan Saya (board kanvas c-services / c-services-empty)
-	 * Satu kartu "Layanan" (judul + jumlah) → tab lini (Semua · Wise Cloud · Wise Network · Wise Managed; di bawah 450px
-	 *   lebar kartu berubah jadi dropdown) → daftar baris: nama, kode tebal · lini · siklus · info (rak / uji coba), nominal + lencana di kanan.
+	 * Satu kartu "Layanan" (judul + jumlah) → tab lini (Semua, Wise Cloud, Wise Network, Wise Managed; di bawah 450px
+	 *   lebar kartu berubah jadi dropdown) → daftar baris: nama, kode tebal, lini, siklus, info (rak / uji coba), nominal + lencana di kanan.
 	 * HP: baris menumpuk (nominal + lencana pindah ke bawah, container query wz-list). Tablet/desktop: satu baris.
 	 * Teks panjang: judul & meta truncate oleh wz-lrow. Kosong: wz-empty + tombol Pesan Layanan.
 	 */
@@ -40,7 +40,7 @@
 		if (tr) parts.push(t('trial day {} of {}').replace('{}', String(tr[0])).replace('{}', String(tr[1])) + `, ${t('automatic SHC')} ${date(r.trial_until)}`);
 		else if (r.rack) parts.push(`${t('rack')} ${r.rack}${r.u_position ? ' ' + r.u_position : ''}`);
 		else if (r.status === 'ACTIVE' && r.next_invoice_date) parts.push(`${t('next invoice')} ${date(r.next_invoice_date)}`);
-		return parts.filter(Boolean).join(' · ');
+		return parts.filter(Boolean).join(', ');
 	}
 </script>
 
@@ -57,7 +57,7 @@
 					{#each rows as r (r.id)}
 						{@const [tone, txt] = serviceBadge(r.status, !!trialDay(r.activated_at, r.trial_until, d.today))}
 						<li><a class="wz-lrow" href="{base}/user/services/{r.id}">
-							<div style="min-width: 0"><p class="wz-lrow__title">{r.service_name}</p><p class="wz-lrow__meta"><span class="code">{r.service_code}</span> · {meta(r)}</p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{r.service_name}</p><p class="wz-lrow__meta"><span class="code">{r.service_code}</span>, {meta(r)}</p></div>
 							<div class="wz-lrow__end"><Rp v={r.unit_price} amount /><Badge {tone} text={txt} /></div>
 						</a></li>
 					{:else}

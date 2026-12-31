@@ -64,12 +64,12 @@
 		</div>
 		<div class="g">
 			<section class="wz-card db-chart">
-				<CardHead title={t('Invoiced vs Paid')} sub={t('Last 6 months · IDR')}>
+				<CardHead title={t('Invoiced vs Paid')} sub={t('Last 6 months, IDR')}>
 					<div class="wz-legend"><span><i style="background: color-mix(in srgb, var(--primary) 35%, transparent)"></i>{t('Invoiced')}</span><span><i style="background: var(--primary)"></i>{t('Paid')}</span></div>
 				</CardHead>
 				<div class="wz-bars">
 					{#each ov.months as m (m.label)}
-						<div class="wz-bars__col" title="{t(m.label)} · {t('Invoiced')} {idr(m.invoiced)} · {t('Paid')} {idr(m.paid)}">
+						<div class="wz-bars__col" title="{t(m.label)}, {t('Invoiced')} {idr(m.invoiced)}, {t('Paid')} {idr(m.paid)}">
 							<div class="wz-bars__pair"><i style="height: {m.invoiced_pct}%"></i><i style="height: {m.paid_pct}%"></i></div>
 							<span class="wz-bars__label">{t(m.label)}</span>
 						</div>
@@ -96,14 +96,14 @@
 		{#if !investor}
 			<div class="g gmain eqrow">
 				<section class="wz-card">
-					<CardHead title={t('Customers')} sub="{d.n_verified} {t('verified')} · {d.n_suspended} {t('suspended')}" />
+					<CardHead title={t('Customers')} sub="{d.n_verified} {t('verified')}, {d.n_suspended} {t('suspended')}" />
 					<Tabs fit={290} bind:value={tab} onchange={(k) => keepTab(k, NAMES_URL)} items={[{ key: 'queue', label: t('Verification Queue'), count: d.n_pending }, { key: 'users', label: t('All Customers'), count: d.n_verified + d.n_suspended }]} />
 					{#if tab === 'users'}<input class="wz-input" type="search" bind:value={q} placeholder={t('Search code, name or email…')} aria-label={t('Search')} />{/if}
 					{#if list.length}
 						<ul class="wz-list">
 							{#each list as c (c.id)}
 								{@const s = ST[c.status] ?? ['neutral', c.status]}
-								<li><a class="wz-lrow" href="/app/backend/customers/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta"><span class="code">{c.customer_code}</span> · {t(c.customer_type === 'ENT' ? 'enterprise' : 'personal')} · {c.verified_email} · {date(c.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
+								<li><a class="wz-lrow" href="/app/backend/customers/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p><p class="wz-lrow__meta"><span class="code">{c.customer_code}</span>, {t(c.customer_type === 'ENT' ? 'enterprise' : 'personal')}, {c.verified_email}, {date(c.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={s[0]} text={t(s[1])} /></div></a></li>
 							{/each}
 						</ul>
 					{:else if tab === 'queue'}
@@ -117,7 +117,7 @@
 					{#if d.todo.length}
 						<ul class="wz-list">
 							{#each d.todo as n (n.id)}
-								<li><a class="wz-lrow" href="/notifications/{n.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{n.title}</p><p class="wz-lrow__meta">{#if n.body}{n.body}{' · '}{/if}{datetime(n.created_at)}</p></div><div class="wz-lrow__end"><Badge tone="info" text={t(kind(n.link))} /></div></a></li>
+								<li><a class="wz-lrow" href="/notifications/{n.id}" data-sveltekit-reload><div style="min-width: 0"><p class="wz-lrow__title">{n.title}</p><p class="wz-lrow__meta">{#if n.body}{n.body}{', '}{/if}{datetime(n.created_at)}</p></div><div class="wz-lrow__end"><Badge tone="info" text={t(kind(n.link))} /></div></a></li>
 							{/each}
 						</ul>
 					{:else}

@@ -180,7 +180,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
     let pic = (name.clone(), email.clone(), crate::util::intl_phone(&mobile));
     let id_address = if ent { o(&c.director_ktp_address) } else if o(&c.director_ktp_address).is_empty() { o(&c.address) } else { o(&c.director_ktp_address) };
     if ent {
-        bar(&mut b, &mut n, "Penanggung jawab", "Person in charge", Some(bi("(pihak yang berwenang menandatangani · sesuai KTP)", "(authorised signatory · as per ID card)")));
+        bar(&mut b, &mut n, "Penanggung jawab", "Person in charge", Some(bi("(pihak yang berwenang menandatangani, sesuai KTP)", "(authorised signatory, as per ID card)")));
     } else {
         bar(&mut b, &mut n, "Data pelanggan", "Customer data", Some(bi("(sesuai KTP)", "(as per ID card)")));
     }
@@ -220,10 +220,10 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             if let Some(x) = notary.clone().filter(|s| !s.is_empty()) {
                 parts.push(format!("{} {x}", bi("Notaris", "Notary")));
             }
-            dash(parts.join(" · "))
+            dash(parts.join(", "))
         };
         let address = [o(&c.address).replace('\n', ", "), o(&c.city), o(&c.province), o(&c.postal_code)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        let sk = [o(&c.kemenkumham_sk), c.kemenkumham_sk_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+        let sk = [o(&c.kemenkumham_sk), c.kemenkumham_sk_date.map(long_bi).unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
         b.push(SofBlock::Cols(
             vec![
                 pair("Nama Perusahaan", "Company Name", dash(o(&c.company_name))),
@@ -299,7 +299,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             .map(|(k, i)| {
                 let p = product(k);
                 let sku = p.code.clone().unwrap_or_else(|| if mrc { "MRC".into() } else { "NRC".into() });
-                SofItem { name: i.description.clone(), meta: format!("{sku} · {} {} × {}", i.quantity.normalize(), p.uom.clone().unwrap_or_else(|| "unit".into()), money(i.unit_price)), bullets: if !mrc && !project { Vec::new() } else { bullets(&p.description.unwrap_or_default()) }, amount: i.amount }
+                SofItem { name: i.description.clone(), meta: format!("{sku}, {} {} × {}", i.quantity.normalize(), p.uom.clone().unwrap_or_else(|| "unit".into()), money(i.unit_price)), bullets: if !mrc && !project { Vec::new() } else { bullets(&p.description.unwrap_or_default()) }, amount: i.amount }
             })
             .collect()
     };
@@ -342,7 +342,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
                 "Dihitung dari pemakaian tertinggi setiap bulan yang tercatat di data center, ditagihkan mengikuti periode tagihan melalui faktur tagihan terpisah",
                 "Based on the monthly peak usage recorded by the data center, billed per billing period on a separate invoice",
             ));
-            b.push(SofBlock::Items(vec![SofItem { name: x_name, meta: format!("{} · 1 A × {}", p.excess_code.clone().unwrap_or_default(), money(price)), bullets: points, amount: price }]));
+            b.push(SofBlock::Items(vec![SofItem { name: x_name, meta: format!("{}, 1 A × {}", p.excess_code.clone().unwrap_or_default(), money(price)), bullets: points, amount: price }]));
         }
     }
 
@@ -394,7 +394,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         BillBox { title: bi("Tagihan Berikutnya", "Subsequent Invoices"), hint: bi("Terbit tanggal 1 di awal setiap periode", "Issued on the 1st of each period"), rows: r, total: t }
     };
     let issued = |d: NaiveDate| bi(&format!("Terbit {}", halves(&long_bi(d)).0), &format!("Issued {}", halves(&long_bi(d)).1));
-    let day = |d: NaiveDate, id: &str, en: &str| bi(&format!("{} · {id}", short(d, false)), &format!("{} · {en}", short(d, true)));
+    let day = |d: NaiveDate, id: &str, en: &str| bi(&format!("{}, {id}", short(d, false)), &format!("{}, {en}", short(d, true)));
     let stamp = if ent {
         (" Bea meterai Rp10.000 dikenakan apabila total tagihan (termasuk PPN) Rp10.000.000 atau lebih.", " Stamp duty of Rp10,000 applies when the invoice total including VAT is Rp10,000,000 or more.")
     } else {
@@ -419,14 +419,14 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
                 .map(|(i, ((v, pct), when))| {
                     let (r, t) = bill(vec![(bi("Nilai termin", "Instalment"), *v)]);
                     total += t;
-                    BillBox { title: bi(&format!("Termin {} · {pct}%", i + 1), &format!("Instalment {} · {pct}%", i + 1)), hint: when, rows: r, total: t }
+                    BillBox { title: bi(&format!("Termin {}, {pct}%", i + 1), &format!("Instalment {}, {pct}%", i + 1)), hint: when, rows: r, total: t }
                 })
                 .collect();
             b.push(SofBlock::Boxes(boxes));
             b.push(SofBlock::Steps(vec![
                 (bi("Formulir ditandatangani", "Form signed"), bi("Tagihan termin 1 terbit.", "Instalment 1 invoiced.")),
                 (bi("MSA ditandatangani", "MSA signed"), bi("Termin 1 lunas, WO terbit, termin 2 ditagih.", "Instalment 1 paid, work order issued, instalment 2 invoiced.")),
-                (bi("Pekerjaan selesai · SHC", "Work done · SHC"), bi("Hasil pekerjaan diserahterimakan.", "The work is handed over.")),
+                (bi("Pekerjaan selesai, SHC", "Work done, SHC"), bi("Hasil pekerjaan diserahterimakan.", "The work is handed over.")),
                 (bi("Pelunasan", "Settlement"), bi("Tagihan termin 3 terbit.", "Instalment 3 invoiced.")),
             ]));
             b.push(SofBlock::Note(bi(
@@ -448,7 +448,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             let (r, t) = bill(vec![(bi("NRC", "NRC"), nrc)]);
             boxes.push(BillBox {
                 title: if staged { bi("Tagihan Instalasi (Termin)", "Installation Invoice (Instalments)") } else { bi("Tagihan Instalasi (Lunas)", "Installation Invoice (Paid in Full)") },
-                hint: if staged { bi("50% setelah SOF · 30% setelah WO internal · 20% setelah SAC", "50% after SOF · 30% after the internal work order · 20% after SAC") } else { bi("Terbit setelah formulir ditandatangani", "Issued after the form is signed") },
+                hint: if staged { bi("50% setelah SOF, 30% setelah WO internal, 20% setelah SAC", "50% after SOF, 30% after the internal work order, 20% after SAC") } else { bi("Terbit setelah formulir ditandatangani", "Issued after the form is signed") },
                 rows: r,
                 total: t,
             });
@@ -474,7 +474,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             let (r, t) = bill(vec![(bi("NRC", "NRC"), nrc)]);
             boxes.push(BillBox {
                 title: bi("Tagihan Instalasi", "Installation Invoice"),
-                hint: if dp70 { bi("70% sebelum instalasi · 30% setelah SHC", "70% before installation · 30% after SHC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
+                hint: if dp70 { bi("70% sebelum instalasi, 30% setelah SHC", "70% before installation, 30% after SHC") } else { bi("Terbit setelah formulir ini ditandatangani", "Issued after this form is signed") },
                 rows: r,
                 total: t,
             });
@@ -665,7 +665,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             ]
         } else {
             let a = if super::billing_pdf::is_backhaul(&state.db, &mrc_names).await? { or(&pop, "—") } else { later.clone() };
-            let end = [address.as_str(), coords.as_str()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(" \u{b7} ");
+            let end = [address.as_str(), coords.as_str()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", ");
             vec![pair("Titik A", "Point A", a), pair("Titik B", "Point B", or(&end, &or(&location, "—")))]
         };
         if let Some(i) = lhs.iter().position(|r| *r == plain_location) {

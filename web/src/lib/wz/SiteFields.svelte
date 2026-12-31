@@ -38,5 +38,5 @@
 		<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0">{fileName || t('No file yet')}</span>
 		<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png" hidden onchange={(e) => (fileName = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} />
 	</label>
-	<p class="wz-hint">{t('PDF/JPG max 10 MB · floor plans, specifications, etc.')}</p>
+	<p class="wz-hint">{t('PDF/JPG max 10 MB, floor plans, specifications, etc.')}</p>
 </div>

@@ -190,13 +190,13 @@ pub async fn build(
     .bind(root)
     .fetch_all(&state.db)
     .await?;
-    let wo_numbers = wos.iter().map(|w| w.0.clone()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(" · ");
+    let wo_numbers = wos.iter().map(|w| w.0.clone()).filter(|w| !w.is_empty()).collect::<Vec<_>>().join(", ");
     let quote_no = doc.quotation_number.clone().unwrap_or_default();
     let sku: Option<String> = match items.iter().find(|i| i.line_kind == "MRC").or(items.first()) {
         Some(i) => sqlx::query_scalar("SELECT code FROM products WHERE lower(name) = lower($1) ORDER BY is_active DESC LIMIT 1").bind(&i.description).fetch_optional(&state.db).await?.flatten(),
         None => None,
     };
-    let product_id = [sku.unwrap_or_default(), svc_code.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    let product_id = [sku.unwrap_or_default(), svc_code.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let customer_code: String = sqlx::query_scalar("SELECT customer_code FROM customers WHERE id = $1").bind(doc.customer_id).fetch_optional(&state.db).await?.unwrap_or_default();
     let line_name = match doc.service_line.as_deref() {
         Some("CLOUD") => "Wise Cloud",

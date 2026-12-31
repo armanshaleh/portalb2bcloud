@@ -86,7 +86,7 @@
 	{:else if pd.loading && !d}
 		<section class="wz-card wz-skel" style="height: 560px"></section>
 	{:else if d}
-		<WzBanner tone="info" icon="info-circle">{t('Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12 · PPN 12%), personal without tax invoice.')}</WzBanner>
+		<WzBanner tone="info" icon="info-circle">{t('Totals are recomputed on the server: enterprise with tax invoice (DPP 11/12, PPN 12%), personal without tax invoice.')}</WzBanner>
 		<form class="wz-card sectioned" onsubmit={submit}>
 			{#if d.inquiry_info}<WzBanner tone="info" title={t('Service inquiry')}>{d.inquiry_info[1]}</WzBanner>{/if}
 			<p class="wz-sec"><span class="wz-sec__num">1</span>{t('Customer')}</p>
@@ -102,14 +102,14 @@
 			</div>
 			{#if needsCoverage && f.recipient}
 				{#if checks.length}
-					<label class="wz-field"><span class="wz-label">{t('Coverage Check')}</span><select class="wz-input" bind:value={coverageId} required>{#each checks as c (c.id)}<option value={c.id}>{c.label}{c.extra_fee ? ` · + ${idr(c.extra_fee)}` : ''}</option>{/each}</select></label>
+					<label class="wz-field"><span class="wz-label">{t('Coverage Check')}</span><select class="wz-input" bind:value={coverageId} required>{#each checks as c (c.id)}<option value={c.id}>{c.label}{c.extra_fee ? ` (+ ${idr(c.extra_fee)})` : ''}</option>{/each}</select></label>
 				{:else}
 					<WzBanner tone="warning" title={t('No covered location yet')}>{t('Do the coverage check on the prospect or customer page first.')}</WzBanner>
 				{/if}
 			{/if}
 			<p class="wz-sec"><span class="wz-sec__num">2</span>{t('Items')}</p>
 			<label class="wz-field"><span class="wz-label">{t('Add from Catalogue')}</span><select class="wz-input" onchange={addFromCatalog}><option value="">{t('Choose a product to add as a line…')}</option>
-				{#each LINES as [v, l] (v)}<optgroup label={l}>{#each d.catalog.filter((p) => p.service_line === v) as p (p.code)}<option value={p.code}>{p.code} · {p.name} · {idr(p.unit_price)}{per(p.charge_type)}</option>{/each}</optgroup>{/each}
+				{#each LINES as [v, l] (v)}<optgroup label={l}>{#each d.catalog.filter((p) => p.service_line === v) as p (p.code)}<option value={p.code}>{p.code} - {p.name} - {idr(p.unit_price)}{per(p.charge_type)}</option>{/each}</optgroup>{/each}
 			</select></label>
 			<DocLines bind:lines {ent} {kso} />
 			<p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>

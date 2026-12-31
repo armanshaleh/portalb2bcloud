@@ -53,7 +53,7 @@
 				<form class="stack" onsubmit={submit}>
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span><select class="wz-input" name="category" bind:value={category}>{#each cats as c (c)}<option value={c}>{t(CATEGORY[c])}</option>{/each}</select></label>
 					{#if d.services.length}
-						<label class="wz-field"><span class="wz-label">{t('Related Service (Optional)')}</span><select class="wz-input" name="service_id" bind:value={service}><option value="">—</option>{#each d.services as [sid, code, name] (sid)}<option value={sid}>{code} · {name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Related Service (Optional)')}</span><select class="wz-input" name="service_id" bind:value={service}><option value="">—</option>{#each d.services as [sid, code, name] (sid)}<option value={sid}>{code} - {name}</option>{/each}</select></label>
 					{/if}
 					<label class="wz-field"><span class="wz-label">{t('Subject')}</span><input placeholder={t('Example: internet connection is slow')} class="wz-input" name="subject" minlength="3" maxlength="200" required /></label>
 					{#if extra.length}
@@ -70,7 +70,7 @@
 								{/each}
 							</div>
 							{#if category === 'GOODS_OUT'}
-								<label class="wz-field" style="margin-top: 16px"><span class="wz-label">{t('Authorization Letter')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></label>
+								<label class="wz-field" style="margin-top: 16px"><span class="wz-label">{t('Authorization Letter')}</span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" required /><p class="wz-hint">{t('Photo max 2 MB, PDF max 10 MB')}</p></label>
 							{/if}
 						</fieldset>
 					{/if}

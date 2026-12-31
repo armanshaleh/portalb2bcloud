@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Dokumen Tagihan staf (board kanvas billing-doc)
-	 * Header: kembali · nomor + lencana status · "pelanggan · tanggal" · aksi Unduh PDF.
+	 * Header: kembali, nomor + lencana status, "pelanggan, tanggal", aksi Unduh PDF.
 	 * Banner revisi / diterima pelanggan. g.gmain: kiri kertas dokumen (logo, jenis, kv penerima/tanggal, tabel item, total,
 	 *   catatan) + Lampiran (terima/tolak bukti, tandai lunas); kanan Tindakan (setujui/revisi, kirim, tandai lunas/terkirim,
 	 *   catat persetujuan pelanggan, menu ubah/batalkan), Dokumen Layanan, Riwayat.
@@ -42,7 +42,7 @@
 	$effect(() => {
 		if (!doc || !d) return;
 		const s = docStatus(doc.status);
-		setHead(doc.doc_number ?? t(d.label), `${doc.customer_name} ${doc.customer_code ?? ''} · ${date(doc.issue_date)}`, { back: `${base}/backend/billing`, mobileTitle: d.label, badges: [{ tone: s[0], text: s[1] }], acts: [{ href: `/files/billing/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
+		setHead(doc.doc_number ?? t(d.label), `${doc.customer_name} ${doc.customer_code ?? ''}, ${date(doc.issue_date)}`, { back: `${base}/backend/billing`, mobileTitle: d.label, badges: [{ tone: s[0], text: s[1] }], acts: [{ href: `/files/billing/${doc.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
 	});
 	const kso = $derived(!!doc && doc.customer_type === 'ENT' && doc.service_line === 'NETWORK' && doc.vat === 0 && doc.subtotal > 0);
 	// Partnership: PPN hanya atas instalasi.
@@ -119,14 +119,14 @@
 		<div class="g gmain"><section class="wz-card wz-skel" style="height: 560px"></section><section class="wz-card wz-skel" style="height: 360px"></section></div>
 	{:else if d && doc}
 		{#if doc.status === 'REJECTED' && doc.revision_note}<WzBanner tone="danger" icon="pencil" title={t('Revision requested')}>{doc.revision_note}</WzBanner>{/if}
-		{#if doc.doc_type === 'QUO' && doc.accepted_at}<WzBanner tone="success" icon="circle-check" title={t('Accepted by customer')}>{datetime(doc.accepted_at)}{#if doc.accepted_name}{' · '}{doc.accepted_name}{/if}{#if doc.accepted_via}{' · '}{t(VIA[doc.accepted_via] ?? '')}{/if}</WzBanner>{/if}
+		{#if doc.doc_type === 'QUO' && doc.accepted_at}<WzBanner tone="success" icon="circle-check" title={t('Accepted by customer')}>{datetime(doc.accepted_at)}{#if doc.accepted_name}{', '}{doc.accepted_name}{/if}{#if doc.accepted_via}{', '}{t(VIA[doc.accepted_via] ?? '')}{/if}</WzBanner>{/if}
 		<div class="g gmain">
 			<div class="stack">
 				<div class="paper">
 					<div class="paper__top"><img class="paper__logo wz-logo-light" src="/static/brand/wisezone-light.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" /><img class="paper__logo wz-logo-dark" src="/static/brand/wisezone-dark.png?v={session.me?.asset_v ?? ''}" alt="Wise Zone" />
-						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'} · {t(kso ? 'Internet Partnership (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
+						<div><p class="code">{t(d.label).toUpperCase()}</p><p class="cap">{doc.service_line ? LINE[doc.service_line] : 'Wise Zone'}, {t(kso ? 'Internet Partnership (without DPP/PPN)' : doc.customer_type === 'ENT' ? 'with tax invoice (PPN)' : 'without tax invoice')}</p></div></div>
 					<dl class="kv">
-						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code}{' · '}{doc.customer_code}{:else if doc.prospect_id}{' · '}<a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
+						<dt>{t(doc.doc_type === 'QUO' ? 'To' : 'Bill to')}</dt><dd>{doc.customer_name}{#if doc.customer_code}{', '}{doc.customer_code}{:else if doc.prospect_id}{', '}<a href="{base}/backend/sales/prospects/{doc.prospect_id}">{t('Prospect')}</a>{/if}</dd>
 						<dt>{t('Issue Date')}</dt><dd>{date(doc.issue_date)}</dd>
 						{#if doc.doc_type === 'QUO'}<dt>{t('Valid Until')}</dt><dd>{date(d.valid_until ?? doc.due_date)}</dd>{:else if doc.due_date}<dt>{t('Due Date')}</dt><dd>{date(doc.due_date)}</dd>{/if}
 					</dl>
@@ -142,8 +142,8 @@
 					{#if d.attachments.length}
 						<ul class="wz-list">
 							{#each d.attachments as a (a.id)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}><a href="/files/attachment/{a.id}" target="_blank" rel="noopener">{t(KINDS[a.kind] ?? a.kind)} · {a.original_name}</a></p>
-									<p class="wz-lrow__meta">{filesize(a.file_size)} · {t('uploaded')} {datetime(a.created_at)}{#if a.review_note}{' · '}<span style="color: {a.status === 'REJECTED' ? 'var(--danger)' : 'inherit'}">{a.review_note}</span>{/if}</p>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}><a href="/files/attachment/{a.id}" target="_blank" rel="noopener">{t(KINDS[a.kind] ?? a.kind)}, {a.original_name}</a></p>
+									<p class="wz-lrow__meta">{filesize(a.file_size)}, {t('uploaded')} {datetime(a.created_at)}{#if a.review_note}{', '}<span style="color: {a.status === 'REJECTED' ? 'var(--danger)' : 'inherit'}">{a.review_note}</span>{/if}</p>
 									{#if a.status === 'PENDING'}
 										{#if rejectFor === a.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); review(a, 'reject'); }}><input class="wz-input" bind:value={rejectNote} placeholder={t('Reason (shown to the customer)')} aria-label={t('Reason (shown to the customer)')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}
 										{#if a.kind === 'PROOF_OF_TRANSFER' && ['APPROVED', 'SENT'].includes(doc.status)}<label class="row cap" style="gap: 6px; margin-top: 6px"><input type="checkbox" checked={markPaid[a.id] ?? true} onchange={(e) => (markPaid[a.id] = (e.currentTarget as HTMLInputElement).checked)} /> {t('and mark')} {t(d.label).toLowerCase()} {t('as paid')}</label>{/if}
@@ -183,7 +183,7 @@
 						{:else}
 							<form class="stack" onsubmit={accept}>
 								{#if d.options.length > 1}
-									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if d.options.includes('STAGED')}<option value="STAGED">{t('Project instalments 50% · 30% · 20%')}</option>{/if}{#if d.options.includes('DP70')}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
+									<label class="wz-field"><span class="wz-label">{t('Payment Method')}</span><select class="wz-input" name="payment_terms" required><option value="FULL">{t('Full payment up front')}</option>{#if d.options.includes('STAGED')}<option value="STAGED">{t('Project instalments 50%, 30%, 20%')}</option>{/if}{#if d.options.includes('DP70')}<option value="DP70">{t('Down payment 70% + 30% on delivery (our courier)')}</option>{/if}</select></label>
 								{/if}
 								<label class="wz-field"><span class="wz-label">{t('Preferred Installation Date')}</span><input class="wz-input" type="date" name="install_date" /></label>
 								{#if d.items.some((i) => i.line_kind === 'MRC')}
@@ -202,7 +202,7 @@
 					<section class="wz-card">
 						<CardHead title={t('Tax Invoice')} />
 						{#if d.tax}
-							<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)} · {datetime(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
+							<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)}, {datetime(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
 						{/if}
 						{#if d.can_tax}
 							{#if d.tax && !taxOpen}<button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" style="width: max-content" onclick={() => (taxOpen = true)}><Icon name="upload" class="wz-icon" />{t('Replace and Send Again')}</button>

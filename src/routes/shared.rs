@@ -621,7 +621,7 @@ pub async fn contract_viewer(state: &AppState, headers: &HeaderMap, user: &Curre
         sqlx::query_as(&format!("{CONTRACT_SELECT} WHERE k.id = $1")).bind(id).fetch_optional(&state.db).await?.ok_or(AppError::NotFound)?;
     ensure_access(state, user, c.customer_id, user.caps.legal).await?;
     let stamp = format!(
-        "CONFIDENTIAL · PT ARTA TELETAMA TEKNOLOGI · {} · {}",
+        "CONFIDENTIAL | PT ARTA TELETAMA TEKNOLOGI | {} | {}",
         user.email,
         (Utc::now() + Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M")
     );

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — SPK (board kanvas spk)
-	 * Satu kartu "Pekerjaan": tab Aktif/Selesai/Dibatalkan/Semua (select di bawah 360px) → daftar nomor SPK, "instruksi ·
-	 *   pelanggan · jadwal/selesai · teknisi atau vendor", lencana status.
+	 * Satu kartu "Pekerjaan": tab Aktif/Selesai/Dibatalkan/Semua (select di bawah 360px) → daftar nomor SPK, "instruksi, 
+	 *   pelanggan, jadwal/selesai, teknisi atau vendor", lencana status.
 	 */
 	import { keepTab, tabFrom } from '$lib/tabs';
 	import '$lib/pages/spk.css';
@@ -45,7 +45,7 @@
 				<ul class="wz-list">
 					{#each d.orders as w (w.id)}
 						<li><a class="wz-lrow" href="/app/backend/wo/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p>
-							<p class="wz-lrow__meta">{#if w.instructions}{short(w.instructions)}{' · '}{/if}{w.customer_name}{#if w.status === 'DONE' && w.completed_at}{' · '}{t('done')} {date(w.completed_at)}{:else if w.scheduled_at}{' · '}{t('schedule')} {datetime(w.scheduled_at)}{/if} · {#if w.executor === 'VENDOR'}{w.vendor_name} ({t('vendor')}){:else}{w.assignees || '—'}{/if}</p></div>
+							<p class="wz-lrow__meta">{#if w.instructions}{short(w.instructions)}{', '}{/if}{w.customer_name}{#if w.status === 'DONE' && w.completed_at}{', '}{t('done')} {date(w.completed_at)}{:else if w.scheduled_at}{', '}{t('schedule')} {datetime(w.scheduled_at)}{/if}, {#if w.executor === 'VENDOR'}{w.vendor_name} ({t('vendor')}){:else}{w.assignees || '—'}{/if}</p></div>
 							<div class="wz-lrow__end"><Badge tone={tone(w.status)} text={t(ST[w.status] ?? w.status)} /></div></a></li>
 					{/each}
 				</ul>

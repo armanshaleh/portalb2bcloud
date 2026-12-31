@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Tiket pelanggan (board kanvas c-ticket)
-	 * Header: kembali · nomor tiket + lencana status · subjudul "kategori · layanan · dibuka …".
+	 * Header: kembali, nomor tiket + lencana status, subjudul "kategori, layanan, dibuka …".
 	 * Desktop: g.gmain: kiri Percakapan (gelembung pesan, staf di kanan `msg--me`) + kartu Balasan; kanan Info Tiket (kv).
 	 * Tablet/HP: satu kolom. Pesan panjang membungkus (pre-line); tiket ditutup tidak bisa dibalas.
 	 */
@@ -31,7 +31,7 @@
 		const x = pd.data?.ticket;
 		if (!x) return;
 		const [tone, text] = ticketBadge(x.status);
-		setHead(x.ticket_no ?? t('Ticket'), [t(CATEGORY[x.category] ?? x.category), x.service_code, `${t('opened')} ${datetime(x.created_at)}`].filter(Boolean).join(' · '), {
+		setHead(x.ticket_no ?? t('Ticket'), [t(CATEGORY[x.category] ?? x.category), x.service_code, `${t('opened')} ${datetime(x.created_at)}`].filter(Boolean).join(', '), {
 			back: `${base}/user/tickets`, mobileTitle: 'Ticket', badges: [{ tone, text }]
 		});
 	});
@@ -60,15 +60,15 @@
 	{:else if pd.loading && !d}
 		<section class="wz-card wz-skel" style="height: 320px"></section>
 	{:else if d && tk}
-		{#if tk.epass_code}<WzBanner tone="success" title={t('E-pass for your visit')}><span class="code">{tk.epass_code}</span> · {t('Show this code at the data center reception.')}</WzBanner>{/if}
+		{#if tk.epass_code}<WzBanner tone="success" title={t('E-pass for your visit')}><span class="code">{tk.epass_code}</span>, {t('Show this code at the data center reception.')}</WzBanner>{/if}
 		<div class="g gmain">
 			<div class="stack">
 				<section class="wz-card">
 					<CardHead title={t('Conversation')} />
 					<div class="stack">
-						{#if tk.description && d.messages[0]?.body !== tk.description}<div class="msg"><p style="white-space: pre-line">{tk.description}</p><small>{t('Ticket opened')} · {datetime(tk.created_at)}</small></div>{/if}
+						{#if tk.description && d.messages[0]?.body !== tk.description}<div class="msg"><p style="white-space: pre-line">{tk.description}</p><small>{t('Ticket opened')}, {datetime(tk.created_at)}</small></div>{/if}
 						{#each d.messages as m (m.id)}
-							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-line">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? 'NOC Wise' : (m.author ?? '')} · {datetime(m.created_at)}</small></div>
+							<div class="msg" class:msg--me={m.is_staff}><p style="white-space: pre-line">{m.body}</p>{#if m.attachment_name}<a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="/files/ticket-reply/{m.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{m.attachment_name}</a>{/if}<small>{m.is_staff ? 'NOC Wise' : (m.author ?? '')}, {datetime(m.created_at)}</small></div>
 						{/each}
 					</div>
 				</section>
@@ -86,7 +86,7 @@
 					<CardHead title={t('Ticket Info')} />
 					<dl class="kv">
 						<dt>{t('Category')}</dt><dd>{t(CATEGORY[tk.category] ?? tk.category)}</dd>
-						{#if tk.service_code}<dt>{t('Service')}</dt><dd>{tk.service_code} · {tk.service_name}</dd>{/if}
+						{#if tk.service_code}<dt>{t('Service')}</dt><dd>{tk.service_code}, {tk.service_name}</dd>{/if}
 						<dt>{t('Opened')}</dt><dd>{datetime(tk.created_at)}</dd>
 						<dt>{t('Priority')}</dt><dd>{t(PRIORITY[tk.priority] ?? tk.priority)}</dd>
 						{#each d.details as [k, v] (k)}<dt>{t(k)}</dt><dd style="white-space: pre-line">{v}</dd>{/each}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Faktur / Penawaran pelanggan (board kanvas c-invoice, c-sph)
-	 * Header: kembali · nomor + lencana (+ lini untuk penawaran) · subjudul tanggal; ikon Unduh PDF & Cetak di kanan.
+	 * Header: kembali, nomor + lencana (+ lini untuk penawaran), subjudul tanggal; ikon Unduh PDF & Cetak di kanan.
 	 * Desktop: g.gmain 2 kolom: kiri kertas dokumen (logo, judul, Ditagihkan Kepada + tanggal, tabel baris, total),
 	 *   kanan Pembayaran + Kirim Bukti Bayar (faktur) atau Setujui Penawaran (penawaran terkirim). Tablet/HP: 1 kolom.
 	 * Teks panjang: deskripsi baris membungkus; nominal nowrap rata kanan sejajar kolom Jumlah; tabel penawaran Managed
@@ -45,7 +45,7 @@
 		const quo = x.doc_type === 'QUO';
 		const badges = [{ tone, text }];
 		if (quo && x.service_line) badges.push({ tone: 'neutral', text: LINE[x.service_line] });
-		setHead(x.doc_number, quo ? `${t('Price Quotation')} · ${t('valid until')} ${date(x.due_date)}` : `${t('Issued')} ${date(x.issue_date)}${x.due_date ? ' · ' + t('due') + ' ' + date(x.due_date) : ''}`, {
+		setHead(x.doc_number, quo ? `${t('Price Quotation')}, ${t('valid until')} ${date(x.due_date)}` : `${t('Issued')} ${date(x.issue_date)}${x.due_date ? ', ' + t('due') + ' ' + date(x.due_date) : ''}`, {
 			back: `${base}/user/billing`, mobileTitle: quo ? 'Quotation Details' : 'Invoice Details', badges,
 			acts: [{ href: `/files/billing/${x.id}/pdf`, icon: 'download', label: t('Download PDF') }, ...(quo ? [] : [{ href: `/files/billing/${x.id}/pdf`, icon: 'printer', label: t('Print') }])]
 		});
@@ -104,8 +104,8 @@
 	const options = $derived.by(() => {
 		if (!doc) return [];
 		const o = [{ v: 'FULL', b: t('Paid in full'), c: `${t('before work starts')}`, rp: doc.total }];
-		if (d?.options?.includes('STAGED')) o.push({ v: 'STAGED', b: t('Instalments 50 · 30 · 20'), c: t('DP 50% · 30% at the work order · 20% after SHC'), rp: 0 });
-		if (d?.options?.includes('DP70')) o.push({ v: 'DP70', b: t('DP 70% + 30%'), c: t('70% up front · 30% when the goods are shipped'), rp: 0 });
+		if (d?.options?.includes('STAGED')) o.push({ v: 'STAGED', b: t('Instalments 50/30/20'), c: t('DP 50%, 30% at the work order, 20% after SHC'), rp: 0 });
+		if (d?.options?.includes('DP70')) o.push({ v: 'DP70', b: t('DP 70% + 30%'), c: t('70% up front, 30% when the goods are shipped'), rp: 0 });
 		return o;
 	});
 </script>
@@ -117,7 +117,7 @@
 		<section class="wz-card wz-skel" style="height: 420px"></section>
 	{:else if d && doc}
 		{#if quo && doc.accepted_at}
-			<WzBanner tone="success" title={t('Quotation accepted')}>{datetime(doc.accepted_at)}{doc.accepted_name ? ` · ${doc.accepted_name}` : ''}</WzBanner>
+			<WzBanner tone="success" title={t('Quotation accepted')}>{datetime(doc.accepted_at)}{doc.accepted_name ? `, ${doc.accepted_name}` : ''}</WzBanner>
 		{/if}
 		<div class="g gmain">
 			<div class="stack">
@@ -228,7 +228,7 @@
 										<span class="cap" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{proofName || t('No file yet')}</span>
 									</div>
 									<input bind:this={proof} name="file" type="file" accept=".jpg,.jpeg,.png,.pdf" hidden onchange={() => (proofName = proof?.files?.[0]?.name ?? '')} />
-									<p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p>
+									<p class="wz-hint">{t('Photo max 2 MB, PDF max 10 MB')}</p>
 								</label>
 								<button class="wz-btn wz-btn--primary" type="submit" disabled={uploading}><Icon name="upload" class="wz-icon" />{t('Upload Proof')}</button>
 							</form>
@@ -238,13 +238,13 @@
 				{#if d.tax}
 					<section class="wz-card">
 						<CardHead title={t('Tax Invoice')} />
-						<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)} · {date(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
+						<ul class="wz-list"><li><a class="wz-lrow" href="/files/tax-invoice/{doc.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title code">{d.tax.nsfp}</p><p class="wz-lrow__meta">{filesize(d.tax.file_size)}, {date(d.tax.created_at)}</p></div><div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div></a></li></ul>
 					</section>
 				{/if}
 				{#if d.attachments.length}
 					<section class="wz-card">
 						<CardHead title={t('Attachments')} />
-						<ul class="wz-list">{#each d.attachments as a (a.id)}<li><a class="wz-lrow" href="/files/attachment/{a.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}>{a.original_name}</p><p class="wz-lrow__meta">{filesize(a.file_size)} · {date(a.created_at)}{a.review_note ? ` · ${a.review_note}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={attTone(a.status)} text={attText(a.status)} /></div></a></li>{/each}</ul>
+						<ul class="wz-list">{#each d.attachments as a (a.id)}<li><a class="wz-lrow" href="/files/attachment/{a.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={a.original_name}>{a.original_name}</p><p class="wz-lrow__meta">{filesize(a.file_size)}, {date(a.created_at)}{a.review_note ? `, ${a.review_note}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={attTone(a.status)} text={attText(a.status)} /></div></a></li>{/each}</ul>
 					</section>
 				{/if}
 			</div>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * Kartu sambutan di atas Ringkasan (72px; di HP 96px kalau ada badge verifikasi, latar aurora ikut tema): inisial · sapaan (diketik tiap halaman dibuka) · nama + badge.
+	 * Kartu sambutan di atas Ringkasan (72px; di HP 96px kalau ada badge verifikasi, latar aurora ikut tema): inisial, sapaan (diketik tiap halaman dibuka), nama + badge.
 	 * Sapaan: login pertama habis registrasi "bergabung", login pertama lain "datang", berikutnya "datang kembali";
 	 * setelah pindah menu lalu balik = sapaan jam. Refresh tanpa pindah menu tetap sapaan login. Badge verifikasi hanya untuk Terverifikasi Lanjutan (hijau) dan yang sedang diperiksa (kuning).
 	 */

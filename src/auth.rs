@@ -91,8 +91,8 @@ pub fn derived_roles(level: &str, divisions: &[String]) -> Vec<&'static str> {
 }
 
 /// What a staff member may use, derived from their roles:
-/// Direktur everything · CTO sales, finance, procurement, NOC · Manager sales, NOC, SPK ·
-/// Admin admin (customers), legal, finance · Teknisi SPK only.
+/// Direktur everything, CTO sales, finance, procurement, NOC, Manager sales, NOC, SPK, 
+/// Admin admin (customers), legal, finance, Teknisi SPK only.
 #[derive(Debug, Clone, Default, Serialize)]
 pub struct Caps {
     pub dashboard: bool,
@@ -115,8 +115,8 @@ pub struct Caps {
 }
 
 impl Caps {
-    /// Administrator: everything · C Level: everything but Settings · Manager/Staff: the menus of their divisions
-    /// (Managers of NOC also issue work orders and approve the BAA) · Investor: dashboard and reports, read-only.
+    /// Administrator: everything, C Level: everything but Settings, Manager/Staff: the menus of their divisions
+    /// (Managers of NOC also issue work orders and approve the BAA), Investor: dashboard and reports, read-only.
     pub fn from_level(level: Option<&str>, divisions: &[String]) -> Caps {
         let Some(level) = level else { return Caps::default() };
         let has = |d: &str| divisions.iter().any(|x| x == d);

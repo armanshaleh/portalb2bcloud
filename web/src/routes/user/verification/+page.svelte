@@ -3,7 +3,7 @@
 	 * KONTRAK LAYOUT — Verifikasi Lanjutan (board kanvas c-verify / c-verify-sent)
 	 * Banner atas: info (belum dikirim) / sukses "Dokumen terkirim" (diperiksa) / sukses disetujui.
 	 * g.gside — kiri kartu form: Akta Pendirian (f2 No + Tanggal, Notaris, file), Akta Perubahan Terakhir (+ "Tidak ada akta
-	 *   perubahan"), SK Kemenkumham (f2), NIB; file terunggah tampil `.rg-file` (nama · ukuran · Terunggah · Ganti),
+	 *   perubahan"), SK Kemenkumham (f2), NIB; file terunggah tampil `.rg-file` (nama, ukuran, Terunggah, Ganti),
 	 *   belum ada → dropzone putus-putus. Terkunci (hanya baca) saat diperiksa / sudah disetujui.
 	 * Kanan: Status Dokumen (lencana per dokumen) + Yang Anda Dapatkan. Tablet/HP satu kolom.
 	 */
@@ -62,7 +62,7 @@
 	{@const x = doc(key)}
 	<div class="wz-field"><span class="wz-label">{t(label)}</span>
 		{#if x && !picked[key]}
-			<div class="rg-file"><Icon name="file-text" class="wz-icon" /><span class="n">{x.original_name} · {filesize(x.file_size)}</span><span class="rg-ok"><Icon name="circle-check" class="wz-icon" /> {t('Uploaded')}</span>
+			<div class="rg-file"><Icon name="file-text" class="wz-icon" /><span class="n">{x.original_name}, {filesize(x.file_size)}</span><span class="rg-ok"><Icon name="circle-check" class="wz-icon" /> {t('Uploaded')}</span>
 				{#if !ro}<label class="wz-btn wz-btn--ghost wz-btn--sm">{t('Replace')}<input type="file" name={key} accept={['KTP', 'KTP_DIRECTOR', 'NPWP'].includes(key) ? '.png,.jpg,.jpeg' : '.pdf'} hidden onchange={(e) => (picked[key] = (e.currentTarget as HTMLInputElement).files?.[0]?.name ?? '')} /></label>{/if}
 			</div>
 		{:else if !ro}
@@ -93,7 +93,7 @@
 		{/if}
 		<div class="g gside">
 			<section class="wz-card">
-				<CardHead title={t('Advanced Verification Documents')} sub={d.pending && d.sent_at ? `${t('Sent')} ${datetime(d.sent_at)} · ${t('cannot be changed during review')}` : `${d.data.company_name ?? ''} · ${d.data.customer_code}`} />
+				<CardHead title={t('Advanced Verification Documents')} sub={d.pending && d.sent_at ? `${t('Sent')} ${datetime(d.sent_at)}, ${t('cannot be changed during review')}` : `${d.data.company_name ?? ''}, ${d.data.customer_code}`} />
 				<form class="stack" onsubmit={submit}>
 					<p class="rg-doc">{t('Deed of Establishment')}</p>
 					<div class="f2">{@render field('Deed No.', 'akta_pendirian_no', 'text', 40, '01,-')}{@render field('Deed Date', 'akta_pendirian_date', 'date')}</div>
@@ -121,7 +121,7 @@
 						{#each NAMES as [key, label] (key)}
 							{@const x = doc(key)}
 							{@const skip = key === 'AKTA_PERUBAHAN' && d.data.no_akta_perubahan}
-							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(label)}</p><p class="wz-lrow__meta">{#if x}{t('Uploaded')}{#if x.status === 'REJECTED' && x.review_note}{' · '}{x.review_note}{/if}{:else if skip}{t('No deed of amendment')}{:else}{t('Not uploaded')}{/if}</p></div>
+							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(label)}</p><p class="wz-lrow__meta">{#if x}{t('Uploaded')}{#if x.status === 'REJECTED' && x.review_note}{', '}{x.review_note}{/if}{:else if skip}{t('No deed of amendment')}{:else}{t('Not uploaded')}{/if}</p></div>
 								<div class="wz-lrow__end">{#if x}{#if x.status === 'VERIFIED'}<Badge tone="success" text={t('Verified')} />{:else if x.status === 'REJECTED'}<Badge tone="danger" text={t('Rejected')} />{:else if d.pending}<Badge tone="warning" text={t('Under Review')} />{:else}<Badge tone="info" text={t('Ready')} />{/if}{:else if skip}<Badge text="—" />{:else}<Badge text={t('Missing')} />{/if}</div></div></li>
 						{/each}
 					</ul>

@@ -60,7 +60,7 @@
 		if (s.rack) parts.push(`${t('rack')} ${s.rack}${s.u_position ? ' ' + s.u_position : ''}`);
 		const tr = trialOf(s.service_code);
 		if (tr) parts.push(t('trial day {} of {}').replace('{}', String(tr.day)).replace('{}', String(tr.days_total)));
-		return parts.filter(Boolean).join(' · ');
+		return parts.filter(Boolean).join(', ');
 	};
 	const svcBadge = (s: Svc): [string, string] =>
 		trialOf(s.service_code) ? ['info', t('Trial')] : s.status === 'ACTIVE' ? ['success', t('Active')] : s.status === 'SUSPENDED' ? ['warning', t('Suspended')] : s.status === 'PENDING_ACTIVATION' ? ['neutral', t('Pending activation')] : ['neutral', t('Terminated')];
@@ -111,7 +111,7 @@
 				<div class="stack-s">
 					<div style="display: flex; justify-content: space-between; gap: 4px 12px; align-items: baseline; flex-wrap: wrap">
 						<b style="font-size: 15px">{t('Trial period: day {} of {}').replace('{}', String(tr.day)).replace('{}', String(tr.days_total))}</b>
-						<span class="cap" style="min-width: 0">{tr.service_name} · {tr.service_code}</span>
+						<span class="cap" style="min-width: 0">{tr.service_name}, {tr.service_code}</span>
 					</div>
 					<div style="display: grid; grid-template-columns: repeat({tr.days_total}, 1fr); gap: 4px" aria-hidden="true">
 						{#each Array(tr.days_total) as _, i (i)}<span style="height: 6px; border-radius: 999px; background: {i < tr.day ? 'var(--primary)' : 'var(--line)'}"></span>{/each}
@@ -138,12 +138,12 @@
 			</div>
 			<div class="g">
 				<section class="wz-card cd-chart">
-					<CardHead title={t('Your Spending')} sub={t('Last 6 months · IDR')}>
+					<CardHead title={t('Your Spending')} sub={t('Last 6 months, IDR')}>
 						<div class="wz-legend"><span><i style="background: color-mix(in srgb, var(--primary) 35%, transparent)"></i>{t('Invoiced')}</span><span><i style="background: var(--primary)"></i>{t('Paid')}</span></div>
 					</CardHead>
 					<div class="wz-bars">
 						{#each ov.months as m (m.label)}
-							<div class="wz-bars__col" title="{t(m.label)} · {t('Invoiced')} {idr(m.invoiced)} · {t('Paid')} {idr(m.paid)}">
+							<div class="wz-bars__col" title="{t(m.label)}, {t('Invoiced')} {idr(m.invoiced)}, {t('Paid')} {idr(m.paid)}">
 								<div class="wz-bars__pair"><i style="height: {m.invoiced_pct}%"></i><i style="height: {m.paid_pct}%"></i></div>
 								<span class="wz-bars__label">{t(m.label)}</span>
 							</div>
@@ -183,7 +183,7 @@
 				<ul class="wz-list">
 					{#each d.contacts as ct (ct.contact_type)}
 						<li><div class="wz-lrow">
-							<div style="min-width: 0"><p class="wz-lrow__title">{ct.name}</p><p class="wz-lrow__meta">{[ct.position, ct.email, ct.phone].filter(Boolean).join(' · ')}</p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{ct.name}</p><p class="wz-lrow__meta">{[ct.position, ct.email, ct.phone].filter(Boolean).join(', ')}</p></div>
 							<div class="wz-lrow__end"><Badge tone={CONTACT[ct.contact_type]?.[1] ?? 'neutral'} text={t(CONTACT[ct.contact_type]?.[0] ?? ct.contact_type)} /></div>
 						</div></li>
 					{:else}
@@ -196,7 +196,7 @@
 				<ul class="wz-list">
 					{#each d.documents as doc (doc.id)}
 						<li><a class="wz-lrow" href="/files/legal/{doc.id}" target="_blank" rel="noopener">
-							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[doc.doc_type] ?? doc.doc_type)}</p><p class="wz-lrow__meta fm"><span class="fn" title={doc.original_name}>{doc.original_name}</span><span class="fx">&nbsp;· {filesize(doc.file_size)}{doc.status === 'VERIFIED' && doc.reviewed_at ? ` · ${t('verified')} ${date(doc.reviewed_at)}` : ''}</span></p>{#if doc.review_note}<p class="wz-lrow__meta">{doc.review_note}</p>{/if}</div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC[doc.doc_type] ?? doc.doc_type)}</p><p class="wz-lrow__meta fm"><span class="fn" title={doc.original_name}>{doc.original_name}</span><span class="fx">,&nbsp;{filesize(doc.file_size)}{doc.status === 'VERIFIED' && doc.reviewed_at ? `, ${t('verified')} ${date(doc.reviewed_at)}` : ''}</span></p>{#if doc.review_note}<p class="wz-lrow__meta">{doc.review_note}</p>{/if}</div>
 							<div class="wz-lrow__end"><Badge tone={docTone(doc.status)} text={docText(doc.status)} /></div>
 						</a></li>
 					{/each}
@@ -213,7 +213,7 @@
 					{#each shown as s (s.id)}
 						{@const [tone, txt] = svcBadge(s)}
 						<li><a class="wz-lrow" href="/user/services/{s.id}">
-							<div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p><p class="wz-lrow__meta"><span class="code">{s.service_code}</span> · {svcMeta(s)}</p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p><p class="wz-lrow__meta"><span class="code">{s.service_code}</span>, {svcMeta(s)}</p></div>
 							<div class="wz-lrow__end"><Rp v={s.unit_price} amount /><Badge {tone} text={txt} /></div>
 						</a></li>
 					{:else}

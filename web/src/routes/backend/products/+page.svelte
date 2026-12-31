@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Produk & Harga (board kanvas products)
-	 * g.gmain: kiri Katalog (Tambah Produk, daftar kode · nama, harga / satuan + lencana aktif); kanan stack: Kategori per lini
+	 * g.gmain: kiri Katalog (Tambah Produk, daftar kode, nama, harga / satuan + lencana aktif); kanan stack: Kategori per lini
 	 *   (tambah/ubah/hapus untuk C Level/Administrator/Direktur, S&K template), Harga Khusus Pelanggan, Kalkulator Pro-Rata.
 	 */
 	import { page } from '$app/state';
@@ -73,7 +73,7 @@
 				{#if shown.length}
 					<ul class="wz-list">
 						{#each shown as p (p.id)}
-							<li><a class="wz-lrow" href="/app/backend/products/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title">{p.code} · {p.name}</p><p class="wz-lrow__meta">{LINE[p.service_line] ?? p.service_line} · {p.category} · {t(p.is_public ? 'public' : 'private')}{#if p.setup_fee}{' · '}{t('setup')} <span class="rp">{idr(p.setup_fee)}</span>{/if}</p></div>
+							<li><a class="wz-lrow" href="/app/backend/products/{p.id}"><div style="min-width: 0"><p class="wz-lrow__title">{p.code}, {p.name}</p><p class="wz-lrow__meta">{LINE[p.service_line] ?? p.service_line}, {p.category}, {t(p.is_public ? 'public' : 'private')}{#if p.setup_fee}{', '}{t('setup')} <span class="rp">{idr(p.setup_fee)}</span>{/if}</p></div>
 								<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.unit_price)}</span> {t(PER[p.charge_type] ?? '')}</span><Badge tone={p.is_active ? 'success' : 'neutral'} text={t(p.is_active ? 'Active' : 'Inactive')} /></div></a></li>
 						{/each}
 					</ul>
@@ -111,7 +111,7 @@
 											<div class="kat-acts" style="display: flex; gap: 8px; margin-left: auto"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" onclick={() => (editId = '')}>{t('Cancel')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 										</form>
 									{:else}
-										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()} · {needLabel(c.location_need).replace(/ \(.*\)$/, '')}</small></span><span class="kat-pill">{c.products} {t('products')}</span>
+										<div class="kat-row"><span class="kat-name">{c.name}<small class="kat-sk">S&amp;K {c.sk_name ?? c.sk_template.charAt(0) + c.sk_template.slice(1).toLowerCase()}, {needLabel(c.location_need).replace(/ \(.*\)$/, '')}</small></span><span class="kat-pill">{c.products} {t('products')}</span>
 											{#if d.can_edit_terms}
 												{#if c.products === 0}<button class="wz-iconbtn" type="button" aria-label={t('Remove')} style="color: var(--danger); width: 28px; height: 28px" onclick={() => { delCat = c; delCatOpen = true; }}><Icon name="trash" class="wz-icon" /></button>{/if}
 												<button class="wz-iconbtn" type="button" aria-label={t('Edit category')} style="width: 28px; height: 28px" onclick={() => startEdit(c)}><Icon name="pencil" class="wz-icon" /></button>
@@ -128,8 +128,8 @@
 				<section class="wz-card">
 					<CardHead title={t('Private Customer Prices')} />
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); act('/backend/prices', pr, () => (pr = { customer_id: '', product_id: '', unit_price: '', setup_fee: '' })); }}>
-						<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" bind:value={pr.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
-						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={pr.product_id} required><option value="">{t('Choose a product…')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" bind:value={pr.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} - {c.name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={pr.product_id} required><option value="">{t('Choose a product…')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name}</option>{/each}</select></label>
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Private Price / Month')}</span><MoneyInput placeholder="900.000" bind:value={pr.unit_price} required /></label>
 							<label class="wz-field"><span class="wz-label">{t('Setup Fee')}</span><MoneyInput placeholder="500.000" bind:value={pr.setup_fee} /></label>
@@ -139,7 +139,7 @@
 					{#if d.prices.length}
 						<ul class="wz-list">
 							{#each d.prices as p (p.id)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{p.product_name}</p><p class="wz-lrow__meta"><span class="code">{p.customer_code}</span> · {t('setup')} {idr(p.setup_fee)}</p></div>
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{p.product_name}</p><p class="wz-lrow__meta"><span class="code">{p.customer_code}</span>, {t('setup')} {idr(p.setup_fee)}</p></div>
 									<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(p.unit_price)}</span></span><button class="wz-iconbtn" type="button" aria-label={t('Remove')} style="color: var(--danger)" onclick={() => { delPrice = p; delPriceOpen = true; }}><Icon name="trash" class="wz-icon" /></button></div></div></li>
 							{/each}
 						</ul>
@@ -165,4 +165,4 @@
 </div>
 
 <WzDialog bind:open={delCatOpen} danger title={t('Remove this category?')} desc={delCat?.name ?? ''} yes={t('Remove')} busy={busy} onconfirm={() => delCat && act(`/backend/categories/${delCat.id}/delete`, {}, () => (delCatOpen = false))} />
-<WzDialog bind:open={delPriceOpen} danger title={t('Remove this private price?')} desc={delPrice ? `${delPrice.product_name} · ${delPrice.customer_code}` : ''} yes={t('Remove')} busy={busy} onconfirm={() => delPrice && act(`/backend/prices/${delPrice.id}/delete`, {}, () => (delPriceOpen = false))} />
+<WzDialog bind:open={delPriceOpen} danger title={t('Remove this private price?')} desc={delPrice ? `${delPrice.product_name}, ${delPrice.customer_code}` : ''} yes={t('Remove')} busy={busy} onconfirm={() => delPrice && act(`/backend/prices/${delPrice.id}/delete`, {}, () => (delPriceOpen = false))} />

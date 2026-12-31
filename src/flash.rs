@@ -105,8 +105,8 @@ mod tests {
     use super::*;
     #[test]
     fn roundtrip() {
-        let v = cookie_value("success", "Ticket TCK-2026-00001 opened · ok");
+        let v = cookie_value("success", "Ticket TCK-2026-00001 opened, ok");
         let raw = v.split(';').next().unwrap().trim_start_matches("wc_flash=");
-        assert_eq!(decode(raw), "success|Ticket TCK-2026-00001 opened · ok");
+        assert_eq!(decode(raw), "success|Ticket TCK-2026-00001 opened, ok");
     }
 }

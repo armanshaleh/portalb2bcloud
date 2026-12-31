@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Dokumen Layanan pelanggan (board kanvas c-doc)
-	 * Header: kembali · nomor + lencana · subjudul "jenis dokumen · nomor penawaran"; ikon Unduh PDF.
+	 * Header: kembali, nomor + lencana, subjudul "jenis dokumen, nomor penawaran"; ikon Unduh PDF.
 	 * Desktop: g.gmain 2 kolom: kiri kertas (logo, judul, tabel baris, kv isian, kotak tanda tangan dua pihak),
 	 *   kanan: SOF draf → "Isi Formulir" (alamat, peta koordinat, PIC, jadwal, cara bayar OTC) + "Kelengkapan Teknis" (Network);
 	 *   disetujui → "Tanda Tangan" (nama + unggah scan / centang setuju); lainnya → Status. Tablet/HP: 1 kolom.
@@ -44,7 +44,7 @@
 	$effect(() => {
 		const x = pd.data?.doc;
 		if (!x) return;
-		setHead(x.doc_number ?? t('Document'), [t(DOC_KIND[x.doc_kind] ?? x.doc_kind), x.quotation_number].filter(Boolean).join(' · '), {
+		setHead(x.doc_number ?? t('Document'), [t(DOC_KIND[x.doc_kind] ?? x.doc_kind), x.quotation_number].filter(Boolean).join(', '), {
 			back: `${base}/user/contracts`, mobileTitle: 'Document Details',
 			badges: docBadges(x).slice(0, 1).map(([tone, text]) => ({ tone, text })),
 			acts: x.doc_number && ['APPROVED', 'SIGNED'].includes(x.status) ? [{ href: `/files/docs/${x.id}/pdf`, icon: 'download', label: t('Download PDF') }] : []
@@ -56,14 +56,14 @@
 	const editing = $derived(fab && doc?.status === 'DRAFT' && 'site_coords' in f);
 	const otc = $derived((d?.items ?? []).filter((i) => i.line_kind !== 'MRC').reduce((a, i) => a + i.amount, 0));
 	const v = (k: string) => doc?.data?.[k] ?? '';
-	const sched = (dt: string, tm: string) => (dt ? `${date(dt)}${tm ? ' · ' + tm : ''}` : '—');
+	const sched = (dt: string, tm: string) => (dt ? `${date(dt)}${tm ? ', ' + tm : ''}` : '—');
 	const kv = $derived.by((): [string, string][] => {
 		if (!doc) return [];
 		switch (doc.doc_kind) {
 			case 'FAB': {
-				const out: [string, string][] = [[t('Installation Address'), v('install_address').replace(/\n/g, ', ') || '—'], [t('Coordinates'), v('site_coords') || '—'], [t('Site Contact'), [v('site_pic'), v('site_phone')].filter(Boolean).join(' · ') || '—'], [doc.service_line === 'CLOUD' ? t('Activation Schedule') : t('Installation Schedule'), sched(v('install_date'), v('install_time'))]];
-				if (doc.service_line === 'CLOUD') out.splice(0, 2, [t('Data Center Location'), 'Data Center Wise Cloud'], ...(v('device_list') ? [[t('Device List'), v('device_list').replace(/\n/g, ' · ')] as [string, string]] : []));
-				if (otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')) out.push([t('NRC Payment'), v('otc_terms') === 'DP70' ? t('DP 70% + 30%') : v('otc_terms') === 'STAGED' ? t('Instalments 50% · 30% · 20%') : t('Paid in full')]);
+				const out: [string, string][] = [[t('Installation Address'), v('install_address').replace(/\n/g, ', ') || '—'], [t('Coordinates'), v('site_coords') || '—'], [t('Site Contact'), [v('site_pic'), v('site_phone')].filter(Boolean).join(', ') || '—'], [doc.service_line === 'CLOUD' ? t('Activation Schedule') : t('Installation Schedule'), sched(v('install_date'), v('install_time'))]];
+				if (doc.service_line === 'CLOUD') out.splice(0, 2, [t('Data Center Location'), 'Data Center Wise Cloud'], ...(v('device_list') ? [[t('Device List'), v('device_list').replace(/\n/g, ', ')] as [string, string]] : []));
+				if (otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')) out.push([t('NRC Payment'), v('otc_terms') === 'DP70' ? t('DP 70% + 30%') : v('otc_terms') === 'STAGED' ? t('Instalments 50%, 30%, 20%') : t('Paid in full')]);
 				return out;
 			}
 			case 'BAA': return [[t('Activated'), date(v('activation_date'))], ...(Number(v('trial_days')) > 0 ? [[t('Trial Until'), date(v('trial_until'))] as [string, string]] : []), ...(v('device_sn') ? [[t('Device SN'), v('device_sn')] as [string, string]] : [])];
@@ -120,8 +120,8 @@
 					{/if}
 					<dl class="kv">{#each kv as [k, x] (k)}<dt>{k}</dt><dd>{x}</dd>{/each}</dl>
 					<div class="f2">
-						<div class="sig">PT Arta Teletama Teknologi · {doc.approved_at ? t('approved') : t('awaiting approval')}</div>
-						<div class="sig">{doc.customer_name} · {doc.signed_at ? `${t('signed by')} ${doc.signed_name ?? ''}` : t('sign here')}</div>
+						<div class="sig">PT Arta Teletama Teknologi, {doc.approved_at ? t('approved') : t('awaiting approval')}</div>
+						<div class="sig">{doc.customer_name}, {doc.signed_at ? `${t('signed by')} ${doc.signed_name ?? ''}` : t('sign here')}</div>
 					</div>
 				</div>
 			</div>
@@ -157,7 +157,7 @@
 					<section class="wz-card">
 						<CardHead title={t('Status')} />
 						<p class="muted" style="margin: 0">
-							{#if doc.status === 'SIGNED'}{t('Signed')} {datetime(doc.signed_at)}{doc.signed_name ? ` · ${doc.signed_name}` : ''}
+							{#if doc.status === 'SIGNED'}{t('Signed')} {datetime(doc.signed_at)}{doc.signed_name ? `, ${doc.signed_name}` : ''}
 							{:else if doc.status === 'PENDING_APPROVAL'}{t('Sent. Our team is checking the form; you will be asked to sign once it is approved.')}
 							{:else}{t('This document is not ready yet.')}{/if}
 						</p>

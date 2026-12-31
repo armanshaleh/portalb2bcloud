@@ -2,8 +2,8 @@
 	/*
 	 * KONTRAK LAYOUT — Tagihan & Faktur pelanggan (board kanvas c-billing / c-billing-empty)
 	 * Kartu ringkasan: "Belum Dibayar" + nominal besar merah (kiri), jumlah faktur & jatuh tempo berikutnya (kanan; HP turun ke bawah).
-	 * Kartu "Faktur & Penawaran": tab Belum Dibayar · Dibayar · Penawaran · Semua (dropdown bila kartu < 450px) → daftar
-	 *   baris: nomor (code) + "Jenis · terbit · jatuh tempo", nominal + lencana kanan. Kosong: wz-empty + Lihat Layanan Saya.
+	 * Kartu "Faktur & Penawaran": tab Belum Dibayar, Dibayar, Penawaran, Semua (dropdown bila kartu < 450px) → daftar
+	 *   baris: nomor (code) + "Jenis, terbit, jatuh tempo", nominal + lencana kanan. Kosong: wz-empty + Lihat Layanan Saya.
 	 * Teks panjang: nomor & meta truncate; nominal nowrap; baris menumpuk di kartu sempit (container query).
 	 */
 	import { nameOf, tabFrom } from '$lib/tabs';
@@ -41,7 +41,7 @@
 		{ key: 'quotes', label: t('Quotations'), count: d?.quote_count ?? 0 },
 	]);
 	const kind = (x: Doc) => (x.doc_type === 'QUO' ? t('Quotation') : t('Invoice'));
-	const meta = (x: Doc) => [kind(x), `${t('issued')} ${date(x.issue_date)}`, x.due_date ? (x.doc_type === 'QUO' ? `${t('valid until')} ${date(x.due_date)}` : `${t('due')} ${date(x.due_date)}`) : ''].filter(Boolean).join(' · ');
+	const meta = (x: Doc) => [kind(x), `${t('issued')} ${date(x.issue_date)}`, x.due_date ? (x.doc_type === 'QUO' ? `${t('valid until')} ${date(x.due_date)}` : `${t('due')} ${date(x.due_date)}`) : ''].filter(Boolean).join(', ');
 	const empty = $derived(!!d && !d.unpaid_count && !d.paid_count && !d.quote_count);
 </script>
 

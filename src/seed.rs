@@ -60,8 +60,8 @@ const PRODUCTS: &[(&str, &str, &str, &str, i64, &str)] = &[
     ("DMO-CLC1U", "Colocation 1U", "CLOUD", "MRC", 900_000, "Daya 1A, port 1 Gbps, 1 IP publik."),
     ("DMO-RACK", "Colocation Full Rack 42U", "CLOUD", "MRC", 18_000_000, "Daya 16A, 2 port 1 Gbps, akses 24/7."),
     ("DMO-INSRAK", "Instalasi perangkat ke rak", "CLOUD", "OTC", 250_000, "Pemasangan server pelanggan ke rak, per unit."),
-    ("DMO-MNG-M", "Jasa Pengelolaan Jaringan · Level Middle", "MANAGED", "MRC", 2_000_000, "Maks. 10 perangkat."),
-    ("DMO-MNG-L", "Jasa Pengelolaan Jaringan · Level Large", "MANAGED", "MRC", 4_500_000, "Maks. 25 perangkat."),
+    ("DMO-MNG-M", "Jasa Pengelolaan Jaringan, Level Middle", "MANAGED", "MRC", 2_000_000, "Maks. 10 perangkat."),
+    ("DMO-MNG-L", "Jasa Pengelolaan Jaringan, Level Large", "MANAGED", "MRC", 4_500_000, "Maks. 25 perangkat."),
     ("DMO-PRJ", "Proyek implementasi jaringan kantor", "MANAGED", "OTC", 75_000_000, "Desain, penggelaran kabel, perangkat, dan konfigurasi sampai serah terima."),
 ];
 

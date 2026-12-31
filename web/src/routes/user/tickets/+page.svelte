@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Tiket Support pelanggan (board kanvas c-tickets / c-tickets-empty)
-	 * Satu kartu "Tiket Saya" (judul + jumlah, tombol Tiket Baru kanan atas) → daftar: subjek, "kode · kategori · tanggal",
+	 * Satu kartu "Tiket Saya" (judul + jumlah, tombol Tiket Baru kanan atas) → daftar: subjek, "kode, kategori, tanggal",
 	 *   lencana status (badge tunggal di tengah kanan desktop). HP: tombol tetap di kepala kartu; subjek panjang truncate.
 	 */
 	import '$lib/pages/c-tickets.css';
@@ -39,7 +39,7 @@
 					{#each d.rows as r (r.id)}
 						{@const [tone, txt] = ticketBadge(r.status)}
 						<li><a class="wz-lrow" href="{base}/user/tickets/{r.id}">
-							<div style="min-width: 0"><p class="wz-lrow__title">{r.subject}</p><p class="wz-lrow__meta"><span class="code">{r.ticket_no}</span> · {t(CATEGORY[r.category] ?? r.category)} · {date(r.created_at)}</p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{r.subject}</p><p class="wz-lrow__meta"><span class="code">{r.ticket_no}</span>, {t(CATEGORY[r.category] ?? r.category)}, {date(r.created_at)}</p></div>
 							<div class="wz-lrow__end"><Badge {tone} text={txt} /></div>
 						</a></li>
 					{/each}

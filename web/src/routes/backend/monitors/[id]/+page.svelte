@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Pengaturan Monitor (board kanvas monitor-edit)
-	 * Header: kembali ke Monitor · "Monitor · nama" · tombol Hapus Monitor (ketik nama untuk konfirmasi).
+	 * Header: kembali ke Monitor, "Monitor, nama", tombol Hapus Monitor (ketik nama untuk konfirmasi).
 	 * g.g2: Pengaturan (nama, lokasi, kategori + ID Kuma, aktif) | Akses Pelanggan (cari, daftar centang, Simpan Akses).
 	 */
 	import '$lib/pages/monitor-edit.css';

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Kontrak pelanggan (board kanvas c-contracts)
-	 * Kartu "Dokumen Layanan" (judul + jumlah) → daftar: nama dokumen, "nomor · nomor penawaran" (code), lencana kanan
+	 * Kartu "Dokumen Layanan" (judul + jumlah) → daftar: nama dokumen, "nomor, nomor penawaran" (code), lencana kanan
 	 *   (Menunggu TTD / Perlu Dilengkapi + Perlu Tindakan / Sudah TTD). Banner peringatan watermark. Kartu "Perjanjian":
 	 *   kontrak unggahan staf (judul, periode, lencana jenis). HP: baris menumpuk; nomor panjang truncate.
 	 */
@@ -38,7 +38,7 @@
 				<ul class="wz-list">
 					{#each d.docs as x (x.id)}
 						<li><a class="wz-lrow" href="{base}/user/docs/{x.id}">
-							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC_KIND[x.doc_kind] ?? x.doc_kind)}</p><p class="wz-lrow__meta"><span class="code">{[x.doc_number, x.quotation_number].filter(Boolean).join(' · ')}</span></p></div>
+							<div style="min-width: 0"><p class="wz-lrow__title">{t(DOC_KIND[x.doc_kind] ?? x.doc_kind)}</p><p class="wz-lrow__meta"><span class="code">{[x.doc_number, x.quotation_number].filter(Boolean).join(', ')}</span></p></div>
 							<div class="wz-lrow__end">{#each docBadges(x) as [tone, txt] (txt)}<Badge {tone} text={txt} />{/each}</div>
 						</a></li>
 					{/each}

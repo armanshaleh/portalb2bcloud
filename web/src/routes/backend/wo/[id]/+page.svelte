@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail SPK (board kanvas spk-view)
-	 * Header: kembali · nomor SPK + lencana · "pelanggan" · Unduh PDF. g.gmain: SPK (kv) | Lokasi Instalasi (alamat, koordinat,
+	 * Header: kembali, nomor SPK + lencana, "pelanggan", Unduh PDF. g.gmain: SPK (kv) | Lokasi Instalasi (alamat, koordinat,
 	 *   kontak). g.g2: Perangkat/Material | Checklist. Progres (Berangkat / Tiba / Selesai, min. 3 foto). g.g2: Foto & Berkas
 	 *   (grid foto, unggah) | Laporan Kerja. Zona Batalkan SPK (NOC).
 	 */
@@ -33,7 +33,7 @@
 	$effect(() => {
 		if (!wo) return;
 		const b = ST[wo.status] ?? ['neutral', wo.status];
-		setHead(wo.wo_number, `${wo.customer_name} · ${wo.customer_code}`, { back: `${base}/backend/wo`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
+		setHead(wo.wo_number, `${wo.customer_name}, ${wo.customer_code}`, { back: `${base}/backend/wo`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
 	});
 	const caps = $derived(session.me?.caps ?? {});
 	let busy = $state(false);
@@ -92,10 +92,10 @@
 			<section class="wz-card">
 				<CardHead title={t('Work Order')} sub={wo.wo_number} />
 				<dl class="kv">
-					<dt>{t('Customer')}</dt><dd>{wo.customer_name} · {wo.customer_code}</dd>
+					<dt>{t('Customer')}</dt><dd>{wo.customer_name}, {wo.customer_code}</dd>
 					{#if wo.ba_number}<dt>{t('Reference')}</dt><dd>{#if caps.noc || caps.approve}<a class="code" href="/app/backend/docs/{wo.ba_id}">{wo.ba_number}</a>{:else}{wo.ba_number}{/if}</dd>{/if}
 					<dt>{t('Schedule')}</dt><dd>{wo.scheduled_at ? datetime(wo.scheduled_at) : '—'}</dd>
-					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{' · '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{' · '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '—'}{/if}</dd>
+					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{', '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{', '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '—'}{/if}</dd>
 					{#if wo.instructions}<dt>{t('Instructions')}</dt><dd style="white-space: pre-line">{wo.instructions}</dd>{/if}
 					{#if wo.started_at}<dt>{t('On the Way')}</dt><dd>{datetime(wo.started_at)}</dd>{/if}
 					{#if wo.arrived_at}<dt>{t('On Site')}</dt><dd>{datetime(wo.arrived_at)}</dd>{/if}
@@ -106,7 +106,7 @@
 				<CardHead title={t('Installation Site')} />
 				<dl class="kv">
 					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{wo.site_address || '—'}</dd>
-					{#if d.coords}<dt>{t('Coordinates')}</dt><dd><a href="https://www.google.com/maps?q={d.coords.replace(/\s/g, '')}" target="_blank" rel="noopener">{d.coords} · {t('Open in Maps')}</a></dd>{/if}
+					{#if d.coords}<dt>{t('Coordinates')}</dt><dd><a href="https://www.google.com/maps?q={d.coords.replace(/\s/g, '')}" target="_blank" rel="noopener">{d.coords}, {t('Open in Maps')}</a></dd>{/if}
 					<dt>{t('Site Contact')}</dt><dd>{wo.site_pic || '—'}</dd>
 					<dt>{t('Phone')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}—{/if}</dd>
 				</dl>
@@ -144,7 +144,7 @@
 			<section class="wz-card">
 				<CardHead title={t('Photos & Files')} sub="{wo.photo_count} {t('photos')}" />
 				{#if photos.length}<div class="photo-grid">{#each photos as f (f.id)}<a href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><img src="/files/spk/{wo.id}/f/{f.id}" alt={f.original_name} loading="lazy" /></a>{/each}</div>{/if}
-				{#if reports.length}<ul class="wz-list">{#each reports as f (f.id)}<li><a class="wz-lrow" href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={f.original_name}>{f.original_name}</p><p class="wz-lrow__meta">{t('Report')} · {f.uploaded_by_name ?? ''} · {datetime(f.created_at)}</p></div></a></li>{/each}</ul>{/if}
+				{#if reports.length}<ul class="wz-list">{#each reports as f (f.id)}<li><a class="wz-lrow" href="/files/spk/{wo.id}/f/{f.id}" target="_blank" rel="noopener"><div style="min-width: 0"><p class="wz-lrow__title fn-t" title={f.original_name}>{f.original_name}</p><p class="wz-lrow__meta">{t('Report')}, {f.uploaded_by_name ?? ''}, {datetime(f.created_at)}</p></div></a></li>{/each}</ul>{/if}
 				{#if !d.files.length}<p class="muted">{t('No photos yet.')}</p>{/if}
 				{#if d.can_work}
 					<form class="stack" onsubmit={upload}>

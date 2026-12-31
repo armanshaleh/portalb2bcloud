@@ -142,7 +142,7 @@ mod notification_text {
     fn notifications_are_fully_indonesian() {
         let id = |s: &str| crate::render::status_words_in("id", &tr_in("id", s));
         assert_eq!(id("Your account status is now VERIFIED."), "Status akun Anda kini Terverifikasi.");
-        assert_eq!(id("SVC-1 · Cloud is now PENDING ACTIVATION."), "SVC-1 · Cloud kini menunggu aktivasi.");
-        assert!(!id("SVC-1 · Cloud is now ACTIVE.").contains("is now"));
+        assert_eq!(id("SVC-1, Cloud is now PENDING ACTIVATION."), "SVC-1, Cloud kini menunggu aktivasi.");
+        assert!(!id("SVC-1, Cloud is now ACTIVE.").contains("is now"));
     }
 }

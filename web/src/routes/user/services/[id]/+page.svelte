@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Layanan pelanggan (board kanvas c-service)
-	 * Header: kembali · kode SVC + lencana status & lini · subjudul "nama · Rp / periode" (HP: "Detail Layanan").
+	 * Header: kembali, kode SVC + lencana status & lini, subjudul "nama, Rp / periode" (HP: "Detail Layanan").
 	 * Desktop (≥1024): g.gmain dua kolom: kiri (Rincian kv, Dokumen), kanan (Faktur Terakhir, Bantuan).
 	 * Tablet/HP: satu kolom berurutan. Nilai kv rata kanan; nomor dokumen (code) truncate; tombol Bantuan rata kanan, membungkus di HP.
 	 */
@@ -51,7 +51,7 @@
 		if (s.vlan) out.push(['VLAN', s.vlan]);
 		out.push([t('Activated'), date(s.activated_at)]);
 		const tr = trialDay(s.activated_at, s.trial_until, today);
-		if (tr) out.push([t('Trial'), `${t('day {} of {}').replace('{}', String(tr[0])).replace('{}', String(tr[1]))} · ${t('until')} ${date(s.trial_until)}`]);
+		if (tr) out.push([t('Trial'), `${t('day {} of {}').replace('{}', String(tr[0])).replace('{}', String(tr[1]))}, ${t('until')} ${date(s.trial_until)}`]);
 		out.push([t('Billing Cycle'), t(CYCLE_TITLE[s.billing_cycle] ?? s.billing_cycle)]);
 		if (s.contract_end) out.push([t('Contract Ends'), date(s.contract_end)]);
 		if (s.status === 'ACTIVE' && s.next_invoice_date) out.push([t('Next Invoice'), date(s.next_invoice_date)]);
@@ -74,7 +74,7 @@
 					<ul class="wz-list">
 						{#each d.docs as doc (doc.href)}
 							<li><a class="wz-lrow" href={doc.href} data-sveltekit-reload>
-								<div style="min-width: 0"><p class="wz-lrow__title code">{doc.number}</p><p class="wz-lrow__meta">{t(DOC[doc.kind] ?? doc.kind)} · {date(doc.when)}</p></div>
+								<div style="min-width: 0"><p class="wz-lrow__title code">{doc.number}</p><p class="wz-lrow__meta">{t(DOC[doc.kind] ?? doc.kind)}, {date(doc.when)}</p></div>
 								<div class="wz-lrow__end"><Icon name="download" class="wz-icon" /></div>
 							</a></li>
 						{:else}
@@ -90,7 +90,7 @@
 						{#each d.invoices as inv (inv.id)}
 							{@const [tone, txt] = invStatus(inv.status)}
 							<li><a class="wz-lrow" href="{base}/user/billing/{inv.id}">
-								<div style="min-width: 0"><p class="wz-lrow__title code">{inv.doc_number}</p><p class="wz-lrow__meta">{t('Invoice')} · {t('due')} {date(inv.due_date)}</p></div>
+								<div style="min-width: 0"><p class="wz-lrow__title code">{inv.doc_number}</p><p class="wz-lrow__meta">{t('Invoice')}, {t('due')} {date(inv.due_date)}</p></div>
 								<div class="wz-lrow__end"><Rp v={inv.total} amount /><Badge {tone} text={txt} /></div>
 							</a></li>
 						{:else}

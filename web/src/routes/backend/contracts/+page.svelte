@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Dokumen Lain (board kanvas contracts)
-	 * Satu kartu selebar penuh: tab dokumen layanan (ke /docs) + "Dokumen Lain" → daftar (judul, "kode · pelanggan · mulai – akhir",
+	 * Satu kartu selebar penuh: tab dokumen layanan (ke /docs) + "Dokumen Lain" → daftar (judul, "kode, pelanggan, mulai – akhir",
 	 *   jenis, hapus). Unggah Dokumen berupa popup dari tombol di kepala kartu.
 	 */
 	import { nameOf } from '$lib/tabs';
@@ -77,7 +77,7 @@
 				{#if d.rows.length}
 					<ul class="wz-list">
 						{#each d.rows as c (c.id)}
-							<li><div class="wz-lrow"><a href="/app/backend/contracts/{c.id}" style="min-width: 0"><p class="wz-lrow__title">{c.title}</p><p class="wz-lrow__meta">{c.customer_code} · {c.customer_name} · {date(c.start_date)} – {date(c.end_date)}</p></a>
+							<li><div class="wz-lrow"><a href="/app/backend/contracts/{c.id}" style="min-width: 0"><p class="wz-lrow__title">{c.title}</p><p class="wz-lrow__meta">{c.customer_code}, {c.customer_name}, {date(c.start_date)} – {date(c.end_date)}</p></a>
 								<div class="wz-lrow__end"><span class="wz-badge wz-badge--neutral">{c.contract_type}</span><button class="wz-iconbtn" type="button" aria-label={t('Delete')} style="color: var(--danger)" onclick={() => { del = c; delOpen = true; }}><Icon name="trash" class="wz-icon" /></button></div></div></li>
 						{/each}
 					</ul>
@@ -91,7 +91,7 @@
 {#if d}
 	<WzDialog bind:open={upOpen} wide icon="upload" title={t('Upload Document')} desc={t('The customer can view this file.')} yes={t('Upload')} {busy} onconfirm={upload}>
 		<div class="stack up-form" bind:this={fields}>
-			<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" name="customer_id" required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
+			<label class="wz-field"><span class="wz-label">{t('Customer')}</span><select class="wz-input" name="customer_id" required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} - {c.name}</option>{/each}</select></label>
 			<fieldset class="up-types"><legend class="wz-label">{t('Type')}</legend>
 				{#each TYPES as it, i (it)}<label><input type="radio" name="contract_type" value={it} checked={i === 0} /><span>{it === 'OTHER' ? t('OTHERS') : it === 'ADDENDUM' ? 'Addendum' : it}</span></label>{/each}
 			</fieldset>
@@ -100,7 +100,7 @@
 				<label class="wz-field"><span class="wz-label">{t('Start')}</span><input data-empty="" class="wz-input" type="date" name="start_date" /></label>
 				<label class="wz-field"><span class="wz-label">{t('End')}</span><input data-empty="" class="wz-input" type="date" name="end_date" /></label>
 			</div>
-			<div class="wz-field"><span class="wz-label">{t('File')}</span><span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" aria-label={t('File')} required /></span><p class="wz-hint">{t('Photo max 2 MB · PDF max 10 MB')}</p></div>
+			<div class="wz-field"><span class="wz-label">{t('File')}</span><span><input type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" aria-label={t('File')} required /></span><p class="wz-hint">{t('Photo max 2 MB, PDF max 10 MB')}</p></div>
 		</div>
 	</WzDialog>
 {/if}

@@ -79,7 +79,7 @@
 				<CardHead title={t('Needs Suspending')} sub={t('Three months unpaid and no payment promise. Switch the services off on the devices, then confirm here.')} />
 				<ul class="wz-list">
 					{#each d.tasks as tk (tk.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{tk.customer_id}">{tk.customer_name}</a></p><p class="wz-lrow__meta"><span class="code">{tk.customer_code}</span> · {tk.detail} · {tk.active_services} {t('active services')} · {date(tk.created_at)}</p></div>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/app/backend/customers/{tk.customer_id}">{tk.customer_name}</a></p><p class="wz-lrow__meta"><span class="code">{tk.customer_code}</span>, {tk.detail}, {tk.active_services} {t('active services')}, {date(tk.created_at)}</p></div>
 							<div class="wz-lrow__end"><button class="wz-btn wz-btn--ghost wz-btn--sm" type="button" disabled={busy} onclick={() => taskAct(tk.id, 'dismiss')}>{t('Dismiss')}</button><button class="wz-btn wz-btn--primary wz-btn--sm" type="button" onclick={() => { task = tk; taskOpen = true; }}>{t('Suspended')}</button></div></div></li>
 					{/each}
 				</ul>
@@ -93,7 +93,7 @@
 					<ul class="wz-list">
 						{#each d.shown as s (s.id)}
 							<li><a class="wz-lrow" href="/app/backend/services/{s.id}"><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p>
-								<p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line}{' · '}{LINE[s.service_line]}{/if} · {s.customer_code} · {s.customer_name} · {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack}{' · '}{t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses}{' · '}{s.ip_addresses}{/if}{#if s.vlan}{' · '}VLAN {s.vlan}{/if}</p></div>
+								<p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line}{', '}{LINE[s.service_line]}{/if}, {s.customer_code}, {s.customer_name}, {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack}{', '}{t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses}{', '}{s.ip_addresses}{/if}{#if s.vlan}{', '}VLAN {s.vlan}{/if}</p></div>
 								<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(s.unit_price)}</span></span><Badge tone={tone(s.status)} text={t(LABELS[s.status] ?? s.status)} /></div></a></li>
 						{/each}
 					</ul>
@@ -104,8 +104,8 @@
 			<section class="wz-card">
 				<CardHead title={t('Add Service')} sub={t("Leave the price empty to use the customer's special price or the catalogue price.")} />
 				<form class="stack" onsubmit={add}>
-					<label class="wz-field"><span class="wz-label">{t('Customer (Verified)')}</span><select class="wz-input" bind:value={f.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} · {c.name}</option>{/each}</select></label>
-					<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} · {p.name} ({idr(p.unit_price)}{t('/mo)')}</option>{/each}</select></label>
+					<label class="wz-field"><span class="wz-label">{t('Customer (Verified)')}</span><select class="wz-input" bind:value={f.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} - {c.name}</option>{/each}</select></label>
+					<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name} ({idr(p.unit_price)}{t('/mo)')}</option>{/each}</select></label>
 					<div class="f2">
 						<label class="wz-field"><span class="wz-label">{t('Cycle')}</span><select class="wz-input" bind:value={f.billing_cycle}><option value="MONTHLY">{t('Monthly')}</option><option value="QUARTERLY">{t('Quarterly')}</option><option value="ANNUALLY">{t('Annually')}</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Price / Month')}</span><MoneyInput bind:value={f.unit_price} placeholder={t('Empty = catalogue price')} /></label>

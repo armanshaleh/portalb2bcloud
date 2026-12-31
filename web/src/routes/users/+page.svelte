@@ -75,7 +75,7 @@
 	let sfilter = $state(raw === 'disabled' ? 'off' : 'active');
 	const staffAll = $derived((data?.staff ?? []).filter((s) => !q || `${s.full_name} ${s.email}`.toLowerCase().includes(q)));
 	const staff = $derived(staffAll.filter((s) => (sfilter === 'active' ? !s.disabled : s.disabled)));
-	// Saringan pelanggan aktif (kanvas): Terverifikasi · Verifikasi Lanjutan · Menunggu Verifikasi · Ditangguhkan · Semua.
+	// Saringan pelanggan aktif (kanvas): Terverifikasi, Verifikasi Lanjutan, Menunggu Verifikasi, Ditangguhkan, Semua.
 	let vfilter = $state(['advanced', 'pending', 'suspended', 'all'].find((k) => k === (fromUrl === 'active' ? page.url.searchParams.get('f') : fromUrl)) ?? 'verified');
 	const VF: Record<string, (c: CustomerRow) => boolean> = {
 		verified: (c) => c.status === 'VERIFIED',
@@ -237,7 +237,7 @@
 								<div class="row" style="gap: 4px"><Badge tone="info" text={t(LEVEL_SHORT[s.staff_level ?? ''] ?? s.staff_level ?? '')} />{#each s.divisions as dv (dv)}<Badge tone={DIVISION_TONE[dv] === 'violet' || DIVISION_TONE[dv] === 'teal' ? 'neutral' : (DIVISION_TONE[dv] ?? 'neutral')} text={t(DIVISION_SHORT[dv] ?? dv)} />{/each}</div>
 								<div class="wz-prow__name">{s.full_name || s.email}</div>
 								<div class="wz-prow__email">{s.email}</div>
-								<div class="wz-prow__sub">{s.last_sign_in_at ? `${t('Last sign-in')} ${dateTime(s.last_sign_in_at)}` : t('Never signed in')}{#if s.disabled}<span style="color: var(--danger); font-weight: 600">{' · '}{t('Disabled')}</span>{/if}{#if s.totp}{' · '}2FA{/if}</div>
+								<div class="wz-prow__sub">{s.last_sign_in_at ? `${t('Last sign-in')} ${dateTime(s.last_sign_in_at)}` : t('Never signed in')}{#if s.disabled}<span style="color: var(--danger); font-weight: 600">{', '}{t('Disabled')}</span>{/if}{#if s.totp}{', '}2FA{/if}</div>
 								<div class="wz-prow__actions">
 									<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openPassword(s.id, s.email, s.totp, '/backend/users?tab=staff')}><Icon name="key" class="wz-icon" />{t('Password')}</button>
 									{#if editable}<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openLevel(s)}><Icon name="users" class="wz-icon" />{t('Level')}</button>{/if}
@@ -256,7 +256,7 @@
 				{:else}
 					<ul class="wz-list">
 						{#each invitations as i (i.id)}
-							<li><div class="wz-lrow" style={i.state === 'Revoked' ? 'opacity: .7' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{i.display_name}</p><p class="wz-lrow__meta">{i.email} · {i.customer_type} · {t('Sent')} {dateTime(i.created_at)}{#if i.earlier}{' · '}{i.earlier} {t('earlier invitation(s) replaced')}{/if}</p></div>
+							<li><div class="wz-lrow" style={i.state === 'Revoked' ? 'opacity: .7' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{i.display_name}</p><p class="wz-lrow__meta">{i.email}, {i.customer_type}, {t('Sent')} {dateTime(i.created_at)}{#if i.earlier}{', '}{i.earlier} {t('earlier invitation(s) replaced')}{/if}</p></div>
 								<div class="wz-lrow__end"><Badge tone={inviteTone(i.state)} text={t(i.state)} />{#if i.state === 'Awaiting sign-up'}<button class="wz-btn wz-btn--danger-link wz-btn--sm" type="button" onclick={() => askConfirm({ title: t('Revoke this invitation?'), text: i.email, action: t('Revoke'), url: `/backend/invitations/${i.id}/revoke`, data: {}, danger: true })}><Icon name="x" class="wz-icon" />{t('Revoke')}</button>{/if}</div></div></li>
 						{/each}
 					</ul>
@@ -268,7 +268,7 @@
 					<ul class="wz-list">
 						{#each customers as c (c.id)}
 							<li><a class="wz-lrow" href="/app/backend/customers/{c.id}" style={c.archived_at ? 'opacity: .75' : ''}><div style="min-width: 0"><p class="wz-lrow__title">{c.name}</p>
-								<p class="wz-lrow__meta">{c.customer_code} · {c.customer_type === 'ENT' ? t('enterprise') : t('personal')} · {c.active_services ? `${c.active_services} ${t('active services')}` : t('no services yet')} · {#if c.archived_at}{t('archived')} {date(c.archived_at)}{:else if c.verified_at}{t('verified')} {date(c.verified_at)}{:else}{c.verified_email}{/if}</p></div>
+								<p class="wz-lrow__meta">{c.customer_code}, {c.customer_type === 'ENT' ? t('enterprise') : t('personal')}, {c.active_services ? `${c.active_services} ${t('active services')}` : t('no services yet')}, {#if c.archived_at}{t('archived')} {date(c.archived_at)}{:else if c.verified_at}{t('verified')} {date(c.verified_at)}{:else}{c.verified_email}{/if}</p></div>
 								<div class="wz-lrow__end">
 									{#if c.archived_at}<Badge text={t('Archived')} />{:else if c.status !== 'VERIFIED'}<Badge tone={statusTone(c.status)} text={t(statusLabel(c.status))} />{/if}
 									{#if c.advanced_pending}<Badge tone="warning" text={t('Documents to review')} />{/if}

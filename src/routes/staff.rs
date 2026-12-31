@@ -226,13 +226,13 @@ pub async fn customer_detail(State(state): State<AppState>, headers: HeaderMap, 
         .await?;
     let services: Vec<super::services::ServiceRow> =
         sqlx::query_as(&format!("{} WHERE s.customer_id = $1 ORDER BY s.created_at DESC", super::services::SERVICE_SELECT)).bind(id).fetch_all(&state.db).await?;
-    let title = format!("{} · {}", c.customer_code, c.company_name.clone().or(c.full_name.clone()).unwrap_or_default());
+    let title = format!("{} - {}", c.customer_code, c.company_name.clone().or(c.full_name.clone()).unwrap_or_default());
     // Verifikasi 2 level + data akta/SK (migrasi 0026/0027).
     let kyc: serde_json::Value = sqlx::query_scalar(
         "SELECT json_build_object('level', customer_verification_level(id), 'website', website, 'business_type', business_type, 'city', city, 'province', province,
                 'postal_code', postal_code, 'director_position', director_position, 'director_phone', director_phone, 'director_email', director_email,
-                'akta_pendirian', concat_ws(' · ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary),
-                'akta_perubahan', CASE WHEN no_akta_perubahan THEN 'none' ELSE concat_ws(' · ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary) END,
+                'akta_pendirian', concat_ws(', ', akta_pendirian_no, to_char(akta_pendirian_date, 'DD-MM-YYYY'), akta_pendirian_notary),
+                'akta_perubahan', CASE WHEN no_akta_perubahan THEN 'none' ELSE concat_ws(', ', akta_perubahan_no, to_char(akta_perubahan_date, 'DD-MM-YYYY'), akta_perubahan_notary) END,
                 'sk_date', to_char(kemenkumham_sk_date, 'DD-MM-YYYY'), 'billing_address', billing_address)
          FROM customers WHERE id = $1",
     )
@@ -472,7 +472,7 @@ pub async fn users(State(state): State<AppState>, headers: HeaderMap, Staff(user
         Some(&user),
         "staff/users.html",
         context! {
-            title => "Users", subtitle => "Staff accounts · passwords · customer archive · invitations",
+            title => "Users", subtitle => "Staff accounts, passwords, customer archive, invitations",
             staff, customers, invitations, tab, view, suggested_password => security::generate_password(),
             levels => auth::LEVELS, divisions => auth::DIVISIONS,
         },
@@ -841,7 +841,7 @@ pub async fn issue_invitation(
              ~ The link is valid for 14 days and can be used once. If you did not expect this, ignore this email."
         );
         let body = crate::mail::bilingual(&body, &en);
-        let subject = crate::mail::bilingual(&format!("[Wise Zone] Aktivasi akun · {who}"), &format!("[Wise Zone] Account activation · {who}"));
+        let subject = crate::mail::bilingual(&format!("[Wise Zone] Aktivasi akun - {who}"), &format!("[Wise Zone] Account activation - {who}"));
         let out = crate::mail::Outgoing {
             mailbox: None,
             to: email,
@@ -1146,7 +1146,7 @@ pub async fn product_form(State(state): State<AppState>, headers: HeaderMap, Sta
     };
     let categories = categories(&state.db).await?;
     let (title, subtitle) = match &product {
-        Some(p) => (p.name.clone(), format!("{} · {} · {}", p.code, line_label(&p.service_line), p.category)),
+        Some(p) => (p.name.clone(), format!("{}, {}, {}", p.code, line_label(&p.service_line), p.category)),
         None => ("New Product".to_string(), "Catalogue".to_string()),
     };
     let extra: Option<(Option<String>, Option<i16>, Option<Uuid>, Option<String>)> = match &id {

@@ -3,7 +3,7 @@
 	 * KONTRAK LAYOUT — baris daftar (invoice, tiket, kontrak, pesanan)
 	 * Mobile: judul + meta memakai lebar penuh; angka + badge turun ke baris bawah, rata kanan (seperti versi lama),
 	 *   sehingga nomor dokumen panjang tidak terpotong.
-	 * Tablet/Desktop: kanan satu baris (angka · badge); hover jelas bila baris berupa link.
+	 * Tablet/Desktop: kanan satu baris (angka, badge); hover jelas bila baris berupa link.
 	 */
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';

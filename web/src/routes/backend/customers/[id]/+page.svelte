@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Detail Pelanggan staf (board kanvas customer / customer-verif)
-	 * Header: kembali ke Pelanggan · nama + lencana status & level verifikasi · email.
+	 * Header: kembali ke Pelanggan, nama + lencana status & level verifikasi, email.
 	 * g.gmain: kiri Layanan (Gabungkan Faktur + Tambah Layanan di kepala kartu) → Janji Bayar (kosong + form) → Catatan Internal;
 	 *   kanan Identitas (kv ringkas, Detail Lengkap, Ubah Alamat & Telepon) → Dokumen KYC (terima / minta unggah ulang saat menunggu)
 	 *   → Kontak & Akun (keputusan verifikasi, tangguhkan, tautan reset, arsip). Tablet/HP 1 kolom.
@@ -87,7 +87,7 @@
 			{#if d.services.length}
 				<ul class="wz-list">
 					{#each d.services as s (s.id)}
-						<li><a class="wz-lrow" href="{base}/backend/services/{s.id}"><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p><p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line}{' · '}{LINE[s.service_line]}{/if} · {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack}{' · '}{t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses}{' · '}{s.ip_addresses}{/if}</p></div>
+						<li><a class="wz-lrow" href="{base}/backend/services/{s.id}"><div style="min-width: 0"><p class="wz-lrow__title">{s.service_name}</p><p class="wz-lrow__meta"><span class="code">{s.service_code}</span>{#if s.service_line}{', '}{LINE[s.service_line]}{/if}, {t(CYC[s.billing_cycle] ?? s.billing_cycle)}{#if s.rack}{', '}{t('rack')} {s.rack}{#if s.u_position} U{s.u_position}{/if}{/if}{#if s.ip_addresses}{', '}{s.ip_addresses}{/if}</p></div>
 							<div class="wz-lrow__end"><span class="wz-amount"><span class="rp">{idr(s.unit_price)}</span></span><Badge tone={svcTone(s.status)} text={t(label(s.status))} /></div></a></li>
 					{/each}
 				</ul>
@@ -96,7 +96,7 @@
 			{#if caps.finance || caps.customers}
 				<section class="wz-card" id="promises">
 					<CardHead title={t('Payment Promises')} />
-					{#if d.promises.length}<ul class="wz-list">{#each d.promises as p, i (i)}<li><div class="wz-lrow"><div><p class="wz-lrow__title">{date(p.promise_date)}</p><p class="wz-lrow__meta">{#if p.note}{p.note}{' · '}{/if}{p.created_by_name ?? ''} · {datetime(p.created_at)}</p></div></div></li>{/each}</ul>
+					{#if d.promises.length}<ul class="wz-list">{#each d.promises as p, i (i)}<li><div class="wz-lrow"><div><p class="wz-lrow__title">{date(p.promise_date)}</p><p class="wz-lrow__meta">{#if p.note}{p.note}{', '}{/if}{p.created_by_name ?? ''}, {datetime(p.created_at)}</p></div></div></li>{/each}</ul>
 					{:else}<div class="wz-empty" style="padding: 20px 0"><span class="wz-empty__icon"><Icon name="calendar" class="wz-icon" /></span><p class="wz-empty__title">{t('No payment promise yet')}</p><p class="wz-empty__text">{t('A payment promise postpones the automatic suspension (after 3 unpaid months) until that date.')}</p></div>{/if}
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/promises`, promise, () => (promise = { promise_date: '', note: '' })); }}>
 						<div class="f2"><label class="wz-field"><span class="wz-label">{t('Promised Payment Date')}</span><input data-empty={promise.promise_date ? undefined : ''} class="wz-input" type="date" bind:value={promise.promise_date} required /></label>
@@ -109,7 +109,7 @@
 			<section class="wz-card">
 				<CardHead title={t('Internal Notes')} sub={t('Hidden from customers.')} />
 				<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/notes`, { note }, () => (note = '')); }}><textarea class="wz-input" rows="3" bind:value={note} maxlength="2000" placeholder={t('Add an internal note…')} required aria-label={t('Internal Notes')}></textarea><div class="row-end"><button class="wz-btn wz-btn--outline" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div></form>
-				{#if d.notes.length}<ul class="wz-list">{#each d.notes as n, i (i)}<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__meta" style="color: var(--ink)">{n.note}</p><p class="wz-lrow__meta">{n.author_email ?? t('System')} · {datetime(n.created_at)}</p></div></div></li>{/each}</ul>{/if}
+				{#if d.notes.length}<ul class="wz-list">{#each d.notes as n, i (i)}<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__meta" style="color: var(--ink)">{n.note}</p><p class="wz-lrow__meta">{n.author_email ?? t('System')}, {datetime(n.created_at)}</p></div></div></li>{/each}</ul>{/if}
 			</section>
 			</div>
 			<div class="stack">
@@ -120,10 +120,10 @@
 					<dt>{t('Type')}</dt><dd>{t(c.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
 					{#if c.customer_type === 'ENT'}
 						<dt>{t('Company')}</dt><dd>{c.company_name}</dd><dt>NPWP</dt><dd>{c.npwp_number || '—'}</dd><dt>NIB</dt><dd>{c.nib_number || '—'}</dd>
-						<dt>{t('Kemenkumham SK')}</dt><dd>{c.kemenkumham_sk || '—'}{#if d.kyc.sk_date}{' · '}{d.kyc.sk_date}{/if}</dd>
+						<dt>{t('Kemenkumham SK')}</dt><dd>{c.kemenkumham_sk || '—'}{#if d.kyc.sk_date}{', '}{d.kyc.sk_date}{/if}</dd>
 						<dt>{t('Director')}</dt><dd>{c.director_name || '—'}</dd>
 						{#if more}<dt>{t('Director KTP')}</dt><dd>{c.director_ktp_number || '—'}</dd>
-						{#if d.kyc.director_position}<dt>{t('Person in Charge')}</dt><dd>{d.kyc.director_position}{#if d.kyc.director_phone}{' · '}{d.kyc.director_phone}{/if}</dd>{/if}
+						{#if d.kyc.director_position}<dt>{t('Person in Charge')}</dt><dd>{d.kyc.director_position}{#if d.kyc.director_phone}{', '}{d.kyc.director_phone}{/if}</dd>{/if}
 						{#if d.kyc.website}<dt>{t('Website')}</dt><dd>{d.kyc.website}</dd>{/if}
 						{#if d.kyc.business_type}<dt>{t('Business Type')}</dt><dd>{d.kyc.business_type}</dd>{/if}
 						<dt>{t('Deed of Establishment')}</dt><dd>{d.kyc.akta_pendirian || '—'}</dd>
@@ -156,7 +156,7 @@
 					{#if d.documents.length}
 						<ul class="wz-list">
 							{#each d.documents as x (x.id)}
-								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/legal/{x.id}" target="_blank" rel="noopener">{t(DOCN[x.doc_type] ?? label(x.doc_type))}</a></p><p class="wz-lrow__meta fm"><span class="fn" title={x.original_name}>{x.original_name}</span><span class="fx">&nbsp;· {filesize(x.file_size)}</span></p>{#if x.review_note}<p class="wz-lrow__meta" style="color: var(--danger)">{x.review_note}</p>{/if}
+								<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title"><a href="/files/legal/{x.id}" target="_blank" rel="noopener">{t(DOCN[x.doc_type] ?? label(x.doc_type))}</a></p><p class="wz-lrow__meta fm"><span class="fn" title={x.original_name}>{x.original_name}</span><span class="fx">,&nbsp;{filesize(x.file_size)}</span></p>{#if x.review_note}<p class="wz-lrow__meta" style="color: var(--danger)">{x.review_note}</p>{/if}
 									{#if reup === x.id}<form class="row" style="margin-top: 8px; flex-wrap: nowrap" onsubmit={(e) => { e.preventDefault(); post(`/backend/customers/${c.id}/documents/${x.id}/review`, { action: 'reject', note: reupNote }, () => { reup = ''; reupNote = ''; }); }}><input class="wz-input" bind:value={reupNote} placeholder={t('What must the customer fix?')} aria-label={t('What must the customer fix?')} maxlength="500" required /><button class="wz-btn wz-btn--outline wz-btn--sm" type="submit" disabled={busy}>{t('Send')}</button></form>{/if}</div>
 									<div class="wz-lrow__end"><Badge tone={x.status === 'VERIFIED' ? 'success' : x.status === 'REJECTED' ? 'danger' : 'warning'} text={t(label(x.status))} />
 										{#if !c.archived_at}
@@ -170,7 +170,7 @@
 				<section class="wz-card">
 					<CardHead title={t('Contacts & Account')} />
 					{#if d.contacts.length}
-						<dl class="kv">{#each d.contacts as ct (ct.contact_type)}<dt>{t(ROLE[ct.contact_type] ?? ct.contact_type)}</dt><dd>{ct.name}{#if ct.position}{' · '}{ct.position}{/if}<br /><span class="cap">{ct.email}{#if ct.phone}{' · '}{ct.phone}{/if}</span></dd>{/each}</dl>
+						<dl class="kv">{#each d.contacts as ct (ct.contact_type)}<dt>{t(ROLE[ct.contact_type] ?? ct.contact_type)}</dt><dd>{ct.name}{#if ct.position}{', '}{ct.position}{/if}<br /><span class="cap">{ct.email}{#if ct.phone}{', '}{ct.phone}{/if}</span></dd>{/each}</dl>
 					{:else}<p class="muted">{t('No contacts recorded.')}</p>{/if}
 					{#if !c.archived_at}
 						{#if c.status === 'PENDING_VERIFICATION'}

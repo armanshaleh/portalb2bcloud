@@ -17,7 +17,7 @@
   function paint(input, error) {
     var box = input._wz; if (!box) return;
     var files = [].slice.call(input.files || []);
-    box.querySelector(".wz-file__name").textContent = files.length ? files.map(function (f) { return f.name + " · " + size(f.size); }).join(", ") : T("No file selected", "Belum ada file");
+    box.querySelector(".wz-file__name").textContent = files.length ? files.map(function (f) { return f.name + ", " + size(f.size); }).join(", ") : T("No file selected", "Belum ada file");
     var st = box.querySelector(".wz-file__st");
     st.textContent = error || (files.length ? T("Ready to upload", "Siap diunggah") : "");
     st.hidden = !st.textContent;

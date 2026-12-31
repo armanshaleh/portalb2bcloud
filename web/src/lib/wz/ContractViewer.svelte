@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Penampil kontrak rahasia (staf & pelanggan)
-	 * Header: kembali ke daftar · judul kontrak · "jenis · masa berlaku"; banner peringatan watermark; lalu bingkai dokumen
+	 * Header: kembali ke daftar, judul kontrak, "jenis, masa berlaku"; banner peringatan watermark; lalu bingkai dokumen
 	 * (PDF iframe / gambar) setinggi 75dvh dengan watermark identitas di atasnya (pointer-events none, tanpa tombol unduh).
 	 * Judul panjang membungkus di header; bingkai selebar kartu di semua ukuran.
 	 */
@@ -20,11 +20,11 @@
 	const c = $derived(pd.data?.contract);
 	$effect(() => {
 		if (!c) return;
-		setHead(c.title, [c.contract_type, `${date(c.start_date)} – ${date(c.end_date)}`, area === 'backend' ? c.customer_name : ''].filter(Boolean).join(' · '), { back: `${base}/${area}/contracts`, mobileTitle: 'Contract' });
+		setHead(c.title, [c.contract_type, `${date(c.start_date)} – ${date(c.end_date)}`, area === 'backend' ? c.customer_name : ''].filter(Boolean).join(', '), { back: `${base}/${area}/contracts`, mobileTitle: 'Contract' });
 	});
 </script>
 
-<svelte:head><title>{c?.title ?? t('Contract')} · Wise Zone</title></svelte:head>
+<svelte:head><title>{c?.title ?? t('Contract')} - Wise Zone</title></svelte:head>
 
 {#if pd.failed}
 	<LoadError retry={() => pd.load()} />

@@ -97,7 +97,7 @@ pub async fn dashboard(State(state): State<AppState>, headers: HeaderMap, Client
             let legal = contacts.iter().find(|x| x.contact_type == "LEGAL");
             context! {
                 title => "Overview",
-                subtitle => format!("{} · Wise Zone", c.customer_code),
+                subtitle => format!("{} - Wise Zone", c.customer_code),
                 customer => c, contacts => &contacts, billing, technical, admin, legal, documents, services, ov, level, ent, trials,
             }
         }
@@ -166,7 +166,7 @@ pub async fn save_contacts(State(state): State<AppState>, Client(user): Client, 
     for (t, name, _, phone, pos) in rows.iter().chain(optional.iter().filter(|r| !r.1.trim().is_empty())) {
         let who = crate::i18n::tr(match *t { "BILLING" => "Billing", "TECHNICAL" => "Technical", "ADMIN" => "Administration", _ => "Legal" });
         for (label, key, value) in [("Name", "billing_name", name), ("Position", "billing_position", pos), ("Mobile", "billing_phone", phone)] {
-            crate::util::check_field(label, key, value).map_err(|m| AppError::flash(back, format!("{who} · {m}")))?;
+            crate::util::check_field(label, key, value).map_err(|m| AppError::flash(back, format!("{who}, {m}")))?;
         }
     }
     let mut tx = state.db.begin().await?;
@@ -235,7 +235,7 @@ pub async fn reupload_document(State(state): State<AppState>, Client(user): Clie
              SELECT DISTINCT r.user_id, 'KYC document re-uploaded', $1, '/backend/customers/' || $2::text
              FROM user_roles r WHERE r.role IN ('direktur','cto','admin') AND account_enabled(r.user_id)",
         )
-        .bind(format!("{} · {}", c.customer_code, doc_type.replace('_', " ")))
+        .bind(format!("{}, {}", c.customer_code, doc_type.replace('_', " ")))
         .bind(c.id)
         .execute(&mut *tx)
         .await?;
@@ -404,7 +404,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
     .fetch_one(&state.db)
     .await?;
     let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
-    let summary = format!("{name} · {}", need.chars().take(80).collect::<String>());
+    let summary = format!("{name}, {}", need.chars().take(80).collect::<String>());
     // Sales: notifikasi di portal + email.
     let sales = sales_for(&state.db, c.id).await;
     for (uid, email) in &sales {
@@ -443,7 +443,7 @@ pub async fn create_inquiry(State(state): State<AppState>, Client(user): Client,
             state.cfg.app_url
         );
         let body = crate::mail::bilingual(&body, &en);
-        let subject = crate::mail::bilingual(&format!("[Wise Zone] Permintaan Layanan baru · {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New service inquiry · {}", crate::mail::one_line(&name)));
+        let subject = crate::mail::bilingual(&format!("[Wise Zone] Permintaan Layanan baru - {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New service inquiry - {}", crate::mail::one_line(&name)));
         let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: email, subject: &subject, body, reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
     }
     audit(&state.db, Some(user.id), Some(&user.email), "inquiry.created", "service_inquiry", Some(id), Some(serde_json::json!({ "line": line }))).await?;
@@ -588,7 +588,7 @@ pub async fn create_order(State(state): State<AppState>, Client(user): Client, m
     // Sales: notifikasi di portal + email, sama seperti permintaan layanan.
     let (item, line): (String, String) = sqlx::query_as("SELECT name, service_line::text FROM products WHERE id = $1").bind(product).fetch_one(&state.db).await?;
     let name = c.company_name.clone().or(c.full_name.clone()).unwrap_or_else(|| c.customer_code.clone());
-    let summary = format!("{name} · {item} × {quantity}");
+    let summary = format!("{name}, {item} × {quantity}");
     let badge = crate::mail::line_badge(Some(&line));
     let (cycle_id, cycle_en) = match cycle.as_str() {
         "QUARTERLY" => ("Triwulanan", "Quarterly"),
@@ -624,7 +624,7 @@ pub async fn create_order(State(state): State<AppState>, Client(user): Client, m
         state.cfg.app_url
     );
     let body = crate::mail::bilingual(&body, &en);
-    let subject = crate::mail::bilingual(&format!("[Wise Zone] Pesanan baru · {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New order · {}", crate::mail::one_line(&name)));
+    let subject = crate::mail::bilingual(&format!("[Wise Zone] Pesanan baru - {}", crate::mail::one_line(&name)), &format!("[Wise Zone] New order - {}", crate::mail::one_line(&name)));
     for (uid, email) in sales_for(&state.db, c.id).await {
         sqlx::query("INSERT INTO notifications (user_id, title, body, link) VALUES ($1, 'New order', $2, '/backend/orders')").bind(uid).bind(&summary).execute(&state.db).await?;
         let _ = crate::mail::deliver(&state, crate::mail::Outgoing { mailbox: None, to: &email, subject: &subject, body: body.clone(), reply_to: None, attachment: None, actor: Some((user.id, &user.email)), priority: 9 }).await;
@@ -717,7 +717,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Clie
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, options, me_name, tax },
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {}, {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload, back => "/user/billing", staff => false, payment, has_work, options, me_name, tax },
     )
     .await
 }
@@ -882,7 +882,7 @@ pub async fn ticket_view(State(state): State<AppState>, headers: HeaderMap, Clie
         &headers,
         Some(&user),
         "ticket_view.html",
-        context! { title => format!("{} · {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => false, back => "/user/tickets" },
+        context! { title => format!("{}, {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => false, back => "/user/tickets" },
     )
     .await
 }
@@ -912,7 +912,7 @@ pub async fn network(State(state): State<AppState>, headers: HeaderMap, Client(u
         &headers,
         Some(&user),
         "client/network.html",
-        context! { title => "Network Status", subtitle => "Availability & latency · refreshes every 30s", monitors, down, refresh => 30 },
+        context! { title => "Network Status", subtitle => "Availability & latency, refreshes every 30s", monitors, down, refresh => 30 },
     )
     .await
 }
@@ -1032,7 +1032,7 @@ pub async fn verification_page(State(state): State<AppState>, headers: HeaderMap
         &headers,
         Some(&user),
         "client/verification.html",
-        context! { title => "Advanced Verification", subtitle => format!("{} · Wise Zone", c.customer_code), data, docs, level, pending, sent_at },
+        context! { title => "Advanced Verification", subtitle => format!("{} - Wise Zone", c.customer_code), data, docs, level, pending, sent_at },
     )
     .await
 }
@@ -1233,7 +1233,7 @@ pub async fn services(State(state): State<AppState>, headers: HeaderMap, Client(
         &headers,
         Some(&user),
         "client/services.html",
-        context! { title => "My Services", subtitle => format!("{} · Wise Zone", c.customer_code), rows, total, line, today },
+        context! { title => "My Services", subtitle => format!("{} - Wise Zone", c.customer_code), rows, total, line, today },
     )
     .await
 }
@@ -1286,7 +1286,7 @@ pub async fn service_view(State(state): State<AppState>, headers: HeaderMap, Cli
     .bind(c.id)
     .fetch_all(&state.db)
     .await?;
-    let subtitle = format!("{} · {}", s.service_code, match s.service_line.as_str() { "NETWORK" => "Wise Network", "MANAGED" => "Wise Managed", _ => "Wise Cloud" });
+    let subtitle = format!("{}, {}", s.service_code, match s.service_line.as_str() { "NETWORK" => "Wise Network", "MANAGED" => "Wise Managed", _ => "Wise Cloud" });
     let title = s.service_name.clone();
     page(&state, &headers, Some(&user), "client/service.html", context! { title, subtitle, s, docs, invoices }).await
 }

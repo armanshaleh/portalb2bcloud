@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
 	 * KONTRAK LAYOUT — Pengaturan (board kanvas settings / settings-pay / settings-email / settings-sk), hanya Administrator/Direktur
-	 * Satu kartu: wz-tabsx (Perusahaan · Pembayaran · Email · S&K Penawaran; jadi dropdown bila tidak muat, HP selalu dropdown).
+	 * Satu kartu: wz-tabsx (Perusahaan, Pembayaran, Email, S&K Penawaran; jadi dropdown bila tidak muat, HP selalu dropdown).
 	 * Perusahaan: set-g 2 kolom (Telepon maks 4 | Website + NPWP; Email Sales | Billing, Finance | Procurement, Legal), kotak 3 kantor
 	 *   of-g, kaki wz-foot (Terakhir Diubah kiri, Simpan Pengaturan kanan). Pembayaran: pay-sec Rekening (2 textarea) + Jatuh Tempo
 	 *   (pay-t), kaki sama. Email: banner Sistem, nr-g (Tes Sistem | Jeda Antar Email), mb-g kartu mailbox, Antrean Email (belum terkirim:
@@ -101,7 +101,7 @@
 
 {#snippet foot()}
 	<div class="wz-foot" style="flex-wrap: wrap; justify-content: flex-end">
-		{#if d?.updated_at}<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{datetime(d.updated_at)}{d.updated_by ? ` · ${d.updated_by}` : ''}</b></div>
+		{#if d?.updated_at}<div class="wz-foot__total"><span>{t('Last Changed')}</span><b style="font-size: 13px">{datetime(d.updated_at)}{d.updated_by ? `, ${d.updated_by}` : ''}</b></div>
 		{:else}<span class="wz-badge wz-badge--warning" title={t('Nothing has been saved here yet, so documents use the values from the server configuration. Save once to keep them here.')}>{t('Using server defaults')}</span>{/if}
 		<button class="wz-btn wz-btn--primary" type="submit" disabled={busy === 'settings'}><Icon name="device-floppy" class="wz-icon" />{t('Save Settings')}</button>
 	</div>
@@ -203,7 +203,7 @@
 			{:else if tab === 'email'}
 				<div class="stack" style="margin-top: 16px">
 					{#if d.noreply}
-						<WzBanner tone="info" icon="info-circle" title="{t('System')} · {d.noreply.from}">{t('Sends invitations, password resets, notifications, and the emails of any mailbox below that is not active. This address is set in the server and cannot be changed here.')}</WzBanner>
+						<WzBanner tone="info" icon="info-circle" title="{t('System')}, {d.noreply.from}">{t('Sends invitations, password resets, notifications, and the emails of any mailbox below that is not active. This address is set in the server and cannot be changed here.')}</WzBanner>
 					{:else}
 						<WzBanner tone="danger" icon="alert-triangle" title={t('No-reply is not configured')}>{t('Set SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD and SMTP_FROM in the server environment. Until then invitations, password resets and notifications cannot be emailed.')}</WzBanner>
 					{/if}
@@ -252,7 +252,7 @@
 					{#if d.queue.length}
 						<div class="wz-table-wrap"><table class="wz-table wz-table--stack">
 							<thead><tr><th>{t('Queued At')}</th><th>{t('To')}</th><th>{t('Subject')}</th><th>{t('Account')}</th></tr></thead>
-							<tbody>{#each d.queue as r, i (i)}<tr><td data-label={t('Queued At')} class="nowrap">{datetime(r.created_at)}</td><td data-label={t('To')} style="word-break: break-all">{r.to_addr}</td><td data-label={t('Subject')}>{r.subject}{#if r.attempts}<span class="cap">{' · '}{r.attempts}× {t('attempts')}</span>{/if}</td><td data-label={t('Account')} class="nowrap">{r.via || r.mailbox || t('System')}</td></tr>{/each}</tbody>
+							<tbody>{#each d.queue as r, i (i)}<tr><td data-label={t('Queued At')} class="nowrap">{datetime(r.created_at)}</td><td data-label={t('To')} style="word-break: break-all">{r.to_addr}</td><td data-label={t('Subject')}>{r.subject}{#if r.attempts}<span class="cap">{', '}{r.attempts}× {t('attempts')}</span>{/if}</td><td data-label={t('Account')} class="nowrap">{r.via || r.mailbox || t('System')}</td></tr>{/each}</tbody>
 						</table></div>
 						<Pager p={d.qpager} onpage={(n) => { qPage = n; pd.load(true); }} />
 					{:else}

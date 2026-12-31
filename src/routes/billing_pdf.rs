@@ -179,7 +179,7 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
             // Lini hanya ditulis per baris bila beda dari lini di kepala (faktur gabungan).
             let meta = match r.2 {
                 Some(code) if r.3 == doc.service_line => code,
-                Some(code) => format!("{} · {code}", line_of(r.3.as_deref())),
+                Some(code) => format!("{}, {code}", line_of(r.3.as_deref())),
                 None => String::new(),
             };
             (sku, r.1.unwrap_or_default(), meta)
@@ -288,8 +288,8 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
                 let project = doc.total > 50_000_000 && items.iter().any(|i| i.line_kind != "PERANGKAT");
                 extra.payment = Some(match (project, terms.as_str()) {
                     (_, "DP70") => if id { "70% di muka, 30% saat dikirim" } else { "70% in advance, 30% on delivery" }.to_string(),
-                    (true, "STAGED") => if id { "Bertahap 50 · 30 · 20" } else { "Staged 50 · 30 · 20" }.to_string(),
-                    (true, _) if doc.accepted_at.is_none() => if id { "Lunas, atau bertahap 50 · 30 · 20" } else { "In full, or staged 50 · 30 · 20" }.to_string(),
+                    (true, "STAGED") => if id { "Bertahap 50/30/20" } else { "Staged 50/30/20" }.to_string(),
+                    (true, _) if doc.accepted_at.is_none() => if id { "Lunas, atau bertahap 50/30/20" } else { "In full, or staged 50/30/20" }.to_string(),
                     _ => i18n::tr_in(lang, "One-time payment"),
                 });
             }
@@ -742,7 +742,7 @@ pub struct BillExtra {
     pub points: String,
     /// Penawaran colocation: daya bawaan produk ("10 A"); `None` = bukan colocation.
     pub colo: Option<String>,
-    /// Per item: (SKU, product description, meta line e.g. "Wise Cloud · SVC-26-00004").
+    /// Per item: (SKU, product description, meta line e.g. "Wise Cloud, SVC-26-00004").
     pub rows: Vec<(String, String, String)>,
     /// Satuan jumlah tiap baris, dari produk.
     pub uoms: Vec<Option<String>>,
@@ -1421,7 +1421,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         y -= 3.0;
     }
 
-    // ── Signatures (block 58 mm; signature space 18 mm, line, "Name · Role")
+    // ── Signatures (block 58 mm; signature space 18 mm, line, "Name, Role")
     let block_h = 36.0;
     if y - block_h < bottom {
         y = new_page!();
@@ -1440,7 +1440,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
             pen.text(name, 7.3, x0, y0 - SIGN_LINE - 4.0, true);
             if !role.is_empty() {
                 pen.color(INK);
-                pen.text(&format!(" · {role}"), 7.3, x0 + width_mm(name, 7.3, true), y0 - SIGN_LINE - 4.0, false);
+                pen.text(&format!(", {role}"), 7.3, x0 + width_mm(name, 7.3, true), y0 - SIGN_LINE - 4.0, false);
             }
         }
     };
@@ -1482,7 +1482,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         sign(&pen, right - sw, y, &t("Sincerely,"), &head.seller_name(ent), &sname, &srole, simg);
     }
 
-    // ── Every page: letterhead, title, number, date · page x of y, footer.
+    // ── Every page: letterhead, title, number, date, page x of y, footer.
     let n = layers.len();
     let email = if paid { head.finance_email().to_string() } else { head.letterhead_email(&doc.doc_type).to_string() };
     for (i, layer) in layers.iter().enumerate() {
@@ -1492,7 +1492,7 @@ fn render(doc: &BillingDoc, items: &[BillingItem], bill: &BillTo, lang: &str, he
         p.right(&label, 13.5, right, 263.0, true);
         p.color(MUTED);
         p.right(&format!("No. {number}"), 6.9, right, 258.2, false);
-        let date = if n > 1 { format!("{} {} · {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
+        let date = if n > 1 { format!("{} {}, {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
         p.right(&date, 6.9, right, 253.9, false);
         draw_footer(&p, head);
     }
@@ -1624,7 +1624,7 @@ pub enum SofBlock {
     Sub2(String, String),
     /// Daftar kotak centang (label, ada).
     Checks(Vec<(String, bool)>),
-    /// Rincian biaya per layanan: nama + harga tebal, "SKU · qty × harga", lalu "Rincian:" berpoin.
+    /// Rincian biaya per layanan: nama + harga tebal, "SKU, qty × harga", lalu "Rincian:" berpoin.
     Items(Vec<SofItem>),
     /// Dua kolom label–nilai yang berdiri sendiri, dengan garis tipis antar baris.
     Cols(Vec<(String, String)>, Vec<(String, String)>),
@@ -1744,20 +1744,20 @@ fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
                     pen.line(bx, ly, bx + 58.0, ly, 0.25, 0.4);
                     pen.color(INK);
                     if !s.name.is_empty() {
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
+                        let role = if s.role.is_empty() { String::new() } else { format!(", {}", inline(&s.role)) };
                         pen.text(&s.name, 7.3, bx, ly - 4.0, true);
                         pen.text(&role, 7.3, bx + width_mm(&ascii(&s.name), 7.3, true), ly - 4.0, false);
                     }
                 }
                 None => {
-                    // Kanvas: garis lalu "Nama · Jabatan" satu baris.
+                    // Kanvas: garis lalu "Nama, Jabatan" satu baris.
                     let half = if doc.signers.len() > 2 { 25.0 } else { 29.0 };
                     let (lx0, lx1) = match align { 0 => (anchor, anchor + half * 2.0), 2 => (anchor - half * 2.0, anchor), _ => (anchor - half, anchor + half) };
                     pen.line(lx0, sy - SIGN_LINE, lx1, sy - SIGN_LINE, 0.25, 0.4);
                     pen.color(INK);
                     if !s.name.is_empty() {
-                        // "Nama · Jabatan": nama tebal (kanvas).
-                        let role = if s.role.is_empty() { String::new() } else { format!(" · {}", inline(&s.role)) };
+                        // "Nama, Jabatan": nama tebal (kanvas).
+                        let role = if s.role.is_empty() { String::new() } else { format!(", {}", inline(&s.role)) };
                         let w = width_mm(&ascii(&s.name), 7.3, true) + width_mm(&ascii(&role), 7.3, false);
                         let x0 = match align { 0 => anchor, 2 => anchor - w, _ => anchor - w / 2.0 };
                         pen.text(&s.name, 7.3, x0, sy - SIGN_LINE - 4.0, true);
@@ -1940,7 +1940,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 let mut below = None;
                 if let Some(h) = hint {
                     let x = left + 1.5 + width_mm(&ascii(title), 7.2, true);
-                    let text = format!("· {h}");
+                    let text = format!("- {h}");
                     if x + width_mm(&ascii(&text), 6.4, false) <= right {
                         pen.color(MUTED);
                         pen.layer.use_text(ascii(&text), 6.4, Mm(x), Mm(y), &italic);
@@ -2537,7 +2537,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         room!(46.0);
         draw_signers(&pen, doc, y - 4.0, columns, lang);
     }
-    // Setiap halaman: kop, judul, "No.", "Tanggal · Halaman X dari Y", footer (kanvas).
+    // Setiap halaman: kop, judul, "No.", "Tanggal, Halaman X dari Y", footer (kanvas).
     let n = pages.len();
     for (i, (p, l)) in pages.iter().enumerate() {
         let pg = Pen { layer: pdf.get_page(*p).get_layer(*l), regular: &regular, bold: &bold, italic: &italic };
@@ -2556,7 +2556,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
             pg.layer.use_text(sub.clone(), 8.0, Mm(right - width_mm(&sub, 8.0, false)), Mm(260.0), &italic);
         }
         pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
-        let date = if n > 1 { format!("{} {} · {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
+        let date = if n > 1 { format!("{} {}, {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
         pg.right(&date, 6.9, right, 253.9 - shift, false);
         draw_footer_opts(&pg, head, doc.paraf);
     }

@@ -237,7 +237,7 @@ pub async fn detail(State(state): State<AppState>, headers: HeaderMap, Staff(use
     let products: Vec<ProductOpt> = sqlx::query_as("SELECT id, code, name, unit_price, setup_fee FROM products ORDER BY code").fetch_all(&state.db).await?;
     // First-month pro-rata if the service were activated today (monthly services).
     let prorata = (s.status == "PENDING_ACTIVATION" && s.billing_cycle == "MONTHLY").then(|| calc::pro_rata(s.unit_price, local_today(&state)));
-    let title = format!("{} · {}", s.service_code, s.service_name);
+    let title = format!("{} - {}", s.service_code, s.service_name);
     let pending: Option<(String, i64, chrono::NaiveDate)> =
         sqlx::query_as("SELECT pending_name, pending_price, pending_from FROM user_services WHERE id = $1 AND pending_from IS NOT NULL").bind(id).fetch_optional(&state.db).await?;
     let pending = pending.map(|(name, price, from)| context! { name, price, from });
@@ -266,7 +266,7 @@ pub async fn detail(State(state): State<AppState>, headers: HeaderMap, Staff(use
     } else {
         None
     };
-    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{} · {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes, tickets, trial, open_ticket }).await
+    page(&state, &headers, Some(&user), "staff/service.html", context! { title, subtitle => format!("{}, {}", s.customer_code, s.customer_name), s, products, prorata, pending, changes, tickets, trial, open_ticket }).await
 }
 
 pub async fn update(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ServiceForm>) -> AppResult<Response> {

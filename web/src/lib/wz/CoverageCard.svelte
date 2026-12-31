@@ -75,7 +75,7 @@
 	{#if checks.length}
 		<ul class="wz-list">
 			{#each checks as c (c.id)}
-				<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{c.address}</p><p class="wz-lrow__meta">{[t(SERVICE[c.service] ?? c.service), c.capacity, c.pop, c.point_b, c.media, c.lead_days ? `${c.lead_days} ${t('days')}` : '', c.extra_fee ? `+ ${idr(c.extra_fee)}` : '', c.note, c.checked_by, date(c.created_at)].filter(Boolean).join(' · ')}</p></div><div class="wz-lrow__end"><Badge tone={RESULT[c.result]?.[0] as never} text={t(RESULT[c.result]?.[1] ?? c.result)} /></div></div></li>
+				<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{c.address}</p><p class="wz-lrow__meta">{[t(SERVICE[c.service] ?? c.service), c.capacity, c.pop, c.point_b, c.media, c.lead_days ? `${c.lead_days} ${t('days')}` : '', c.extra_fee ? `+ ${idr(c.extra_fee)}` : '', c.note, c.checked_by, date(c.created_at)].filter(Boolean).join(', ')}</p></div><div class="wz-lrow__end"><Badge tone={RESULT[c.result]?.[0] as never} text={t(RESULT[c.result]?.[1] ?? c.result)} /></div></div></li>
 			{/each}
 		</ul>
 	{:else if !open}

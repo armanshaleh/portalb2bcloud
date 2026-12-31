@@ -190,7 +190,7 @@ pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user)
     let title = wo.wo_number.clone().unwrap_or_default();
     let (materials, checklist, coords): (serde_json::Value, Vec<String>, Option<String>) =
         sqlx::query_as("SELECT materials, checklist, site_coords FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
-    let subtitle = format!("{} {} · {}", wo.customer_name, wo.customer_code, wo.scheduled_at.map(|d| (d + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default());
+    let subtitle = format!("{} {}, {}", wo.customer_name, wo.customer_code, wo.scheduled_at.map(|d| (d + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default());
     page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle, wo, files, can_work, min_photos => MIN_PHOTOS, materials, checklist, coords }).await
 }
 
@@ -343,7 +343,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         tracing::error!(error = %e, "could not draft the work order instalment");
     }
     if !techs.is_empty() {
-        notify_users(&state, &techs, "New work order", &format!("{number} · {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/wo/{id}")).await?;
+        notify_users(&state, &techs, "New work order", &format!("{number}, {}", field("install_address").lines().next().unwrap_or_default()), &format!("/backend/wo/{id}")).await?;
     }
     Ok(redirect_ok(&format!("/backend/wo/{id}"), "Work order issued."))
 }
@@ -389,7 +389,7 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
             super::docs::ensure_baa(&state, ba, fresh.device_sn.clone(), fresh.device_ip.clone(), (user.id, &user.email)).await?;
         }
         let number = wo.wo_number.clone().unwrap_or_default();
-        notify_roles(&state, &["direktur", "cto", "manager"], "Work order completed", &format!("{number} · {}", wo.customer_name), &back).await?;
+        notify_roles(&state, &["direktur", "cto", "manager"], "Work order completed", &format!("{number}, {}", wo.customer_name), &back).await?;
     }
     Ok(redirect_ok(&back, msg))
 }
@@ -522,14 +522,14 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
     let when = wo.scheduled_at.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string()).unwrap_or_else(|| "-".into());
     let executor = if wo.executor == "VENDOR" {
-        [wo.vendor_name.clone(), wo.vendor_pic.clone(), wo.vendor_phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ")
+        [wo.vendor_name.clone(), wo.vendor_pic.clone(), wo.vendor_phone.clone()].into_iter().flatten().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")
     } else {
         wo.assignees.clone().unwrap_or_default()
     };
     // Kanvas "SURAT PERINTAH KERJA": Kepada + Lini/Jadwal, data kerja, perangkat + SN, checklist, jam, TTD Teknisi + PIC Lokasi.
     let extra: (serde_json::Value, Vec<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>, Option<String>) = sqlx::query_as(
         "SELECT w.materials, w.checklist, w.site_coords, c.address, c.npwp_number, s.service_line::text,
-                (SELECT string_agg(DISTINCT sd.doc_number, ' · ') FROM service_docs sd WHERE sd.doc_kind = 'FAB' AND sd.id = COALESCE(s.parent_id, s.id)),
+                (SELECT string_agg(DISTINCT sd.doc_number, ', ') FROM service_docs sd WHERE sd.doc_kind = 'FAB' AND sd.id = COALESCE(s.parent_id, s.id)),
                 q.doc_number
          FROM work_orders w JOIN customers c ON c.id = w.customer_id LEFT JOIN service_docs s ON s.id = w.ba_id
          LEFT JOIN billing_documents q ON q.id = s.quotation_id WHERE w.id = $1",
@@ -558,7 +558,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     let executor_role = if vendor { t("Vendor") } else { t("Field technician") };
     let clock = |d: Option<chrono::DateTime<chrono::Utc>>| d.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string());
     let location = wo.site_address.replace('\n', ", ");
-    let pic = [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" · ");
+    let pic = [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
 
     // Susunan sama dengan SOF/SAC/SHC: ringkasan, 1 para pihak, 2 referensi, 3 data layanan, lalu bagian SPK.
     let mut b: Vec<SofBlock> = vec![
@@ -631,7 +631,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         line: line.clone().or_else(|| Some("NETWORK".into())),
         email: Some(head_email_legal(&state).await?),
         issue_date: wo.created_at.with_timezone(&offset).date_naive(),
-        summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', " · ", 1)), manager),
+        summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', ", ", 1)), manager),
         blocks: b,
         signers: vec![
             Signer { caption: t("Issued by,"), org: company.seller_name(ent), name: issuer_name, role: issuer_role, stamp: false, note: None, image: None },

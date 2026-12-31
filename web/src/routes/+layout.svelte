@@ -2,7 +2,7 @@
 	/*
 	 * KONTRAK LAYOUT — app shell = markup kanvas Wise Zone (wz-root/wz-side/wz-col/wz-head/wz-main/wz-bottombar, CSS di $lib/wz/wz.css)
 	 * HP (<768) & tablet (768–1023): header polos sticky (z-20) berisi judul + subjudul + tema;
-	 *   bottom bar mengambang (kartu bulat, fixed z-20, 12px dari tepi) berisi Ringkasan · Tagihan · Tiket · Notifikasi · Menu;
+	 *   bottom bar mengambang (kartu bulat, fixed z-20, 12px dari tepi) berisi Ringkasan, Tagihan, Tiket, Notifikasi, Menu;
 	 *   <main> punya spacer pb-32 agar konten tidak tertutup; menu lengkap di dialog (z-50). Tepi px-4 (HP) / px-6 (tablet).
 	 * Desktop (≥1024): flex [sidebar kartu 248px | kolom]; sidebar kartu mengambang (margin 12px, radius 20, sticky setinggi layar,
 	 *   scroll sendiri), bisa diciutkan jadi 68px (ikon saja, disimpan di localStorage `wz-sb`);
@@ -98,7 +98,7 @@
 	});
 	const home = $derived(session.me?.home ?? '/app');
 	// Bottom bar: home, the first two sections the user may open, alerts, menu.
-	// Bottom bar (HP & tablet): Ringkasan · Tagihan · Tiket, lalu Notifikasi dan Menu — sama seperti kanvas.
+	// Bottom bar (HP & tablet): Ringkasan, Tagihan, Tiket, lalu Notifikasi dan Menu — sama seperti kanvas.
 	const QUICK: Record<string, string> = {
 		'/app/backend/dashboard': 'Overview', '/app/backend/billing': 'Billing', '/app/backend/tickets': 'Tickets',
 		'/app/user/dashboard': 'Overview', '/app/user/billing': 'Billing', '/app/user/tickets': 'Tickets'
@@ -153,7 +153,7 @@
 	// Judul tab browser mengikuti judul halaman yang sedang dibuka.
 	$effect(() => {
 		const name = head.title || (page.data.title ? t(page.data.title) : '');
-		document.title = name ? `${name} · Wise Zone` : 'Wise Zone';
+		document.title = name ? `${name} - Wise Zone` : 'Wise Zone';
 	});
 	onMount(() => { theme = document.documentElement.classList.contains('dark') ? 'dark' : 'light'; document.documentElement.dataset.theme = theme; });
 	function toggleTheme() {
@@ -219,7 +219,7 @@
 						<h1 class="wz-head__title"><span class="wz-app-desk-inline">{head.title}</span><span class="wz-app-mob-inline">{head.mobileTitle ? t(head.mobileTitle) : head.title}</span></h1>
 						{#each head.badges as b (b.text)}<span class="wz-badge wz-badge--{b.tone} wz-app-desk-inline">{t(b.text)}</span>{/each}
 					</div>
-					{#if head.sub || head.money}<p class="wz-head__sub" class:wz-app-desk-block={!!head.mobileTitle}>{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ""}{/if}</p>{/if}
+					{#if head.sub || head.money}<p class="wz-head__sub" class:wz-app-desk-block={!!head.mobileTitle}>{head.sub}{#if head.money}{head.sub ? ', ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ""}{/if}</p>{/if}
 				{:else}
 					<h1 class="wz-head__title">{page.data.title ? t(page.data.title) : ''}</h1>
 					{#if page.data.subtitle}<p class="wz-head__sub">{t(page.data.subtitle)}</p>{/if}
@@ -244,7 +244,7 @@
 				<div class="wz-app-mob-block" style="flex-direction: column; gap: 8px">
 					<p class="wz-dhead__code" style="margin: 0; min-width: 0; overflow-wrap: anywhere">{head.title}</p>
 					{#if head.badges.length}<div style="display: flex; flex-wrap: wrap; gap: 6px">{#each head.badges as b (b.text)}<span class="wz-badge wz-badge--{b.tone}">{t(b.text)}</span>{/each}</div>{/if}
-					{#if head.sub || head.money}<p style="margin: 0; font-size: 12.5px; color: var(--ink-2)">{head.sub}{#if head.money}{head.sub ? ' · ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ''}{/if}</p>{/if}
+					{#if head.sub || head.money}<p style="margin: 0; font-size: 12.5px; color: var(--ink-2)">{head.sub}{#if head.money}{head.sub ? ', ' : ''}<span class="rp">{idr(head.money.v)}</span>{head.money.suffix ? ` / ${t(head.money.suffix)}` : ''}{/if}</p>{/if}
 				</div>
 			{/if}
 

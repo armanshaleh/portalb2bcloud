@@ -2,7 +2,7 @@
 	/*
 	 * KONTRAK LAYOUT — Pesanan staf (board kanvas orders / orders-inq / order-mgd)
 	 * Satu kartu "Permintaan Masuk": tab Pesanan / Permintaan Layanan / Disetujui / Ditolak (select di bawah 450px) → daftar:
-	 *   produk × jumlah atau "Lini · kebutuhan", meta pelanggan · siklus · tanggal · catatan · SPH; aksi kanan Tolak (alasan) +
+	 *   produk × jumlah atau "Lini, kebutuhan", meta pelanggan, siklus, tanggal, catatan, SPH; aksi kanan Tolak (alasan) +
 	 *   Buat SPH, selain itu lencana status. HP: aksi turun ke bawah baris.
 	 */
 	import { keepTab, tabFrom } from '$lib/tabs';
@@ -80,7 +80,7 @@
 					{#each d.rows as o (o.id)}
 						{@const s = orderStatus(o.status)}
 						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{o.product_name} × {o.quantity}</p>
-							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}) · {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()} · {date(o.created_at)}{#if o.location && !(o.point_a && o.location.startsWith('Titik interkoneksi '))}{' · '}{o.location}{/if}{#if o.point_a}{' · '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{' · '}{t('Point B')}: {o.point_b}{/if}{#if o.coords}{' · '}<a href="https://www.google.com/maps?q={o.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{o.coords} · {t('Open in Maps')}</a>{/if}{#if o.target}{' · '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.attachment_name}{' · '}<a href="/backend/orders/{o.id}/file" target="_blank" rel="noopener">{o.attachment_name}</a>{/if}{#if o.notes}{' · '}{o.notes}{/if}{#if o.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note}{' · '}{o.review_note}{/if}</p></div>
+							<p class="wz-lrow__meta">{o.customer_name} ({o.customer_code}), {t(CYCLE[o.billing_cycle] ?? o.billing_cycle).toLowerCase()}, {date(o.created_at)}{#if o.location && !(o.point_a && o.location.startsWith('Titik interkoneksi '))}{', '}{o.location}{/if}{#if o.point_a}{', '}{t('Point A')}: {o.point_a}{/if}{#if o.point_b}{', '}{t('Point B')}: {o.point_b}{/if}{#if o.coords}{', '}<a href="https://www.google.com/maps?q={o.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{o.coords}, {t('Open in Maps')}</a>{/if}{#if o.target}{', '}{t('Target Active')} {targetText(o.target)}{/if}{#if o.attachment_name}{', '}<a href="/backend/orders/{o.id}/file" target="_blank" rel="noopener">{o.attachment_name}</a>{/if}{#if o.notes}{', '}{o.notes}{/if}{#if o.doc_number}{', '}{t('Quote')} <a class="code" href="/app/backend/billing/{o.quotation_id}">{o.doc_number}</a>{/if}{#if o.review_note}{', '}{o.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if caps.approve && o.status === 'PENDING_APPROVAL'}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectOrder = o; reason = ''; rejOpen = true; }}>{t('Reject')}</button>
@@ -89,8 +89,8 @@
 							</div></div></li>
 					{/each}
 					{#each d.inquiries as i (i.id)}
-						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[i.service_line] ?? i.service_line}{#if i.category}{' · '}{i.category}{:else if i.net_type}{' · '}{t(NET_TYPE[i.net_type] ?? i.net_type)}{/if} · {short(i.need)}</p>
-							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}) · {date(i.created_at)}{#if i.location && !(i.point_a && i.location.startsWith('Titik interkoneksi '))}{' · '}{i.location}{/if}{#if i.point_a}{' · '}{t('Point A')}: {i.point_a}{/if}{#if i.point_b}{' · '}{t('Point B')}: {i.point_b}{/if}{#if i.coords}{' · '}<a href="https://www.google.com/maps?q={i.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{i.coords} · {t('Open in Maps')}</a>{/if}{#if i.target}{' · '}{t('Target Active')} {targetText(i.target)}{/if}{#if i.attachment_name}{' · '}<a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number}{' · '}{t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note}{' · '}{i.review_note}{/if}</p></div>
+						<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{LINE[i.service_line] ?? i.service_line}{#if i.category}{', '}{i.category}{:else if i.net_type}{', '}{t(NET_TYPE[i.net_type] ?? i.net_type)}{/if}, {short(i.need)}</p>
+							<p class="wz-lrow__meta">{i.customer_name} ({i.customer_code}), {date(i.created_at)}{#if i.location && !(i.point_a && i.location.startsWith('Titik interkoneksi '))}{', '}{i.location}{/if}{#if i.point_a}{', '}{t('Point A')}: {i.point_a}{/if}{#if i.point_b}{', '}{t('Point B')}: {i.point_b}{/if}{#if i.coords}{', '}<a href="https://www.google.com/maps?q={i.coords.replace(/ /g, '')}" target="_blank" rel="noopener">{i.coords}, {t('Open in Maps')}</a>{/if}{#if i.target}{', '}{t('Target Active')} {targetText(i.target)}{/if}{#if i.attachment_name}{', '}<a href="/backend/inquiries/{i.id}/file" target="_blank" rel="noopener">1 {t('attachment')}</a>{/if}{#if i.doc_number}{', '}{t('Quote')} <a class="code" href="/app/backend/billing/{i.quotation_id}">{i.doc_number}</a>{/if}{#if i.review_note}{', '}{i.review_note}{/if}</p></div>
 							<div class="wz-lrow__end">
 								{#if i.status === 'OPEN' && (caps.sales || caps.approve)}
 									<button class="wz-btn wz-btn--danger-ghost wz-btn--sm" type="button" onclick={() => { rejectInq = i; inqOpen = true; }}>{t('Reject')}</button>
@@ -106,7 +106,7 @@
 	{/if}
 </div>
 
-<WzDialog bind:open={rejOpen} danger title={t('Reject this order?')} desc={rejectOrder ? `${rejectOrder.product_name} × ${rejectOrder.quantity} · ${rejectOrder.customer_name}` : ''} yes={t('Reject')} busy={busy} onconfirm={() => rejectOrder && review(rejectOrder, 'reject', reason)}>
+<WzDialog bind:open={rejOpen} danger title={t('Reject this order?')} desc={rejectOrder ? `${rejectOrder.product_name} × ${rejectOrder.quantity}, ${rejectOrder.customer_name}` : ''} yes={t('Reject')} busy={busy} onconfirm={() => rejectOrder && review(rejectOrder, 'reject', reason)}>
 	<label class="wz-field"><span class="wz-label">{t('Reason (Shown to Customer)')}</span><input placeholder={t('Example: stock is not available')} class="wz-input" bind:value={reason} maxlength="1000" required /></label>
 </WzDialog>
 <WzDialog bind:open={inqOpen} danger title={t('Decline this inquiry? The customer is notified.')} yes={t('Reject')} busy={busy} onconfirm={declineInquiry} />

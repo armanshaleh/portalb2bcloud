@@ -46,7 +46,7 @@
 			<div class="wz-field">
 				<span class="wz-label">{t('NRC Payment')}</span>
 				<div style="display: flex; flex-direction: column; gap: 8px" role="radiogroup">
-					{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], f.flow === 'PARTNERSHIP' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the internal work order · 20% after SAC')}`] : f.flow === 'PROJECT' ? ['STAGED', t('Instalments 50 · 30 · 20'), `DP ${idr(Math.round(otc / 2))} · ${t('30% at the work order · 20% after SHC')}`] : ['DP70', t('DP 70% + 30%'), `DP ${idr(Math.round(otc * 0.7))} · ${t('30% after SHC')}`]] as [val, b, c] (val)}
+					{#each [['FULL', t('Paid in full'), `${idr(otc)} ${t('billed before installation')}`], f.flow === 'PARTNERSHIP' ? ['STAGED', t('Instalments 50/30/20'), `DP ${idr(Math.round(otc / 2))}, ${t('30% at the internal work order, 20% after SAC')}`] : f.flow === 'PROJECT' ? ['STAGED', t('Instalments 50/30/20'), `DP ${idr(Math.round(otc / 2))}, ${t('30% at the work order, 20% after SHC')}`] : ['DP70', t('DP 70% + 30%'), `DP ${idr(Math.round(otc * 0.7))}, ${t('30% after SHC')}`]] as [val, b, c] (val)}
 						<label style="display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; border: 1px solid {(f.otc_terms || 'FULL') === val ? 'var(--primary)' : 'var(--line)'}; background: {(f.otc_terms || 'FULL') === val ? 'var(--primary-soft)' : 'transparent'}">
 							<input type="radio" name="otc" value={val} bind:group={f.otc_terms} style="margin: 0; flex: none" />
 							<span style="min-width: 0"><b style="display: block; font-size: 13.5px">{b}</b><span class="cap">{c}</span></span>
@@ -87,7 +87,7 @@
 			{#if d.variant === 'NETWORK'}
 				<label class="wz-field"><span class="wz-label">Reverse DNS (PTR)</span><textarea class="wz-input" rows="3" maxlength="600" bind:value={f.tech_rdns} placeholder="103.255.255.254 mail.example.co.id"></textarea><p class="wz-hint">{t('One per line: IP address, space, host name. At most 5.')}</p></label>
 				<div class="f2">
-					{#each [['site_name', 'Location Name', 'Head Office'], ['site_building', 'Building / Floor / Room', 'Gedung A, Lt. 2, R. Server'], ['site_device', 'Device Placement', 'Rack 19", ruang server'], ['site_backup', 'Backup Contact', 'Jane Doe · 812-0000-0000'], ['site_bm', 'Building Management', 'John Doe · 812-0000-0000'], ['site_hours', 'Site Access Hours', '09:00–17:00 WIB']] as [k, l, ph] (k)}
+					{#each [['site_name', 'Location Name', 'Head Office'], ['site_building', 'Building / Floor / Room', 'Gedung A, Lt. 2, R. Server'], ['site_device', 'Device Placement', 'Rack 19", ruang server'], ['site_backup', 'Backup Contact', 'Jane Doe, 812-0000-0000'], ['site_bm', 'Building Management', 'John Doe, 812-0000-0000'], ['site_hours', 'Site Access Hours', '09:00–17:00 WIB']] as [k, l, ph] (k)}
 						<label class="wz-field"><span class="wz-label">{t(l)}</span><input class="wz-input" placeholder={ph} maxlength="160" bind:value={f[k]} /></label>
 					{/each}
 				</div>

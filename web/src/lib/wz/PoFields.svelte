@@ -17,7 +17,7 @@
 
 <p class="wz-sec"><span class="wz-sec__num">1</span>{t('Order')}</p>
 <div class="g g3">
-	<label class="wz-field"><span class="wz-label">{t('Vendor')}</span><select class="wz-input" bind:value={f.vendor_id} required><option value="">{t('Choose a vendor…')}</option>{#each [['GOODS', 'Goods'], ['SERVICE', 'Services']] as [k, l] (k)}<optgroup label={t(l)}>{#each vendors.filter((v) => v.vendor_type === k) as v (v.id)}<option value={v.id}>{v.vendor_code} · {v.name}</option>{/each}</optgroup>{/each}</select><p class="wz-hint"><a href="/app/backend/procurement/vendors">{t('Add a vendor')}</a></p></label>
+	<label class="wz-field"><span class="wz-label">{t('Vendor')}</span><select class="wz-input" bind:value={f.vendor_id} required><option value="">{t('Choose a vendor…')}</option>{#each [['GOODS', 'Goods'], ['SERVICE', 'Services']] as [k, l] (k)}<optgroup label={t(l)}>{#each vendors.filter((v) => v.vendor_type === k) as v (v.id)}<option value={v.id}>{v.vendor_code} - {v.name}</option>{/each}</optgroup>{/each}</select><p class="wz-hint"><a href="/app/backend/procurement/vendors">{t('Add a vendor')}</a></p></label>
 	<label class="wz-field"><span class="wz-label">Attn</span><input placeholder="John Doe" class="wz-input" bind:value={f.attn} maxlength="120" /></label>
 	<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="">—</option><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
 	<label class="wz-field"><span class="wz-label">{t('Date Required')}</span><input data-empty={f.delivery_date ? undefined : ''} class="wz-input" type="date" bind:value={f.delivery_date} /></label>
@@ -44,7 +44,7 @@
 	{/each}
 </div>
 <div><button class="wz-btn wz-btn--outline wz-btn--sm" type="button" onclick={() => (lines = [...lines, newLine()])}><Icon name="plus" class="wz-icon" />{t('Line')}</button></div>
-<p class="wz-hint">{t('CAPEX: equipment we keep (router, switch, OTB) · OPEX: running costs (rack, bandwidth, dark fiber) · HPP: goods resold to a customer.')}</p>
+<p class="wz-hint">{t('CAPEX: equipment we keep (router, switch, OTB), OPEX: running costs (rack, bandwidth, dark fiber), HPP: goods resold to a customer.')}</p>
 <p class="wz-hint">{t('Item type: Goods or Subscription Service only (an initial fee such as registration = subscription service, one-off). Unit: pcs for goods, Mbps/Gbps for local loop & IP transit, U for colocation.')}</p>
 <p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>
 <label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>

@@ -101,10 +101,10 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     let scope = super::am::Scope::load(&state.db, &user).await?;
     let only = scope.as_ref().map(|_| user.id);
     let mut recipients: Vec<Recipient> = sqlx::query_as(
-        "SELECT 'c:' || id AS value, customer_code || ' · ' || COALESCE(company_name, full_name, customer_code) AS label, customer_type::text AS customer_type, false AS prospect
+        "SELECT 'c:' || id AS value, customer_code || ' - ' || COALESCE(company_name, full_name, customer_code) AS label, customer_type::text AS customer_type, false AS prospect
            FROM customers WHERE status = 'VERIFIED' AND archived_at IS NULL
          UNION ALL
-         SELECT 'p:' || id, name || ' · ' || email, customer_type::text, true FROM prospects WHERE status IN ('OPEN', 'INVITED')
+         SELECT 'p:' || id, name || ' - ' || email, customer_type::text, true FROM prospects WHERE status IN ('OPEN', 'INVITED')
          ORDER BY prospect, label",
     )
     .fetch_all(&state.db)
@@ -129,7 +129,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     .fetch_all(&state.db)
     .await?;
     let change_services: Vec<(Uuid, String)> = sqlx::query_as(
-        "SELECT s.id, c.customer_code || ' · ' || s.service_code || ' · ' || s.service_name || ' · ' || s.unit_price FROM user_services s JOIN customers c ON c.id = s.customer_id
+        "SELECT s.id, c.customer_code || ' - ' || s.service_code || ' - ' || s.service_name || ' - ' || s.unit_price FROM user_services s JOIN customers c ON c.id = s.customer_id
          WHERE s.status = 'ACTIVE' AND ($1::uuid IS NULL OR c.account_manager_id = $1) ORDER BY c.customer_code, s.service_code LIMIT 500",
     )
     .bind(only)
@@ -149,7 +149,7 @@ pub async fn billing_new(State(state): State<AppState>, headers: HeaderMap, Staf
     }
     let mut coverage: Vec<Covered> = sqlx::query_as(
         "SELECT k.id, CASE WHEN COALESCE(k.customer_id, p.customer_id) IS NOT NULL THEN 'c:' || COALESCE(k.customer_id, p.customer_id) ELSE 'p:' || k.prospect_id END AS recipient,
-                concat_ws(' · ', k.address, NULLIF(k.capacity, ''), to_char(k.created_at, 'DD/MM/YYYY')) AS label, k.extra_fee
+                concat_ws(', ', k.address, NULLIF(k.capacity, ''), to_char(k.created_at, 'DD/MM/YYYY')) AS label, k.extra_fee
          FROM coverage_checks k LEFT JOIN prospects p ON p.id = k.prospect_id
          WHERE k.result <> 'NOT_COVERED' ORDER BY k.created_at DESC LIMIT 500",
     )
@@ -428,7 +428,7 @@ pub async fn billing_create(State(state): State<AppState>, Staff(user): Staff, a
                 .await?;
         }
     }
-    Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created · awaiting approval")))
+    Ok(redirect_ok(&format!("/backend/billing/{id}"), &format!("{number} created, awaiting approval")))
 }
 
 pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
@@ -452,7 +452,7 @@ pub async fn billing_doc(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "billing_doc.html",
-        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {} · {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
+        context! { title => doc.doc_number.clone().unwrap_or_else(|| label.to_string()), subtitle => format!("{} {}, {}", doc.customer_name, doc.customer_code.clone().unwrap_or_default(), doc.issue_date.format("%d/%m/%Y")), doc, items, attachments, label, can_upload => false, back => "/backend/billing", staff => true,
                    can_approve, approver, valid_until, service_docs, tax, can_tax, options },
     )
     .await
@@ -605,7 +605,7 @@ pub async fn billing_edit(State(state): State<AppState>, headers: HeaderMap, Sta
         &headers,
         Some(&user),
         "staff/billing_edit.html",
-        context! { title => format!("Revise {}", doc.doc_number.clone().unwrap_or_default()), subtitle => format!("{label} · {}", doc.customer_name), doc, items, label },
+        context! { title => format!("Revise {}", doc.doc_number.clone().unwrap_or_default()), subtitle => format!("{label}, {}", doc.customer_name), doc, items, label },
     )
     .await
 }
@@ -991,7 +991,7 @@ pub async fn ticket_view(State(state): State<AppState>, headers: HeaderMap, Staf
         &headers,
         Some(&user),
         "ticket_view.html",
-        context! { title => format!("{} · {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => true, back => "/backend/tickets" },
+        context! { title => format!("{}, {}", t.ticket_no.clone().unwrap_or_default(), t.subject), ticket => t, messages, details, category, staff => true, back => "/backend/tickets" },
     )
     .await
 }
@@ -1064,7 +1064,7 @@ pub async fn monitors(State(state): State<AppState>, headers: HeaderMap, Staff(u
         &headers,
         Some(&user),
         "staff/monitors.html",
-        context! { title => "Network Monitor", subtitle => "Uptime Kuma engine · customers only see monitors you assign", monitors, webhook_url, token => token.clone(), kuma_key => token, refresh => 30 },
+        context! { title => "Network Monitor", subtitle => "Uptime Kuma engine, customers only see monitors you assign", monitors, webhook_url, token => token.clone(), kuma_key => token, refresh => 30 },
     )
     .await
 }
@@ -1170,7 +1170,7 @@ pub async fn monitor_edit(State(state): State<AppState>, headers: HeaderMap, Sta
         &headers,
         Some(&user),
         "staff/monitor_edit.html",
-        context! { title => format!("Monitor · {}", m.name), subtitle => "Settings & customer access", m, customers, assigned },
+        context! { title => format!("Monitor, {}", m.name), subtitle => "Settings & customer access", m, customers, assigned },
     )
     .await
 }

@@ -1,7 +1,7 @@
 # Syarat & Ketentuan Penawaran Harga (final 21 Des 2026)
 
 Sumber kebenaran isi S&K penawaran. Di aplikasi disimpan per **lini → template** dan bisa diubah C-level/Direktur di Pengaturan → S&K Penawaran.
-Nama template: Wise Cloud = General · Wise Network = General / Transit / Partnership · Wise Managed = General.
+Nama template: Wise Cloud = General, Wise Network = General / Transit / Partnership, Wise Managed = General.
 Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk penawaran calon pelanggan:
 > Setelah penawaran disetujui, pelanggan menerima undangan akun Wise Zone untuk melengkapi data perusahaan dan dokumen KYC.
 
