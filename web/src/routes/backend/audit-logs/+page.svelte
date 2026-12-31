@@ -44,7 +44,9 @@
 	const KINDS: Record<string, string> = { billing_document: 'Invoice', service_doc: 'Document', ticket: 'Ticket', purchase_order: 'Purchase Order', work_order: 'Work Order', customer: 'Customer', user: 'User', prospect: 'Prospect', product: 'Product', invitation: 'Invitation', service: 'Service', vendor: 'Vendor', announcement: 'Announcement', network_monitor: 'Monitor', product_category: 'Category', email: 'Email', settings: 'Settings', system: 'System' };
 	const target = (l: L) => ({ kind: l.doc_type === 'QUO' ? 'Quotation' : (KINDS[l.entity_type] ?? label(l.entity_type)), id: l.reference ?? '' });
 	const COLS: [string, string][] = [['Time', 'time'], ['Actor', 'actor'], ['Action', 'action'], ['Target', 'target']];
-	let open = $state<number | null>(null);
+	// Beberapa baris boleh terbuka sekaligus; masing-masing hanya tertutup kalau diklik lagi.
+	let open = $state<number[]>([]);
+	const toggle = (id: number) => (open = open.includes(id) ? open.filter((x) => x !== id) : [...open, id]);
 </script>
 
 <div class="pg-audit" style="display: contents">
@@ -76,8 +78,8 @@
 								<td data-label={t('Actor')}>{l.actor_email ?? t('System')}</td>
 								<td data-label={t('Action')}><span class="au-chip">{d.actions[i]}</span></td>
 								<td data-label={t('Target')}><span>{t(tg.kind)}{#if tg.id}{', '}<b class="code">{tg.id}</b>{/if}</span></td>
-								<td data-label={t('Details')}>{#if l.details}<button type="button" class="au-det" class:is-open={open === l.id} aria-expanded={open === l.id} onclick={() => (open = open === l.id ? null : l.id)}><Icon name={open === l.id ? 'chevron-down' : 'chevron-right'} class="wz-icon" />{t('Details')}</button>{:else}<span class="cap">-</span>{/if}</td></tr>
-							{#if l.details && open === l.id}
+								<td data-label={t('Details')}>{#if l.details}<button type="button" class="au-det" class:is-open={open.includes(l.id)} aria-expanded={open.includes(l.id)} onclick={() => toggle(l.id)}><Icon name={open.includes(l.id) ? 'chevron-down' : 'chevron-right'} class="wz-icon" />{t('Details')}</button>{:else}<span class="cap">-</span>{/if}</td></tr>
+							{#if l.details && open.includes(l.id)}
 								<tr class="au-exp"><td class="au-x0" colspan="3"></td><td class="au-x1" colspan="2"><div class="au-fit"><pre class="au-raw">{JSON.stringify(l.details, null, 2)}</pre></div></td></tr>
 							{/if}
 						{:else}

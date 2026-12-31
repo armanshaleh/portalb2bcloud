@@ -683,3 +683,5 @@ Menggantikan bagian lama bila bertentangan.
 - Nomor HP/telepon di WO selalu berformat +62 812-0000-0000 (`util::pretty_phone`), termasuk data lama yang diawali 0.
 - Status dicetak sebagai kolom keempat di kotak ringkasan (ID Pelanggan, Jenis Pekerjaan, Jadwal, Status), bukan di bawah tanggal.
 - PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.
+
+- Log Audit: Detail tiap baris bisa dibuka bersamaan; membuka satu tidak menutup yang lain (31 Des 2026).
