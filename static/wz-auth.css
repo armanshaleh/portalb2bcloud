@@ -63,6 +63,8 @@ html, body { min-height: 100%; }
 /* Safari Mac & iPhone: isi kolom tanggal/jam di tengah kotak */
 input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { display: inline-flex; align-items: center; }
 input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { justify-content: space-between; gap: 4px; padding-left: 10px; padding-right: 8px; }
+input.wz-input::-webkit-calendar-picker-indicator { flex: none; margin: 0; padding: 0; }
 @supports (-webkit-touch-callout: none) {
   input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
   input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }

@@ -685,3 +685,4 @@ Menggantikan bagian lama bila bertentangan.
 - PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.
 
 - Log Audit: Detail tiap baris bisa dibuka bersamaan; membuka satu tidak menutup yang lain (31 Des 2026).
+- Kolom tanggal/jam tidak boleh terpotong (Safari): di bar saringan lebarnya minimal 168px di tablet/desktop.

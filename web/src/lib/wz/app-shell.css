@@ -227,6 +227,14 @@ dialog[open]::backdrop { animation: wz-appear .16s ease-out; }
 /* Safari Mac & iPhone: isi kolom tanggal/jam di tengah kotak */
 input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { display: inline-flex; align-items: center; }
 input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
+/* Tanggal/jam tidak boleh terpotong: jarak dalam dirapatkan, ikon kalender tidak boleh mengecil. */
+input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { justify-content: space-between; gap: 4px; padding-left: 10px; padding-right: 8px; }
+input.wz-input::-webkit-calendar-picker-indicator { flex: none; margin: 0; padding: 0; }
+/* Kotak tanggal di bar saringan (Log Audit, Laporan) cukup lebar untuk tanggal penuh dan ikonnya. */
+@media (min-width: 768px) { .wz-app .au-date input.wz-input[type="date"], .wz-app .rp-dates input.wz-input[type="date"] { width: 168px; min-width: 168px; } }
+/* HP: tombol Terapkan turun satu baris supaya dua tanggalnya muat penuh. */
+@media (max-width: 767px) { .wz-app .pg-reports .rp-dates { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); } .wz-app .pg-reports .rp-dates > :nth-child(4) { grid-column: 1 / -1; } }
+@media (max-width: 379.98px) { .wz-app .au-date input.wz-input[type="date"], .wz-app .rp-dates input.wz-input[type="date"] { font-size: 13px; padding-left: 8px; padding-right: 6px; } }
 @supports (-webkit-touch-callout: none) {
   input.wz-input[type="date"], input.wz-input[type="time"], input.wz-input[type="datetime-local"] { -webkit-appearance: none; appearance: none; display: flex; align-items: center; }
   input.wz-input::-webkit-date-and-time-value { margin: 0; text-align: left; }
