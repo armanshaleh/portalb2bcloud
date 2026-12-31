@@ -188,6 +188,8 @@ pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user)
     .await?;
     let can_work = can_work(&wo, &user, assigned);
     let title = wo.wo_number.clone().unwrap_or_default();
+    let mut wo = wo;
+    wo.site_phone = crate::util::pretty_phone(&wo.site_phone);
     let (materials, checklist, coords): (serde_json::Value, Vec<String>, Option<String>) =
         sqlx::query_as("SELECT materials, checklist, site_coords FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
     let subtitle = format!("{} {}, {}", wo.customer_name, wo.customer_code, wo.scheduled_at.map(|d| (d + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default());
@@ -632,7 +634,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
     let executor_role = if vendor { t("Vendor") } else { t("Field technician") };
     let clock = |d: Option<chrono::DateTime<chrono::Utc>>| d.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string());
     let location = wo.site_address.replace('\n', ", ");
-    let pic = [wo.site_pic.clone(), wo.site_phone.clone()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+    let pic = [wo.site_pic.clone(), crate::util::pretty_phone(&wo.site_phone)].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
 
     // Susunan sama dengan SOF/SAC/SHC: ringkasan, 1 para pihak, 2 referensi, 3 data layanan, lalu bagian SPK.
     let mut b: Vec<SofBlock> = vec![

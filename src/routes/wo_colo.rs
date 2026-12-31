@@ -119,7 +119,7 @@ pub async fn devices(state: &AppState, wo: Uuid) -> AppResult<Vec<Device>> {
 async fn team(state: &AppState, id: Uuid, w: &Row) -> AppResult<Vec<[String; 4]>> {
     if w.executor == "VENDOR" {
         let name = [w.vendor_pic.clone().unwrap_or_default(), w.vendor_name.clone().unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        return Ok(vec![[name, "Vendor".into(), w.vendor_phone.clone().unwrap_or_default(), "Penanggung jawab".into()]]);
+        return Ok(vec![[name, "Vendor".into(), crate::util::pretty_phone(w.vendor_phone.as_deref().unwrap_or_default()), "Penanggung jawab".into()]]);
     }
     let rows: Vec<(Uuid, String, String, String)> = sqlx::query_as(
         "SELECT u.id, COALESCE(NULLIF(u.full_name, ''), u.email), COALESCE(u.employee_code, ''), COALESCE(u.phone, '')
@@ -129,7 +129,7 @@ async fn team(state: &AppState, id: Uuid, w: &Row) -> AppResult<Vec<[String; 4]>
     .bind(w.lead_id)
     .fetch_all(&state.db)
     .await?;
-    Ok(rows.into_iter().enumerate().map(|(i, r)| [r.1, r.2, r.3, if i == 0 { "Penanggung jawab".into() } else { "Pendamping".into() }]).collect())
+    Ok(rows.into_iter().enumerate().map(|(i, r)| [r.1, r.2, crate::util::pretty_phone(&r.3), if i == 0 { "Penanggung jawab".into() } else { "Pendamping".into() }]).collect())
 }
 
 /// Data layar WO Colocation; password tidak pernah ikut, hanya tanda sudah terisi.

@@ -680,5 +680,6 @@ Menggantikan bagian lama bila bertentangan.
 - IP Akses Privat diisi pelanggan di halaman SOF, dikonfirmasi teknisi.
 - Selesai hanya bisa jika semua checklist dicentang, nama/merek/SN/posisi U semua perangkat terisi, dan minimal 3 foto.
 - Teknisi adalah bagian nomor 2 di PDF Terbit dan Selesai; tiap orang dibaca ke bawah (peran dan nama, ID karyawan, No. HP), dua orang berdampingan.
+- Nomor HP/telepon di WO selalu berformat +62 812-0000-0000 (`util::pretty_phone`), termasuk data lama yang diawali 0.
 - Status dicetak sebagai kolom keempat di kotak ringkasan (ID Pelanggan, Jenis Pekerjaan, Jadwal, Status), bukan di bawah tanggal.
 - PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.

@@ -586,7 +586,7 @@ async fn store_field_data(tx: &mut sqlx::PgConnection, id: Uuid, code: &str, pho
     if code.chars().count() > 30 || (!phone.is_empty() && !crate::util::valid_phone(phone)) {
         return Err(AppError::flash(back, "Check the employee ID and phone number."));
     }
-    sqlx::query("UPDATE users SET employee_code = NULLIF($2, ''), phone = NULLIF($3, '') WHERE id = $1").bind(id).bind(code).bind(phone).execute(&mut *tx).await?;
+    sqlx::query("UPDATE users SET employee_code = NULLIF($2, ''), phone = NULLIF($3, '') WHERE id = $1").bind(id).bind(code).bind(crate::util::pretty_phone(phone)).execute(&mut *tx).await?;
     Ok(())
 }
 

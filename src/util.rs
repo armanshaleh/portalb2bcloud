@@ -177,6 +177,22 @@ pub fn intl_phone(s: &str) -> String {
     format!("+62 {}", s.trim_start_matches('0'))
 }
 
+/// Nomor telepon seperti di isian (static/wz-file.js): "0812..." → "+62 812-0000-0012". Nomor luar negeri dibiarkan.
+pub fn pretty_phone(s: &str) -> String {
+    let s = s.trim();
+    let mut d: String = s.chars().filter(char::is_ascii_digit).collect();
+    if d.is_empty() || (s.starts_with('+') && !d.starts_with("62")) {
+        return s.to_string();
+    }
+    if d.starts_with("62") {
+        d.drain(..2);
+    }
+    let d = d.trim_start_matches('0');
+    let first = if d.starts_with('8') || !["21", "22", "24", "31", "61"].iter().any(|a| d.starts_with(a)) { 3 } else { 2 };
+    let groups: Vec<&str> = [(0, first), (first, first + 4), (first + 4, d.len())].iter().filter(|(a, _)| *a < d.len()).map(|(a, b)| &d[*a..(*b).min(d.len())]).collect();
+    format!("+62 {}", groups.join("-"))
+}
+
 /// NPWP as stored: digits only; the old 15-digit format gets its leading zero.
 pub fn clean_npwp(s: &str) -> Option<String> {
     let d: String = s.chars().filter(char::is_ascii_digit).collect();
@@ -201,6 +217,9 @@ mod contact_tests {
     #[test]
     fn phone_and_address() {
         assert!(valid_phone("+62 812-7777-4860"));
+        assert_eq!(super::pretty_phone("081200000012"), "+62 812-0000-0012");
+        assert_eq!(super::pretty_phone("+62 812-0000-0012"), "+62 812-0000-0012");
+        assert_eq!(super::pretty_phone("02189494376"), "+62 21-8949-4376");
         assert!(valid_phone("(021) 8949 4376"));
         assert!(!valid_phone("12345"));
         assert!(!valid_phone("call me"));
