@@ -668,3 +668,14 @@ Menggantikan bagian lama bila bertentangan.
 - Tanpa MSA: Partnership, Managed selain proyek, dan perorangan.
 - Portal tetap berbahasa Indonesia (menu "Surat Perintah Kerja"), judul dokumen cetak berbahasa Inggris (WORK ORDER, dst.). Tulisan "OTC" di portal dan dokumen diganti "NRC".
 - WO (dokumen internal): tanda tangan hanya "Diterbitkan oleh" (manager pembuat WO, kiri) dan "Diterima oleh" (teknisi lapangan atau PIC vendor, kanan), tanpa tanda tangan pelanggan. Alamat cukup di "Lokasi". SN, IP perangkat, dan Laporan berupa titik-titik sampai diisi.
+
+## Work Order Colocation (31 Des 2026)
+
+- Berlaku untuk WO dari SOF Colocation (kategori produk COLOCATION); WO lini lain tidak berubah. Kode: `src/routes/wo_colo.rs`, `ColoWo.svelte`, `ColoAccess.svelte`, migrasi 0060.
+- Saat terbit: jenis pekerjaan (Aktivasi baru, Penambahan perangkat, Pencabutan perangkat, Upgrade, Downgrade, Relokasi, Gangguan / perbaikan, Berhenti layanan), penanggung jawab, ruang/baris, no. rack, sisi rack, PDU, jenis akses (P2P atau vRouter CHR/pfSense/OPNsense). Lokasi dan daya dari produk. Satu baris perangkat per unit yang dipesan (rak penuh: ditambah sendiri).
+- Data teknisi di WO: nama, ID karyawan, No. HP (diisi di akun staf), peran penanggung jawab/pendamping. Vendor: isian NOC. KTP tidak dicetak.
+- Layar WO: tab Perangkat, Datek, Checklist; data baru bisa diubah setelah tekan Edit. Nomor urut perangkat tidak pernah dipakai ulang. Label teks saja: baris 1 `ENT0013 - 01 - WEB`, baris 2 `R02 - U18`; label kabel `AKSES - DC02 G1/0/17`, `BMC - OOB01 G1/0/18`.
+- Password (vRouter, BMC) disimpan terenkripsi, tidak pernah dicetak, setiap dibuka tercatat di log audit. Login vRouter: NOC dan pelanggan. BMC sementara diisi teknisi; NOC menyimpan password baru dan yang sementara terhapus. Pelanggan tidak melihat BMC.
+- IP Akses Privat diisi pelanggan di halaman SOF, dikonfirmasi teknisi.
+- Selesai hanya bisa jika semua checklist dicentang, nama/merek/SN/posisi U semua perangkat terisi, dan minimal 3 foto.
+- PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.

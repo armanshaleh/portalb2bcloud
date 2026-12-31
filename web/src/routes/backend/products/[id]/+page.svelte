@@ -68,7 +68,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Product Name')}</span><input placeholder="Colocation 1U" class="wz-input" bind:value={f.name} maxlength="150" required /></label>
 					</div>
 					<label class="wz-field"><span class="wz-label">{t('Description')}</span><textarea placeholder={t('Example: 1U rack space with 1A power')} class="wz-input" rows="3" maxlength="500" bind:value={f.description}></textarea><p class="wz-hint">{t('Shown under the product name on the price quotation and, one point per line, on the subscription form.')}</p></label>
-					<label class="wz-field"><span class="wz-label">{t('Service Location')}</span><input placeholder={t('Example: data center name and city')} class="wz-input" maxlength="200" bind:value={f.location} /><p class="wz-hint">{t('Printed on the subscription form. Leave empty if it depends on the customer.')}</p></label>
+					<label class="wz-field"><span class="wz-label">{t('Service Location')}</span><input placeholder={t('Example: IDC (building name)')} class="wz-input" maxlength="200" bind:value={f.location} /><p class="wz-hint">{t('Printed on the subscription form. Leave empty if it depends on the customer.')}</p></label>
 					{#if cloud}
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Included Power (A)')}</span><input placeholder="10" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.power_amp} /><p class="wz-hint">{t('Colocation only: per rack, or per device for unit space.')}</p></label>

@@ -191,7 +191,7 @@ pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user)
     let (materials, checklist, coords): (serde_json::Value, Vec<String>, Option<String>) =
         sqlx::query_as("SELECT materials, checklist, site_coords FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
     let subtitle = format!("{} {}, {}", wo.customer_name, wo.customer_code, wo.scheduled_at.map(|d| (d + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y %H:%M").to_string()).unwrap_or_default());
-    page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle, wo, files, can_work, min_photos => MIN_PHOTOS, materials, checklist, coords }).await
+    page(&state, &headers, Some(&user), "staff/spk_view.html", context! { title, subtitle, wo, files, can_work, min_photos => MIN_PHOTOS, materials, checklist, coords, colo => super::wo_colo::view_data(&state, &user, id).await? }).await
 }
 
 /// Who may move the work order forward: its teknisi, or NOC (always for vendor work).
@@ -227,6 +227,22 @@ pub struct CreateForm {
     checklist: String,
     #[serde(default)]
     site_coords: String,
+    #[serde(default)]
+    job_type: String,
+    #[serde(default)]
+    lead: Option<String>,
+    #[serde(default)]
+    room_row: String,
+    #[serde(default)]
+    rack: String,
+    #[serde(default)]
+    rack_side: String,
+    #[serde(default)]
+    pdu: String,
+    #[serde(default)]
+    access_type: String,
+    #[serde(default)]
+    vrouter_os: String,
 }
 
 /// "Nama | Jml | SN" per baris → [{name, qty, sn}].
@@ -310,6 +326,17 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
         _ => return Err(AppError::BadRequest("executor".into())),
     }
     let vendor = f.executor == "VENDOR";
+    // Colocation: checklist baku, data bawaan produk, dan satu baris perangkat per unit yang dipesan.
+    let colo = super::wo_colo::product_defaults(&state, f.ba_id).await?;
+    let checklist = if colo.is_some() { super::wo_colo::CHECKLIST.iter().map(|c| c.to_string()).collect() } else { checklist };
+    let job = colo.as_ref().map(|_| super::wo_colo::JOB_TYPES.iter().map(|j| j.0).find(|j| *j == f.job_type).unwrap_or("Aktivasi baru"));
+    let lead = f.lead.as_deref().and_then(|l| Uuid::parse_str(l).ok()).filter(|l| techs.contains(l)).or_else(|| techs.first().copied());
+    let info = colo.as_ref().map(|(_, location, power)| {
+        let clip = |v: &str| v.trim().chars().take(120).collect::<String>();
+        let power = if power.is_empty() { String::new() } else { format!("{} A", power.trim_end_matches('0').trim_end_matches('.')) };
+        serde_json::json!({ "location": location, "power": power, "room_row": clip(&f.room_row), "rack": clip(&f.rack), "rack_side": clip(&f.rack_side), "pdu": clip(&f.pdu),
+            "access_type": if f.access_type == "VROUTER" { "VROUTER" } else { "P2P" }, "vrouter_os": clip(&f.vrouter_os) })
+    });
     let mut tx = state.db.begin().await?;
     let (id, number): (Uuid, String) = sqlx::query_as(
         "INSERT INTO work_orders (ba_id, customer_id, executor, vendor_name, vendor_pic, vendor_phone, scheduled_at, site_address, site_pic, site_phone, instructions, created_by, materials, checklist, site_coords)
@@ -332,12 +359,18 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     .bind(Some(&coords).filter(|s| !s.is_empty()))
     .fetch_one(&mut *tx)
     .await?;
+    if let Some(info) = &info {
+        sqlx::query("UPDATE work_orders SET is_colo = true, job_type = $2, colo = $3, lead_id = $4 WHERE id = $1").bind(id).bind(job).bind(info).bind(lead).execute(&mut *tx).await?;
+    }
     for t in &techs {
         sqlx::query("INSERT INTO work_order_assignees (work_order_id, user_id) VALUES ($1, $2)").bind(id).bind(t).execute(&mut *tx).await?;
     }
     audit(&mut *tx, Some(user.id), Some(&user.email), "spk.created", "work_order", Some(id), Some(serde_json::json!({ "number": number, "ba": ba_number, "executor": f.executor, "technicians": techs, "vendor": vendor.then_some(&vendor_name), "before_payment": !paid })))
         .await?;
     tx.commit().await?;
+    for _ in 0..colo.as_ref().map(|c| c.0).unwrap_or(0) {
+        super::wo_colo::insert_device(&state, id).await?;
+    }
     // Termin kedua (30%) proyek dan Partnership terbit saat SPK dibuat.
     if let Err(e) = super::docs::on_work_order_issued(&state, f.ba_id, (user.id, &user.email)).await {
         tracing::error!(error = %e, "could not draft the work order instalment");
@@ -369,6 +402,9 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
             if wo.photo_count < MIN_PHOTOS {
                 return Err(AppError::flash(back, "Upload at least 3 photos of the work first."));
             }
+            if let Some(m) = super::wo_colo::blocker(&state, id).await? {
+                return Err(AppError::flash(back, m));
+            }
             (
                 if vendor { &["ASSIGNED", "ON_THE_WAY", "ON_SITE"] } else { &["ON_SITE"] },
                 "UPDATE work_orders SET status = 'DONE', completed_at = now(), completed_by = $3 WHERE id = $1 AND status = ANY($2)",
@@ -378,6 +414,8 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
         _ => return Err(AppError::flash(back, "This step is not available.")),
     };
     let from: Vec<String> = from.iter().map(|s| s.to_string()).collect();
+    // Versi Terbit dibekukan sebelum pekerjaan mengubah datanya.
+    freeze_issued(&state, &user, id).await?;
     let res = sqlx::query(sql).bind(id).bind(&from).bind(user.id).execute(&state.db).await?;
     if res.rows_affected() != 1 {
         return Err(AppError::flash(back, "The work order changed; refresh and try again."));
@@ -385,7 +423,11 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
     audit(&state.db, Some(user.id), Some(&user.email), &format!("spk.{}", f.action), "work_order", Some(id), None).await?;
     if f.action == "done" {
         if let Some(ba) = wo.ba_id {
-            let fresh = load(&state, id).await?;
+            let mut fresh = load(&state, id).await?;
+            if let Some((sn, ip)) = super::wo_colo::summary_sn_ip(&state, id).await? {
+                sqlx::query("UPDATE work_orders SET device_sn = NULLIF($2, ''), device_ip = NULLIF($3, '') WHERE id = $1").bind(id).bind(&sn).bind(&ip).execute(&state.db).await?;
+                (fresh.device_sn, fresh.device_ip) = (Some(sn), Some(ip));
+            }
             super::docs::ensure_baa(&state, ba, fresh.device_sn.clone(), fresh.device_ip.clone(), (user.id, &user.email)).await?;
         }
         let number = wo.wo_number.clone().unwrap_or_default();
@@ -512,11 +554,38 @@ pub async fn file(State(state): State<AppState>, user: CurrentUser, Path((id, fi
     serve_file(&state, &path, &mime, &name, true).await
 }
 
-pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
+#[derive(Deserialize)]
+pub struct PdfQuery {
+    v: Option<String>,
+}
+
+/// Menyimpan PDF Terbit sekali, saat WO Colocation mulai dikerjakan.
+async fn freeze_issued(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult<()> {
+    let need: bool = sqlx::query_scalar("SELECT is_colo AND issued_pdf IS NULL AND status <> 'DONE' FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    if need {
+        let (bytes, _) = render_pdf(state, user, id).await?;
+        sqlx::query("UPDATE work_orders SET issued_pdf = $2 WHERE id = $1 AND issued_pdf IS NULL").bind(id).bind(bytes).execute(&state.db).await?;
+    }
+    Ok(())
+}
+
+pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>, Query(q): Query<PdfQuery>) -> AppResult<Response> {
     if !user.is_staff {
         return Err(AppError::NotFound);
     }
-    let (wo, _) = load_for(&state, &user, id).await?;
+    load_for(&state, &user, id).await?;
+    if q.v.as_deref() == Some("issued") {
+        let saved: Option<Vec<u8>> = sqlx::query_scalar("SELECT issued_pdf FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+        if let Some(bytes) = saved {
+            return Ok(pdf_response(bytes, "work-order-terbit"));
+        }
+    }
+    let (bytes, name) = render_pdf(&state, &user, id).await?;
+    Ok(pdf_response(bytes, &name))
+}
+
+async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult<(Vec<u8>, String)> {
+    let wo = load(state, id).await?;
     let lang = user.language.clone();
     let t = |s: &str| bi(&i18n::tr_in("id", s), s);
     let offset = chrono::FixedOffset::east_opt(state.cfg.tz_offset_hours * 3600).unwrap_or_else(|| chrono::FixedOffset::east_opt(7 * 3600).expect("offset"));
@@ -538,6 +607,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     .fetch_one(&state.db)
     .await?;
     let (materials, checklist, coords, _address, _npwp, line, sof_no, quo_no) = extra;
+    let schedule_text = when.replace(" WIB", "").replacen(' ', ", ", 1);
     let line_name = match line.as_deref() {
         Some("CLOUD") => "Wise Cloud",
         Some("MANAGED") => "Wise Managed",
@@ -552,9 +622,13 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     .fetch_one(&state.db)
     .await?;
     let services: Option<String> = sqlx::query_scalar("SELECT string_agg(description, ', ' ORDER BY sort_order) FROM billing_items WHERE document_id = $1").bind(qid).fetch_one(&state.db).await?;
+    let quo_text = quo_no.clone().unwrap_or_default();
+    let sof_text = sof_no.clone().unwrap_or_default();
+    let services_text = services.clone().unwrap_or_default();
     let vendor = wo.executor == "VENDOR";
+    let lead_name: Option<String> = sqlx::query_scalar("SELECT NULLIF(u.full_name, '') FROM work_orders w JOIN users u ON u.id = w.lead_id WHERE w.id = $1").bind(id).fetch_optional(&state.db).await?.flatten();
     let executor_org = if vendor { wo.vendor_name.clone().unwrap_or_default() } else { company.seller_name(ent) };
-    let executor_name = if vendor { wo.vendor_pic.clone().unwrap_or_default() } else { executor.split(", ").next().unwrap_or_default().to_string() };
+    let executor_name = if vendor { wo.vendor_pic.clone().unwrap_or_default() } else { lead_name.unwrap_or_else(|| executor.split(", ").next().unwrap_or_default().to_string()) };
     let executor_role = if vendor { t("Vendor") } else { t("Field technician") };
     let clock = |d: Option<chrono::DateTime<chrono::Utc>>| d.map(|d| d.with_timezone(&offset).format("%d/%m/%Y %H:%M WIB").to_string());
     let location = wo.site_address.replace('\n', ", ");
@@ -614,7 +688,7 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
     b.push(SofBlock::Kv(result));
     b.push(SofBlock::Wide(vec![(t("Report:"), filled(wo.report_notes.clone()))]));
     b.push(SofBlock::Signatures);
-    let manager = cert_docs::account_manager(&state, "work_orders", wo.id).await?;
+    let manager = cert_docs::account_manager(state, "work_orders", wo.id).await?;
     // Pemberi perintah = manager yang membuat WO.
     let issuer: Option<(String, String)> = sqlx::query_as("SELECT COALESCE(u.full_name, ''), u.staff_level::text FROM work_orders w JOIN users u ON u.id = w.created_by WHERE w.id = $1 AND u.staff_level <> 'STAFF'")
         .bind(id)
@@ -624,12 +698,12 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         Some((name, level)) => (name, match level.as_str() { "ADMINISTRATOR" => bi("Direktur", "Director"), "C_LEVEL" => "C Level".to_string(), _ => "Manager".to_string() }),
         None => (String::new(), "Manager".to_string()),
     };
-    let fdoc = FormDoc {
+    let mut fdoc = FormDoc {
         bilingual: true,
         title: "WORK ORDER".into(),
         number: wo.wo_number.clone().unwrap_or_default(),
         line: line.clone().or_else(|| Some("NETWORK".into())),
-        email: Some(head_email_legal(&state).await?),
+        email: Some(head_email_legal(state).await?),
         issue_date: wo.created_at.with_timezone(&offset).date_naive(),
         summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', ", ", 1)), manager),
         blocks: b,
@@ -639,11 +713,51 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
         ],
         ..Default::default()
     };
+    let is_colo: bool = sqlx::query_scalar("SELECT is_colo FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
+    if is_colo {
+        let ctx = super::wo_colo::PdfContext {
+            customer: wo.customer_name.clone(),
+            pic: pic.clone(),
+            quote_no: quo_text,
+            sof_no: sof_text,
+            service: services_text,
+            schedule: schedule_text,
+            instructions: wo.instructions.clone().unwrap_or_default(),
+            report: wo.report_notes.clone().unwrap_or_default(),
+            started: clock(wo.arrived_at.or(wo.started_at)).unwrap_or_default(),
+            finished: clock(wo.completed_at).unwrap_or_default(),
+        };
+        let shots = if done { photos(state, id).await? } else { Vec::new() };
+        super::wo_colo::fill_pdf(state, id, done, ctx, shots, &mut fdoc).await?;
+    }
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang2 = lang.clone();
     let bytes = tokio::task::spawn_blocking(move || render_form(&fdoc, &head, &lang2)).await.map_err(|e| anyhow::anyhow!(e))?.map_err(|e| anyhow::anyhow!("pdf: {e}"))?;
     let name = super::billing_pdf::pdf_file_name(wo.wo_number.as_deref(), "spk", &wo.customer_name);
-    Ok(pdf_response(bytes, &name))
+    Ok((bytes, name))
+}
+
+/// Foto SPK untuk lampiran halaman Selesai, diperkecil agar PDF tetap ringan.
+async fn photos(state: &AppState, id: Uuid) -> AppResult<Vec<(String, crate::signature::SigImage)>> {
+    let files: Vec<(String, String, DateTime<Utc>)> =
+        sqlx::query_as("SELECT path, original_name, created_at FROM work_order_files WHERE work_order_id = $1 AND kind = 'PHOTO' ORDER BY created_at LIMIT 30").bind(id).fetch_all(&state.db).await?;
+    let mut out = Vec::new();
+    for (path, name, at) in files {
+        let Ok(bytes) = state.storage.read(&path).await else { continue };
+        let img = tokio::task::spawn_blocking(move || {
+            image::load_from_memory(&bytes).ok().map(|i| {
+                let i = i.thumbnail(700, 700).to_rgb8();
+                crate::signature::SigImage { width: i.width() as usize, height: i.height() as usize, rgb: i.into_raw() }
+            })
+        })
+        .await
+        .map_err(|e| anyhow::anyhow!(e))?;
+        if let Some(img) = img {
+            let day = (at + chrono::Duration::hours(state.cfg.tz_offset_hours as i64)).format("%d/%m/%Y");
+            out.push((format!("{name}, {day}"), img));
+        }
+    }
+    Ok(out)
 }
 
 /// Email kop dokumen layanan (SOF/WO/SAC/SHC/MSA) = Legal; kosong → no-reply.

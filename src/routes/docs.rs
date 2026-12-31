@@ -709,10 +709,16 @@ pub async fn ensure_baa(state: &AppState, ba_id: Uuid, device_sn: Option<String>
         return ensure_bast(state, &ba, actor).await;
     }
     let today = super::staff::local_today(state).format("%Y-%m-%d").to_string();
-    let extra = serde_json::json!({
+    let mut extra = serde_json::json!({
         "activation_date": today, "service_detail": "", "device_sn": device_sn.unwrap_or_default(), "device_ip": device_ip.unwrap_or_default(),
         "trial_days": if line == "NETWORK" && ba.field("flow") != "PARTNERSHIP" { "7" } else { "0" }
     });
+    // Colocation: rak dan perangkat di SAC mengikuti isian Work Order.
+    for (k, v) in super::wo_colo::sac_fields(state, ba_id).await? {
+        if !v.is_empty() {
+            extra[k] = serde_json::Value::String(v);
+        }
+    }
     create_child(state, "BAA", Some(&ba), ba.customer_id, ba.quotation_id, &line, extra, Some(actor)).await
 }
 
@@ -1553,13 +1559,14 @@ pub async fn staff_view(State(state): State<AppState>, headers: HeaderMap, Staff
     // None = dokumen ini tidak bisa diterbitkan SPK (mis. SAC, SHC, MSA, SPK Internet Partnership): tombolnya tidak ditampilkan.
     let technicians = if wo_root && doc.status == "SIGNED" && user.caps.noc_manage && installs { Some(super::spk::technicians(&state).await?) } else { None };
     let paid = if wo_root { first_instalment_paid(&state, id).await? } else { true };
+    let colo_wo = technicians.is_some() && super::wo_colo::product_defaults(&state, id).await?.is_some();
     let variant = fab_variant(&state, doc.service_line.as_deref(), &items).await?;
     page(
         &state,
         &headers,
         Some(&user),
         "doc_view.html",
-        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians, can_approve => can_approve(&user, approval_kind(&doc)), paid, variant, peering_asn => crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.peering_asn },
+        context! { title, subtitle => label, doc, items, staff => true, back => "/backend/docs", children, invoices, work_orders, technicians, colo_wo, job_types => super::wo_colo::JOB_TYPES.iter().map(|j| j.0).collect::<Vec<_>>(), can_approve => can_approve(&user, approval_kind(&doc)), paid, variant, peering_asn => crate::settings::CompanySettings::load(&state.db, &state.cfg).await?.peering_asn },
     )
     .await
 }

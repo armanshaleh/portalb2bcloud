@@ -61,7 +61,8 @@
 	let archOpen = $state(false);
 	let inviteOpen = $state(false);
 	let inviteLink = $state<string | null>(null);
-	let form = $state({ name: '', email: '', level: '', divisions: [] as string[], password: '', customer_type: 'ENT', display_name: '', account_manager: '' });
+	let form = $state({ name: '', email: '', level: '', divisions: [] as string[], password: '', customer_type: 'ENT', display_name: '', account_manager: '', employee_code: '', phone: '' });
+	let fieldData = $state({ employee_code: '', phone: '' });
 	let formError = $state('');
 
 	// ---------- derived ----------
@@ -180,19 +181,20 @@
 		levelFor = s;
 		levelValue = s.staff_level ?? '';
 		divisionsValue = [...s.divisions];
+		fieldData = { employee_code: s.employee_code ?? '', phone: s.phone ?? '' };
 		levelOpen = true;
 	}
 	function askConfirm(c: NonNullable<typeof confirmFor>) { confirmFor = c; confOpen = true; }
 	function openAdd() {
 		formError = '';
-		form = { name: '', email: '', level: '', divisions: [], password: data?.suggested_password ?? '', customer_type: 'ENT', display_name: '', account_manager: '' };
+		form = { name: '', email: '', level: '', divisions: [], password: data?.suggested_password ?? '', customer_type: 'ENT', display_name: '', account_manager: '', employee_code: '', phone: '' };
 		if (tab === 'staff') addOpen = true;
 		else { inviteLink = null; inviteOpen = true; }
 	}
 	async function submitStaff() {
 		formError = '';
 		if (needsDivisions(form.level) && form.divisions.length === 0) { formError = t('Managers and staff need at least one division; access adds up.'); return; }
-		const res = await run('add', '/backend/users/staff', { name: form.name, email: form.email, level: form.level, divisions: form.divisions, password: form.password });
+		const res = await run('add', '/backend/users/staff', { name: form.name, email: form.email, level: form.level, divisions: form.divisions, password: form.password, employee_code: form.employee_code, phone: form.phone });
 		if (res.ok) addOpen = false; else formError = res.message ?? '';
 	}
 	async function submitInvite() {
@@ -303,7 +305,7 @@
 <WzDialog bind:open={levelOpen} onclose={() => (levelFor = null)} title={t('Level')} desc={levelFor?.email ?? ''} yes={t('Save Level')} busy={busy === 'level'} onconfirm={() => {
 	const s = levelFor; if (!s) return;
 	if (needsDivisions(levelValue) && divisionsValue.length === 0) { toast(t('Managers and staff need at least one division; access adds up.'), 'error'); return; }
-	run('level', `/backend/users/${s.id}/roles`, { level: levelValue, divisions: needsDivisions(levelValue) ? divisionsValue : [] }, () => (levelOpen = false));
+	run('level', `/backend/users/${s.id}/roles`, { level: levelValue, divisions: needsDivisions(levelValue) ? divisionsValue : [], ...fieldData }, () => (levelOpen = false));
 }}>
 	<div class="stack-s" role="radiogroup" aria-label={t('Level')}>
 		{#each levelOptions as l (l.code)}<label class="check"><input type="radio" value={l.code} bind:group={levelValue} /> {l.label}</label>{/each}
@@ -313,6 +315,11 @@
 		<div class="f2">{#each data?.divisions ?? [] as dv (dv.code)}<label class="check"><input type="checkbox" value={dv.code} bind:group={divisionsValue} /> {dv.label}</label>{/each}</div>
 		<p class="wz-hint">{t('Managers and staff need at least one division; access adds up.')}</p>
 	{/if}
+	<div class="f2">
+		<label class="wz-field"><span class="wz-label">{t('Employee ID (Optional)')}</span><input placeholder="ATT-0012" class="wz-input" maxlength="30" bind:value={fieldData.employee_code} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Phone (Optional)')}</span><input placeholder="0812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={fieldData.phone} /></label>
+	</div>
+	<p class="wz-hint">{t('Printed on work orders.')}</p>
 </WzDialog>
 
 <WzDialog bind:open={confOpen} onclose={() => (confirmFor = null)} danger={confirmFor?.danger ?? false} title={confirmFor?.title ?? ''} desc={confirmFor?.text ?? ''} yes={confirmFor?.action ?? ''} busy={busy === 'confirm'} onconfirm={() => { const c = confirmFor; if (c) run('confirm', c.url, c.data, () => (confOpen = false)); }} />
@@ -322,6 +329,10 @@
 <WzDialog bind:open={addOpen} wide title={t('Add Staff')} desc={t('The account is active immediately.')} yes={t('Create Account')} busy={busy === 'add'} onconfirm={() => submitStaff()}>
 	<label class="wz-field"><span class="wz-label">{t('Full Name')}</span><input placeholder="John Doe" class="wz-input" bind:value={form.name} minlength="2" maxlength="100" required /></label>
 	<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={form.email} required /></label>
+	<div class="f2">
+		<label class="wz-field"><span class="wz-label">{t('Employee ID (Optional)')}</span><input placeholder="ATT-0012" class="wz-input" maxlength="30" bind:value={form.employee_code} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Phone (Optional)')}</span><input placeholder="0812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={form.phone} /></label>
+	</div>
 	<label class="wz-field"><span class="wz-label">{t('Level')}</span><select class="wz-input" bind:value={form.level} required><option value="" disabled>{t('Choose a level…')}</option>{#each levelOptions as l (l.code)}<option value={l.code}>{l.label}</option>{/each}</select></label>
 	{#if needsDivisions(form.level)}<p class="wz-label">{t('Divisions')}</p><div class="f2">{#each data?.divisions ?? [] as dv (dv.code)}<label class="check"><input type="checkbox" value={dv.code} bind:group={form.divisions} /> {dv.label}</label>{/each}</div>{/if}
 	<label class="wz-field"><span class="wz-label">{t('Initial Password')}</span><div class="row" style="flex-wrap: nowrap"><input placeholder={t('At least 8 characters')} class="wz-input" bind:value={form.password} minlength="8" maxlength="72" required autocomplete="off" spellcheck="false" style="font-family: ui-monospace, monospace" /><button class="wz-btn wz-btn--outline" type="button" onclick={() => copy(form.password)}><Icon name="copy" class="wz-icon" />{t('Copy')}</button></div><p class="wz-hint">{t('Generated to meet the password rule. Share it securely.')}</p></label>

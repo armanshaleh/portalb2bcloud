@@ -371,6 +371,8 @@ pub struct StaffRow {
     disabled: bool,
     totp: bool,
     last_sign_in_at: Option<DateTime<Utc>>,
+    employee_code: Option<String>,
+    phone: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -421,7 +423,7 @@ pub struct UsersData {
 pub async fn users_data(state: &AppState, view: Option<String>) -> AppResult<UsersData> {
     let staff: Vec<StaffRow> = sqlx::query_as(
         "SELECT u.id, u.email, u.full_name, COALESCE(array_agg(r.role::text ORDER BY r.role) FILTER (WHERE r.role IS NOT NULL), '{}') AS roles, u.staff_level, u.divisions,
-                u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at
+                u.disabled_at IS NOT NULL AS disabled, u.totp_enabled_at IS NOT NULL AS totp, u.last_sign_in_at, u.employee_code, u.phone
          FROM users u LEFT JOIN user_roles r ON r.user_id = u.id AND r.role <> 'client'
          WHERE u.staff_level IS NOT NULL
          GROUP BY u.id ORDER BY array_position(ARRAY['ADMINISTRATOR','CLEVEL','MANAGER','STAFF','INVESTOR'], u.staff_level), u.full_name, u.email",
@@ -489,6 +491,10 @@ pub struct NewStaffForm {
     #[serde(default)]
     divisions: Vec<String>,
     password: String,
+    #[serde(default)]
+    employee_code: String,
+    #[serde(default)]
+    phone: String,
 }
 
 /// Who may hand out a level: the Administrator any level; C Level only Manager and Staff.
@@ -558,6 +564,7 @@ pub async fn create_staff(State(state): State<AppState>, Manager(user): Manager,
         }
     };
     store_level(&mut tx, id, &level, &divisions).await?;
+    store_field_data(&mut tx, id, &f.employee_code, &f.phone, back).await?;
     audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_CREATED", "user", Some(id), Some(serde_json::json!({ "email": email, "level": level, "divisions": divisions }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(back, "Staff account created. Share the password securely."))
@@ -569,6 +576,18 @@ pub struct LevelForm {
     level: String,
     #[serde(default)]
     divisions: Vec<String>,
+    employee_code: Option<String>,
+    phone: Option<String>,
+}
+
+/// Data teknisi yang tercetak di Work Order.
+async fn store_field_data(tx: &mut sqlx::PgConnection, id: Uuid, code: &str, phone: &str, back: &str) -> AppResult<()> {
+    let (code, phone) = (code.trim(), phone.trim());
+    if code.chars().count() > 30 || (!phone.is_empty() && !crate::util::valid_phone(phone)) {
+        return Err(AppError::flash(back, "Check the employee ID and phone number."));
+    }
+    sqlx::query("UPDATE users SET employee_code = NULLIF($2, ''), phone = NULLIF($3, '') WHERE id = $1").bind(id).bind(code).bind(phone).execute(&mut *tx).await?;
+    Ok(())
 }
 
 /// Changes a staff member's level and divisions. Nobody lowers their own Administrator level, and one active
@@ -590,6 +609,9 @@ pub async fn set_roles(State(state): State<AppState>, Manager(user): Manager, Pa
     }
     let mut tx = state.db.begin().await?;
     store_level(&mut tx, target, &level, &divisions).await?;
+    if let (Some(code), Some(phone)) = (&f.employee_code, &f.phone) {
+        store_field_data(&mut tx, target, code, phone, back).await?;
+    }
     audit(&mut *tx, Some(user.id), Some(&user.email), "STAFF_LEVEL", "user", Some(target), Some(serde_json::json!({ "from": [old_level, old_divs.join(",")], "to": [level, divisions.join(",")] }))).await?;
     tx.commit().await?;
     Ok(redirect_ok(back, "Level updated."))

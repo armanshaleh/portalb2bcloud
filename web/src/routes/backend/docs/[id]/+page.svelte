@@ -39,7 +39,7 @@
 	type Tech = { id: string; name: string; email: string };
 	import SacFields, { SAC_KEYS } from '$lib/wz/SacFields.svelte';
 	import ShcFields, { SHC_KEYS } from '$lib/wz/ShcFields.svelte';
-	type Data = { doc: Doc; items: Item[]; variant: string; peering_asn?: string; children?: Child[]; invoices?: Inv[]; work_orders?: Wo[]; technicians?: Tech[] | null; can_approve: boolean; paid: boolean };
+	type Data = { doc: Doc; items: Item[]; variant: string; peering_asn?: string; children?: Child[]; invoices?: Inv[]; work_orders?: Wo[]; technicians?: Tech[] | null; colo_wo?: boolean; job_types?: string[]; can_approve: boolean; paid: boolean };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/docs/${id}`);
 	const d = $derived(pd.data);
@@ -107,7 +107,7 @@
 		busy = true;
 		done(await postMultipart(`/backend/docs/${id}/sign`, fd), () => (signOpen = false));
 	}
-	let wo = $state<Record<string, string>>({ executor: 'TEKNISI', vendor_name: '', vendor_pic: '', vendor_phone: '', scheduled_date: '', scheduled_time: '', instructions: '', site_coords: '', materials: '', checklist: '' });
+	let wo = $state<Record<string, string>>({ executor: 'TEKNISI', vendor_name: '', vendor_pic: '', vendor_phone: '', scheduled_date: '', scheduled_time: '', instructions: '', site_coords: '', materials: '', checklist: '', job_type: 'Aktivasi baru', lead: '', room_row: '', rack: '', rack_side: '', pdu: '', access_type: 'P2P', vrouter_os: 'CHR' });
 	let woTechs = $state<string[]>([]);
 	let woOpen = $state(false);
 	async function issueWo() {
@@ -356,6 +356,9 @@
 			{#each d?.technicians ?? [] as tk (tk.id)}<label class="check"><input type="checkbox" value={tk.id} bind:group={woTechs} /> {tk.name} <span class="cap">{tk.email}</span></label>
 			{:else}<p class="cap">{t('No teknisi accounts yet. Add one in Users & clients with the Teknisi role.')}</p>{/each}
 		</div>
+		{#if d?.colo_wo && woTechs.length > 1}
+			<label class="wz-field"><span class="wz-label">{t('Person in Charge')}</span><select class="wz-input" bind:value={wo.lead}>{#each (d.technicians ?? []).filter((x) => woTechs.includes(x.id)) as tk (tk.id)}<option value={tk.id}>{tk.name}</option>{/each}</select></label>
+		{/if}
 	{:else}
 		<label class="wz-field"><span class="wz-label">{t('Vendor Name')}</span><input placeholder={t('PT Contoh Vendor')} class="wz-input" maxlength="120" bind:value={wo.vendor_name} /></label>
 		<div class="f2">
@@ -368,7 +371,19 @@
 		<label class="wz-field"><span class="wz-label">{t('Time (WIB)')}</span><input data-empty={wo.scheduled_time ? undefined : ''} class="wz-input" type="time" bind:value={wo.scheduled_time} /></label>
 	</div>
 	<label class="wz-field"><span class="wz-label">{t('Instructions')}</span><textarea placeholder={t('Example: install ONT in the server room')} class="wz-input" rows="2" maxlength="2000" bind:value={wo.instructions}></textarea></label>
+	{#if d?.colo_wo}
+		<label class="wz-field"><span class="wz-label">{t('Type of work')}</span><select class="wz-input" bind:value={wo.job_type}>{#each d.job_types ?? [] as j (j)}<option value={j}>{t(j)}</option>{/each}</select></label>
+		<div class="f2">
+			<label class="wz-field"><span class="wz-label">{t('Room / row')}</span><input class="wz-input" maxlength="120" placeholder="Lantai 3, baris C" bind:value={wo.room_row} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Rack number')}</span><input class="wz-input" maxlength="120" placeholder="R-02" bind:value={wo.rack} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Rack side')}</span><input class="wz-input" maxlength="120" placeholder={t('Front')} bind:value={wo.rack_side} /></label>
+			<label class="wz-field"><span class="wz-label">PDU / outlet</span><input class="wz-input" maxlength="120" placeholder="PDU-A 12 - 15" bind:value={wo.pdu} /></label>
+			<label class="wz-field"><span class="wz-label">{t('Access type')}</span><select class="wz-input" bind:value={wo.access_type}><option value="P2P">Akses P2P</option><option value="VROUTER">Akses vRouter</option></select></label>
+			{#if wo.access_type === 'VROUTER'}<label class="wz-field"><span class="wz-label">vRouter</span><select class="wz-input" bind:value={wo.vrouter_os}><option>CHR</option><option>pfSense</option><option>OPNsense</option></select></label>{/if}
+		</div>
+	{:else}
 	<label class="wz-field"><span class="wz-label">{t('Site Coordinates (Optional)')}</span><input class="wz-input" maxlength="60" placeholder="-6.208815, 106.829437" bind:value={wo.site_coords} /></label>
 	<label class="wz-field"><span class="wz-label">{t('Devices / Materials')}</span><textarea class="wz-input" rows="3" maxlength="6000" placeholder="ONT ZTE F670L | 1 | ZTE123456" bind:value={wo.materials}></textarea><span class="wz-hint">{t('One per line: Name | Qty | SN. Leave the SN empty if there is none.')}</span></label>
 	<label class="wz-field"><span class="wz-label">{t('Work Checklist')}</span><textarea placeholder={t('One item per line, e.g. signal test')} class="wz-input" rows="3" maxlength="4000" bind:value={wo.checklist}></textarea><span class="wz-hint">{t('One task per line. Printed as tick boxes on the work order.')}</span></label>
+	{/if}
 </WzDialog>

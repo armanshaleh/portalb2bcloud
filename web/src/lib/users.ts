@@ -1,6 +1,7 @@
 export type StaffRow = {
 	id: string; email: string; full_name: string; roles: string[]; staff_level: string | null; divisions: string[];
 	disabled: boolean; totp: boolean; last_sign_in_at: string | null;
+	employee_code: string | null; phone: string | null;
 };
 export type CustomerRow = {
 	id: string; user_id: string; customer_code: string; name: string; verified_email: string; status: string;

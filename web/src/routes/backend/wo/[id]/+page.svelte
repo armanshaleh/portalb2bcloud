@@ -20,10 +20,11 @@
 	import CardHead from '$lib/wz/CardHead.svelte';
 	import WzDialog from '$lib/wz/WzDialog.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
+	import ColoWo from '$lib/wz/ColoWo.svelte';
 
 	type Wo = Record<string, any> & { id: string; wo_number: string; status: string; executor: string; photo_count: number; customer_name: string; customer_code: string };
 	type F = { id: string; kind: string; original_name: string; uploaded_by_name: string | null; created_at: string };
-	type Data = { wo: Wo; files: F[]; can_work: boolean; min_photos: number; materials: { name: string; qty: string | number; sn: string | null }[]; checklist: string[]; coords: string | null };
+	type Data = { wo: Wo; files: F[]; can_work: boolean; min_photos: number; materials: { name: string; qty: string | number; sn: string | null }[]; checklist: string[]; coords: string | null; colo: any };
 	const id = $derived(page.data.id as string);
 	const pd = new PageData<Data>(() => `/backend/wo/${id}`);
 	onMount(() => pd.load());
@@ -33,7 +34,7 @@
 	$effect(() => {
 		if (!wo) return;
 		const b = ST[wo.status] ?? ['neutral', wo.status];
-		setHead(wo.wo_number, `${wo.customer_name}, ${wo.customer_code}`, { back: `${base}/backend/wo`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }] });
+		setHead(wo.wo_number, `${wo.customer_name}, ${wo.customer_code}`, { back: `${base}/backend/wo`, mobileTitle: 'Work Order', badges: [{ tone: b[0], text: b[1] }], acts: [{ href: `/files/spk/${wo.id}/pdf`, icon: 'download', label: t('Download PDF') }, ...(d?.colo && wo.status === 'DONE' ? [{ href: `/files/spk/${wo.id}/pdf?v=issued`, icon: 'download', label: t('Issued version') }] : [])] });
 	});
 	const caps = $derived(session.me?.caps ?? {});
 	let busy = $state(false);
@@ -112,7 +113,9 @@
 				</dl>
 			</section>
 		</div>
-		{#if d.materials.length || d.checklist.length}
+		{#if d.colo}
+			<ColoWo {id} colo={d.colo} canEdit={d.can_work} onsaved={() => pd.load(true)} />
+		{:else if d.materials.length || d.checklist.length}
 			<div class="g g2">
 				{#if d.materials.length}
 					<section class="wz-card">
@@ -159,10 +162,12 @@
 				{#if d.can_work}
 					<form class="stack" onsubmit={saveReport}>
 						<label class="wz-field"><span class="wz-label">{t('Notes')}</span><textarea placeholder={t('Example: installation done, link is up')} class="wz-input" rows="4" maxlength="4000" bind:value={rep.report_notes}></textarea></label>
+						{#if !d.colo}
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Device Serial Number')}</span><input placeholder="SN123456789" class="wz-input" bind:value={rep.device_sn} maxlength="200" /></label>
 							<label class="wz-field"><span class="wz-label">{t('Device IP')}</span><input placeholder="103.0.2.10" class="wz-input" bind:value={rep.device_ip} maxlength="200" /></label>
 						</div>
+						{/if}
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save Report')}</button></div>
 					</form>
 				{:else}

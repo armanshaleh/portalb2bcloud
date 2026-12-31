@@ -24,6 +24,7 @@
 	import Rp from '$lib/wz/Rp.svelte';
 	import WzBanner from '$lib/wz/WzBanner.svelte';
 	import FabForm from '$lib/wz/FabForm.svelte';
+	import ColoAccess from '$lib/wz/ColoAccess.svelte';
 	import LoadError from '$lib/wz/WzLoadError.svelte';
 
 	type Doc = { id: string; doc_kind: string; doc_number: string | null; quotation_number: string | null; status: string; service_line: string | null; customer_name: string; customer_type: string; data: Record<string, string>; revision_note: string | null; signed_at: string | null; signed_name: string | null; approved_at: string | null };
@@ -163,6 +164,7 @@
 						</p>
 					</section>
 				{/if}
+				{#if doc.doc_kind === 'FAB' && doc.status === 'SIGNED'}<ColoAccess {id} />{/if}
 			</div>
 		</div>
 	{/if}

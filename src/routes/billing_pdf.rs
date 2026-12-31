@@ -1561,6 +1561,8 @@ pub struct FormDoc {
     /// Letterhead email (defaults to the billing address).
     pub email: Option<String>,
     pub issue_date: chrono::NaiveDate,
+    /// Baris status di bawah tanggal (Work Order).
+    pub status: Option<String>,
     pub sections: Vec<(String, Vec<(String, String)>)>,
     /// (line kind, description, quantity, unit price, amount)
     pub items: Vec<(String, String, String, i64, i64)>,
@@ -1645,6 +1647,8 @@ pub enum SofBlock {
     Photos(Vec<(String, crate::signature::SigImage)>),
     /// Kotak tanda tangan di posisi ini; lampiran boleh mengikuti di halaman berikutnya.
     Signatures,
+    /// Lanjut di halaman baru (lampiran).
+    PageBreak,
 }
 
 pub struct SofItem {
@@ -1904,7 +1908,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         }
         match b {
             // Bilah tepat di atas tabel menyatu dengan kepala tabelnya (tidak ada tabel dobel).
-            SofBlock::Bar(..) if matches!(doc.blocks.get(index + 1), Some(SofBlock::Table(_))) => {}
+            SofBlock::Bar(..) if matches!(doc.blocks.get(index + 1), Some(SofBlock::Table(t)) if t.title.is_none()) => {}
             SofBlock::Bar(title, hint) => {
                 // Judul tidak boleh tertinggal di bawah halaman tanpa isinya.
                 let next = match doc.blocks.get(index + 1) {
@@ -2211,6 +2215,9 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     y -= 36.0;
                 }
             }
+            SofBlock::PageBreak => {
+                room!(1000.0);
+            }
             SofBlock::Signatures => {
                 room!(38.0);
                 draw_signers(&pen, doc, y - 2.0, columns, lang);
@@ -2227,9 +2234,16 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     x += w;
                 }
                 room!(16.0);
-                pen.fill(left, y - 2.2, right - left, 6.0, NAVY);
-                pen.color((1.0, 1.0, 1.0));
-                let bar = index.checked_sub(1).and_then(|i| match &doc.blocks[i] {
+                // `title` terisi = tabel ringkas: judul bagian tetap di bilahnya sendiri, baris lebih rapat (Work Order).
+                let compact = tb.title.is_some();
+                if compact {
+                    pen.fill(left, y - 1.8, right - left, 5.0, (0.93, 0.94, 0.96));
+                    pen.color(NAVY);
+                } else {
+                    pen.fill(left, y - 2.2, right - left, 6.0, NAVY);
+                    pen.color((1.0, 1.0, 1.0));
+                }
+                let bar = index.checked_sub(1).filter(|_| !compact).and_then(|i| match &doc.blocks[i] {
                     SofBlock::Bar(title, _) => Some(title),
                     _ => None,
                 });
@@ -2240,7 +2254,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     };
                     if c.2 { pen.right(label, 6.6, xs[i].1 - 1.8, y, true) } else { pen.text(label, if i == 0 && bar.is_some() { 7.0 } else { 6.6 }, xs[i].0 + 1.8, y, true) }
                 }
-                y -= 7.0;
+                y -= if compact { 5.2 } else { 7.0 };
                 for row in &tb.rows {
                     let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "-" } else { v }, 6.8, xs.get(i).map(|x| x.1 - x.0 - 3.6).unwrap_or(30.0))).collect();
                     let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
@@ -2258,9 +2272,9 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                             if ra { pen.right(l, 6.8, x1 - 1.8, y - j as f32 * 3.3, false) } else { pen.text(l, 6.8, x0 + 1.8, y - j as f32 * 3.3, false) }
                         }
                     }
-                    let sep = y - (n - 1.0) * 3.3 - 2.2;
+                    let sep = y - (n - 1.0) * 3.3 - if compact { 1.6 } else { 2.2 };
                     pen.line(left, sep, right, sep, RULE, 0.3);
-                    y = sep - 3.8;
+                    y = sep - if compact { 3.0 } else { 3.8 };
                 }
                 y -= 2.0;
             }
@@ -2558,6 +2572,9 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
         let date = if n > 1 { format!("{} {}, {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
         pg.right(&date, 6.9, right, 253.9 - shift, false);
+        if let Some(status) = &doc.status {
+            pg.right(status, 6.9, right, 250.3 - shift, true);
+        }
         draw_footer_opts(&pg, head, doc.paraf);
     }
     pdf.save_to_bytes()

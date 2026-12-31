@@ -20,6 +20,7 @@ pub mod services;
 pub mod settings_page;
 pub mod shared;
 pub mod spk;
+pub mod wo_colo;
 pub mod staff;
 
 use axum::extract::FromRequestParts;
@@ -291,6 +292,16 @@ pub fn router(state: AppState) -> Router {
         .route("/backend/wo/{id}/status", post(spk::advance))
         .route("/backend/wo/{id}/report", post(spk::report))
         .route("/backend/wo/{id}/cancel", post(spk::cancel))
+        .route("/backend/wo/{id}/colo", post(wo_colo::save_info))
+        .route("/backend/wo/{id}/colo/check", post(wo_colo::check))
+        .route("/backend/wo/{id}/colo/private", post(wo_colo::confirm_private))
+        .route("/backend/wo/{id}/colo/device", post(wo_colo::add_device))
+        .route("/backend/wo/{id}/colo/device/{did}", post(wo_colo::save_device))
+        .route("/backend/wo/{id}/colo/device/{did}/delete", post(wo_colo::delete_device))
+        .route("/backend/wo/{id}/colo/password/{what}", get(wo_colo::reveal))
+        .route("/user/docs/{id}/access", get(wo_colo::customer_access))
+        .route("/user/docs/{id}/access/password", get(wo_colo::customer_password))
+        .route("/user/docs/{id}/private-ip", post(wo_colo::customer_private_ip))
         .route("/files/spk/{id}/pdf", get(spk::pdf))
         .route("/files/spk/{id}/f/{fid}", get(spk::file))
         .route("/backend/docs", get(docs::staff_list))
