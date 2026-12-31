@@ -423,9 +423,6 @@ fn or_dash(v: String) -> String {
 fn table(cols: &[(&str, f32)], rows: Vec<Vec<String>>) -> SofBlock {
     let en = |c: &str| match c {
         "Nama" => "Name",
-        "ID karyawan" => "Employee ID",
-        "No. HP" => "Phone",
-        "Peran" => "Role",
         "Jenis, merek, model" => "Type, brand, model",
         "Jenis" => "Type",
         "Merek / model" => "Brand / model",
@@ -473,8 +470,12 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     let location = [info("location"), info("room_row")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let rack = [info("rack"), info("rack_side"), info("pdu")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     let access = if vrouter { "Akses vRouter".to_string() } else { "Akses P2P".to_string() };
-    let team_rows: Vec<Vec<String>> = team.iter().enumerate().map(|(i, m)| vec![(i + 1).to_string(), or_dash(m[0].clone()), or_dash(m[1].clone()), or_dash(m[2].clone()), m[3].clone()]).collect();
-    let team_cols: [(&str, f32); 5] = [("No", 10.0), ("Nama", 0.0), ("ID karyawan", 30.0), ("No. HP", 34.0), ("Peran", 36.0)];
+    // Tiap teknisi satu kolom yang dibaca ke bawah; dua orang berdampingan.
+    let person = |m: Option<&[String; 4]>| -> Vec<(String, String)> {
+        m.map(|m| vec![(m[3].clone(), or_dash(m[0].clone())), (t("ID karyawan", "Employee ID"), or_dash(m[1].clone())), (t("No. HP", "Phone"), or_dash(m[2].clone()))])
+            .unwrap_or_default()
+    };
+    let team_blocks: Vec<SofBlock> = team.chunks(2).map(|pair| SofBlock::Cols(person(pair.first()), person(pair.get(1)))).collect();
     let port_cols: [(&str, f32); 5] = [("No", 10.0), ("Port", 30.0), ("VLAN", 22.0), ("IP", 50.0), ("Gateway", 0.0)];
     let net_rows: Vec<Vec<String>> = devs.iter().map(|d| vec![d.no.to_string(), or_dash(text(&d.data, "port")), or_dash(text(&d.data, "vlan")), or_dash(text(&d.data, "ip")), or_dash(text(&d.data, "gateway"))]).collect();
     let bmc: Vec<&Device> = devs.iter().filter(|d| !text(&d.data, "bmc_port").is_empty() || !text(&d.data, "bmc_ip").is_empty()).collect();
@@ -507,7 +508,7 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
         let rows = vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("Lokasi", "Location"), location), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Rack / PDU", "Rack / PDU"), rack)];
         b.push(SofBlock::Kv(filled(rows)));
         b.push(bar(&mut n, &t("Teknisi", "Technicians")));
-        b.push(table(&team_cols, team_rows));
+        b.extend(team_blocks);
         b.push(bar(&mut n, &t("Perangkat", "Devices")));
         b.push(table(
             &[("No", 10.0), ("Nama", 28.0), ("Jenis, merek, model", 0.0), ("SN", 34.0), ("U", 14.0)],
@@ -535,25 +536,24 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
         doc.summary = Some((summary_head, (String::new(), String::new())));
         b.push(bar(&mut n, &t("Data pelanggan", "Customer data")));
         b.push(SofBlock::Kv(filled(vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Penawaran", "Quotation"), c.quote_no.clone()), (t("Formulir Berlangganan", "Subscription form"), c.sof_no.clone())])));
+        b.push(bar(&mut n, &t("Teknisi", "Technicians")));
+        b.extend(team_blocks);
         b.push(bar(&mut n, &t("Rincian layanan", "Service details")));
-        let rows = vec![
+        let mut rows = vec![
             (t("Layanan", "Service"), c.service.clone()), (t("No. rack", "Rack"), info("rack")), (t("Lokasi", "Location"), info("location")), (t("Sisi rack", "Rack side"), info("rack_side")),
             (t("Ruang / baris", "Room / row"), info("room_row")), (t("PDU / outlet", "PDU / outlet"), info("pdu")), (t("Daya", "Power"), info("power")), (t("Akses", "Access"), access.clone()),
             (t("IPv6", "IPv6"), info("ipv6")), (t("Bandwidth", "Bandwidth"), info("bandwidth")), (t("DNS", "DNS"), info("dns")), (t("Pemakaian daya", "Power usage"), info("usage")),
         ];
-        b.push(SofBlock::Kv(filled(rows)));
-        let mut rows = Vec::new();
-        vr_rows(&mut rows);
-        if !rows.is_empty() {
-            b.push(SofBlock::Kv(filled(rows)));
+        if vrouter {
+            rows.retain(|r| r.0 != t("Akses", "Access"));
         }
+        vr_rows(&mut rows);
+        b.push(SofBlock::Kv(filled(rows)));
         b.push(bar(&mut n, &t("Perangkat pelanggan", "Customer devices")));
         b.push(table(
             &[("No", 10.0), ("Jenis", 22.0), ("Nama", 24.0), ("Merek / model", 0.0), ("SN", 34.0), ("U", 12.0), ("Daya (A)", 18.0)],
             devs.iter().map(|d| vec![d.no.to_string(), kind_of(&d.data), or_dash(text(&d.data, "name")), or_dash(text(&d.data, "brand")), or_dash(text(&d.data, "serial")), or_dash(text(&d.data, "u_pos")), or_dash(text(&d.data, "power"))]).collect(),
         ));
-        b.push(bar(&mut n, &t("Teknisi", "Technicians")));
-        b.push(table(&team_cols, team_rows));
         b.push(bar(&mut n, &t("Checklist dan hasil", "Checklist and results")));
         b.push(SofBlock::Checks(w.checklist.iter().map(|i| (i.clone(), w.checked.contains(i))).collect()));
         b.push(SofBlock::Kv(filled(vec![(t("Jam mulai", "Start"), c.started.clone()), (t("Jam selesai", "Finish"), c.finished.clone())])));
