@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Ringkasan pelanggan (board kanvas c-dash, CSS halaman: $lib/pages/c-dash.css)
+	 * KONTRAK LAYOUT - Ringkasan pelanggan (board kanvas c-dash, CSS halaman: $lib/pages/c-dash.css)
 	 * Struktur: [kartu Layanan dalam Uji Coba] → wz-stats 4 angka → Pengeluaran selebar penuh, Tiket per Kategori di bawahnya ( 1/4)
 	 *   → g.g2 (Profil Perusahaan | Kontak, Dokumen Verifikasi | Layanan Saya).
 	 * HP (<768): semua 1 kolom, angka 2×2, tombol uji coba sama lebar. Tablet (768–1023): angka 4 kolom, grafik & kategori
@@ -134,7 +134,7 @@
 				<div class="wz-stat"><p class="wz-stat__k">{t('Outstanding')}</p><p class="wz-stat__v"><Rp v={ov.outstanding} /></p><p class="wz-stat__h">{t('Unpaid invoices')}</p></div>
 				<div class="wz-stat"><p class="wz-stat__k">{t('Total Paid')}</p><p class="wz-stat__v"><Rp v={ov.paid_total} /></p><p class="wz-stat__h">{ov.invoice_count} {t('invoices')}</p></div>
 				<div class="wz-stat"><p class="wz-stat__k">{t('Open Tickets')}</p><p class="wz-stat__v">{ov.open_tickets}</p><p class="wz-stat__h">{ov.ticket_total} {t('tickets in total')}</p></div>
-				<div class="wz-stat"><p class="wz-stat__k">{t('Network Status')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '—'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors assigned')}</p></div>
+				<div class="wz-stat"><p class="wz-stat__k">{t('Network Status')}</p><p class="wz-stat__v">{ov.monitors_total ? `${ov.monitors_up}/${ov.monitors_total} ${t('up')}` : '-'}</p><p class="wz-stat__h">{ov.monitors_total ? `${Math.round((ov.monitors_up / ov.monitors_total) * 100)}% ${t('healthy')}` : t('No monitors assigned')}</p></div>
 			</div>
 			<div class="g">
 				<section class="wz-card cd-chart">
@@ -174,7 +174,7 @@
 				<CardHead title={ent ? t('Company Profile') : t('Profile')} sub="{t('Customer ID')} {c.customer_code}">
 					{#if c.status === 'VERIFIED'}<Badge tone="success" text={t('Verified')} />{:else if c.status === 'SUSPENDED'}<Badge tone="danger" text={t('Suspended')} />{:else}<Badge tone="warning" text={t('Pending verification')} />{/if}
 				</CardHead>
-				<dl class="kv">{#each profile as [k, v] (k)}<dt>{k}</dt><dd>{v || '—'}</dd>{/each}</dl>
+				<dl class="kv">{#each profile as [k, v] (k)}<dt>{k}</dt><dd>{v || '-'}</dd>{/each}</dl>
 			</section>
 			<section class="wz-card">
 				<CardHead title={t('Contacts')} sub={t('People in charge of billing and technical matters.')}>

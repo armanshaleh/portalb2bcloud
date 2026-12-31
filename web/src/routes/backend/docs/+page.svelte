@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Dokumen Layanan (board kanvas docs)
+	 * KONTRAK LAYOUT - Dokumen Layanan (board kanvas docs)
 	 * Satu kartu: tab Semua/Perlu Dilengkapi/Menunggu Persetujuan/Menunggu TTD/Sudah TTD (select di bawah 720px) → lt-bar
 	 *   cari nomor/pelanggan + Dokumen Lain (legal) → daftar nomor, "jenis, lini, pelanggan, SPH, tanggal", lencana.
 	 */

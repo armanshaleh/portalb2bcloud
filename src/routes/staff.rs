@@ -706,7 +706,7 @@ pub struct ArchiveForm {
     confirm: Option<String>,
 }
 
-/// Archive = soft delete: billing history kept, login blocked, active services suspended — atomically.
+/// Archive = soft delete: billing history kept, login blocked, active services suspended - atomically.
 pub async fn archive_customer(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, Form(f): Form<ArchiveForm>) -> AppResult<Response> {
     let archive = f.archive == "true";
     let back = if archive { "/backend/users?tab=customers" } else { "/backend/users?tab=customers&view=archived" };
@@ -1627,7 +1627,7 @@ pub async fn review_order(State(state): State<AppState>, Staff(user): Staff, Pat
                 .await?;
             audit(&mut *tx, Some(user.id), Some(&user.email), "preorder.approve", "pre_order", Some(id), Some(serde_json::json!({ "quotation": doc_number }))).await?;
             tx.commit().await?;
-            Ok(redirect_ok(back, &format!("Approved — quotation {doc_number} created in Billing (awaiting approval).")))
+            Ok(redirect_ok(back, &format!("Approved - quotation {doc_number} created in Billing (awaiting approval).")))
         }
         _ => Err(AppError::BadRequest("Unknown action".into())),
     }

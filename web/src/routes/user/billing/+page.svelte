@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tagihan & Faktur pelanggan (board kanvas c-billing / c-billing-empty)
+	 * KONTRAK LAYOUT - Tagihan & Faktur pelanggan (board kanvas c-billing / c-billing-empty)
 	 * Kartu ringkasan: "Belum Dibayar" + nominal besar merah (kiri), jumlah faktur & jatuh tempo berikutnya (kanan; HP turun ke bawah).
 	 * Kartu "Faktur & Penawaran": tab Belum Dibayar, Dibayar, Penawaran, Semua (dropdown bila kartu < 450px) → daftar
 	 *   baris: nomor (code) + "Jenis, terbit, jatuh tempo", nominal + lencana kanan. Kosong: wz-empty + Lihat Layanan Saya.

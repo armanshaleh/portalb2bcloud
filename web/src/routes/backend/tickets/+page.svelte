@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Antrean Tiket staf (board kanvas tickets)
+	 * KONTRAK LAYOUT - Antrean Tiket staf (board kanvas tickets)
 	 * Satu kartu: tab status (Terbuka/Diproses/Disetujui/Ditolak/Ditutup/Semua; select di bawah 620px) → daftar subjek,
 	 *   "kode, kategori, pelanggan (kode), tanggal", lencana status.
 	 */

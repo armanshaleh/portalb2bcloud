@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — app shell = markup kanvas Wise Zone (wz-root/wz-side/wz-col/wz-head/wz-main/wz-bottombar, CSS di $lib/wz/wz.css)
+	 * KONTRAK LAYOUT - app shell = markup kanvas Wise Zone (wz-root/wz-side/wz-col/wz-head/wz-main/wz-bottombar, CSS di $lib/wz/wz.css)
 	 * HP (<768) & tablet (768–1023): header polos sticky (z-20) berisi judul + subjudul + tema;
 	 *   bottom bar mengambang (kartu bulat, fixed z-20, 12px dari tepi) berisi Ringkasan, Tagihan, Tiket, Notifikasi, Menu;
 	 *   <main> punya spacer pb-32 agar konten tidak tertutup; menu lengkap di dialog (z-50). Tepi px-4 (HP) / px-6 (tablet).
@@ -98,7 +98,7 @@
 	});
 	const home = $derived(session.me?.home ?? '/app');
 	// Bottom bar: home, the first two sections the user may open, alerts, menu.
-	// Bottom bar (HP & tablet): Ringkasan, Tagihan, Tiket, lalu Notifikasi dan Menu — sama seperti kanvas.
+	// Bottom bar (HP & tablet): Ringkasan, Tagihan, Tiket, lalu Notifikasi dan Menu - sama seperti kanvas.
 	const QUICK: Record<string, string> = {
 		'/app/backend/dashboard': 'Overview', '/app/backend/billing': 'Billing', '/app/backend/tickets': 'Tickets',
 		'/app/user/dashboard': 'Overview', '/app/user/billing': 'Billing', '/app/user/tickets': 'Tickets'
@@ -268,7 +268,7 @@
 
 {/if}
 
-<!-- Lembar menu (HP & tablet), notifikasi (semua ukuran), dan akun — kanvas c-menu-* / c-notifsheet-*. -->
+<!-- Lembar menu (HP & tablet), notifikasi (semua ukuran), dan akun - kanvas c-menu-* / c-notifsheet-*. -->
 {#snippet accountItems()}
 	<a class="wz-sheet__item" href="{base}/account" onclick={closeSheets}><Icon name="user-circle" />{t('My Account')}</a>
 	<a class="wz-sheet__item" href="/lang/{otherLang.code}" data-sveltekit-reload><Icon name="language" />{otherLang.name}</a>

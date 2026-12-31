@@ -1,4 +1,4 @@
-//! Stage 5 — procurement. Vendors and purchase orders: draft (optionally linked to a customer quotation or service
+//! Stage 5 - procurement. Vendors and purchase orders: draft (optionally linked to a customer quotation or service
 //! for margins) → approval (≤ Rp1 jt CTO, > Rp1 jt Direktur) → PDF + email to the vendor from the procurement mailbox
 //! → vendor confirmation → receipt / BAST vendor → vendor invoice matched against the PO → payment recorded.
 //! Every PO line is CAPEX, OPEX (optionally monthly) or HPP, feeding the cost report and project margins.
@@ -1017,7 +1017,7 @@ pub async fn report(State(state): State<AppState>, headers: HeaderMap, Staff(use
         let k = idx(&r.cost_class);
         months[r.order_date.month0() as usize][k] += r.amount;
         by_vendor.entry(r.vendor.clone()).or_default()[k] += r.amount;
-        by_line.entry(r.line.clone().unwrap_or_else(|| "—".into())).or_default()[k] += r.amount;
+        by_line.entry(r.line.clone().unwrap_or_else(|| "-".into())).or_default()[k] += r.amount;
     }
     let totals = months.iter().fold([0_i64; 3], |mut a, m| {
         for k in 0..3 {

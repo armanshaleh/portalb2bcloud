@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Dokumen Tagihan staf (board kanvas billing-doc)
+	 * KONTRAK LAYOUT - Detail Dokumen Tagihan staf (board kanvas billing-doc)
 	 * Header: kembali, nomor + lencana status, "pelanggan, tanggal", aksi Unduh PDF.
 	 * Banner revisi / diterima pelanggan. g.gmain: kiri kertas dokumen (logo, jenis, kv penerima/tanggal, tabel item, total,
 	 *   catatan) + Lampiran (terima/tolak bukti, tandai lunas); kanan Tindakan (setujui/revisi, kirim, tandai lunas/terkirim,
@@ -168,7 +168,7 @@
 					</CardHead>
 					{#if d.can_approve && ['PENDING_APPROVAL', 'REJECTED'].includes(doc.status)}
 						<div class="row-end">{#if doc.status === 'PENDING_APPROVAL'}<button type="button" class="wz-btn wz-btn--outline" onclick={() => (dlg = 'revise')}>{t('Request Revision')}</button>{/if}<button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => transition('approve')}><Icon name="check" class="wz-icon" />{t('Approve')}</button></div>
-					{:else if doc.status === 'PENDING_APPROVAL'}<p class="muted">{t('Waiting for approval by')} {t(d.approver)} — {t('cannot be sent yet.')}</p>{/if}
+					{:else if doc.status === 'PENDING_APPROVAL'}<p class="muted">{t('Waiting for approval by')} {t(d.approver)} - {t('cannot be sent yet.')}</p>{/if}
 					{#if doc.status === 'REJECTED'}<div class="row-end"><a class="wz-btn wz-btn--primary" href="{base}/backend/billing/{doc.id}/edit" style="color: var(--primary-ink)"><Icon name="pencil" class="wz-icon" />{t('Revise per Note')}</a></div>{/if}
 					{#if doc.doc_type === 'QUO'}
 						{#if ['APPROVED', 'SENT'].includes(doc.status) && !doc.accepted_at}<div class="row-end"><button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => (doc.sent_at ? (dlg = 'resend') : sendQuote())}><Icon name="send" class="wz-icon" />{t(doc.sent_at ? 'Send Again by Email' : 'Send by Email')}</button></div>{/if}
@@ -228,9 +228,9 @@
 					<div class="tl">
 						<div class="tl__step"><span class="tl__dot"><Icon name="check" class="wz-icon" /></span><div><p class="tl__t">{t('Created')}</p><p class="cap">{datetime(doc.created_at)}</p></div></div>
 						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!approved}><Icon name={approved ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Approval')}</p><p class="cap">{t(approved ? 'Approved' : doc.status === 'REJECTED' ? 'Needs Revision' : doc.status === 'CANCELLED' ? 'Cancelled' : 'Pending Approval')}</p></div></div>
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.sent_at}><Icon name={doc.sent_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Sent to Customer')}</p><p class="cap">{doc.sent_at ? datetime(doc.sent_at) : '—'}</p></div></div>
-						{#if doc.doc_type === 'QUO'}<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.accepted_at}><Icon name={doc.accepted_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Accepted')}</p><p class="cap">{doc.accepted_at ? datetime(doc.accepted_at) : '—'}</p></div></div>
-						{:else}<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.paid_at}><Icon name={doc.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{doc.paid_at ? datetime(doc.paid_at) : '—'}</p></div></div>{/if}
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.sent_at}><Icon name={doc.sent_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Sent to Customer')}</p><p class="cap">{doc.sent_at ? datetime(doc.sent_at) : '-'}</p></div></div>
+						{#if doc.doc_type === 'QUO'}<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.accepted_at}><Icon name={doc.accepted_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Accepted')}</p><p class="cap">{doc.accepted_at ? datetime(doc.accepted_at) : '-'}</p></div></div>
+						{:else}<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.paid_at}><Icon name={doc.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{doc.paid_at ? datetime(doc.paid_at) : '-'}</p></div></div>{/if}
 					</div>
 				</section>
 			</div>

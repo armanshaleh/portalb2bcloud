@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pelanggan & Akun Staf (board kanvas users / users-verif / staff / staff-done / staff-off)
+	 * KONTRAK LAYOUT - Pelanggan & Akun Staf (board kanvas users / users-verif / staff / staff-done / staff-off)
 	 * Satu kartu: lt-top tab saring + tombol utama (Undang Pelanggan / Tambah Staf) → lt-bar cari + jumlah → daftar
 	 *   (pelanggan: wz-lrow; staf: wz-prow dengan lencana level/divisi, aksi Kata Sandi / Level / Nonaktifkan).
 	 * Dialog kanvas: kata sandi, level, konfirmasi, arsip (ketik kode), tambah staf, undang pelanggan.
@@ -201,7 +201,7 @@
 		if (res.ok && typeof res.link === 'string') inviteLink = res.link; else if (!res.ok) formError = res.message ?? '';
 	}
 	async function copy(text: string) {
-		try { await navigator.clipboard.writeText(text); toast(t('Copied.')); } catch { toast(t('Copy failed — select the text and copy it.'), 'error'); }
+		try { await navigator.clipboard.writeText(text); toast(t('Copied.')); } catch { toast(t('Copy failed - select the text and copy it.'), 'error'); }
 	}
 	const inviteTone = (s: string) => (s === 'Accepted' ? 'success' : s === 'Revoked' ? 'neutral' : s === 'Expired' ? 'danger' : 'info');
 	const statusTone = (s: string) => (s === 'VERIFIED' ? 'success' : s === 'PENDING_VERIFICATION' ? 'warning' : 'danger');
@@ -243,7 +243,7 @@
 									{#if editable}<button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={() => openLevel(s)}><Icon name="users" class="wz-icon" />{t('Level')}</button>{/if}
 									{#if editable && s.staff_level !== 'ADMINISTRATOR' && s.id !== data?.me}
 										{#if s.disabled}<button class="wz-btn wz-btn--link wz-btn--sm" type="button" disabled={busy === `act-${s.id}`} onclick={() => run(`act-${s.id}`, `/backend/users/${s.id}/active`, { active: 'true' })}>{t('Enable')}</button>
-										{:else}<button class="wz-btn wz-btn--danger-link wz-btn--sm" type="button" onclick={() => askConfirm({ title: t('Disable this account?'), text: `${s.email} — ${t('They are signed out immediately.')}`, action: t('Disable'), url: `/backend/users/${s.id}/active`, data: { active: 'false' }, danger: true })}><Icon name="ban" class="wz-icon" />{t('Disable')}</button>{/if}
+										{:else}<button class="wz-btn wz-btn--danger-link wz-btn--sm" type="button" onclick={() => askConfirm({ title: t('Disable this account?'), text: `${s.email} - ${t('They are signed out immediately.')}`, action: t('Disable'), url: `/backend/users/${s.id}/active`, data: { active: 'false' }, danger: true })}><Icon name="ban" class="wz-icon" />{t('Disable')}</button>{/if}
 									{/if}
 								</div>
 							</div>

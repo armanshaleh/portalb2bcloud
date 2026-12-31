@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Layanan Aktif staf (board kanvas services)
+	 * KONTRAK LAYOUT - Layanan Aktif staf (board kanvas services)
 	 * [Perlu Ditangguhkan: tugas NOC 3 bulan belum bayar] → g.gmain: kiri Layanan (tab status, cari kode/pelanggan/rak/IP/VLAN,
 	 *   daftar + harga + lencana); kanan Tambah Layanan (pelanggan terverifikasi, produk, lini, nama, siklus/harga/setup/VLAN/
 	 *   rak/U, IP, catatan, aktifkan sekarang).
@@ -105,7 +105,7 @@
 				<CardHead title={t('Add Service')} sub={t("Leave the price empty to use the customer's special price or the catalogue price.")} />
 				<form class="stack" onsubmit={add}>
 					<label class="wz-field"><span class="wz-label">{t('Customer (Verified)')}</span><select class="wz-input" bind:value={f.customer_id} required><option value="">{t('Choose a customer…')}</option>{#each d.customers as c (c.id)}<option value={c.id}>{c.customer_code} - {c.name}</option>{/each}</select></label>
-					<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name} ({idr(p.unit_price)}{t('/mo)')}</option>{/each}</select></label>
+					<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('- Custom service -')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name} ({idr(p.unit_price)}{t('/mo)')}</option>{/each}</select></label>
 					<div class="f2">
 						<label class="wz-field"><span class="wz-label">{t('Cycle')}</span><select class="wz-input" bind:value={f.billing_cycle}><option value="MONTHLY">{t('Monthly')}</option><option value="QUARTERLY">{t('Quarterly')}</option><option value="ANNUALLY">{t('Annually')}</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Price / Month')}</span><MoneyInput bind:value={f.unit_price} placeholder={t('Empty = catalogue price')} /></label>

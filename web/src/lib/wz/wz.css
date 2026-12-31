@@ -1,4 +1,4 @@
-/* Wise Zone — sistem desain dari kanvas (combined.css + CSS kerangka). Dibuat otomatis oleh cv/devcss.py; .dev-* diganti media query. */
+/* Wise Zone - sistem desain dari kanvas (combined.css + CSS kerangka). Dibuat otomatis oleh cv/devcss.py; .dev-* diganti media query. */
 :root,[data-theme="light"]{
   --canvas: #eef3f9; /* Page background behind cards and the app shell. */
   --surface: #ffffff; /* Cards, dialogs, sheets, inputs and the phone bottom bar. */

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Layanan staf (board kanvas service / service-pending / service-suspended / service-trial)
+	 * KONTRAK LAYOUT - Detail Layanan staf (board kanvas service / service-pending / service-suspended / service-trial)
 	 * Header: kembali, kode layanan + lencana, "pelanggan". Banner ditangguhkan / pelanggan belum aktif.
 	 * g.g2: kiri Status (masa uji coba, SAC/SHC, periode tagihan, Aktifkan, zona bahaya Tangguhkan/Hentikan) + Perubahan
 	 *   Layanan (upgrade/downgrade); kanan Rincian & Inventaris (form). Bawah: Riwayat Tiket.
@@ -82,14 +82,14 @@
 					{#if d.trial?.held}<WzBanner tone="warning" icon="alert-triangle">{t('Automatic SHC on hold:')} {#if d.open_ticket}<a href="{base}/backend/tickets/{d.open_ticket[0]}">{d.open_ticket[1]}</a>{:else}{d.trial.open_tickets} {t('ticket(s)')}{/if} {t('is still open. After the ticket is closed, the trial is extended by 3 days.')}</WzBanner>{/if}
 					<dl class="kv">
 						<dt>{t('Created')}</dt><dd>{datetime(s.created_at)}</dd>
-						<dt>{t(d.trial ? 'Activated (SAC)' : 'Activated')}</dt><dd>{d.trial ? date(d.trial.activation) : s.activated_at ? datetime(s.activated_at) : '—'}</dd>
+						<dt>{t(d.trial ? 'Activated (SAC)' : 'Activated')}</dt><dd>{d.trial ? date(d.trial.activation) : s.activated_at ? datetime(s.activated_at) : '-'}</dd>
 						{#if d.trial}
 							<dt>{t('Trial')}</dt><dd>{#if d.trial.held}{t('Extended, ticket open')}{:else}{t('Day')} {d.trial.day} {t('of')} {d.trial.days_total}, {t('until')} {date(d.trial.until)}{/if}</dd>
 							<dt>SHC</dt><dd>{#if d.trial.held}{t('On hold')}{:else}{t('Automatic')} {date(d.trial.auto_date)}{/if}, <a href="/app/backend/docs/{d.trial.bast_id}">{t('open')}</a></dd>
 						{/if}
 						{#if s.suspended_at}<dt>{t('Suspended')}</dt><dd>{datetime(s.suspended_at)}</dd>{/if}
 						{#if s.terminated_at}<dt>{t('Terminated')}</dt><dd>{datetime(s.terminated_at)}</dd>{/if}
-						<dt>{t('Next Invoice Period')}</dt><dd>{s.next_invoice_date ? date(s.next_invoice_date) : d.trial ? t(d.trial.held ? 'Waiting for SHC' : 'From the SHC date') : '—'}</dd>
+						<dt>{t('Next Invoice Period')}</dt><dd>{s.next_invoice_date ? date(s.next_invoice_date) : d.trial ? t(d.trial.held ? 'Waiting for SHC' : 'From the SHC date') : '-'}</dd>
 					</dl>
 					{#if d.prorata != null}<p class="cap">{t('If activated today, the first-month pro-rata charge is')} <b>{idr(d.prorata)}</b>.</p>{/if}
 					{#if ['PENDING_ACTIVATION', 'SUSPENDED'].includes(s.status)}<div class="row-end"><button class="wz-btn wz-btn--primary" type="button" disabled={busy} onclick={() => post(`/backend/services/${s.id}/status`, { action: 'activate' })}><Icon name="player-play" class="wz-icon" />{t(s.status === 'SUSPENDED' ? 'Activate Again' : 'Activate')}</button></div>{/if}
@@ -118,12 +118,12 @@
 					<dl class="kv">
 						<dt>{t('Name')}</dt><dd>{s.service_name}</dd><dt>{t('Cycle')}</dt><dd>{t(CYC[s.billing_cycle] ?? s.billing_cycle)}</dd>
 						<dt>{t('Price')}</dt><dd>{idr(s.unit_price)}</dd><dt>{t('Setup Fee')}</dt><dd>{idr(s.setup_fee)}</dd>
-						<dt>{t('Rack / U')}</dt><dd>{s.rack || '—'} {s.u_position || ''}</dd><dt>IP</dt><dd>{s.ip_addresses || '—'}</dd><dt>VLAN</dt><dd>{s.vlan || '—'}</dd>
+						<dt>{t('Rack / U')}</dt><dd>{s.rack || '-'} {s.u_position || ''}</dd><dt>IP</dt><dd>{s.ip_addresses || '-'}</dd><dt>VLAN</dt><dd>{s.vlan || '-'}</dd>
 					</dl>
 					<p class="cap">{t('Terminated services are read-only.')}</p>
 				{:else}
 					<form class="stack" onsubmit={(e) => { e.preventDefault(); post(`/backend/services/${s.id}`, { ...f, setup_billed: setupBilled ? '1' : undefined }); }}>
-						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('— Custom service —')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Product')}</span><select class="wz-input" bind:value={f.product_id}><option value="">{t('- Custom service -')}</option>{#each d.products as p (p.id)}<option value={p.id}>{p.code} - {p.name}</option>{/each}</select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Line')}</span><select class="wz-input" bind:value={f.service_line}><option value="CLOUD">Wise Cloud</option><option value="NETWORK">Wise Network</option><option value="MANAGED">Wise Managed</option></select></label>
 						<label class="wz-field"><span class="wz-label">{t('Service Name')}</span><input placeholder="Internet Dedicated 100 Mbps" class="wz-input" bind:value={f.service_name} maxlength="160" required /></label>
 						<div class="f2">
@@ -145,7 +145,7 @@
 		</div>
 		<section class="wz-card">
 			<CardHead title={t('Ticket History')} sub="{d.tickets.length} {t('tickets')}" />
-			{#if d.tickets.length}<ul class="wz-list">{#each d.tickets as tk (tk.id)}{@const b = docStatus(tk.status)}<li><a class="wz-lrow" href="{base}/backend/tickets/{tk.id}"><div style="min-width: 0"><p class="wz-lrow__title">{tk.subject}</p><p class="wz-lrow__meta"><span class="code">{tk.no ?? '—'}</span>, {datetime(tk.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>
+			{#if d.tickets.length}<ul class="wz-list">{#each d.tickets as tk (tk.id)}{@const b = docStatus(tk.status)}<li><a class="wz-lrow" href="{base}/backend/tickets/{tk.id}"><div style="min-width: 0"><p class="wz-lrow__title">{tk.subject}</p><p class="wz-lrow__meta"><span class="code">{tk.no ?? '-'}</span>, {datetime(tk.created_at)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>{/each}</ul>
 			{:else}<p class="muted">{t('No tickets linked to this service yet.')}</p>{/if}
 		</section>
 	{/if}

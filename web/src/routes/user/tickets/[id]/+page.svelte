@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Tiket pelanggan (board kanvas c-ticket)
+	 * KONTRAK LAYOUT - Detail Tiket pelanggan (board kanvas c-ticket)
 	 * Header: kembali, nomor tiket + lencana status, subjudul "kategori, layanan, dibuka …".
 	 * Desktop: g.gmain: kiri Percakapan (gelembung pesan, staf di kanan `msg--me`) + kartu Balasan; kanan Info Tiket (kv).
 	 * Tablet/HP: satu kolom. Pesan panjang membungkus (pre-line); tiket ditutup tidak bisa dibalas.

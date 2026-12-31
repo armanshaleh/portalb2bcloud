@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Tiket staf (board kanvas ticket)
+	 * KONTRAK LAYOUT - Detail Tiket staf (board kanvas ticket)
 	 * Header: kembali, nomor tiket + lencana, "kategori, pelanggan, dibuka …".
 	 * g.gmain kiri: kartu tiket (subjek + aksi Tolak / Mulai Proses / Setujui (& Terbitkan E-Pass) / menu Tutup, deskripsi,
 	 *   rincian kategori, lampiran) → Percakapan (pesan staf di kanan) → Balasan. Kanan: Info Tiket + kode E-Pass.
@@ -98,7 +98,7 @@
 						{/if}
 					</div>
 					{#if tk.description}<p class="muted" style="white-space: pre-wrap">{tk.description}</p>{:else}<p class="cap">{t('No description.')}</p>{/if}
-					{#if d.details.length}<dl class="kv">{#each d.details as [k, v] (k)}<dt>{t(k)}</dt><dd>{v || '—'}</dd>{/each}</dl>{/if}
+					{#if d.details.length}<dl class="kv">{#each d.details as [k, v] (k)}<dt>{t(k)}</dt><dd>{v || '-'}</dd>{/each}</dl>{/if}
 					{#if tk.has_attachment}<div><a class="wz-btn wz-btn--outline wz-btn--sm" href="/files/ticket/{tk.id}" target="_blank" rel="noopener"><Icon name="paperclip" class="wz-icon" />{t('View Attachment')}</a></div>{/if}
 				</section>
 				<section class="wz-card">

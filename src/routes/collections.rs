@@ -1,4 +1,4 @@
-//! Stage 4e — collections and after-sales: payment promises, "needs suspend" tasks for NOC (three unpaid months
+//! Stage 4e - collections and after-sales: payment promises, "needs suspend" tasks for NOC (three unpaid months
 //! without a promise), early-termination penalties and the Wise Managed follow-up reminders for sales.
 
 use crate::auth::{CurrentUser, Staff};
@@ -215,7 +215,7 @@ pub async fn penalty_on_termination(state: &AppState, service_id: Uuid, actor: &
     }
     let amount = penalty_amount(monthly, months, &line);
     let share = if line == "CLOUD" { "" } else { "50% × " };
-    let lines = vec![Line { description: format!("Denda putus kontrak — {name} ({share}{} × {months} bulan)", crate::render::format_idr(monthly)), quantity: Decimal::ONE, unit_price: amount }];
+    let lines = vec![Line { description: format!("Denda putus kontrak - {name} ({share}{} × {months} bulan)", crate::render::format_idr(monthly)), quantity: Decimal::ONE, unit_price: amount }];
     let exempt = if super::billing_pdf::is_kso_quote(&state.db, Some(&line), &[&name]).await? { amount } else { 0 };
     let t = calc::compute_totals_exempt(&lines, exempt, ctype == "ENT");
     let company = crate::settings::CompanySettings::load(&state.db, &state.cfg).await?;

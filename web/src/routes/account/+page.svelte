@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Akun Saya (board kanvas c-account / c-account-basic untuk pelanggan, account untuk staf)
+	 * KONTRAK LAYOUT - Akun Saya (board kanvas c-account / c-account-basic untuk pelanggan, account untuk staf)
 	 * g.g2 dua kolom (HP satu kolom).
 	 * Pelanggan kiri: Level Verifikasi (ikon, lini aktif/terkunci, tombol Lengkapi bila Dasar) → Profil Perusahaan (kv kanan
 	 *   + Ajukan Perubahan Data) → PIC (baris + ubah, Tambah PIC → dialog kontak) → Dokumen Perusahaan (status per dokumen).

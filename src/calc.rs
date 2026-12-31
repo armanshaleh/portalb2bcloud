@@ -83,7 +83,7 @@ pub fn preorder_lines(name: &str, unit_price: i64, setup_fee: i64, quantity: i64
         unit_price: unit_price * months,
     }];
     if setup_fee > 0 {
-        lines.push(Line { description: format!("{name} — one-time setup fee"), quantity: Decimal::from(quantity), unit_price: setup_fee });
+        lines.push(Line { description: format!("{name} - one-time setup fee"), quantity: Decimal::from(quantity), unit_price: setup_fee });
     }
     lines
 }

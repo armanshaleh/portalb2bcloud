@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Layanan Saya (board kanvas c-services / c-services-empty)
+	 * KONTRAK LAYOUT - Layanan Saya (board kanvas c-services / c-services-empty)
 	 * Satu kartu "Layanan" (judul + jumlah) → tab lini (Semua, Wise Cloud, Wise Network, Wise Managed; di bawah 450px
 	 *   lebar kartu berubah jadi dropdown) → daftar baris: nama, kode tebal, lini, siklus, info (rak / uji coba), nominal + lencana di kanan.
 	 * HP: baris menumpuk (nominal + lencana pindah ke bawah, container query wz-list). Tablet/desktop: satu baris.

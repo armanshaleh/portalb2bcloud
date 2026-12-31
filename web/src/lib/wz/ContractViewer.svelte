@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Penampil kontrak rahasia (staf & pelanggan)
+	 * KONTRAK LAYOUT - Penampil kontrak rahasia (staf & pelanggan)
 	 * Header: kembali ke daftar, judul kontrak, "jenis, masa berlaku"; banner peringatan watermark; lalu bingkai dokumen
 	 * (PDF iframe / gambar) setinggi 75dvh dengan watermark identitas di atasnya (pointer-events none, tanpa tombol unduh).
 	 * Judul panjang membungkus di header; bingkai selebar kartu di semua ukuran.

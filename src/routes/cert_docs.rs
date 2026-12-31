@@ -75,7 +75,7 @@ fn filled(rows: Vec<(String, String)>) -> Vec<(String, String)> {
 
 /// Kotak 4 sel di atas semua dokumen layanan.
 pub fn summary(customer_id: &str, line: &str, third: (String, String), manager: String) -> Option<(Vec<(String, String)>, (String, String))> {
-    let dash = |v: String| if v.trim().is_empty() { "—".to_string() } else { v };
+    let dash = |v: String| if v.trim().is_empty() { "-".to_string() } else { v };
     Some((
         vec![(t("Customer ID"), dash(customer_id.to_string())), (t("Service line"), line.to_string()), (third.0, dash(third.1)), (t("Account manager"), dash(manager))],
         (String::new(), String::new()),

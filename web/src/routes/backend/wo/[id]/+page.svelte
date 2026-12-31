@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail SPK (board kanvas spk-view)
+	 * KONTRAK LAYOUT - Detail SPK (board kanvas spk-view)
 	 * Header: kembali, nomor SPK + lencana, "pelanggan", Unduh PDF. g.gmain: SPK (kv) | Lokasi Instalasi (alamat, koordinat,
 	 *   kontak). g.g2: Perangkat/Material | Checklist. Progres (Berangkat / Tiba / Selesai, min. 3 foto). g.g2: Foto & Berkas
 	 *   (grid foto, unggah) | Laporan Kerja. Zona Batalkan SPK (NOC).
@@ -94,8 +94,8 @@
 				<dl class="kv">
 					<dt>{t('Customer')}</dt><dd>{wo.customer_name}, {wo.customer_code}</dd>
 					{#if wo.ba_number}<dt>{t('Reference')}</dt><dd>{#if caps.noc || caps.approve}<a class="code" href="/app/backend/docs/{wo.ba_id}">{wo.ba_number}</a>{:else}{wo.ba_number}{/if}</dd>{/if}
-					<dt>{t('Schedule')}</dt><dd>{wo.scheduled_at ? datetime(wo.scheduled_at) : '—'}</dd>
-					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{', '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{', '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '—'}{/if}</dd>
+					<dt>{t('Schedule')}</dt><dd>{wo.scheduled_at ? datetime(wo.scheduled_at) : '-'}</dd>
+					<dt>{t('Done by')}</dt><dd>{#if wo.executor === 'VENDOR'}{t('Vendor')}: {wo.vendor_name}{#if wo.vendor_pic}{', '}{wo.vendor_pic}{/if}{#if wo.vendor_phone}{', '}{wo.vendor_phone}{/if}{:else}{wo.assignees || '-'}{/if}</dd>
 					{#if wo.instructions}<dt>{t('Instructions')}</dt><dd style="white-space: pre-line">{wo.instructions}</dd>{/if}
 					{#if wo.started_at}<dt>{t('On the Way')}</dt><dd>{datetime(wo.started_at)}</dd>{/if}
 					{#if wo.arrived_at}<dt>{t('On Site')}</dt><dd>{datetime(wo.arrived_at)}</dd>{/if}
@@ -105,10 +105,10 @@
 			<section class="wz-card">
 				<CardHead title={t('Installation Site')} />
 				<dl class="kv">
-					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{wo.site_address || '—'}</dd>
+					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{wo.site_address || '-'}</dd>
 					{#if d.coords}<dt>{t('Coordinates')}</dt><dd><a href="https://www.google.com/maps?q={d.coords.replace(/\s/g, '')}" target="_blank" rel="noopener">{d.coords}, {t('Open in Maps')}</a></dd>{/if}
-					<dt>{t('Site Contact')}</dt><dd>{wo.site_pic || '—'}</dd>
-					<dt>{t('Phone')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}—{/if}</dd>
+					<dt>{t('Site Contact')}</dt><dd>{wo.site_pic || '-'}</dd>
+					<dt>{t('Phone')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}-{/if}</dd>
 				</dl>
 			</section>
 		</div>
@@ -118,7 +118,7 @@
 					<section class="wz-card">
 						<CardHead title={t('Devices / Materials')} sub="{d.materials.length} {t('items')}" />
 						<div class="wz-table-wrap"><table class="wz-table"><thead><tr><th>{t('Item')}</th><th class="num">{t('Qty')}</th><th>SN</th></tr></thead>
-							<tbody>{#each d.materials as m, i (i)}<tr><td>{m.name}</td><td class="num">{m.qty}</td><td class="code">{m.sn || '—'}</td></tr>{/each}</tbody></table></div>
+							<tbody>{#each d.materials as m, i (i)}<tr><td>{m.name}</td><td class="num">{m.qty}</td><td class="code">{m.sn || '-'}</td></tr>{/each}</tbody></table></div>
 					</section>
 				{/if}
 				{#if d.checklist.length}
@@ -167,9 +167,9 @@
 					</form>
 				{:else}
 					<dl class="kv">
-						<dt>{t('Notes')}</dt><dd style="white-space: pre-line">{wo.report_notes || '—'}</dd>
-						<dt>{t('Device Serial Number')}</dt><dd>{wo.device_sn || '—'}</dd>
-						<dt>{t('Device IP')}</dt><dd>{wo.device_ip || '—'}</dd>
+						<dt>{t('Notes')}</dt><dd style="white-space: pre-line">{wo.report_notes || '-'}</dd>
+						<dt>{t('Device Serial Number')}</dt><dd>{wo.device_sn || '-'}</dd>
+						<dt>{t('Device IP')}</dt><dd>{wo.device_ip || '-'}</dd>
 					</dl>
 				{/if}
 			</section>

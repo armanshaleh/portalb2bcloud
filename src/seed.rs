@@ -1,4 +1,4 @@
-//! `wise-zone seed-demo` — fills the portal with a realistic demo set (customers, quotations, subscription
+//! `wise-zone seed-demo` - fills the portal with a realistic demo set (customers, quotations, subscription
 //! forms, work orders, activation & handover reports, MSA, invoices, services, tickets, prospects, vendors, POs).
 //! Every demo record is recognisable: emails end in `@demo.example.com`, company names start with "DEMO",
 //! product codes with `DMO-`, vendor names with "DEMO". `seed-demo --remove` deletes all of it again.
@@ -463,7 +463,7 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                 let total: i64 = otc.iter().map(Line::amount).sum();
                 for (n, pct) in [(1i16, 50i64), (2, 30), (3, 20)] {
                     let issue = quote_date + Duration::days(4 + (n as i64 - 1) * 12);
-                    let l = [Line { description: format!("{} — termin {n}/3 ({pct}%)", items[0].0), quantity: Decimal::ONE, unit_price: total * pct / 100 }];
+                    let l = [Line { description: format!("{} - termin {n}/3 ({pct}%)", items[0].0), quantity: Decimal::ONE, unit_price: total * pct / 100 }];
                     insert_invoice(state, customer_id, co.ent, line, &l, issue, issue + Duration::days(14), &format!("OTC {fab_no}."), (n < 3).then(|| issue + Duration::days(rng.range(2, 8))), finance, Some((fab, n)), false, false).await?;
                     counts.3 += 1;
                 }
@@ -579,9 +579,9 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
                         let mut lines_inv = Vec::new();
                         if m == add_months(first_of_month(billing_from), 1) && billing_from.day() > 1 {
                             let pr = calc::pro_rata(price, billing_from);
-                            lines_inv.push(Line { description: format!("{name} — prorata {}–akhir bulan", billing_from.format("%d/%m")), quantity: Decimal::ONE, unit_price: pr });
+                            lines_inv.push(Line { description: format!("{name} - prorata {}–akhir bulan", billing_from.format("%d/%m")), quantity: Decimal::ONE, unit_price: pr });
                         }
-                        lines_inv.push(Line { description: format!("{name} — {}", m.format("%m/%Y")), quantity: Decimal::ONE, unit_price: price });
+                        lines_inv.push(Line { description: format!("{name} - {}", m.format("%m/%Y")), quantity: Decimal::ONE, unit_price: price });
                         let due_days = match line {
                             "CLOUD" => 7,
                             "MANAGED" => 21,
@@ -741,11 +741,11 @@ pub async fn run(state: &AppState, password: Option<String>, remove_only: bool) 
     let pos: [(usize, &str, &str, &[(&str, i64, i64, &str, bool, &str)]); 7] = [
         (0, "PAID", "NETWORK", &[("IP Transit Full Route 1 Gbps", 1, 4_500_000, "OPEX", true, "Gbps")]),
         (0, "BILLED", "NETWORK", &[("IP Transit Full Route 1 Gbps", 1, 4_500_000, "OPEX", true, "Gbps"), ("Biaya registrasi", 1, 500_000, "OPEX", false, "pcs")]),
-        (1, "RECEIVED", "NETWORK", &[("Sewa last mile 100 Mbps — Tangerang", 1, 1_800_000, "OPEX", true, "Mbps")]),
+        (1, "RECEIVED", "NETWORK", &[("Sewa last mile 100 Mbps - Tangerang", 1, 1_800_000, "OPEX", true, "Mbps")]),
         (2, "SENT", "NETWORK", &[("ONT ZTE F670L", 10, 450_000, "CAPEX", false, "pcs"), ("Patch cord SC/UPC 3 m", 30, 25_000, "CAPEX", false, "pcs")]),
         (2, "APPROVED", "MANAGED", &[("Router MikroTik CCR2004", 2, 7_800_000, "HPP", false, "pcs")]),
-        (3, "PENDING_APPROVAL", "CLOUD", &[("Sewa rak 42U — DC Cyber", 2, 9_500_000, "OPEX", true, "U")]),
-        (1, "DRAFT", "NETWORK", &[("Dark fiber 2 core — Bekasi", 1, 6_000_000, "OPEX", true, "pcs")]),
+        (3, "PENDING_APPROVAL", "CLOUD", &[("Sewa rak 42U - DC Cyber", 2, 9_500_000, "OPEX", true, "U")]),
+        (1, "DRAFT", "NETWORK", &[("Dark fiber 2 core - Bekasi", 1, 6_000_000, "OPEX", true, "pcs")]),
     ];
     for (i, (v, status, line, items)) in pos.iter().enumerate() {
         let order = today - Duration::days(rng.range(3, 90));
@@ -1066,7 +1066,7 @@ pub async fn remove(state: &AppState) -> Result<i64> {
     .await?;
     sqlx::query("UPDATE products SET is_active = false, is_public = false WHERE code LIKE 'DMO-%'").execute(&mut *tx).await?;
     sqlx::query("DELETE FROM product_categories WHERE name LIKE 'DEMO %' AND NOT EXISTS (SELECT 1 FROM products p WHERE p.category_id = product_categories.id)").execute(&mut *tx).await?;
-    // Demo staff: anything they created or approved on real records keeps working (their ids stay referenced) — disable instead.
+    // Demo staff: anything they created or approved on real records keeps working (their ids stay referenced) - disable instead.
     let users: Vec<Uuid> = sqlx::query_scalar("SELECT id FROM users WHERE email LIKE $1").bind(&like).fetch_all(&mut *tx).await?;
     for u in users {
         sqlx::query("SAVEPOINT demo_user").execute(&mut *tx).await?;
@@ -1084,7 +1084,7 @@ pub async fn remove(state: &AppState) -> Result<i64> {
     Ok(customers.len() as i64)
 }
 
-/// A one-page PDF reading "CONTOH DOKUMEN — DATA DEMO" (used for the demo verification documents).
+/// A one-page PDF reading "CONTOH DOKUMEN - DATA DEMO" (used for the demo verification documents).
 fn demo_pdf() -> Vec<u8> {
     use printpdf::{BuiltinFont, Mm, PdfDocument};
     let (doc, page, layer) = PdfDocument::new("Contoh", Mm(210.0), Mm(297.0), "page");

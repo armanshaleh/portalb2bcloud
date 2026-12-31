@@ -14,7 +14,7 @@
   </div>
   <a class="wz-btn wz-btn--outline" href="/q/{{ token }}/pdf" target="_blank" rel="noopener">{{ icon("download") }}{{ t("Download PDF") }}</a>
   {% if doc.accepted_at %}
-    <div class="wz-banner wz-banner--success">{{ icon("circle-check") }}<div><b>{{ t("Accepted") }}</b><span class="wz-banner__text">{{ doc.accepted_at|datetime }}{% if doc.accepted_name %}, {{ doc.accepted_name }}{% endif %}. {{ t("Thank you — our team will contact you for the next step.") }}</span></div></div>
+    <div class="wz-banner wz-banner--success">{{ icon("circle-check") }}<div><b>{{ t("Accepted") }}</b><span class="wz-banner__text">{{ doc.accepted_at|datetime }}{% if doc.accepted_name %}, {{ doc.accepted_name }}{% endif %}. {{ t("Thank you - our team will contact you for the next step.") }}</span></div></div>
   {% elif doc.status == "CANCELLED" %}
     <div class="wz-banner wz-banner--danger">{{ icon("info-circle") }}<div>{{ t("This quotation has been cancelled.") }}</div></div>
   {% elif expired %}

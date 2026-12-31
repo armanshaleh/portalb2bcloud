@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Dokumen Baru (board kanvas billing-new)
+	 * KONTRAK LAYOUT - Dokumen Baru (board kanvas billing-new)
 	 * Banner info perhitungan → kartu bersekat: 1 Pelanggan (jenis, pelanggan/prospek, lini, jatuh tempo), 2 Item (tambah dari
 	 *   katalog, baris item), 3 Catatan (perubahan layanan, kurir kami, catatan) → ringkasan total → Ajukan Persetujuan.
 	 */
@@ -65,7 +65,7 @@
 			if (i >= 0) lines[i] = l; else lines = [...lines, l];
 		};
 		put(kindOf(p), p.name, p.unit_price);
-		if (p.setup_fee > 0) put('OTC', `Setup / instalasi — ${p.name}`, p.setup_fee);
+		if (p.setup_fee > 0) put('OTC', `Setup / instalasi - ${p.name}`, p.setup_fee);
 		if (!lineTouched) f.service_line = p.service_line;
 	}
 	let busy = $state(false);
@@ -114,7 +114,7 @@
 			<DocLines bind:lines {ent} {kso} />
 			<p class="wz-sec"><span class="wz-sec__num">3</span>{t('Notes')}</p>
 			{#if f.doc_type === 'QUO'}
-				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">—</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted the change applies to the service: the first monthly line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are one-time fees.')}</p></label>
+				<label class="wz-field"><span class="wz-label">{t('Change of an Existing Service (Quotation Only, Optional)')}</span><select class="wz-input" bind:value={f.change_service_id}><option value="">-</option>{#each d.change_services as s (s.id)}<option value={s.id}>{s.label}</option>{/each}</select><p class="wz-hint">{t('When accepted the change applies to the service: the first monthly line is the new service (an upgrade from today, a downgrade from the 1st of next month), other lines are one-time fees.')}</p></label>
 				<div class="f2">
 					<label class="wz-field"><span class="wz-label">{t('Installation Time (working days)')}</span><input placeholder="14" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.install_days} /><p class="wz-hint">{t('Printed on the subscription form. The customer picks the date when accepting.')}</p></label>
 					<label class="wz-field"><span class="wz-label">{t('Project Duration (months)')}</span><input placeholder="3" class="wz-input" inputmode="numeric" maxlength="2" bind:value={f.work_months} /><p class="wz-hint">{t('Projects only. Empty: at most 3 months.')}</p></label>

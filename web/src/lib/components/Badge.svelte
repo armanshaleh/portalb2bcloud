@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	/** Outlined, lightly tinted bubble in the text colour of its tone — the portal's status style. */
+	/** Outlined, lightly tinted bubble in the text colour of its tone - the portal's status style. */
 	type Tone = 'info' | 'success' | 'warning' | 'danger' | 'neutral' | 'violet' | 'teal';
 	let { tone = 'neutral', children }: { tone?: Tone; children: Snippet } = $props();
 	const tones: Record<Tone, string> = {

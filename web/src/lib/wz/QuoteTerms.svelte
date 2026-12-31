@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Editor S&K Penawaran (board kanvas settings-sk), dipakai tab Pengaturan dan halaman /backend/quote-terms (C Level)
+	 * KONTRAK LAYOUT - Editor S&K Penawaran (board kanvas settings-sk), dipakai tab Pengaturan dan halaman /backend/quote-terms (C Level)
 	 * Desktop: skp-g 2 kolom: kiri daftar template per lini (+ Tambah Template), kanan editor. Tablet/HP: daftar jadi dua select
 	 *   (Lini Layanan + Template). Editor: lini kecil, nama template, terakhir diubah; Pratinjau Penawaran (PDF tab baru),
 	 *   Kembalikan bawaan / Hapus (template tambahan); Nama Template; banner; poin bernomor dengan pegangan seret (juga Alt+↑/↓);
@@ -114,7 +114,7 @@
 				</div>
 			</div>
 			{#if !cur.builtin}<label class="wz-field"><span class="wz-label">{t('Template Name')}</span><input placeholder="John Doe" class="wz-input" bind:value={name} minlength="2" maxlength="60" required /><p class="wz-hint">{t('Appears as an S&K template choice in the category form of this line.')}</p></label>{/if}
-			<p class="cap" style="margin: 0">{t('Used by categories')}: {cur.categories.length ? cur.categories.join(', ') : '—'}</p>
+			<p class="cap" style="margin: 0">{t('Used by categories')}: {cur.categories.length ? cur.categories.join(', ') : '-'}</p>
 			<WzBanner tone="info" icon="info-circle">{t('Only C Level and the Director can see and change these templates. Drag the handle to reorder points. Changes apply to new quotations; accepted quotations keep the terms they were accepted with, and every change is recorded in the Audit Log.')}</WzBanner>
 			<ol class="skp-l">
 				{#each pts as p, i (p.id)}

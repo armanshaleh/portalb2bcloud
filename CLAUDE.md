@@ -6,7 +6,7 @@ Spesifikasi bisnis lengkap ada di `docs/REVISI-WISE-ZONE.md`. File ini berisi at
 
 ## Sumber desain
 - Semua halaman (staf + pelanggan, desktop/tablet/HP, terang/gelap) ada di kanvas Claude Design
-  "Wise Zone — semua halaman": https://claude.ai/artifact/6VYMedTwwySSzdHhzCWfE8
+  "Wise Zone - semua halaman": https://claude.ai/artifact/6VYMedTwwySSzdHhzCWfE8
 - Kanvas adalah acuan tampilan. Bila kode dan kanvas berbeda, ikuti kanvas, lalu tanyakan bila ragu.
 - Kerjakan per grup kanvas (Utama, Penjualan, Pelanggan, Layanan, Keuangan, Operasional, Sistem, Portal pelanggan).
 
@@ -106,7 +106,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Urutan kantor default** di Pengaturan: Head Office, Registered Office, NOC.
 - **Telepon di Pengaturan bisa banyak nomor**: satu kolom per nomor (× untuk hapus) + tombol "Tambah nomor"; di kop dicetak dipisah " / ".
 - **Titik koordinat** diisi pelanggan saat mengisi SOF lewat peta dengan pin (+ tombol "Lokasi saya"); tampil di SOF, Detail Dokumen, dan Detail SPK dengan tautan "Buka di Maps".
-- Penomoran sesuai kanvas (migrasi 0036, 21 Des 2026, hanya dokumen baru; nomor lama tetap): bulan angka 2 digit — `QUO-ENT/ATT/26/12/0001`, `INV-…`, `SOF-…` (doc_kind FAB), `SAC-…` (BAA), `SHC-…` (BAST), `MSA-…` (PKS), `WO/ATT/26/12/0001`, `PO/ATT/26/12/0001`. Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS; catatan pesanan internal (Managed) memakai nomor penawaran.
+- Penomoran sesuai kanvas (migrasi 0036, 21 Des 2026, hanya dokumen baru; nomor lama tetap): bulan angka 2 digit - `QUO-ENT/ATT/26/12/0001`, `INV-…`, `SOF-…` (doc_kind FAB), `SAC-…` (BAA), `SHC-…` (BAST), `MSA-…` (PKS), `WO/ATT/26/12/0001`, `PO/ATT/26/12/0001`. Kode internal `doc_kind` tetap FAB/BAA/BAST/PKS; catatan pesanan internal (Managed) memakai nomor penawaran.
 - Terjemahan Inggris UI (i18n): SPH → Quotation, SPK → Work Order, FAB → Service Order Form, BAA → Service Activation Certificate,
   BAST → Service Handover Certificate, PKS → Master Service Agreement.
 - Menu staf: Ringkasan; Penjualan (Prospek & SPH, Pesanan, Produk & Harga); Pelanggan; Layanan (SPK, Layanan Aktif, Dokumen Layanan);
@@ -116,6 +116,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 ## Gaya bahasa UI (keputusan 18 Des 2026)
 
 - **Dilarang memakai titik tengah** (U+00B7) di halaman, dokumen PDF, email, notifikasi, maupun canvas (terlihat seperti buatan AI). Daftar/baris info pakai koma; judul "kode - nama" dan subjek email pakai tanda hubung; termin ditulis 50/30/20.
+- Dilarang juga memakai tanda pisah panjang (U+2014); pakai tanda hubung "-", termasuk untuk isian kosong.
 - Bahasa Indonesia baku dan sopan (Anda), kalimat lengkap. Pakai "jika", bukan "kalau"; "agar", bukan "supaya".
 - Istilah wajib: **kata sandi** (bukan password), **tautan** untuk alamat web (bukan link), **uji coba** (bukan trial; badge "Uji Coba"),
   **pemeliharaan** (bukan maintenance), **pembaruan/peningkatan** (bukan upgrade), **masuk / terakhir masuk** (bukan login),
@@ -129,7 +130,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   ("Wise Cloud, triwulanan, rak DC1-R06"). Judul berbentuk kalimat/pertanyaan tetap kalimat biasa ("Tolak pesanan ini?", "Belum ada tiket").
   Kategori tiket nama tetap Title Case (Bantuan Teknis, Barang Masuk, Kunjungan DC).
 - Label akun pengirim no-reply di UI = **Sistem** ("Sistem, no-reply@wise.net.id", "Tes Sistem", "Lewat Sistem").
-- Pengaturan > Perusahaan (desktop): grid 2 kolom — Telepon | (Website + NPWP), lalu Email Sales | Billing, Finance | Procurement;
+- Pengaturan > Perusahaan (desktop): grid 2 kolom - Telepon | (Website + NPWP), lalu Email Sales | Billing, Finance | Procurement;
   label di atas, keterangan di bawah isian. Telepon **maks 4 nomor** (tampil 2 kolom di desktop; tombol Tambah hilang di 4).
   Alamat kantor **maks 3 kantor**, maks 4 baris per alamat. Tablet & HP: 1 kolom.
 - Footer email no-reply: "Email ini dikirim dari no-reply@wise.net.id. Mohon jangan membalas email ini."
@@ -138,7 +139,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 ## Halaman tambahan di canvas (Des 2026)
 - Klien: Layanan Saya (daftar + detail), Akun (profil perusahaan, PIC, ganti kata sandi, 2FA, preferensi).
 - Auth: Atur Kata Sandi Baru (reset) dengan bar kekuatan kata sandi.
-- Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, KUITANSI, WORK ORDER, SAC, SHC, MSA — pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
+- Grup "Dokumen Cetak" (A4): QUOTATION, SERVICE ORDER FORM, INVOICE, KUITANSI, WORK ORDER, SAC, SHC, MSA - pakai kop baru (logo per lini, kontak kanan atas, footer 3 kantor).
 - Mode gelap tambahan: customer, service, settings, tickets, c-invoice, c-contracts, c-services.
 - Service Inquiry: permintaan klien TERDAFTAR untuk kebutuhan yang belum ada di katalog. Klien: tab "Service Inquiry" di Pesan Layanan (Lini, Kebutuhan, Lokasi, Target aktif, Lampiran) + daftar "Inquiry Saya". Staf: tab "Inquiry" di Penjualan → Pesanan (Tolak / Buat SPH). Tanpa nomor dokumen, tanpa cetak. Prospek (belum terdaftar) TIDAK punya tahap Inquiry.
 - PURCHASE ORDER (PO/ATT/…): PO keluar ke vendor. Kop logo perusahaan, email procurement@artawise.com, data vendor + NPWP, item/total/terbilang, alamat kirim, tanggal dibutuhkan, syarat bayar, faktur vendor ke procurement dengan nomor PO, TTD Dibuat oleh + Disetujui oleh.
@@ -150,7 +151,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Tampilan kosong: setiap daftar punya empty state + 1 tombol aksi (contoh: Layanan Saya, Tagihan, Tiket klien).
 - Halaman sistem: 404, sesi berakhir (4 jam tanpa aktivitas), 403 tidak punya akses (sebut level minimal), Sedang Pemeliharaan (layanan jaringan tetap jalan).
 - Notifikasi Service Inquiry: sales dapat notifikasi + email saat inquiry masuk; klien dapat notifikasi saat SPH untuk inquiry-nya dibuat.
-- Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari Mailbox Ini", host/port/keamanan/username/kata sandi, Kirim Tes/Simpan; Antrean Email hanya email yang belum terkirim — lihat aturan Antrean Email di bawah).
+- Pengaturan → Email: redesign dari templates/staff/settings.html (banner no-reply + tes kirim + jeda antar email; 4 kartu mailbox Sales/Billing/Finance/Procurement dengan toggle "Kirim dari Mailbox Ini", host/port/keamanan/username/kata sandi, Kirim Tes/Simpan; Antrean Email hanya email yang belum terkirim - lihat aturan Antrean Email di bawah).
 - Tombol Unduh PDF / Cetak di halaman detail membuka PDF dokumen dengan kop (QUO, SOF, INV, WO, PO).
 - Perubahan kode Rust yang wajib: hapus BA; kode dokumen QUO/SOF/INV/WO/SAC/SHC/MSA/PO; BAST otomatis setelah uji coba 7 hari (ditahan tiket keluhan, +3 hari setelah tiket ditutup); Service Inquiry (klien terdaftar, di luar katalog); pengirim email per jenis dokumen + fallback no-reply (bukan billing); email Finance untuk PAID INVOICE & faktur pajak.
 - Ditunda: payment gateway (VA/QRIS), e-meterai (MSA sudah punya kotak "Tempat e-meterai").
@@ -160,14 +161,14 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
   SOF: Subtotal/DPP/PPN/Total + terbilang, tabel termin OTC (50% sebelum pemasangan, 30% setelah BAA, 20% setelah BAST, dalam Rp termasuk PPN), Masa Kontrak 12 bln sejak BAST, SLA 99,5%.
   WO: tabel perangkat/material + SN, checklist pekerjaan, jam mulai/selesai, TTD Teknisi + PIC Lokasi.
   SAC: spesifikasi (bandwidth, IP publik, VLAN, perangkat+SN) + tabel hasil tes (redaman, unduh, unggah, latensi ke CPE, packet loss, standar, Lulus) + lampiran.
-  MSA: 2 halaman A4, 12 pasal (definisi, lingkup, masa berlaku, tagihan, SLA & kredit, kewajiban, kerahasiaan, kahar, penghentian, hukum PN Jakarta Utara, lain-lain); nomor halaman di bawah tanggal. Naskah contoh — wajib direview legal.
-- **Penawaran Harga (QUO, judul cetak "PENAWARAN HARGA")** — 2 versi, nomor sama formatnya:
+  MSA: 2 halaman A4, 12 pasal (definisi, lingkup, masa berlaku, tagihan, SLA & kredit, kewajiban, kerahasiaan, kahar, penghentian, hukum PN Jakarta Utara, lain-lain); nomor halaman di bawah tanggal. Naskah contoh - wajib direview legal.
+- **Penawaran Harga (QUO, judul cetak "PENAWARAN HARGA")** - 2 versi, nomor sama formatnya:
   calon pelanggan → Kepada: nama PIC, nama PT, no HP, email; pelanggan terdaftar → + alamat & NPWP.
   Tabel item: SKU (maks 5 karakter), Deskripsi (nama produk + baris deskripsi produk), Jml, Harga Satuan, Disc (% + Rp), Jumlah.
   Kiri tabel total: Tanggal Mulai Layanan, Pembayaran (siklus), Lokasi Layanan + koordinat. Total: Subtotal, Diskon (total), DPP 11/12, PPN 12%, Total + terbilang.
   Syarat & Ketentuan: isi final per lini/template ada di docs/SK_PENAWARAN.md (lihat bagian "S&K Penawaran" di bawah).
   TTD 2 kolom sejajar: kiri "Hormat kami" (sales), kanan "Disetujui oleh" (pelanggan: Nama & Jabatan, Tanggal). Isi panjang boleh lanjut ke halaman 2 (TTD pindah).
-- **Produk**: form Tambah/Ubah Produk — SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
+- **Produk**: form Tambah/Ubah Produk - SKU (maks 5, huruf besar+angka, unik), Nama, Deskripsi (tampil di penawaran), Lini, Kategori, Harga, Satuan, Biaya Setup,
   Tampil di Portal **Publik** (katalog portal, bisa dipesan) / **Privat** (hanya staf: penawaran & harga khusus), Aktif.
 - SLA: Wise Cloud 99,5%; Wise Network General & KSO 99%; Transit 95%–99,5% sesuai paket di SOF; Wise Managed tanpa SLA uptime. MSA Pasal 10: denda dikecualikan bila penghentian karena masalah teknis Pihak Pertama.
 - **Batas isi dokumen cetak (semua dokumen)**: batas tak terlihat di y 1014px (28px di atas footer, margin kiri 68 → kanan 73) = batas isi.
@@ -177,7 +178,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Blok Kepada semua dokumen cetak: nama PT **tebal** (warna teks biasa), baris lain normal.
 - **Format tanda tangan (semua dokumen cetak)**: blok 220px, judul (bold) → nama PT → ruang tanda tangan 70px → garis → "**Nama**, Jabatan" satu baris; tanpa tanggal.
   Dua pihak: kiri & kanan simetris, kanan rata margin kanan. Satu pihak (INV, PAID INV): blok di kanan. Penawaran Harga: kiri "Hormat kami," (sales), kanan "Disetujui oleh," + PT pelanggan + garis kosong.
-  Garis batas footer (y 1014px) TIDAK terlihat — hanya batas isi.
+  Garis batas footer (y 1014px) TIDAK terlihat - hanya batas isi.
 - **Footer & ornamen dokumen cetak**: footer 3 kantor persis seperti diketik di Pengaturan (1 baris per baris alamat, nowrap, 9,3px),
   ornamen pojok kanan bawah turun 25px (bottom:-25px). Board dokumen cetak tinggi 1123px (pas A4).
   MSA: tanpa ornamen; di kanan footer kotak paraf menyatu "Paraf Pihak I | Paraf Pihak II", rata margin kanan, di setiap halaman.
@@ -219,9 +220,9 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Penawaran KSO: total tanpa baris DPP/PPN (sudah, 22 Des 2026: `ops::kso_totals` menyimpan vat 0 / total = subtotal bila `billing_pdf::is_kso_quote`; PDF & detail menyembunyikan DPP/PPN; `ops::one_terms_template` menolak penawaran yang mencampur produk dari kategori dengan template S&K berbeda).
 - **Invoice digabung** per pelanggan per periode untuk Wise Cloud + Wise Network (General/Transit); jatuh tempo = **tercepat** dari layanan yang digabung; kop logo Wise dengan tagline ("Leading the Future"); tiap baris item punya keterangan "Lini, SVC-…". KSO: invoice & billing terpisah total (setoran omzet di billing lain). Wise Managed: invoice sendiri.
 - **Menu Pengaturan hanya untuk Administrator/Direktur** (keputusan 22 Des 2026: C-level TIDAK bisa membuka Pengaturan); C-level mengubah S&K lewat menu S&K Penawaran (`/backend/quote-terms`). Role lain tidak melihat menu dan ditolak bila membuka URL.
-- Pengaturan → Pembayaran (ikut portal lama): Rekening Enterprise (dengan faktur pajak, maks 2) & Personal Direktur (tanpa faktur pajak, maks 4), satu rekening per baris — nomor asli TIDAK pernah masuk kode/desain; Jatuh Tempo (hari): Cloud 7, Network 14, KSO 14, Managed 14 (default bila SOF tidak menentukan); invoice gabungan = tercepat (tanpa input).
+- Pengaturan → Pembayaran (ikut portal lama): Rekening Enterprise (dengan faktur pajak, maks 2) & Personal Direktur (tanpa faktur pajak, maks 4), satu rekening per baris - nomor asli TIDAK pernah masuk kode/desain; Jatuh Tempo (hari): Cloud 7, Network 14, KSO 14, Managed 14 (default bila SOF tidak menentukan); invoice gabungan = tercepat (tanpa input).
 - Kode produk (SKU) maks 5 karakter (huruf besar + angka, unik). Nomor layanan (SVC-26-00001) bukan SKU, tidak dibatasi.
-- Belum: template dokumen SPK (alur kerja, dipakai Wise Managed & KSO) — isi perlu disepakati.
+- Belum: template dokumen SPK (alur kerja, dipakai Wise Managed & KSO) - isi perlu disepakati.
 
 ## Keputusan 21 Des 2026 (menggantikan bagian lama bila bertentangan)
 
@@ -242,13 +243,13 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - **Nomor dokumen tidak boleh diubah formatnya.** SPK tetap `WO/ATT/…` (judul cetak "SURAT PERINTAH KERJA"); PO tetap `PO/ATT/…`.
 - Nama di UI/cetak: Penawaran Harga (QUO), Formulir Berlangganan (SOF), Faktur Tagihan / Faktur Tagihan Uang Muka Barang (INV),
   Surat Perintah Kerja (WO), Berita Acara Aktivasi (SAC), Berita Acara Serah Terima (SHC), Perjanjian Kerja Sama (MSA),
-  **Pesanan Pembelian** (PO, sebelumnya "Purchase Order" — istilah lama tidak dipakai lagi di UI, menu, email, maupun cetak).
+  **Pesanan Pembelian** (PO, sebelumnya "Purchase Order" - istilah lama tidak dipakai lagi di UI, menu, email, maupun cetak).
 
 ### Formulir Berlangganan (SOF)
 - Informasi Penanggung Jawab: tanpa Jenis Kelamin. Informasi Perusahaan: Alamat, NIB, Akta Pendirian (No, tanggal, notaris),
   Akta Perubahan Terakhir (No, tanggal, notaris), SK Kemenkumham (No, tanggal).
 - Kelengkapan dokumen Cloud/Network: KTP, NPWP, Akta Pendirian, Akta Perubahan Terakhir, SK Kemenkumham, NIB.
-  Managed: KTP, NPWP, NIB (opsional), Surat Pesanan/PO pelanggan (opsional) — diunggah lewat sistem.
+  Managed: KTP, NPWP, NIB (opsional), Surat Pesanan/PO pelanggan (opsional) - diunggah lewat sistem.
 - SOF Network: Informasi Teknis (jenis layanan, routing, kapasitas & rasio, media, IP P2P, IP publik, VLAN, mode port, antarmuka RJ45/SFP),
   Kelengkapan Teknis (mode IP, jumbo frame, MTU, IPv6, Reverse DNS/PTR maks 5 baris), Titik Terminasi (Sisi A POP/jalur, Sisi B lokasi pelanggan, kontak & jadwal akses).
   Transit: tambah data BGP dan Titik Interkoneksi. Pernyataan pelanggan tidak mengulang isi S&K.
@@ -291,7 +292,7 @@ Dokumen memakai **nama & kode Inggris** (keputusan 17 Des 2026); **UI portal tet
 - Tab filter di tablet: jika tab tidak muat di baris toolbar (mis. Pelanggan, 5 tab), berubah jadi dropdown seperti HP.
 
 
-## Status build baru (sesuai kanvas) — diperbarui 21 Des 2026 malam
+## Status build baru (sesuai kanvas) - diperbarui 21 Des 2026 malam
 Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per grup, setiap tahap di-push ke `main` (user setuju merge ke main per tahap).
 - **Sistem desain**: `web/src/lib/wz/wz.css` (= `static/wz.css`) dibuat dari CSS kanvas (`combined.css` + CSS kerangka/komponen) dengan `web/tools/devcss.py`
   (kelas `.dev-d/.dev-t/.dev-m` kanvas → media query ≥1024 / 768–1023 / ≤767). Jika kanvas berubah, generate ulang file ini, jangan edit manual.
@@ -306,7 +307,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - **PDF**: judul Indonesia (PENAWARAN HARGA, FAKTUR TAGIHAN, KUITANSI, PESANAN PEMBELIAN); Penawaran memakai S&K final per lini dari docs/SK_PENAWARAN.md (`billing_pdf::sk_points`; template Transit/KSO dipilih dari nama item). Editor S&K tahap 1 sudah ada: Pengaturan → S&K Penawaran, satu textarea per template (Cloud, Network General/Transit/KSO, Managed), satu poin per baris, tombol Kembalikan bawaan; tabel `quote_terms` (migrasi 0031), salinan `billing_documents.terms_snapshot` disimpan saat penawaran disetujui, perubahan masuk Log Audit. Tahap 2 (sudah): editor per poin dengan urutan seret (field `point` berulang, `axum_extra::Form`), daftar template di kiri seperti kanvas; template kategori (Transit/KSO, bisa diubah lewat ikon pensil di daftar kategori, `POST /backend/categories/{id}`) dipakai lebih dulu lewat `billing_pdf::sk_key_for` (cocokkan nama item dengan nama produk katalog), lalu nama item. Tahap 3 (sudah, migrasi 0037): template tambahan per lini (`quote_term_templates`, "Tambah Template" menyalin S&K General lini itu; nama bisa diubah; tidak bisa dihapus selama dipakai kategori), kategori bisa diikat ke template tambahan (`product_categories.sk_template_id`, prioritas tertinggi di `sk_key_for`), Pratinjau Penawaran (`POST /backend/quote-terms/preview`, PDF contoh dengan poin yang sedang diedit), akses editor & ubah kategori = C Level/Administrator/Direktur (`quote_terms::can_edit`; C Level memakai halaman `/backend/quote-terms` + menu "S&K Penawaran", Administrator lewat tab Pengaturan). Modul: `src/routes/quote_terms.rs`, partial `templates/staff/_quote_terms.html`. PDF Formulir Berlangganan memuat data penanggung jawab + akta/SK.
 - **Wise Managed (kode)**: SPK selesai → langsung Berita Acara Serah Terima (tanpa BAA; termin milestone "BAA" ditagih saat SPK selesai); penawaran dengan baris bulanan (MRC)
   → Formulir Berlangganan dulu, tanpa baris bulanan → langsung BA proyek (catatan termin pembayaran internal) → faktur → SPK/BAST; tanpa PKS/MSA. Tagihan bulanan pertama di tanggal 1
-  sudah berisi prorata bulan sebelumnya + bulan berjalan (`jobs::periods_until`). Cara bayar barang dipilih saat penawaran disetujui: FULL (lunas di awal) atau DP70 (70% di awal + 30% saat dikirim kurir kami, ditagih saat BAST) — DP70 hanya bisa dipilih jika staf mencentang "dikirim kurir kami ke Jabodetabek/Jawa Barat" di penawaran (`dp70_allowed`, migrasi 0030); termin 50-30-20 khusus proyek instalasi (ada baris jasa): 50% saat disetujui, 30% saat SPK selesai, 20% saat BAST sah (`billing_documents.payment_terms`, migrasi 0029); BA proyek Managed dibuat otomatis berstatus SIGNED (`data.auto = 1`) hanya sebagai catatan termin internal, faktur termin langsung dibuat; barang saja → langsung BAST.
+  sudah berisi prorata bulan sebelumnya + bulan berjalan (`jobs::periods_until`). Cara bayar barang dipilih saat penawaran disetujui: FULL (lunas di awal) atau DP70 (70% di awal + 30% saat dikirim kurir kami, ditagih saat BAST) - DP70 hanya bisa dipilih jika staf mencentang "dikirim kurir kami ke Jabodetabek/Jawa Barat" di penawaran (`dp70_allowed`, migrasi 0030); termin 50-30-20 khusus proyek instalasi (ada baris jasa): 50% saat disetujui, 30% saat SPK selesai, 20% saat BAST sah (`billing_documents.payment_terms`, migrasi 0029); BA proyek Managed dibuat otomatis berstatus SIGNED (`data.auto = 1`) hanya sebagai catatan termin internal, faktur termin langsung dibuat; barang saja → langsung BAST.
 - **PDF dokumen layanan (selesai 21 Des malam)**: `render_form` (billing_pdf.rs) mendukung blok Kepada + fakta kanan, paragraf pembuka, tabel bebas (`FormTable`), checklist, jam mulai/selesai, pasal (MSA), kalimat penutup, kotak paraf di footer tanpa ornamen, "Halaman X dari Y", TTD garis + "Nama, Jabatan".
   SPK (`spk::pdf`): Kepada + Lini/Jadwal, Referensi/Teknisi/Lokasi/Titik Koordinat/PIC/Instruksi, tabel Perangkat/Material + SN, checklist, jam, TTD Teknisi | PIC Lokasi; isian baru saat terbitkan SPK: Titik Koordinat, Perangkat/Material ("Nama | Jml | SN" per baris), Checklist (migrasi 0032).
   Berita Acara Aktivasi: Lini + Uji Coba, spesifikasi (Bandwidth, IP Publik, VLAN, perangkat SN) + tabel hasil tes (isian opsional di form BAA) + lampiran = berkas laporan SPK; Pihak Pertama | Pihak Kedua.
@@ -314,10 +315,10 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
   Perjanjian Kerja Sama: 12 pasal naskah kanvas (wajib direview legal), masa berlaku, paraf di tiap halaman, meterai Pihak Kedua. Email kop dokumen layanan = Email Legal (Pengaturan, baru).
 - **BAST otomatis (selesai)**: `docs::run_auto_bast` di penjadwal internal: Wise Network, BAA sah + `trial_until` lewat, tanpa tiket terbuka sejak aktivasi (tiket ditutup → +3 hari) → BAST SIGNED `signed_via = 'AUTO'` (migrasi 0033), tagihan bulanan & MSA lanjut seperti BAST manual. Pelanggan mendapat notifikasi (dan email notifikasi) "Berita acara serah terima disahkan otomatis".
 - **Template server ke markup kanvas (mulai 21 Des malam)**: `static/wz-page.css` = sistem desain kanvas di-scope ke `.wz-page` (dibuat `web/tools/scopecss.py` dari `static/wz.css` + CSS lokal semua board kanvas + `web/tools/wz-compat.css`; jangan edit manual, jalankan ulang skrip). Halaman yang sudah dikonversi dibungkus `<div class="wz-page stack">` dan memakai komponen `templates/wz.html` (`tabs`, `tabsx` (container query), `card_head`, `doc_status`, `pager`, `per_page`, `empty`); ikon kanvas `wi("nama")`; select `.wz-input` tidak diganti widget lama (app.js); `select[data-nav]` = saring/per halaman via tautan; filter `truncate`.
-  Sudah (markup kanvas): staf — Ringkasan, Tagihan (pager + Per Halaman), Prospek & SPH, Pesanan, Produk & Harga + Ubah Produk (`/backend/products/{id}`, deskripsi, Publik/Privat, template S&K per kategori, migrasi 0035), SPK, Layanan Aktif, Dokumen Layanan, Kontrak/Dokumen Lain, Pengadaan, Vendor, Tiket, Monitor, Pengumuman, Log Audit (tab Semua/Tagihan/Tiket/Pengguna + Ekspor CSV `/backend/audit-logs/export.csv`);
-  pelanggan — Ringkasan, Pesan Layanan (Katalog/Permintaan Layanan), Tagihan, Kontrak, Tiket, Status Jaringan, Pengumuman.
+  Sudah (markup kanvas): staf - Ringkasan, Tagihan (pager + Per Halaman), Prospek & SPH, Pesanan, Produk & Harga + Ubah Produk (`/backend/products/{id}`, deskripsi, Publik/Privat, template S&K per kategori, migrasi 0035), SPK, Layanan Aktif, Dokumen Layanan, Kontrak/Dokumen Lain, Pengadaan, Vendor, Tiket, Monitor, Pengumuman, Log Audit (tab Semua/Tagihan/Tiket/Pengguna + Ekspor CSV `/backend/audit-logs/export.csv`);
+  pelanggan - Ringkasan, Pesan Layanan (Katalog/Permintaan Layanan), Tagihan, Kontrak, Tiket, Status Jaringan, Pengumuman.
   Juga sudah: Detail Pelanggan, Detail Prospek, Detail Layanan, Detail SPK (material/checklist/koordinat), Detail Tiket, Notifikasi, Tiket Baru, Akun, Pengaturan Monitor, tampilan kontrak.
-  Juga sudah (22 Des): Detail SPH/Faktur (kertas dokumen + Aksi + Riwayat timeline + Lampiran + Dokumen Layanan), Detail Dokumen Layanan, Dokumen Baru/Ubah, PO Baru/Detail PO, Pengaturan, Laporan Pendapatan/Biaya — lalu disusun ulang mengikuti kanvas (Pengaturan Perusahaan/Pembayaran: grid `set-g` + kotak kantor `of-g` + bar simpan; Laporan: `rp-top`/`rp-dates` + `wz-stats`; Detail PO & Dokumen Layanan: `gmain` 2 kolom; Dokumen Baru/PO Baru: seksi bernomor `wz-sec`). Awalnya dikonversi semi-otomatis (`/tmp`-skrip: kelas lama → wz) dan memakai aturan kompatibilitas di `web/tools/wz-compat.css` (`.field`, input polos, `.kv > span`, `.tabs[data-panels]`, `.row-item`, `.form-row`, `.save-bar` di dalam `.wz-page`). Semua halaman server kini di dalam `.wz-page`; `static/wz-bridge.css` tinggal untuk sisa markup lama.
+  Juga sudah (22 Des): Detail SPH/Faktur (kertas dokumen + Aksi + Riwayat timeline + Lampiran + Dokumen Layanan), Detail Dokumen Layanan, Dokumen Baru/Ubah, PO Baru/Detail PO, Pengaturan, Laporan Pendapatan/Biaya - lalu disusun ulang mengikuti kanvas (Pengaturan Perusahaan/Pembayaran: grid `set-g` + kotak kantor `of-g` + bar simpan; Laporan: `rp-top`/`rp-dates` + `wz-stats`; Detail PO & Dokumen Layanan: `gmain` 2 kolom; Dokumen Baru/PO Baru: seksi bernomor `wz-sec`). Awalnya dikonversi semi-otomatis (`/tmp`-skrip: kelas lama → wz) dan memakai aturan kompatibilitas di `web/tools/wz-compat.css` (`.field`, input polos, `.kv > span`, `.tabs[data-panels]`, `.row-item`, `.form-row`, `.save-bar` di dalam `.wz-page`). Semua halaman server kini di dalam `.wz-page`; `static/wz-bridge.css` tinggal untuk sisa markup lama.
   Pengembangan: `DEV_ASSETS_DIR=<repo>` memuat templates/ dan static/ dari disk tanpa build ulang (i18n tetap perlu build).
 - **Service Inquiry (selesai)**: tabel `service_inquiries` (migrasi 0034); pelanggan terverifikasi kirim lini/kebutuhan/lokasi/target/lampiran (`POST /user/inquiries`) → notifikasi + email ke sales (divisi SALES, Administrator, C Level); staf: Tolak (`/backend/inquiries/{id}/reject`, pelanggan diberi tahu) atau Buat SPH (`/backend/billing/new?customer=…&inquiry=…`, saat SPH dibuat inquiry jadi QUOTED + notifikasi pelanggan).
 - **Berikutnya (sisa)**: 3 Penjualan (Prospek & SPH, Pesanan + Permintaan, Produk & Harga + kategori), 4 Pelanggan (tab Terverifikasi/Verifikasi Lanjutan/Menunggu/Ditangguhkan/Semua,
@@ -334,7 +335,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 - Uji coba (22 Des): `docs::trials` (BAST belum sah + BAA sah dengan `trial_until`; ditahan bila ada tiket terbuka, +3 hari setelah tiket ditutup) dipakai kartu "Layanan dalam Uji Coba" di Ringkasan pelanggan (Laporkan Kendala, Setujui SHC → `POST /user/handover/{id}/approve`, tagihan mulai hari itu) dan kartu Status Detail Layanan staf (banner ditahan).
 - Aksi berat: `data-confirm-code` (+ `data-confirm-title`, `data-confirm-yes`) di form → dialog wajib ketik kode, nilai dikirim sebagai `confirm` dan dicek server (Hentikan Layanan = kode SVC, Hapus Monitor = nama monitor, Batalkan SPH = 4 digit terakhir nomor). Toast Urungkan: `flash::redirect_ok_undo(to, msg, "/backend/…?field=value")` (tangguhkan layanan/pelanggan, nonaktifkan staf, tarik pengumuman); toast kanan bawah (desktop) / di atas bottom bar.
 - Halaman sistem: `render::system_page` (layout auth kanvas) untuk 404, 403 (`AppError::ForbiddenLevel`, level dari `auth::min_level`), Sesi Berakhir (`/session-expired`, cookie sesi kedaluwarsa pada GET), Sedang Pemeliharaan (env `MAINTENANCE_UNTIL`="03:00 WIB" + opsional `MAINTENANCE_NOTE`; /static, /healthz, /api/public tetap jalan).
-- Titik koordinat SOF: pelanggan memasang pin di peta (Leaflet lokal `static/vendor/leaflet`, ubin OpenStreetMap — CSP img-src mengizinkan tile.openstreetmap.org, Permissions-Policy geolocation=(self)) atau "Lokasi Saya"; disimpan `data.site_coords`, ikut ke BA/BAA/BAST, PDF SOF, prefill SPK, tautan "Buka di Maps".
+- Titik koordinat SOF: pelanggan memasang pin di peta (Leaflet lokal `static/vendor/leaflet`, ubin OpenStreetMap - CSP img-src mengizinkan tile.openstreetmap.org, Permissions-Policy geolocation=(self)) atau "Lokasi Saya"; disimpan `data.site_coords`, ikut ke BA/BAA/BAST, PDF SOF, prefill SPK, tautan "Buka di Maps".
 - Uji alur penuh lokal (22 Des): prospek → SPH → kirim → terima lewat tautan → undangan → registrasi → verifikasi → SOF (koordinat) → BA → faktur termin 1 → SPK (teknisi, foto, laporan) → SAC → uji coba (tiket menahan, +3 hari) → SHC otomatis → termin 3 → MSA → faktur bulanan pertama (prorata 21–31 Des + Jan); Cloud: SPH → SOF → faktur OTC → SAC (layanan aktif, tagihan mulai dari tanggal SAC) → MSA (`after_signed` FAB/BAA untuk CLOUD; jalur lama `ensure_cloud_order` tidak dipakai lagi); Managed barang (FULL → BAST) dan proyek (STAGED 50%). Perbaikan dari uji: tanggal PDF dokumen layanan memakai zona WIB, jam mulai/selesai SPK terisi dari catatan teknisi, label "Akta Perubahan" di SOF, halaman Penawaran Terkirim/Undangan Siap/Kode Pemulihan ke markup kanvas.
 - SHC bisa manual atau otomatis (22 Des 2026): pelanggan "Setujui SHC" kapan saja selama uji coba (tidak ada tiket terbuka); jika lupa, SHC disahkan otomatis setelah uji coba (PDF Pihak Pertama: "Sistem Wise Zone, disahkan otomatis").
 
@@ -352,7 +353,7 @@ Keputusan user: bikin ulang semua halaman persis seperti kanvas, bertahap per gr
 
 - Isi email ditulis dengan markup baris (`mail::html_email_with` / `mail::plain_text`): `@@ Lini` lencana, `# Judul`, `| Label: Nilai` kotak ringkasan, `[[Tombol]] url`, `~ catatan`; lampiran tampil sebagai chip PDF sebelum tombol.
 - Penawaran (e-quo), aktivasi akun (e-invite), atur kata sandi (e-reset), pesanan pembelian (e-po), permintaan layanan (e-inquiry), notifikasi (e-due/e-ticket/e-bast: judul, ringkasan faktur bila tautan `/user/billing/{id}`, tombol Lihat Faktur/Tiket/Dokumen).
-- Baru: faktur tagihan terbit (e-inv, mailbox Billing, PDF) saat INV disetujui, dan pembayaran diterima (e-paid, mailbox Finance, kuitansi) saat ditandai lunas — `routes/doc_mail.rs`. Notifikasi "New document" untuk QUO/INV tidak diemail ulang (migrasi 0039). e-tax (faktur pajak) belum: belum ada unggahan faktur pajak di sistem.
+- Baru: faktur tagihan terbit (e-inv, mailbox Billing, PDF) saat INV disetujui, dan pembayaran diterima (e-paid, mailbox Finance, kuitansi) saat ditandai lunas - `routes/doc_mail.rs`. Notifikasi "New document" untuk QUO/INV tidak diemail ulang (migrasi 0039). e-tax (faktur pajak) belum: belum ada unggahan faktur pajak di sistem.
 - Pesan dinamis diterjemahkan lewat kunci `{}` di i18n/id.json (`i18n::tr_pattern`). Istilah UI: "invoice" → "faktur tagihan"/"Faktur".
 - Nama file unduhan memakai tanda hubung (`INV-ENT-ATT-26-12-0003.pdf`).
 
@@ -547,7 +548,7 @@ SAC Network: Point A = sisi kami (POP), Point B = lokasi pelanggan; data demo me
 - Biaya layanan: nama + harga tebal, "SKU, qty × harga", lalu "Rincian:" berpoin dari deskripsi produk (satu baris = satu poin). Deskripsi kosong = tanpa judul Rincian.
 - Semua data dinamis: kategori produk = "Layanan"; lokasi dari produk (cloud) atau alamat instalasi; spesifikasi dari deskripsi produk; daya colocation (`products.power_amp`) dan tarif daya tambahan (`products.excess_product_id`) dicetak di "Biaya lainnya". Penawaran menyimpan `install_days` dan `work_months` (diisi sales); pelanggan memilih `install_date` dan `bill_period` (bulanan / 3 bulanan) saat menyetujui.
 - Tagihan terbit tanggal 1; simulasi dihitung dari jadwal instalasi (prorata). Network: tagihan bulanan mulai dari SHC (jadwal + 7 hari); Cloud dari SAC; Managed dari WO.
-- Kontak pelanggan: Keuangan, Administrasi, Legal, Teknis selalu tampil ("—" bila kosong). Tanpa kontak lokasi. Alamat penagihan hanya bila berbeda. Reverse DNS hanya bila diisi.
+- Kontak pelanggan: Keuangan, Administrasi, Legal, Teknis selalu tampil ("-" bila kosong). Tanpa kontak lokasi. Alamat penagihan hanya bila berbeda. Reverse DNS hanya bila diisi.
 - Network: "Informasi teknis" dan "Titik terminasi" hanya isian pelanggan; isian "Dari Kami" (routing, mode port, IP P2P, Sisi A, ASN peering) hanya di SAC. Transit: Mode Routing BGP, MTU, IPv6, Jumbo, Data BGP + paragraf RIR/RPKI, tanpa titik terminasi.
 - Pembayaran: rekening dari Pengaturan; konfirmasi ke email Finance (`finance@artawise.com`, migrasi 0051); perorangan tanpa nama rekening, tanpa faktur pajak/PPN.
 - Aturan hukum di Pernyataan Pelanggan: Cloud ditangguhkan setelah menunggak 3 bulan berturut-turut, Network 1 bulan; putus dini = seluruh sisa kontrak; SAC dianggap setuju 7 hari; SHC dianggap setuju bila tanpa keluhan selama uji coba; potongan SLA = biaya bulanan ÷ hari bulan itu × jam di atas batas ÷ 24; harga boleh disesuaikan saat perpanjangan (pemberitahuan 60 hari); batas tanggung jawab 1 bulan biaya (proyek: nilai jasa); tanpa klausul sengketa.

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Laporan Pendapatan (board kanvas reports)
+	 * KONTRAK LAYOUT - Laporan Pendapatan (board kanvas reports)
 	 * rp-top: tab Pendapatan / Biaya (select bila sempit) + Ekspor Excel → rp-dates (dari – sampai, Terapkan) → wz-stats 4 angka
 	 *   (Ditagihkan, Dibayar, Belum Dibayar, PPN Terkumpul) → kartu Dokumen: tabel (Nomor, Pelanggan, Status, Total, Dibuat);
 	 *   HP tabel bertumpuk.

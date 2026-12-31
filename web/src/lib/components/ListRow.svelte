@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — baris daftar (invoice, tiket, kontrak, pesanan)
+	 * KONTRAK LAYOUT - baris daftar (invoice, tiket, kontrak, pesanan)
 	 * Mobile: judul + meta memakai lebar penuh; angka + badge turun ke baris bawah, rata kanan (seperti versi lama),
 	 *   sehingga nomor dokumen panjang tidak terpotong.
 	 * Tablet/Desktop: kanan satu baris (angka, badge); hover jelas bila baris berupa link.

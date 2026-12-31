@@ -1,5 +1,5 @@
 //! Isi Formulir Berlangganan (SOF) menurut mockup 28 Des 2026. Semua nilai berasal dari data pelanggan,
-//! produk, dan penawaran; yang belum diisi dicetak "—".
+//! produk, dan penawaran; yang belum diisi dicetak "-".
 
 use chrono::{Datelike, Duration, Months, NaiveDate};
 use rust_decimal::Decimal;
@@ -27,7 +27,7 @@ fn month_bi(d: NaiveDate) -> (String, String) {
 }
 fn dash(v: impl AsRef<str>) -> String {
     let v = v.as_ref().trim();
-    if v.is_empty() { "—".into() } else { v.replace('\n', ", ") }
+    if v.is_empty() { "-".into() } else { v.replace('\n', ", ") }
 }
 fn pair(id: &str, en: &str, v: impl Into<String>) -> (String, String) {
     (bi(id, en), v.into())
@@ -236,13 +236,13 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             vec![
                 pair("Alamat", "Address", dash(address)),
                 pair("Akta Pendirian", "Deed of Establishment", deed(&c.akta_pendirian_no, c.akta_pendirian_date, &c.akta_pendirian_notary)),
-                pair("Akta Perubahan", "Latest Amendment", if c.no_akta_perubahan.unwrap_or(false) { "—".into() } else { deed(&c.akta_perubahan_no, c.akta_perubahan_date, &c.akta_perubahan_notary) }),
+                pair("Akta Perubahan", "Latest Amendment", if c.no_akta_perubahan.unwrap_or(false) { "-".into() } else { deed(&c.akta_perubahan_no, c.akta_perubahan_date, &c.akta_perubahan_notary) }),
                 pair("SK Kemenkumham", "Ministry of Law Decree", dash(sk)),
             ],
         ));
     }
 
-    // ── Kontak pelanggan: empat blok selalu tampil, yang kosong "—".
+    // ── Kontak pelanggan: empat blok selalu tampil, yang kosong "-".
     bar(&mut b, &mut n, "Kontak pelanggan", "Customer contacts", None);
     let contacts: Vec<(String, String, String, Option<String>, Option<String>)> =
         sqlx::query_as("SELECT contact_type::text, name, email, phone, position FROM customer_contacts WHERE customer_id = $1").bind(doc.customer_id).fetch_all(&state.db).await?;
@@ -568,7 +568,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         pair("Lokasi", "Location", dash(&location))
     };
     let plain_location = location_row.clone();
-    let schedule = planned.map(long_bi).unwrap_or_else(|| "—".into());
+    let schedule = planned.map(long_bi).unwrap_or_else(|| "-".into());
     let install = match quote.install_days {
         Some(d) => bi(&format!("Maksimal {d} hari kerja"), &format!("At most {d} working days")),
         None => bi("1–30 hari kerja, paling lambat 60 hari kerja", "1–30 working days, at most 60 working days"),
@@ -661,12 +661,12 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             vec![
                 pair("Lokasi Layanan", "Service Location", or(address.trim_start_matches("Titik interkoneksi "), &later)),
                 pair("Titik A", "Point A", later.clone()),
-                pair("Titik B", "Point B", or(if filled.is_empty() { &point_b } else { &filled }, "—")),
+                pair("Titik B", "Point B", or(if filled.is_empty() { &point_b } else { &filled }, "-")),
             ]
         } else {
-            let a = if super::billing_pdf::is_backhaul(&state.db, &mrc_names).await? { or(&pop, "—") } else { later.clone() };
+            let a = if super::billing_pdf::is_backhaul(&state.db, &mrc_names).await? { or(&pop, "-") } else { later.clone() };
             let end = [address.as_str(), coords.as_str()].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join(", ");
-            vec![pair("Titik A", "Point A", a), pair("Titik B", "Point B", or(&end, &or(&location, "—")))]
+            vec![pair("Titik A", "Point A", a), pair("Titik B", "Point B", or(&end, &or(&location, "-")))]
         };
         if let Some(i) = lhs.iter().position(|r| *r == plain_location) {
             lhs.splice(i..=i, rows);

@@ -27,7 +27,7 @@ const MONTHS: Record<string, string[]> = {
 
 /** "17 Dec 2026 00:40" in Jakarta time, like the current portal. */
 export function dateTime(iso: string | null | undefined): string {
-	if (!iso) return '—';
+	if (!iso) return '-';
 	const d = new Date(new Date(iso).getTime() + 7 * 3600 * 1000);
 	const m = (MONTHS[lang] || MONTHS.en)[d.getUTCMonth()];
 	const p = (n: number) => String(n).padStart(2, '0');

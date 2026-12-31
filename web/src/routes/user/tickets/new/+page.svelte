@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tiket Baru (board kanvas c-ticket-new)
+	 * KONTRAK LAYOUT - Tiket Baru (board kanvas c-ticket-new)
 	 * Satu kartu "Isi Tiket" di tengah (maks 760px): Kategori, Layanan Terkait (opsional), Subjek, fieldset rincian sesuai
 	 *   kategori (Kunjungan DC / Barang Masuk / Barang Keluar; dua kolom f2 di tablet/desktop, satu kolom di HP), Deskripsi,
 	 *   tombol Kirim Tiket (lebar penuh di HP). Kategori operasional hanya untuk akun terverifikasi.
@@ -53,7 +53,7 @@
 				<form class="stack" onsubmit={submit}>
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span><select class="wz-input" name="category" bind:value={category}>{#each cats as c (c)}<option value={c}>{t(CATEGORY[c])}</option>{/each}</select></label>
 					{#if d.services.length}
-						<label class="wz-field"><span class="wz-label">{t('Related Service (Optional)')}</span><select class="wz-input" name="service_id" bind:value={service}><option value="">—</option>{#each d.services as [sid, code, name] (sid)}<option value={sid}>{code} - {name}</option>{/each}</select></label>
+						<label class="wz-field"><span class="wz-label">{t('Related Service (Optional)')}</span><select class="wz-input" name="service_id" bind:value={service}><option value="">-</option>{#each d.services as [sid, code, name] (sid)}<option value={sid}>{code} - {name}</option>{/each}</select></label>
 					{/if}
 					<label class="wz-field"><span class="wz-label">{t('Subject')}</span><input placeholder={t('Example: internet connection is slow')} class="wz-input" name="subject" minlength="3" maxlength="200" required /></label>
 					{#if extra.length}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pengumuman staf (board kanvas ann)
+	 * KONTRAK LAYOUT - Pengumuman staf (board kanvas ann)
 	 * g.gside: kiri Pengumuman Baru (kategori, judul, pesan, lampiran ≤5 PDF/PNG, Simpan Draf / Terbitkan); kanan daftar
 	 *   pengumuman (judul, "kategori, terbit/draf, lampiran", Draf, hapus, Tarik/Terbitkan).
 	 */

@@ -19,7 +19,7 @@
 </script>
 
 <div class="f2">
-	<label class="wz-field"><span class="wz-label">{t('Type of work')}</span><select class="wz-input" bind:value={f.work_type}><option value="">—</option>{#each ['New installation', 'Upgrade', 'Relocation'] as o (o)}<option value={t(o)}>{t(o)}</option>{/each}</select></label>
+	<label class="wz-field"><span class="wz-label">{t('Type of work')}</span><select class="wz-input" bind:value={f.work_type}><option value="">-</option>{#each ['New installation', 'Upgrade', 'Relocation'] as o (o)}<option value={t(o)}>{t(o)}</option>{/each}</select></label>
 	<label class="wz-field"><span class="wz-label">{t('Customer PO number')}</span><input class="wz-input" maxlength="80" placeholder="PO-001/2026" bind:value={f.customer_po} /></label>
 	<label class="wz-field"><span class="wz-label">{t('Media')}</span><input class="wz-input" maxlength="80" placeholder={t('Optical fibre')} bind:value={f.media} /></label>
 	<label class="wz-field"><span class="wz-label">{t('Interface')}</span><input class="wz-input" maxlength="80" placeholder="1000BASE-LX" bind:value={f.interface} /></label>
@@ -58,7 +58,7 @@
 		<div class="g g3">
 			<label class="wz-field"><span class="wz-hint">{t(l)}</span><input class="wz-input" maxlength="80" placeholder={ph} bind:value={f[k]} /></label>
 			<label class="wz-field"><span class="wz-hint">{t('Standard')}</span><input class="wz-input" maxlength="80" placeholder={std} bind:value={f[`${k}_std`]} /></label>
-			<label class="wz-field"><span class="wz-hint">Status</span><select class="wz-input" bind:value={f[`${k}_ok`]}><option value="">—</option><option value="PASS">{t('Pass')}</option><option value="FAIL">{t('Fail')}</option></select></label>
+			<label class="wz-field"><span class="wz-hint">Status</span><select class="wz-input" bind:value={f[`${k}_ok`]}><option value="">-</option><option value="PASS">{t('Pass')}</option><option value="FAIL">{t('Fail')}</option></select></label>
 		</div>
 	{/each}
 	<p class="wz-hint">{t('Printed on the activation report. Leave empty if not tested.')}</p>

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tiket Support pelanggan (board kanvas c-tickets / c-tickets-empty)
+	 * KONTRAK LAYOUT - Tiket Support pelanggan (board kanvas c-tickets / c-tickets-empty)
 	 * Satu kartu "Tiket Saya" (judul + jumlah, tombol Tiket Baru kanan atas) → daftar: subjek, "kode, kategori, tanggal",
 	 *   lencana status (badge tunggal di tengah kanan desktop). HP: tombol tetap di kepala kartu; subjek panjang truncate.
 	 */

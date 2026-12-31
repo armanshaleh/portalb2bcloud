@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — baris orang (Staff / Customers)
+	 * KONTRAK LAYOUT - baris orang (Staff / Customers)
 	 * Mobile: kolom kiri = bubble, email, last sign-in; kolom kanan = nama (maks. 2 baris, baris ke-2 sejajar email);
 	 *   tombol aksi di baris sendiri, rata kanan, tinggi 44px.
 	 * Tablet + Desktop: baris 1 = bubble | nama di ujung kanan; baris 2–3 = email + last sign-in | aksi di kanan bawah.

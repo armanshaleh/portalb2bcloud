@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Kontrak pelanggan (board kanvas c-contracts)
+	 * KONTRAK LAYOUT - Kontrak pelanggan (board kanvas c-contracts)
 	 * Kartu "Dokumen Layanan" (judul + jumlah) → daftar: nama dokumen, "nomor, nomor penawaran" (code), lencana kanan
 	 *   (Menunggu TTD / Perlu Dilengkapi + Perlu Tindakan / Sudah TTD). Banner peringatan watermark. Kartu "Perjanjian":
 	 *   kontrak unggahan staf (judul, periode, lencana jenis). HP: baris menumpuk; nomor panjang truncate.

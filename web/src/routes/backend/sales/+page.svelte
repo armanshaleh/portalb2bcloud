@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Prospek & SPH (board kanvas sales)
+	 * KONTRAK LAYOUT - Prospek & SPH (board kanvas sales)
 	 * [Tindak Lanjut jatuh tempo] → g.gmain: kiri Prospek (tab Aktif/Diundang/Terdaftar/Batal/Semua + cari, daftar + lencana);
 	 *   kanan stack: Prospek Baru (form) + SPH Berjalan. Tablet/HP satu kolom (tab jadi select di bawah 470px).
 	 */

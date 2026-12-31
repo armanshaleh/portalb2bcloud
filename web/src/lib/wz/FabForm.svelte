@@ -31,7 +31,7 @@
 			<div class="wz-field">
 				<span class="wz-label">{t('Coordinates')}</span>
 				<MapPicker bind:value={f.site_coords} />
-				<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.site_coords || '—'}</span></p>
+				<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.site_coords || '-'}</span></p>
 			</div>
 		{/if}
 		<div class="f2">

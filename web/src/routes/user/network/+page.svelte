@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Status Jaringan pelanggan (board kanvas c-network)
+	 * KONTRAK LAYOUT - Status Jaringan pelanggan (board kanvas c-network)
 	 * Banner status (sukses / bahaya bila ada monitor down) → grid g3 kartu monitor (desktop 3, tablet 2, HP 1 kolom).
 	 * Kartu: kepala (nama + "lokasi, kategori", lencana status) → 48 bar riwayat `.wz-beats` (.down/.pend) →
 	 *   `.wz-kv3` Saat ini / Rata-rata 24 jam / Uptime 24 jam → caption pengecekan terakhir. Dimuat ulang tiap 30 detik.
@@ -46,7 +46,7 @@
 			{#each d.monitors as m (m.id)}
 				{@const st = ST[m.status] ?? ['neutral', m.status]}
 				<section class="wz-card">
-					<CardHead title={m.name} sub="{m.location || '—'}, {t(label(m.category))}"><Badge tone={st[0]} text={t(st[1])} /></CardHead>
+					<CardHead title={m.name} sub="{m.location || '-'}, {t(label(m.category))}"><Badge tone={st[0]} text={t(st[1])} /></CardHead>
 					<div class="wz-beats" aria-label={t('Last 48 checks')}>
 						{#each m.beats as b, i (i)}<span class={beat(b)} title={b ? `${b.status}, ${ms(b.latency_ms)}, ${datetime(b.checked_at)}` : ''}></span>{/each}
 					</div>

@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Verifikasi Lanjutan (board kanvas c-verify / c-verify-sent)
+	 * KONTRAK LAYOUT - Verifikasi Lanjutan (board kanvas c-verify / c-verify-sent)
 	 * Banner atas: info (belum dikirim) / sukses "Dokumen terkirim" (diperiksa) / sukses disetujui.
-	 * g.gside — kiri kartu form: Akta Pendirian (f2 No + Tanggal, Notaris, file), Akta Perubahan Terakhir (+ "Tidak ada akta
+	 * g.gside - kiri kartu form: Akta Pendirian (f2 No + Tanggal, Notaris, file), Akta Perubahan Terakhir (+ "Tidak ada akta
 	 *   perubahan"), SK Kemenkumham (f2), NIB; file terunggah tampil `.rg-file` (nama, ukuran, Terunggah, Ganti),
 	 *   belum ada → dropzone putus-putus. Terkunci (hanya baca) saat diperiksa / sudah disetujui.
 	 * Kanan: Status Dokumen (lencana per dokumen) + Yang Anda Dapatkan. Tablet/HP satu kolom.
@@ -122,7 +122,7 @@
 							{@const x = doc(key)}
 							{@const skip = key === 'AKTA_PERUBAHAN' && d.data.no_akta_perubahan}
 							<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{t(label)}</p><p class="wz-lrow__meta">{#if x}{t('Uploaded')}{#if x.status === 'REJECTED' && x.review_note}{', '}{x.review_note}{/if}{:else if skip}{t('No deed of amendment')}{:else}{t('Not uploaded')}{/if}</p></div>
-								<div class="wz-lrow__end">{#if x}{#if x.status === 'VERIFIED'}<Badge tone="success" text={t('Verified')} />{:else if x.status === 'REJECTED'}<Badge tone="danger" text={t('Rejected')} />{:else if d.pending}<Badge tone="warning" text={t('Under Review')} />{:else}<Badge tone="info" text={t('Ready')} />{/if}{:else if skip}<Badge text="—" />{:else}<Badge text={t('Missing')} />{/if}</div></div></li>
+								<div class="wz-lrow__end">{#if x}{#if x.status === 'VERIFIED'}<Badge tone="success" text={t('Verified')} />{:else if x.status === 'REJECTED'}<Badge tone="danger" text={t('Rejected')} />{:else if d.pending}<Badge tone="warning" text={t('Under Review')} />{:else}<Badge tone="info" text={t('Ready')} />{/if}{:else if skip}<Badge text="-" />{:else}<Badge text={t('Missing')} />{/if}</div></div></li>
 						{/each}
 					</ul>
 				</section>

@@ -271,11 +271,11 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
     }
     env.add_filter("date", move |v: Value| -> String {
         use chrono::Datelike;
-        let Some(s) = v.as_str() else { return "—".into() };
+        let Some(s) = v.as_str() else { return "-".into() };
         if let Ok(d) = NaiveDate::parse_from_str(s, "%Y-%m-%d") {
             return fmt_date(d.year(), d.month(), d.day());
         }
-        parse_ts(s).map(|d| d.with_timezone(&tz)).map(|d| fmt_date(d.year(), d.month(), d.day())).unwrap_or_else(|| "—".into())
+        parse_ts(s).map(|d| d.with_timezone(&tz)).map(|d| fmt_date(d.year(), d.month(), d.day())).unwrap_or_else(|| "-".into())
     });
     env.add_filter("datetime", move |v: Value| -> String {
         use chrono::{Datelike, Timelike};
@@ -283,7 +283,7 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
             .and_then(parse_ts)
             .map(|d| d.with_timezone(&tz))
             .map(|d| format!("{} {:02}:{:02}", fmt_date(d.year(), d.month(), d.day()), d.hour(), d.minute()))
-            .unwrap_or_else(|| "—".into())
+            .unwrap_or_else(|| "-".into())
     });
     env.add_function("t", |s: String| -> String { crate::i18n::tr(&s) });
     env.add_filter("t", |v: Value| -> String {
@@ -316,15 +316,15 @@ pub fn build_env(tz_offset_hours: i32) -> Environment<'static> {
     });
     env.add_filter("ms", |v: Value| -> String {
         if v.is_none() || v.is_undefined() {
-            return "—".into();
+            return "-".into();
         }
-        f64::try_from(v).map(|f| format!("{f:.0} ms")).unwrap_or_else(|_| "—".into())
+        f64::try_from(v).map(|f| format!("{f:.0} ms")).unwrap_or_else(|_| "-".into())
     });
     env.add_filter("pct", |v: Value| -> String {
         if v.is_none() || v.is_undefined() {
-            return "—".into();
+            return "-".into();
         }
-        f64::try_from(v).map(|f| format!("{f:.2}%")).unwrap_or_else(|_| "—".into())
+        f64::try_from(v).map(|f| format!("{f:.2}%")).unwrap_or_else(|_| "-".into())
     });
     env.add_filter("pretty_json", |v: Value| -> String {
         serde_json::to_string_pretty(&v).unwrap_or_default()

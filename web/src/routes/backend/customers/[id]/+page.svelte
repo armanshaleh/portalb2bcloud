@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Pelanggan staf (board kanvas customer / customer-verif)
+	 * KONTRAK LAYOUT - Detail Pelanggan staf (board kanvas customer / customer-verif)
 	 * Header: kembali ke Pelanggan, nama + lencana status & level verifikasi, email.
 	 * g.gmain: kiri Layanan (Gabungkan Faktur + Tambah Layanan di kepala kartu) → Janji Bayar (kosong + form) → Catatan Internal;
 	 *   kanan Identitas (kv ringkas, Detail Lengkap, Ubah Alamat & Telepon) → Dokumen KYC (terima / minta unggah ulang saat menunggu)
@@ -119,22 +119,22 @@
 				<dl class="kv">
 					<dt>{t('Type')}</dt><dd>{t(c.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
 					{#if c.customer_type === 'ENT'}
-						<dt>{t('Company')}</dt><dd>{c.company_name}</dd><dt>NPWP</dt><dd>{c.npwp_number || '—'}</dd><dt>NIB</dt><dd>{c.nib_number || '—'}</dd>
-						<dt>{t('Kemenkumham SK')}</dt><dd>{c.kemenkumham_sk || '—'}{#if d.kyc.sk_date}{', '}{d.kyc.sk_date}{/if}</dd>
-						<dt>{t('Director')}</dt><dd>{c.director_name || '—'}</dd>
-						{#if more}<dt>{t('Director KTP')}</dt><dd>{c.director_ktp_number || '—'}</dd>
+						<dt>{t('Company')}</dt><dd>{c.company_name}</dd><dt>NPWP</dt><dd>{c.npwp_number || '-'}</dd><dt>NIB</dt><dd>{c.nib_number || '-'}</dd>
+						<dt>{t('Kemenkumham SK')}</dt><dd>{c.kemenkumham_sk || '-'}{#if d.kyc.sk_date}{', '}{d.kyc.sk_date}{/if}</dd>
+						<dt>{t('Director')}</dt><dd>{c.director_name || '-'}</dd>
+						{#if more}<dt>{t('Director KTP')}</dt><dd>{c.director_ktp_number || '-'}</dd>
 						{#if d.kyc.director_position}<dt>{t('Person in Charge')}</dt><dd>{d.kyc.director_position}{#if d.kyc.director_phone}{', '}{d.kyc.director_phone}{/if}</dd>{/if}
 						{#if d.kyc.website}<dt>{t('Website')}</dt><dd>{d.kyc.website}</dd>{/if}
 						{#if d.kyc.business_type}<dt>{t('Business Type')}</dt><dd>{d.kyc.business_type}</dd>{/if}
-						<dt>{t('Deed of Establishment')}</dt><dd>{d.kyc.akta_pendirian || '—'}</dd>
-						<dt>{t('Latest Deed of Amendment')}</dt><dd>{d.kyc.akta_perubahan === 'none' ? t('No deed of amendment') : d.kyc.akta_perubahan || '—'}</dd>{/if}
+						<dt>{t('Deed of Establishment')}</dt><dd>{d.kyc.akta_pendirian || '-'}</dd>
+						<dt>{t('Latest Deed of Amendment')}</dt><dd>{d.kyc.akta_perubahan === 'none' ? t('No deed of amendment') : d.kyc.akta_perubahan || '-'}</dd>{/if}
 					{:else}
-						<dt>{t('Full Name')}</dt><dd>{c.full_name}</dd><dt>KTP</dt><dd>{c.ktp_number || '—'}</dd>
+						<dt>{t('Full Name')}</dt><dd>{c.full_name}</dd><dt>KTP</dt><dd>{c.ktp_number || '-'}</dd>
 					{/if}
-					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{c.address || '—'}</dd>
+					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{c.address || '-'}</dd>
 					{#if more && d.kyc.city}<dt>{t('City')}</dt><dd>{d.kyc.city}, {d.kyc.province} {d.kyc.postal_code}</dd>{/if}
 					{#if more && d.kyc.billing_address}<dt>{t('Billing Address')}</dt><dd style="white-space: pre-line">{d.kyc.billing_address}</dd>{/if}
-					<dt>{t('Phone')}</dt><dd>{c.phone || '—'}</dd>
+					<dt>{t('Phone')}</dt><dd>{c.phone || '-'}</dd>
 					{#if more}<dt>{t('Registered')}</dt><dd>{datetime(c.created_at)}</dd>
 					{#if c.verified_at}<dt>{t('Verified')}</dt><dd>{datetime(c.verified_at)}</dd>{/if}{/if}
 					{#if c.status === 'REJECTED' && c.rejection_reason}<dt>{t('Rejection Reason')}</dt><dd style="color: var(--danger)">{c.rejection_reason}</dd>{/if}

@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — S&K Penawaran untuk C Level (board kanvas settings-sk tanpa tab Pengaturan)
+	 * KONTRAK LAYOUT - S&K Penawaran untuk C Level (board kanvas settings-sk tanpa tab Pengaturan)
 	 * Satu kartu berisi komponen QuoteTerms (daftar template | editor); tablet/HP daftar jadi dua select.
 	 */
 	import '$lib/pages/settings-sk.css';

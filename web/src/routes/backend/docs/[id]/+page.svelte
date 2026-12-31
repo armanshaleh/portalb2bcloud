@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Dokumen Layanan staf (board kanvas doc)
+	 * KONTRAK LAYOUT - Detail Dokumen Layanan staf (board kanvas doc)
 	 * Header: kembali ke Dokumen, nomor + lencana status, "jenis, pelanggan"; ikon Unduh PDF (+ Salinan TTD bila ada).
 	 * Desktop g.gmain: kiri = Item (tabel stack) → isian per jenis (SOF: Lokasi Instalasi / formulir; BA: Jadwal & Pembayaran;
 	 *   Perubahan layanan; SAC/SHC/MSA: Rincian), kanan = Riwayat (tl) → Jadwal & Pembayaran (kv-r) → Tindak Lanjut (wz-list)
@@ -168,7 +168,7 @@
 										</div>
 									{/if}
 									<label class="wz-field"><span class="wz-label">{t('Trial Notes')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.trial_notes} placeholder={t('Adjustments made during the trial')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For work: one per line, Work | Result.')}</span>{/if}</label>
-									<label class="wz-field"><span class="wz-label">{t('Serial Numbers & Warranty')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.serial_numbers} placeholder={t('One per line: device — SN — warranty')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For goods: one per line, Name | Qty | SN | Warranty.')}</span>{/if}</label>
+									<label class="wz-field"><span class="wz-label">{t('Serial Numbers & Warranty')}</span><textarea class="wz-input" rows="2" maxlength="2000" bind:value={f.serial_numbers} placeholder={t('One per line: device - SN - warranty')}></textarea>{#if doc.service_line === 'MANAGED'}<span class="wz-hint">{t('For goods: one per line, Name | Qty | SN | Warranty.')}</span>{/if}</label>
 								{:else}
 									<div class="f2">
 										<label class="wz-field"><span class="wz-label">{t('Contract Length (Months)')}</span><input placeholder="12" class="wz-input" type="number" min="1" max="120" bind:value={f.contract_months} /></label>
@@ -188,19 +188,19 @@
 						{:else}
 							<dl class="kv">
 								{#if doc.doc_kind === 'BAA'}
-									<dt>{t('Activation Date')}</dt><dd>{v('activation_date') ? date(v('activation_date')) : '—'}</dd>
+									<dt>{t('Activation Date')}</dt><dd>{v('activation_date') ? date(v('activation_date')) : '-'}</dd>
 									{#if v('trial_until')}<dt>{t('Trial Until')}</dt><dd>{date(v('trial_until'))}</dd>{:else if Number(v('trial_days')) > 0}<dt>{t('Trial')}</dt><dd>{v('trial_days')} {t('days')}</dd>{/if}
-									<dt>{t('Service Details')}</dt><dd>{v('service_detail') || '—'}</dd>
-									<dt>{t('Device Serial Number')}</dt><dd>{v('device_sn') || '—'}</dd>
-									<dt>{t('Device IP')}</dt><dd>{v('device_ip') || '—'}</dd>
+									<dt>{t('Service Details')}</dt><dd>{v('service_detail') || '-'}</dd>
+									<dt>{t('Device Serial Number')}</dt><dd>{v('device_sn') || '-'}</dd>
+									<dt>{t('Device IP')}</dt><dd>{v('device_ip') || '-'}</dd>
 								{:else if doc.doc_kind === 'BAST'}
-									<dt>{t('Handover Date')}</dt><dd>{v('handover_date') ? date(v('handover_date')) : '—'}</dd>
-									<dt>{t('Trial Notes')}</dt><dd style="white-space: pre-line">{v('trial_notes') || '—'}</dd>
-									<dt>{t('Serial Numbers & Warranty')}</dt><dd style="white-space: pre-line">{v('serial_numbers') || '—'}</dd>
+									<dt>{t('Handover Date')}</dt><dd>{v('handover_date') ? date(v('handover_date')) : '-'}</dd>
+									<dt>{t('Trial Notes')}</dt><dd style="white-space: pre-line">{v('trial_notes') || '-'}</dd>
+									<dt>{t('Serial Numbers & Warranty')}</dt><dd style="white-space: pre-line">{v('serial_numbers') || '-'}</dd>
 								{:else}
-									<dt>{t('Contract Length')}</dt><dd>{v('contract_months') || '—'} {t('months')}</dd>
-									<dt>{t('Start Date')}</dt><dd>{v('start_date') ? date(v('start_date')) : '—'}</dd>
-									{#if doc.doc_kind === 'SPKM'}<dt>{t('Partnership Area')}</dt><dd>{v('partner_area') || '—'}</dd><dt>{t('Partner Fee')}</dt><dd style="white-space: pre-line">{v('partner_share') || '—'}</dd>{/if}
+									<dt>{t('Contract Length')}</dt><dd>{v('contract_months') || '-'} {t('months')}</dd>
+									<dt>{t('Start Date')}</dt><dd>{v('start_date') ? date(v('start_date')) : '-'}</dd>
+									{#if doc.doc_kind === 'SPKM'}<dt>{t('Partnership Area')}</dt><dd>{v('partner_area') || '-'}</dd><dt>{t('Partner Fee')}</dt><dd style="white-space: pre-line">{v('partner_share') || '-'}</dd>{/if}
 								{/if}
 								{#if v('notes')}<dt>{t('Notes')}</dt><dd>{v('notes')}</dd>{/if}
 							</dl>
@@ -224,9 +224,9 @@
 						<CardHead title={t(doc.service_line === 'CLOUD' ? 'Service Location' : 'Installation Site')} />
 						<dl class="kv">
 							{#if doc.service_line === 'CLOUD'}<dt>{t('Data Center Location')}</dt><dd>Data Center Wise Cloud</dd>{#if v('device_list')}<dt>{t('Device List')}</dt><dd style="white-space: pre-line">{v('device_list')}</dd>{/if}{:else}
-							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '—'}</dd>
+							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '-'}</dd>
 							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}{/if}
-							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '—'}</dd>
+							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '-'}</dd>
 							{#if v('site_phone')}<dt>{t('Phone')}</dt><dd>{v('site_phone')}</dd>{/if}
 						</dl>
 					</section>
@@ -240,10 +240,10 @@
 					<section class="wz-card">
 						<CardHead title={t(doc.service_line === 'CLOUD' ? 'Service Location' : 'Installation Site')} />
 						<dl class="kv">
-							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '—'}</dd>
+							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '-'}</dd>
 							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}
-							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '—'}</dd>
-							<dt>{t('Phone')}</dt><dd>{v('site_phone') || '—'}</dd>
+							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '-'}</dd>
+							<dt>{t('Phone')}</dt><dd>{v('site_phone') || '-'}</dd>
 							{#if v('install_date')}<dt>{t('Schedule')}</dt><dd>{date(v('install_date'))}{v('install_time') ? `, ${v('install_time')} WIB` : ''}</dd>{/if}
 							{#if otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')}<dt>{t('Installation Fee Payment')}</dt><dd>{termsText(v('otc_terms'))}</dd>{/if}
 						</dl>
@@ -255,8 +255,8 @@
 				<section class="wz-card">
 					<CardHead title={t('History')} />
 					<div class="tl">
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.approved_at}><Icon name={doc.approved_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.approved_at ? t('Approved') : doc.status === 'CANCELLED' ? t('Cancelled') : doc.status === 'PENDING_APPROVAL' ? t('Pending Approval') : t('Approval')}</p><p class="cap">{doc.approved_at ? datetime(doc.approved_at) : '—'}</p></div></div>
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.signed_at}><Icon name={doc.signed_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.signed_at ? t('Signed') : t('Signature')}</p><p class="cap">{#if doc.signed_at}{datetime(doc.signed_at)}{doc.signed_name ? `, ${doc.signed_name}` : ''}{via[doc.signed_via] ? `, ${t(via[doc.signed_via])}` : ''}{:else}{doc.status === 'APPROVED' ? t("Waiting for the customer's signature.") : '—'}{/if}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.approved_at}><Icon name={doc.approved_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.approved_at ? t('Approved') : doc.status === 'CANCELLED' ? t('Cancelled') : doc.status === 'PENDING_APPROVAL' ? t('Pending Approval') : t('Approval')}</p><p class="cap">{doc.approved_at ? datetime(doc.approved_at) : '-'}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!doc.signed_at}><Icon name={doc.signed_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{doc.signed_at ? t('Signed') : t('Signature')}</p><p class="cap">{#if doc.signed_at}{datetime(doc.signed_at)}{doc.signed_name ? `, ${doc.signed_name}` : ''}{via[doc.signed_via] ? `, ${t(via[doc.signed_via])}` : ''}{:else}{doc.status === 'APPROVED' ? t("Waiting for the customer's signature.") : '-'}{/if}</p></div></div>
 					</div>
 				</section>
 
@@ -264,8 +264,8 @@
 					<section class="wz-card">
 						<CardHead title={t('Schedule & Payment')} />
 						<dl class="kv kv-r" style="grid-template-columns: auto minmax(0, 1fr)">
-							<dt>{t('Installation Schedule')}</dt><dd>{v('install_date') ? date(v('install_date')) : '—'}{v('install_time') ? `, ${v('install_time')}` : ''}</dd>
-							<dt>{t('NRC Payment Date')}</dt><dd>{v('otc_due_date') ? date(v('otc_due_date')) : '—'}</dd>
+							<dt>{t('Installation Schedule')}</dt><dd>{v('install_date') ? date(v('install_date')) : '-'}{v('install_time') ? `, ${v('install_time')}` : ''}</dd>
+							<dt>{t('NRC Payment Date')}</dt><dd>{v('otc_due_date') ? date(v('otc_due_date')) : '-'}</dd>
 							<dt>{t('Instalments')}</dt><dd>{termsText(v('otc_terms'))}</dd>
 							{#if v('notes')}<dt>{t('Notes')}</dt><dd>{v('notes')}</dd>{/if}
 						</dl>
@@ -278,7 +278,7 @@
 						<ul class="wz-list">
 							{#each d.children ?? [] as c (c.id)}
 								{@const b = docStatus(c.status)}
-								<li><a class="wz-lrow" href="{base}/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.doc_number ?? '—'}</p><p class="wz-lrow__meta">{t(DOC_KIND[c.doc_kind] ?? c.doc_kind)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
+								<li><a class="wz-lrow" href="{base}/backend/docs/{c.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{c.doc_number ?? '-'}</p><p class="wz-lrow__meta">{t(DOC_KIND[c.doc_kind] ?? c.doc_kind)}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
 							{/each}
 							{#each d.invoices ?? [] as i (i.id)}
 								{@const b = docStatus(i.status)}
@@ -297,7 +297,7 @@
 							<ul class="wz-list">
 								{#each d.work_orders as w (w.id)}
 									{@const b = spkStatus(w.status)}
-									<li><a class="wz-lrow" href="{base}/backend/wo/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p><p class="wz-lrow__meta">{w.executor === 'VENDOR' ? `${w.vendor_name ?? ''} (${t('vendor')})` : w.assignees || '—'}{w.scheduled_at ? `, ${datetime(w.scheduled_at)}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
+									<li><a class="wz-lrow" href="{base}/backend/wo/{w.id}"><div style="min-width: 0"><p class="wz-lrow__title code">{w.wo_number}</p><p class="wz-lrow__meta">{w.executor === 'VENDOR' ? `${w.vendor_name ?? ''} (${t('vendor')})` : w.assignees || '-'}{w.scheduled_at ? `, ${datetime(w.scheduled_at)}` : ''}</p></div><div class="wz-lrow__end"><Badge tone={b[0]} text={t(b[1])} /></div></a></li>
 								{/each}
 							</ul>
 						{:else}<p class="cap" style="margin: 0">{t('No work order yet.')}</p>{/if}

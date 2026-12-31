@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Faktur / Penawaran pelanggan (board kanvas c-invoice, c-sph)
+	 * KONTRAK LAYOUT - Detail Faktur / Penawaran pelanggan (board kanvas c-invoice, c-sph)
 	 * Header: kembali, nomor + lencana (+ lini untuk penawaran), subjudul tanggal; ikon Unduh PDF & Cetak di kanan.
 	 * Desktop: g.gmain 2 kolom: kiri kertas dokumen (logo, judul, Ditagihkan Kepada + tanggal, tabel baris, total),
 	 *   kanan Pembayaran + Kirim Bukti Bayar (faktur) atau Setujui Penawaran (penawaran terkirim). Tablet/HP: 1 kolom.

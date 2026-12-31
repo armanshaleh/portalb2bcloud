@@ -1,6 +1,6 @@
 # Wise Zone Portal (Rust + PostgreSQL)
 
-Portal B2B PT Arta Teletama Teknologi — *Wise Zone, Built with Trust.*
+Portal B2B PT Arta Teletama Teknologi - *Wise Zone, Built with Trust.*
 Penulisan ulang dari aplikasi lama (TanStack Start + Supabase/Lovable Cloud) menjadi **satu binary Rust**
 (axum) dengan **PostgreSQL** biasa. Tidak ada lagi ketergantungan ke Supabase Auth, Data API, Storage, atau Lovable.
 
@@ -94,11 +94,11 @@ Backup **dua hal bersamaan**: database (`pg_dump`) dan folder `STORAGE_DIR` (dok
 
 ## Integrasi
 
-- **Uptime Kuma** — buat notifikasi *Webhook* (JSON) ke `https://<APP_URL>/api/public/uptime/webhook`
+- **Uptime Kuma** - buat notifikasi *Webhook* (JSON) ke `https://<APP_URL>/api/public/uptime/webhook`
   dengan header `Authorization: Bearer <UPTIME_KUMA_WEBHOOK_SECRET>`, lalu isi Kuma ID di menu Network monitor.
-- **Lifecycle tagihan** — otomatis tiap jam. Alternatif: `POST /api/public/cron/billing-lifecycle`
+- **Lifecycle tagihan** - otomatis tiap jam. Alternatif: `POST /api/public/cron/billing-lifecycle`
   dengan `Authorization: Bearer <CRON_SECRET>`, atau `wise-zone lifecycle` dari cron.
-- **Email** — isi `SMTP_*` untuk link reset password. Tanpa SMTP, admin tetap bisa set password dari menu Users.
+- **Email** - isi `SMTP_*` untuk link reset password. Tanpa SMTP, admin tetap bisa set password dari menu Users.
 
 ## Migrasi dari Supabase / Lovable Cloud
 
@@ -147,6 +147,6 @@ src/storage.rs         validasi & penyimpanan file privat
 src/routes/            public, client (/user), staff, ops & services (/backend), shared, api,
                        jobs (email & invoice berulang), billing_pdf
 migrations/            skema PostgreSQL + trigger (penomoran, guard, notifikasi)
-templates/, static/    HTML (minijinja), CSS, JS kecil — tertanam di binary saat build
+templates/, static/    HTML (minijinja), CSS, JS kecil - tertanam di binary saat build
 scripts/               migrasi data dari Supabase
 ```

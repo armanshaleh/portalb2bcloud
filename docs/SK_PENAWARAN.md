@@ -5,7 +5,7 @@ Nama template: Wise Cloud = General, Wise Network = General / Transit / Partners
 Poin KYC (undangan akun & verifikasi) disisipkan sebelum poin terakhir untuk penawaran calon pelanggan:
 > Setelah penawaran disetujui, pelanggan menerima undangan akun Wise Zone untuk melengkapi data perusahaan dan dokumen KYC.
 
-## Wise Cloud — General (16 poin)
+## Wise Cloud - General (16 poin)
 Poin bertanda `[colo]` hanya dicetak pada penawaran colocation. `{daya}`, `{harga_daya}`, `{tahan_perangkat}`, dan `{instalasi}` diisi sistem.
 1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
 2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
@@ -24,7 +24,7 @@ Poin bertanda `[colo]` hanya dicetak pada penawaran colocation. `{daya}`, `{harg
 15. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
 16. Hal yang belum diatur dalam penawaran ini mengikuti Formulir Berlangganan (SOF) dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
-## Wise Network General — bandwidth internet & fiber optik
+## Wise Network General - bandwidth internet & fiber optik
 Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk bandwidth internet, `[backhaul]` hanya untuk fiber optik backhaul, `[internet]` untuk semua selain backhaul. `{titik_interkoneksi}` dari Pengaturan.
 1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
 2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
@@ -51,7 +51,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 23. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
 24. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
-## Wise Network Transit — global transit & content
+## Wise Network Transit - global transit & content
 `{titik_interkoneksi}` dari Pengaturan.
 1. Penawaran ini berlaku selama {masa_berlaku} hari sejak tanggal terbit.
 2. Harga satuan belum termasuk PPN 12% (DPP 11/12) dan bea meterai. Harga dapat berubah setelah masa penawaran berakhir.
@@ -73,7 +73,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 18. Ganti rugi dari kami paling banyak senilai 1 (satu) bulan biaya layanan dan hanya berlaku apabila kelalaian teknisi kami terbukti secara tertulis. Kami tidak menanggung kehilangan data, kerugian usaha, maupun kerugian tidak langsung.
 19. Hal yang belum diatur dalam penawaran ini mengikuti SOF dan Perjanjian Kerja Sama (MSA), yang ditandatangani bersama sebelum layanan diaktifkan.
 
-## Wise Network Partnership — pihak disebut "Agen" (23 poin)
+## Wise Network Partnership - pihak disebut "Agen" (23 poin)
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga Internet Partnership sudah termasuk media transmisi (lastmile, Metro-E, atau MPLS) dari penyedia terdekat sesuai titik koordinat. Ketentuan harga dan pembayaran diatur dalam SOF, belum termasuk bea meterai, biaya layanan, dan biaya administrasi.
 3. Biaya instalasi belum termasuk penarikan kabel tambahan, penanaman tiang, material tambahan, serta biaya dari manajemen gedung atau pengelola area; seluruhnya dibebankan kepada Agen.
@@ -98,7 +98,7 @@ Poin bertanda `[fiber]` hanya untuk fiber optik, `[interkoneksi]` hanya untuk ba
 22. Apabila kerja sama berakhir, pelanggan akhir beserta infrastruktur yang diserahkan Agen dapat dikembalikan kepada Agen setelah seluruh kewajiban Agen kepada kami diselesaikan, termasuk tagihan, setoran pajak dan BHP/USO, serta denda bila ada. Selanjutnya Agen dapat melayani pelanggan tersebut melalui penyedia lain.
 23. Ketentuan lain mengikuti SOF, sedangkan alur kerja sama diatur dalam SPK Internet Partnership.
 
-## Wise Managed — General (barang, jasa sekali bayar, proyek, jasa bulanan)
+## Wise Managed - General (barang, jasa sekali bayar, proyek, jasa bulanan)
 Poin bertanda hanya dicetak bila penawaran memuat jenisnya: `[bulanan]` jasa bulanan, `[jasa]` jasa sekali bayar, `[proyek]` jasa tanpa biaya bulanan di atas Rp 50.000.000, `[barang]` pembelian perangkat. `{lama_pengerjaan}` dari isian penawaran.
 1. Penawaran ini berlaku {masa_berlaku} hari sejak tanggal terbit.
 2. Harga belum termasuk PPN 12% (DPP 11/12), bea meterai, biaya layanan, dan biaya administrasi. Harga dapat berubah setelah masa penawaran berakhir.

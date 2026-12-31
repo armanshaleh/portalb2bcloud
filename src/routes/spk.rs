@@ -1,4 +1,4 @@
-//! Stage 4b-2 — work orders (SPK). NOC/Manager issue an SPK from a signed Berita Acara and assign it to one or more
+//! Stage 4b-2 - work orders (SPK). NOC/Manager issue an SPK from a signed Berita Acara and assign it to one or more
 //! teknisi, or record that a vendor does the work. Teknisi see only their own SPKs (site and contact, never prices),
 //! move them ASSIGNED → ON_THE_WAY → ON_SITE → DONE and upload at least three photos before finishing. For vendor
 //! work NOC records the vendor, the photos and the report. Every step is audited and NOC/sales are notified on completion.
@@ -568,9 +568,9 @@ pub async fn pdf(State(state): State<AppState>, user: CurrentUser, Path(id): Pat
             (t("Site contact"), pic.clone()),
         ]),
         SofBlock::Bar(format!("2. {}", t("References")), None),
-        SofBlock::Kv(vec![(t("Quotation"), quo_no.unwrap_or_else(|| "—".into())), (t("Subscription form"), sof_no.unwrap_or_else(|| "—".into()))]),
+        SofBlock::Kv(vec![(t("Quotation"), quo_no.unwrap_or_else(|| "-".into())), (t("Subscription form"), sof_no.unwrap_or_else(|| "-".into()))]),
         SofBlock::Bar(format!("3. {}", t("Service details")), None),
-        SofBlock::Wide(vec![(t("Service"), services.unwrap_or_else(|| "—".into())), (t("Location"), location)]),
+        SofBlock::Wide(vec![(t("Service"), services.unwrap_or_else(|| "-".into())), (t("Location"), location)]),
     ];
     let mut tasks = vec![
         (if vendor { t("Vendor") } else { bi("Teknisi", "Technician") }, executor.clone()),

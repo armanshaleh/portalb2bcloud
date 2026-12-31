@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Vendor (board kanvas vendors)
+	 * KONTRAK LAYOUT - Vendor (board kanvas vendors)
 	 * Header: kembali ke Pengadaan Vendor. g.gmain: kiri daftar vendor (nama, "kode, PIC, email, telepon, net N hari",
 	 *   PKP/Non-PKP/Diarsipkan); kanan form Tambah Vendor / ubah vendor terpilih (+ Arsipkan/Pulihkan).
 	 */

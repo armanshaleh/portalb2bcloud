@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tagihan staf (board kanvas billing)
+	 * KONTRAK LAYOUT - Tagihan staf (board kanvas billing)
 	 * Satu kartu "Dokumen Tagihan": lt-top tab Semua/Menunggu Persetujuan/Perlu Revisi/Bukti untuk Dicek + Dokumen Baru →
-	 *   lt-bar (Jalankan Tagihan Berulang, Ekspor CSV Coretax — finance; cari) + Per Halaman → daftar nomor, "jenis, lini, 
+	 *   lt-bar (Jalankan Tagihan Berulang, Ekspor CSV Coretax - finance; cari) + Per Halaman → daftar nomor, "jenis, lini, 
 	 *   berulang, pelanggan, tanggal, bukti", catatan revisi merah, nominal + lencana → pager.
 	 */
 	import { nameOf, tabFrom } from '$lib/tabs';

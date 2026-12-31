@@ -1,4 +1,4 @@
-//! Stage 4b — service documents generated from customer data: the subscription form (FAB) and the Berita Acara (BA)
+//! Stage 4b - service documents generated from customer data: the subscription form (FAB) and the Berita Acara (BA)
 //! for Wise Network. Work orders (SPK) live in `spk.rs`.
 //!
 //! FAB flow: created automatically once a Wise Network quotation is accepted and the customer is verified (DRAFT) →
@@ -241,7 +241,7 @@ async fn use_quote_number(state: &AppState, doc_id: Uuid, quotation_id: Uuid) ->
         .await?)
 }
 
-/// Wise Cloud: an accepted quotation becomes an order — one service per monthly line, awaiting approval (activation)
+/// Wise Cloud: an accepted quotation becomes an order - one service per monthly line, awaiting approval (activation)
 /// by the Direktur, CTO or Manager. One-time lines ride on the first invoice as the setup fee.
 #[allow(dead_code)]
 async fn ensure_cloud_order(state: &AppState, quotation_id: Uuid, actor: Option<(Uuid, &str)>) -> AppResult<usize> {
@@ -572,7 +572,7 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
             if portion <= 0 {
                 continue;
             }
-            let description = if n > 1 { format!("{} — Termin {}/{} ({}%)", it.description, ti + 1, n, pct) } else { it.description.clone() };
+            let description = if n > 1 { format!("{} - Termin {}/{} ({}%)", it.description, ti + 1, n, pct) } else { it.description.clone() };
             lines.push((Line { description, quantity: Decimal::ONE, unit_price: portion }, it.line_kind.as_str()));
         }
         if lines.is_empty() {
@@ -581,7 +581,7 @@ async fn create_otc_invoices_by(state: &AppState, ba: &ServiceDoc, milestone: &s
         let plain: Vec<Line> = lines.iter().map(|(l, _)| l.clone()).collect();
         let t = calc::compute_totals(&plain, ent);
         let issue = today.min(due);
-        let note = if n > 1 { format!("{label} {number} — termin {}/{} ({pct}%).", ti + 1, n) } else { format!("{label} {number}.") };
+        let note = if n > 1 { format!("{label} {number} - termin {}/{} ({pct}%).", ti + 1, n) } else { format!("{label} {number}.") };
         let (doc_id, doc_number): (Uuid, String) = sqlx::query_as(
             "INSERT INTO billing_documents (doc_type, customer_id, issue_date, due_date, notes, created_by, subtotal, dpp, vat, stamp_duty, total, service_line, source_doc_id, source_termin)
              VALUES ('INV', $1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10::service_line, $11, $12) RETURNING id, doc_number",
@@ -1011,7 +1011,7 @@ async fn apply_changes(state: &AppState, actor: Option<(Uuid, &str)>, with_next_
                     amount += diff;
                     m = first_of_next_month(m);
                 }
-                let desc = format!("Upgrade {} → {} — selisih {} s/d {}", p.service_name, p.pending_name, p.pending_from.format("%d/%m/%Y"), next.pred_opt().unwrap_or(next).format("%d/%m/%Y"));
+                let desc = format!("Upgrade {} → {} - selisih {} s/d {}", p.service_name, p.pending_name, p.pending_from.format("%d/%m/%Y"), next.pred_opt().unwrap_or(next).format("%d/%m/%Y"));
                 let lines = vec![Line { description: desc.clone(), quantity: Decimal::ONE, unit_price: amount }];
                 let exempt = if super::billing_pdf::is_kso_quote(&state.db, Some(&p.service_line), &[&p.pending_name]).await? { amount } else { 0 };
                 let t = calc::compute_totals_exempt(&lines, exempt, p.customer_type == "ENT");
@@ -1220,7 +1220,7 @@ async fn bast_signed(state: &AppState, doc: &ServiceDoc, a: Option<(Uuid, &str)>
             .bind(doc.customer_id)
             .bind(doc.id)
             .bind(due)
-            .bind(format!("{} — {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name))
+            .bind(format!("{} - {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name))
             .execute(&state.db)
             .await?;
     } else {
@@ -1683,7 +1683,7 @@ pub async fn client_sign(State(state): State<AppState>, Client(user): Client, Pa
     let doc = my_doc(&state, &user, id).await?;
     let f = read_multipart(mp, &back).await?;
     sign(&state, &doc, &f, "PORTAL", &user, &back).await?;
-    Ok(redirect_ok(&back, "Thank you — the document is signed."))
+    Ok(redirect_ok(&back, "Thank you - the document is signed."))
 }
 
 /// Service documents listed on the customer's contracts page.
@@ -2139,7 +2139,7 @@ pub fn sla_for(line: Option<&str>, transit: bool, field: &str) -> Option<String>
     }
 }
 
-/// Naskah Perjanjian Kerja Sama (MSA) dari kanvas, 12 pasal. Naskah contoh — wajib direview legal.
+/// Naskah Perjanjian Kerja Sama (MSA) dari kanvas, 12 pasal. Naskah contoh - wajib direview legal.
 fn msa_articles(end: &str, end_en: &str, due: (i64, i64, i64), sla: Option<&str>, months: i64) -> Vec<(String, String)> {
     let en = |t: &str| t.replace("{end}", end_en).replace("{months}", &months.to_string());
     vec![
@@ -2283,7 +2283,7 @@ pub async fn client_approve_bast(State(state): State<AppState>, Client(user): Cl
     bast_signed(&state, &doc, Some((user.id, user.email.as_str()))).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "doc.bast_customer_approved", "service_doc", Some(id), Some(serde_json::json!({ "number": doc.doc_number, "handover_date": today }))).await?;
     notify_roles(&state, &["direktur", "cto", "admin"], "Handover approved by the customer", &format!("{}, {}", doc.doc_number.clone().unwrap_or_default(), doc.customer_name), &format!("/backend/docs/{id}")).await?;
-    Ok(redirect_ok(back, "Thank you — the handover is approved and regular billing starts today."))
+    Ok(redirect_ok(back, "Thank you - the handover is approved and regular billing starts today."))
 }
 
 /// "lat, lng" in decimal degrees (pin on the map or typed), within valid ranges.

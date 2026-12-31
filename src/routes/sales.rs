@@ -1,4 +1,4 @@
-//! Stage 3 — Sales: prospects, sending quotations (SPH) by email, and customer acceptance.
+//! Stage 3 - Sales: prospects, sending quotations (SPH) by email, and customer acceptance.
 //!
 //! Flow: a prospect (name + email + phone) gets a quotation → approval (CTO < Rp10 jt, Direktur ≥ Rp10 jt) →
 //! the quotation is emailed with its PDF and a private link → the customer accepts (personal: "Agree" button;
@@ -480,7 +480,7 @@ fn accepted_message(invited: bool) -> &'static str {
     if invited {
         "Quotation accepted. A registration invitation has been emailed."
     } else {
-        "Quotation accepted. Thank you — our team will contact you for the next step."
+        "Quotation accepted. Thank you - our team will contact you for the next step."
     }
 }
 

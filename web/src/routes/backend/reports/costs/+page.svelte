@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Laporan Biaya (board kanvas cost-report)
+	 * KONTRAK LAYOUT - Laporan Biaya (board kanvas cost-report)
 	 * Baris atas: tab Pendapatan / Biaya + pilih Tahun → wz-stats (CAPEX, OPEX, HPP, Total) → kartu komitmen OPEX bulanan →
 	 *   tabel Per Bulan → g.g2 Per Vendor | Per Lini Layanan → g.g2 Margin Proyek (HPP) | Margin Layanan (Bulanan) → catatan.
 	 *   Tabel bertumpuk di HP.

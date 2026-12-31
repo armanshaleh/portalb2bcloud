@@ -1,8 +1,8 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pesan Layanan (board kanvas c-orders / c-orders-basic / c-inquiry)
+	 * KONTRAK LAYOUT - Pesan Layanan (board kanvas c-orders / c-orders-basic / c-inquiry)
 	 * Tab Katalog / Permintaan Layanan (+jumlah; HP jadi select).
-	 * Katalog: g.gside — kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, isian lokasi sesuai kategori, Target Aktif, Lampiran, Catatan, cap harga final, Kirim lebar penuh);
+	 * Katalog: g.gside - kiri kartu "Pesanan Baru" (Layanan, f2 Jumlah + Siklus, isian lokasi sesuai kategori, Target Aktif, Lampiran, Catatan, cap harga final, Kirim lebar penuh);
 	 *   kanan "Pesanan Saya" (wz-list: produk × jumlah, "siklus, tanggal, SPH/catatan", lencana status).
 	 *   Level Dasar: banner peringatan di atas grid + kartu kanan "Level Verifikasi" (lini aktif/terkunci, tombol Lengkapi).
 	 * Permintaan Layanan: kiri form (Lini Layanan, Kebutuhan, Jenis Layanan dari kategori, isian lokasi, Target Aktif, Lampiran dropzone) ; kanan "Permintaan Saya".

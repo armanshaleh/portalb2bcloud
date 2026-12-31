@@ -750,7 +750,7 @@ s, h, _ = op.post("/backend/billing", {"doc_type": "INV", "customer_id": cid, "k
 check("manager cannot create an invoice", "made by finance" in op.flash(h), op.flash(h))
 s, _, _ = op.get("/backend/reports")
 check("manager cannot open reports", s == 303, s)
-# Admin: customers, legal, finance — no sales, no NOC.
+# Admin: customers, legal, finance - no sales, no NOC.
 s, h, _ = staff.post("/backend/users/staff", {"name": "Ani Admin", "email": "admin2@wisecloud.id", "level": "STAFF", "divisions": ["FINANCE", "LEGAL"], "password": "AdminPass1234"})
 adm = Client(); s, loc, _ = adm.login("admin2@wisecloud.id", "AdminPass1234")
 check("admin signs in", loc == "/backend/dashboard", loc)
@@ -978,7 +978,7 @@ check("Manager approves the BAA", "Approved" in mgr.flash(h), mgr.flash(h))
 cust.multipart(f"/user/docs/{mbaa}/sign", {"name": "Andi"}, {"file": ("baa.pdf", PDF)})
 check("30% invoiced after the BAA", sql(f"SELECT count(*) FROM billing_documents WHERE source_doc_id = '{mba}' AND source_termin = 2 AND total = 3330000") == "1")
 mbast = doc_id("BAST", mba)
-staff.post(f"/backend/docs/{mbast}", {"handover_date": "2027-01-07", "serial_numbers": "Switch — SN123 — 1 tahun", "submit": "1"})
+staff.post(f"/backend/docs/{mbast}", {"handover_date": "2027-01-07", "serial_numbers": "Switch - SN123 - 1 tahun", "submit": "1"})
 s, h, _ = mgr.post(f"/backend/docs/{mbast}/review", {"action": "approve"})
 check("Manager cannot approve the BAST", "C Level or the Administrator" in mgr.flash(h), mgr.flash(h))
 cto.post(f"/backend/docs/{mbast}/review", {"action": "approve"})

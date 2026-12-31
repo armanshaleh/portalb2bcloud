@@ -54,7 +54,7 @@
 				<div class="wz-field">
 					<span class="wz-label">{t('Coordinates')} ({t('Optional')})</span>
 					<MapPicker bind:value={f.coords} />
-					<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.coords || '—'}</span></p>
+					<p class="cap" style="margin: 6px 0 0">{t('Click the map or drag the pin to the installation point.')} <span class="code">{f.coords || '-'}</span></p>
 				</div>
 			{/if}
 			<label class="wz-field"><span class="wz-label">{t('Result')}</span><select class="wz-input" bind:value={f.result}>{#each Object.entries(RESULT) as [v, r] (v)}<option value={v}>{t(r[1])}</option>{/each}</select></label>

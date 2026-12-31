@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Notifikasi (board kanvas c-notif / notif; dipakai pelanggan & staf)
+	 * KONTRAK LAYOUT - Notifikasi (board kanvas c-notif / notif; dipakai pelanggan & staf)
 	 * Satu kartu: `.nt-bar` (tab Semua / Belum Dibaca + jumlah; HP jadi select) + tombol ghost "Tandai Semua Dibaca"
 	 *   (HP: "Tandai Dibaca") → daftar `.wz-notif` (titik belum dibaca, judul, isi dengan nominal `.rp`, waktu kanan).
 	 * Klik membuka /notifications/{id} (server menandai dibaca lalu mengarahkan ke tautannya).

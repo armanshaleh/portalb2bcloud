@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pengaturan (board kanvas settings / settings-pay / settings-email / settings-sk), hanya Administrator/Direktur
+	 * KONTRAK LAYOUT - Pengaturan (board kanvas settings / settings-pay / settings-email / settings-sk), hanya Administrator/Direktur
 	 * Satu kartu: wz-tabsx (Perusahaan, Pembayaran, Email, S&K Penawaran; jadi dropdown bila tidak muat, HP selalu dropdown).
 	 * Perusahaan: set-g 2 kolom (Telepon maks 4 | Website + NPWP; Email Sales | Billing, Finance | Procurement, Legal), kotak 3 kantor
 	 *   of-g, kaki wz-foot (Terakhir Diubah kiri, Simpan Pengaturan kanan). Pembayaran: pay-sec Rekening (2 textarea) + Jatuh Tempo
@@ -230,7 +230,7 @@
 											<label class="wz-field"><span class="wz-label">{t('Port')}</span><input class="wz-input" placeholder="465" type="number" min="1" max="65535" bind:value={v.port as string} /></label></div>
 										<label class="wz-field"><span class="wz-label">{t('Security')}</span><select class="wz-input" bind:value={v.security as string}><option value="starttls">STARTTLS (587)</option><option value="tls">SSL/TLS (465)</option><option value="none">{t('None (local relay)')}</option></select></label>
 										<div class="f2"><label class="wz-field"><span class="wz-label">{t('Username')}</span><input class="wz-input" maxlength="255" placeholder={m.address} autocomplete="off" bind:value={v.username as string} /></label>
-											<label class="wz-field"><span class="wz-label">{t('Password')}</span><input class="wz-input" type="password" maxlength="255" autocomplete="new-password" placeholder={m.saved_pw ? t('Saved — leave empty to keep') : ''} bind:value={v.password as string} /></label></div>
+											<label class="wz-field"><span class="wz-label">{t('Password')}</span><input class="wz-input" type="password" maxlength="255" autocomplete="new-password" placeholder={m.saved_pw ? t('Saved - leave empty to keep') : ''} bind:value={v.password as string} /></label></div>
 										{#if m.saved_pw}<label class="check"><input type="checkbox" bind:checked={v.clear_password as boolean} /><span>{t('Remove the Saved Password')}</span></label>{/if}
 									{:else}
 										<p class="cap">{t('Emails from this address go out through the System until this mailbox is enabled.')}</p>

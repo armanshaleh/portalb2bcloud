@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Produk & Harga (board kanvas products)
+	 * KONTRAK LAYOUT - Produk & Harga (board kanvas products)
 	 * g.gmain: kiri Katalog (Tambah Produk, daftar kode, nama, harga / satuan + lencana aktif); kanan stack: Kategori per lini
 	 *   (tambah/ubah/hapus untuk C Level/Administrator/Direktur, S&K template), Harga Khusus Pelanggan, Kalkulator Pro-Rata.
 	 */

@@ -1,4 +1,4 @@
-//! Wise Zone B2B portal — PT Arta Teletama Teknologi.
+//! Wise Zone B2B portal - PT Arta Teletama Teknologi.
 //! Rust (axum) + PostgreSQL rewrite of the former TanStack Start + Supabase app.
 
 mod auth;
@@ -117,7 +117,7 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
     let state = build_state(cfg, db).await?;
     let none_yet: bool = sqlx::query_scalar("SELECT NOT EXISTS (SELECT 1 FROM user_roles WHERE role = 'direktur')").fetch_one(&state.db).await?;
     if none_yet {
-        tracing::warn!("no superuser yet — run: wise-zone create-superuser --email you@company.com");
+        tracing::warn!("no superuser yet - run: wise-zone create-superuser --email you@company.com");
     }
 
     // Hourly housekeeping: billing lifecycle (idempotent) + expired sessions/reset tokens.
@@ -189,7 +189,7 @@ async fn serve(cfg: config::Config, db: sqlx::PgPool) -> Result<()> {
         });
     }
     if state.cfg.captcha_disabled {
-        tracing::warn!("CAPTCHA_DISABLED=true — only use this for local testing");
+        tracing::warn!("CAPTCHA_DISABLED=true - only use this for local testing");
     }
 
     let app = routes::router(state);

@@ -17,7 +17,7 @@
 		<span class="wz-label">{t('Feasibility check')}</span>
 		<div class="g g3">
 			{#each [['capacity_ok', 'Capacity meets the minimum'], ['device_ok', 'Devices (modem, SFP)'], ['cable_ok', 'Cable / core']] as [k, l] (k)}
-				<label class="wz-field"><span class="wz-hint">{t(l)}</span><select class="wz-input" bind:value={f[k]}><option value="">—</option><option value="PASS">{t('Feasible')}</option><option value="FAIL">{t('Not feasible')}</option></select></label>
+				<label class="wz-field"><span class="wz-hint">{t(l)}</span><select class="wz-input" bind:value={f[k]}><option value="">-</option><option value="PASS">{t('Feasible')}</option><option value="FAIL">{t('Not feasible')}</option></select></label>
 			{/each}
 		</div>
 	</div>

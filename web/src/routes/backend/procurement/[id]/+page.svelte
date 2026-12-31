@@ -1,9 +1,9 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail PO (board kanvas po)
+	 * KONTRAK LAYOUT - Detail PO (board kanvas po)
 	 * Header: kembali, nomor PO + lencana status, "vendor", aksi PDF.
 	 * Draf: banner revisi (bila ada) + kartu isian PO (sama dengan PO Baru) + zona Batalkan PO.
-	 * Lainnya: g.gmain — kiri kartu PO (kv vendor/tanggal/pembayaran/SPH/layanan, tabel item, total) + Berkas; kanan Langkah
+	 * Lainnya: g.gmain - kiri kartu PO (kv vendor/tanggal/pembayaran/SPH/layanan, tabel item, total) + Berkas; kanan Langkah
 	 *   (timeline) + Langkah Berikutnya (setujui/revisi, kirim ke vendor, konfirmasi, terima, faktur vendor, bayar).
 	 */
 	import '$lib/pages/po.css';
@@ -135,10 +135,10 @@
 					<CardHead title={t('Steps')} />
 					<div class="tl">
 						{#each steps as [done, title, cap] (title)}
-							<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!done}><Icon name={done ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t(title)}</p><p class="cap">{done ? cap : '—'}</p></div></div>
+							<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!done}><Icon name={done ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t(title)}</p><p class="cap">{done ? cap : '-'}</p></div></div>
 						{/each}
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no}, <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note}{', '}{po.invoice_match_note}{/if}{:else}—{/if}</p></div></div>
-						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.paid_at}><Icon name={po.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{po.paid_at ? `${date(po.paid_at)}${po.paid_ref ? `, ${po.paid_ref}` : ''}` : '—'}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.vendor_invoice_no}><Icon name={po.vendor_invoice_no ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Vendor Invoice')}</p><p class="cap">{#if po.vendor_invoice_no}{po.vendor_invoice_no}, <span class="rp">{idr(po.vendor_invoice_amount)}</span>{#if d.mismatch} <Badge tone="warning" text={t('Differs from PO')} />{/if}{#if po.invoice_match_note}{', '}{po.invoice_match_note}{/if}{:else}-{/if}</p></div></div>
+						<div class="tl__step"><span class="tl__dot" class:tl__dot--todo={!po.paid_at}><Icon name={po.paid_at ? 'check' : 'clock'} class="wz-icon" /></span><div><p class="tl__t">{t('Paid')}</p><p class="cap">{po.paid_at ? `${date(po.paid_at)}${po.paid_ref ? `, ${po.paid_ref}` : ''}` : '-'}</p></div></div>
 					</div>
 				</section>
 				<div class="wz-card">

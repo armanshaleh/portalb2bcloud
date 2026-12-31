@@ -81,7 +81,7 @@ pub fn pdf_response(bytes: Vec<u8>, name: &str) -> Response {
 }
 
 /// Renders a document to PDF bytes (with its file name, without extension). The recipient block comes from the
-/// customer, or — for a quotation to a prospect — from the prospect (name, phone, email only).
+/// customer, or - for a quotation to a prospect - from the prospect (name, phone, email only).
 /// `viewer`: bahasa akun pengunduh. `None` (email, tautan publik) = bahasa akun pelanggan.
 pub async fn build_pdf(state: &AppState, doc: BillingDoc, viewer: Option<&str>) -> AppResult<(Vec<u8>, String)> {
     let id = doc.id;
@@ -312,12 +312,12 @@ async fn bill_extra(state: &AppState, doc: &BillingDoc, items: &[BillingItem], l
             if extra.fiber && is_backhaul(&state.db, &mrc_names).await? {
                 // Backhaul: lokasi layanan = titik interkoneksi pilihan pelanggan, titik B = last mile.
                 extra.sites.push(("Lokasi layanan", "Service location", or(pop, later)));
-                extra.sites.push(("Titik B", "Point B", or(place, "\u{2014}")));
+                extra.sites.push(("Titik B", "Point B", or(place, "-")));
             } else if extra.fiber {
-                extra.sites.push(("Lokasi layanan", "Service location", or(place, "\u{2014}")));
+                extra.sites.push(("Lokasi layanan", "Service location", or(place, "-")));
             } else {
                 extra.sites.push(("Lokasi layanan", "Service location", or(place.trim_start_matches("Titik interkoneksi ").to_string(), later)));
-                extra.sites.push(("Titik B", "Point B", or(point_b, "\u{2014}")));
+                extra.sites.push(("Titik B", "Point B", or(point_b, "-")));
             }
         }
     } else {
@@ -2242,7 +2242,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 7.0;
                 for row in &tb.rows {
-                    let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "—" } else { v }, 6.8, xs.get(i).map(|x| x.1 - x.0 - 3.6).unwrap_or(30.0))).collect();
+                    let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| wrap_mm(if v.is_empty() { "-" } else { v }, 6.8, xs.get(i).map(|x| x.1 - x.0 - 3.6).unwrap_or(30.0))).collect();
                     let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
                     room!(n * 3.3 + 3.0);
                     for (i, lines) in cells.iter().enumerate() {
@@ -2336,7 +2336,7 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         head_row(&pen, y);
         y -= 9.4 + head_extra;
         for row in &tb.rows {
-            let cells: Vec<Vec<(String, bool)>> = row.iter().enumerate().map(|(i, v)| runs(if v.is_empty() { "—" } else { v }, 7.6, xs.get(i).map(|x| x.1 - x.0 - 5.0).unwrap_or(30.0))).collect();
+            let cells: Vec<Vec<(String, bool)>> = row.iter().enumerate().map(|(i, v)| runs(if v.is_empty() { "-" } else { v }, 7.6, xs.get(i).map(|x| x.1 - x.0 - 5.0).unwrap_or(30.0))).collect();
             let n = cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
             room!(n * 3.8 + 4.0);
             for (i, lines) in cells.iter().enumerate() {

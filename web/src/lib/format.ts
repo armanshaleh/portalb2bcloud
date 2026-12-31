@@ -14,7 +14,7 @@ export function idr(n: number | null | undefined): string {
 
 /** "17 Dec 2026": a plain date stays as it is; a timestamp is read in Jakarta time. */
 export function date(v: string | null | undefined): string {
-	if (!v) return '—';
+	if (!v) return '-';
 	let y: number, m: number, d: number;
 	if (/^\d{4}-\d{2}-\d{2}$/.test(v)) [y, m, d] = v.split('-').map(Number), (m -= 1);
 	else {
@@ -34,12 +34,12 @@ export function filesize(n: number): string {
 	if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
 	return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
-export const ms = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(1)} ms`);
-export const pct = (n: number | null | undefined) => (n == null ? '—' : `${n.toFixed(n === 100 ? 0 : 2)}%`);
+export const ms = (n: number | null | undefined) => (n == null ? '-' : `${n.toFixed(1)} ms`);
+export const pct = (n: number | null | undefined) => (n == null ? '-' : `${n.toFixed(n === 100 ? 0 : 2)}%`);
 
 /** "17 Dec 2026 09:12" (Jakarta time). */
 export function datetime(v: string | null | undefined): string {
-	if (!v) return '—';
+	if (!v) return '-';
 	const j = new Date(new Date(v).getTime() + 7 * 3600 * 1000);
 	const p = (n: number) => String(n).padStart(2, '0');
 	return `${date(v)} ${p(j.getUTCHours())}:${p(j.getUTCMinutes())}`;

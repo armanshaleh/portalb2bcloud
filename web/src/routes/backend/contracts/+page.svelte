@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Dokumen Lain (board kanvas contracts)
+	 * KONTRAK LAYOUT - Dokumen Lain (board kanvas contracts)
 	 * Satu kartu selebar penuh: tab dokumen layanan (ke /docs) + "Dokumen Lain" → daftar (judul, "kode, pelanggan, mulai – akhir",
 	 *   jenis, hapus). Unggah Dokumen berupa popup dari tombol di kepala kartu.
 	 */

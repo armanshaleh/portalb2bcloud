@@ -20,7 +20,7 @@ fn bearer(headers: &HeaderMap) -> Option<String> {
         .filter(|t| !t.is_empty())
 }
 
-/// POST /api/public/cron/billing-lifecycle — `Authorization: Bearer <CRON_SECRET>`.
+/// POST /api/public/cron/billing-lifecycle - `Authorization: Bearer <CRON_SECRET>`.
 pub async fn cron_lifecycle(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let Some(current) = state.cfg.cron_secret.as_deref() else {
         return (StatusCode::SERVICE_UNAVAILABLE, "CRON_SECRET not configured").into_response();
@@ -77,7 +77,7 @@ fn parse_kuma_time(t: Option<&str>) -> DateTime<Utc> {
     parsed.filter(|d| *d <= now + chrono::Duration::minutes(5)).unwrap_or(now)
 }
 
-/// POST /api/public/uptime/webhook — Bearer `UPTIME_KUMA_WEBHOOK_SECRET` (or `?token=`).
+/// POST /api/public/uptime/webhook - Bearer `UPTIME_KUMA_WEBHOOK_SECRET` (or `?token=`).
 pub async fn uptime_webhook(State(state): State<AppState>, headers: HeaderMap, Query(q): Query<TokenQuery>, body: axum::body::Bytes) -> Response {
     let Some(secret) = crate::settings::kuma_token(&state).await else {
         return (StatusCode::SERVICE_UNAVAILABLE, "Webhook not configured").into_response();
@@ -91,7 +91,7 @@ pub async fn uptime_webhook(State(state): State<AppState>, headers: HeaderMap, Q
     };
     let kuma_id = payload.monitor.as_ref().map(|m| m.id).or_else(|| payload.heartbeat.as_ref().and_then(|h| h.monitor_id));
     let (Some(hb), Some(kuma_id)) = (payload.heartbeat, kuma_id) else {
-        // Kuma's "test notification" has no heartbeat — acknowledge it.
+        // Kuma's "test notification" has no heartbeat - acknowledge it.
         return Json(json!({ "ok": true, "test": true })).into_response();
     };
     let status = match hb.status {

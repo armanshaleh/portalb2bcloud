@@ -10,7 +10,7 @@ Logo: `docs/brand/`. Contoh dokumen asli tidak disimpan di repo (berisi data cus
 - Wise Zone **seluruhnya enterprise**, tiga kategori:
   - **Wise Cloud**: colocation, dedicated server (produk katalog).
   - **Wise Network**: internet fiber optik, bandwidth, IP transit, content.
-  - **Wise Managed**: cakupan luas — **jual perangkat** dan semua **pekerjaan fisik** (setup jaringan kantor,
+  - **Wise Managed**: cakupan luas - **jual perangkat** dan semua **pekerjaan fisik** (setup jaringan kantor,
     setup router provider, instalasi, dll.), juga **remote hands** dan **managed service**.
 - **Wise Cloud Retail** (hosting, VPS, VPN; tagihan ikut tanggal beli, tanpa pro-rata) ada di **WHMCS**:
   sama sekali terpisah, tanpa tautan/integrasi, masih wacana. Customer retail yang naik ke dedicated/colocation
@@ -190,7 +190,7 @@ Invoice termin terbit otomatis saat dokumen terkait disetujui.
 | SPH perubahan layanan | CTO < Rp10 jt / Direktur ≥ Rp10 jt | Customer |
 | PKS | Direktur | Customer + meterai |
 | PO vendor | CTO ≤ Rp1 jt / Direktur > Rp1 jt | Vendor |
-| Invoice | Admin | — |
+| Invoice | Admin | - |
 
 Isi acuan dari contoh: Formulir Berlangganan bilingual (data penanggung jawab, perusahaan, jenis usaha, PIC
 keuangan & teknis, klausul), SPH dengan baris OTC/MRC + 15 syarat & ketentuan, Berita Acara Teknis (tanggal
@@ -216,7 +216,7 @@ dokumen. Menggantikan `ENT-26-00001`.
 3. ✅ Sales: prospek, SPH (approval, PDF, email), undangan (selesai 16 Des 2026):
    menu **Sales** (prospek: nama + email + telepon; status Aktif → Diundang → Terdaftar / Batal);
    quotation untuk pelanggan maupun prospek, baris dari katalog; approval < Rp10 jt CTO (role admin),
-   ≥ Rp10 jt Direktur (superuser) — role lengkap menyusul di tahap 4; kirim quotation via email (PDF + link
+   ≥ Rp10 jt Direktur (superuser) - role lengkap menyusul di tahap 4; kirim quotation via email (PDF + link
    pribadi `/q/…`); customer setuju lewat link / portal (personal: tombol Setuju, enterprise: unggah scan bertanda
    tangan & cap) atau staff mencatat persetujuan; prospek otomatis dapat undangan, data & quotation pindah ke
    pelanggan setelah registrasi. Pengingat follow-up Managed 3 bulan setelah BAST menunggu BAST (tahap 4).
@@ -227,7 +227,7 @@ dokumen. Menggantikan `ENT-26-00001`.
      < Rp10 jt CTO, ≥ Rp10 jt Direktur. Sales hanya melihat quotation; invoice untuk finance (Direktur/CTO/Admin).
    - 4b-1 ✅ mesin dokumen layanan + FAB (Formulir Berlangganan): otomatis saat quotation Network diterima & pelanggan terverifikasi; pelanggan/staf isi lokasi instalasi + PIC; approval CTO/Direktur; PDF; ENT upload scan TTD basah + meterai, IND klik Setuju; nomor FAB-ENT/ATT/26/XII/0001.
    - 4b-2 ✅ Berita Acara (BA) + SPK: BA otomatis dibuat (draft) saat FAB ditandatangani; staf isi jadwal instalasi, tanggal bayar OTC, termin (lunas / 50-50 / persen bebas, jarak hari); approval CTO/Direktur; pelanggan tanda tangan seperti FAB; setelah BA ditandatangani invoice OTC dibuat per termin (menunggu approval di Tagihan). SPK diterbitkan NOC/Manager dari BA yang sudah ditandatangani → teknisi (bisa lebih dari satu) atau vendor; status Ditugaskan → Berangkat → Di lokasi → Selesai; minimal 3 foto; catatan, SN & IP perangkat; teknisi hanya melihat SPK miliknya tanpa harga; nomor SPK/ATT/26/XII/0001; PDF SPK.
-   - 4b-3 ✅ BAA (otomatis setelah SPK selesai; approval Manager/CTO/Direktur; layanan aktif, tagihan belum jalan), trial 7 hari (Network; tanggal akhir dicatat, BAST baru bisa diajukan setelah trial — approver bisa menutup lebih awal, tercatat di audit), BAST (approval CTO/Direktur; tagihan bulanan mulai dari tanggal BAST), PKS (masa kontrak & tanggal mulai; approval Direktur saja; meterai untuk ENT; kontrak tercatat di layanan). Termin standar 50% DP → 30% setelah BAA → 20% setelah BAST (invoice terbit otomatis di tiap tahap); SPK baru bisa diterbitkan setelah invoice pertama lunas (CTO/Direktur bisa override, tercatat).
+   - 4b-3 ✅ BAA (otomatis setelah SPK selesai; approval Manager/CTO/Direktur; layanan aktif, tagihan belum jalan), trial 7 hari (Network; tanggal akhir dicatat, BAST baru bisa diajukan setelah trial - approver bisa menutup lebih awal, tercatat di audit), BAST (approval CTO/Direktur; tagihan bulanan mulai dari tanggal BAST), PKS (masa kontrak & tanggal mulai; approval Direktur saja; meterai untuk ENT; kontrak tercatat di layanan). Termin standar 50% DP → 30% setelah BAA → 20% setelah BAST (invoice terbit otomatis di tiap tahap); SPK baru bisa diterbitkan setelah invoice pertama lunas (CTO/Direktur bisa override, tercatat).
    - 4c ✅ Wise Cloud: quotation diterima → order (layanan menunggu approval Direktur/CTO/Manager; OTC ikut invoice pertama sebagai setup fee) → setelah diaktifkan PKS terbit. Wise Managed: quotation diterima → BA proyek (Nilai Proyek; lunas / termin 50-30-20 / DP 70% + 30% saat barang dikirim; pilihan dengan instalasi atau barang saja) → SPK → BAA → BAST (nomor seri & garansi); barang saja langsung ke BAST.
    - 4d ✅ Template tanda tangan: tiap staf mengunggah PNG di Akun saya (privat, hanya pemiliknya yang bisa melihat); dicetak di PDF hanya setelah dokumen disetujui olehnya (FAB/BA/BAST: CTO, BAA: Manager, PKS: Direktur, SPK: penerbit). Personal: PDF mencantumkan "Disetujui secara elektronik oleh [nama] pada [tanggal]".
    - 4e ✅ Janji bayar (finance, maks 90 hari ke depan) menunda tugas suspend; tugas "perlu suspend" untuk NOC bila 3 bulan tagihan belum dibayar tanpa janji bayar (NOC mematikan di perangkat lalu konfirmasi); denda putus kontrak otomatis saat layanan diterminasi sebelum kontrak berakhir (50% × MRC × sisa bulan, bulan berjalan dihitung) sebagai draft invoice; follow-up sales 3 bulan setelah BAST Managed. **Lifecycle lama tidak lagi men-suspend/menerminasi otomatis** (H+7/H+30 kini hanya pengingat), sesuai aturan suspend manual.
@@ -250,4 +250,4 @@ dokumen. Menggantikan `ENT-26-00001`.
 
 ## 10. Masih dibutuhkan
 - Data: **mulai dari nol** (tidak ada impor customer lama). **Katalog produk diinput sendiri** di portal.
-- Domain portal (menyusul; hanya untuk alamat portal, link email/undangan/SPH dan pengirim email — bukan untuk dokumen).
+- Domain portal (menyusul; hanya untuk alamat portal, link email/undangan/SPH dan pengirim email - bukan untuk dokumen).

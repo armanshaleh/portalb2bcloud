@@ -538,7 +538,7 @@ pub async fn file_attachment(State(state): State<AppState>, user: CurrentUser, P
     serve_file(&state, &path, &mime, &name, true).await
 }
 
-/// Faktur pajak (kunci: id dokumen tagihan) — pelanggan pemilik atau staf keuangan.
+/// Faktur pajak (kunci: id dokumen tagihan) - pelanggan pemilik atau staf keuangan.
 pub async fn file_tax_invoice(State(state): State<AppState>, user: CurrentUser, Path(id): Path<Uuid>) -> AppResult<Response> {
     let (customer_id, path, name): (Uuid, String, String) = sqlx::query_as(
         "SELECT d.customer_id, t.storage_path, t.original_name FROM tax_invoices t JOIN billing_documents d ON d.id = t.document_id WHERE t.document_id = $1",
@@ -644,7 +644,7 @@ pub async fn notifications_page(State(state): State<AppState>, headers: HeaderMa
         link: Option<String>,
         read_at: Option<DateTime<Utc>>,
         created_at: DateTime<Utc>,
-        /// Title and body as shown (translated, status codes as words) — for the app.
+        /// Title and body as shown (translated, status codes as words) - for the app.
         #[sqlx(default)]
         title_text: String,
         #[sqlx(default)]

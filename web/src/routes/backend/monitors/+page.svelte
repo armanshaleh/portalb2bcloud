@@ -1,7 +1,7 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Monitor Jaringan staf (board kanvas monitors)
-	 * [Koneksi Uptime Kuma — superuser: URL webhook + token, salin] → [form Tambah Monitor, dibuka dari tombol] → baris judul
+	 * KONTRAK LAYOUT - Monitor Jaringan staf (board kanvas monitors)
+	 * [Koneksi Uptime Kuma - superuser: URL webhook + token, salin] → [form Tambah Monitor, dibuka dari tombol] → baris judul
 	 *   "Monitor N" + Tambah Monitor → grid g3 kartu monitor (Kuma #, jumlah pelanggan, Pengaturan & Akses). Muat ulang 30 detik.
 	 */
 	import '$lib/pages/monitors.css';

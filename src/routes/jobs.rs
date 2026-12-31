@@ -261,14 +261,14 @@ pub fn period_line(name: &str, price: i64, cycle: &str, start: NaiveDate) -> (St
         let next = first_of_next_month(start);
         let last = next.pred_opt().unwrap();
         return (
-            format!("{name} — {} to {} {} (pro-rata)", start.format("%d"), last.format("%d"), month_label(start)),
+            format!("{name} - {} to {} {} (pro-rata)", start.format("%d"), last.format("%d"), month_label(start)),
             calc::pro_rata(price, start),
             next,
         );
     }
     let next = add_months(start, months);
     let label = if months == 1 { month_label(start) } else { format!("{} – {}", month_label(start), month_label(next.pred_opt().unwrap())) };
-    (format!("{name} — {label}"), price * months, next)
+    (format!("{name} - {label}"), price * months, next)
 }
 
 /// Every period of a service that starts before `until` (exclusive), e.g. activated 15 Nov and invoiced
@@ -347,7 +347,7 @@ pub async fn run_recurring(state: &AppState) -> AppResult<u32> {
                     lines.push((Line { description: desc, quantity: Decimal::ONE, unit_price: amount }, s.id, "MRC"));
                 }
                 if !s.setup_billed && s.setup_fee > 0 {
-                    lines.push((Line { description: format!("{} — one-time setup fee", s.service_name), quantity: Decimal::ONE, unit_price: s.setup_fee }, s.id, "OTC"));
+                    lines.push((Line { description: format!("{} - one-time setup fee", s.service_name), quantity: Decimal::ONE, unit_price: s.setup_fee }, s.id, "OTC"));
                 }
                 sqlx::query("UPDATE user_services SET next_invoice_date = $2, setup_billed = true WHERE id = $1").bind(s.id).bind(next).execute(&mut *tx).await?;
             }
@@ -428,7 +428,7 @@ mod tests {
         let (p, next) = periods_until("Colo", 3_000_000, "MONTHLY", d("2026-11-15"), d("2027-01-01"));
         assert_eq!(p.len(), 2);
         assert!(p[0].0.contains("pro-rata"));
-        assert_eq!(p[1], ("Colo — Dec 2026".to_string(), 3_000_000));
+        assert_eq!(p[1], ("Colo - Dec 2026".to_string(), 3_000_000));
         assert_eq!(next, d("2027-01-01"));
         assert_eq!(invoice_month(d("2026-11-25")), d("2026-12-01"));
         assert_eq!(invoice_month(d("2026-12-01")), d("2026-12-01"));
@@ -444,13 +444,13 @@ mod tests {
         assert!(desc.contains("pro-rata"));
         let (desc, amt, next) = period_line("Colo", 3_000_000, "MONTHLY", next);
         assert_eq!((amt, next), (3_000_000, d("2027-01-01")));
-        assert_eq!(desc, "Colo — Dec 2026");
+        assert_eq!(desc, "Colo - Dec 2026");
     }
     #[test]
     fn quarterly_and_annual_periods() {
         let (desc, amt, next) = period_line("IP", 100, "QUARTERLY", d("2026-12-01"));
         assert_eq!((amt, next), (300, d("2027-03-01")));
-        assert_eq!(desc, "IP — Dec 2026 – Feb 2027");
+        assert_eq!(desc, "IP - Dec 2026 – Feb 2027");
         let (_, amt, next) = period_line("IP", 100, "ANNUALLY", d("2026-01-01"));
         assert_eq!((amt, next), (1200, d("2027-01-01")));
         assert_eq!(add_months(d("2026-01-31"), 1), d("2026-02-28"));

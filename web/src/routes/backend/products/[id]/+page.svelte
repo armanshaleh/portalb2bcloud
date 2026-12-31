@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Tambah / Ubah Produk (board kanvas product-edit)
+	 * KONTRAK LAYOUT - Tambah / Ubah Produk (board kanvas product-edit)
 	 * Header: kembali, nama produk, "SKU, lini, kategori". g.g2: Informasi Produk (SKU + Nama, Deskripsi, Kategori per lini)
 	 *   | Harga & Tampilan (Harga + Satuan, Biaya Setup, Tampil di Portal Publik/Privat, Aktif, Simpan). HP satu kolom.
 	 */
@@ -72,7 +72,7 @@
 					{#if cloud}
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Included Power (A)')}</span><input placeholder="10" class="wz-input" inputmode="numeric" maxlength="3" bind:value={f.power_amp} /><p class="wz-hint">{t('Colocation only: per rack, or per device for unit space.')}</p></label>
-							<label class="wz-field"><span class="wz-label">{t('Extra Power Rate')}</span><select class="wz-input" bind:value={f.excess_product_id}><option value="">—</option>{#each d.others as [oid, code, oname] (oid)}<option value={oid}>{code} - {oname}</option>{/each}</select><p class="wz-hint">{t('Colocation only: the product that prices each extra 1 A.')}</p></label>
+							<label class="wz-field"><span class="wz-label">{t('Extra Power Rate')}</span><select class="wz-input" bind:value={f.excess_product_id}><option value="">-</option>{#each d.others as [oid, code, oname] (oid)}<option value={oid}>{code} - {oname}</option>{/each}</select><p class="wz-hint">{t('Colocation only: the product that prices each extra 1 A.')}</p></label>
 						</div>
 					{/if}
 					<label class="wz-field"><span class="wz-label">{t('Category')}</span>

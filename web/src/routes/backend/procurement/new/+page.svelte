@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — PO Baru (board kanvas po-new)
+	 * KONTRAK LAYOUT - PO Baru (board kanvas po-new)
 	 * Header: kembali ke Pengadaan. Banner info batas persetujuan → kartu bersekat: 1 Pesanan (g3), 2 Item (baris), 3 Catatan
 	 *   → Simpan Draf / Ajukan Persetujuan.
 	 */

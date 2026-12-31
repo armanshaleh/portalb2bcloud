@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pengadaan Vendor (board kanvas proc)
+	 * KONTRAK LAYOUT - Pengadaan Vendor (board kanvas proc)
 	 * Satu kartu "Pesanan Pembelian": lt-top tab Aktif/Menunggu Persetujuan/Perlu Dibayar/Lunas/Semua + PO Baru → lt-bar
 	 *   Vendor, Laporan Biaya → daftar nomor PO, "vendor, layanan, tanggal, penawaran vendor", nominal + lencana.
 	 */

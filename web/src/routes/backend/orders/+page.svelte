@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pesanan staf (board kanvas orders / orders-inq / order-mgd)
+	 * KONTRAK LAYOUT - Pesanan staf (board kanvas orders / orders-inq / order-mgd)
 	 * Satu kartu "Permintaan Masuk": tab Pesanan / Permintaan Layanan / Disetujui / Ditolak (select di bawah 450px) → daftar:
 	 *   produk × jumlah atau "Lini, kebutuhan", meta pelanggan, siklus, tanggal, catatan, SPH; aksi kanan Tolak (alasan) +
 	 *   Buat SPH, selain itu lencana status. HP: aksi turun ke bawah baris.

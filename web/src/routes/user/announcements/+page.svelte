@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Pengumuman pelanggan (board kanvas c-ann)
+	 * KONTRAK LAYOUT - Pengumuman pelanggan (board kanvas c-ann)
 	 * Grid `.ann-g` kartu pengumuman: baris lencana kategori + waktu (cap) → judul 16/24 tebal → isi (muted, pre-line) →
 	 *   lampiran sebagai `.wz-lrow` (ikon, nama, ukuran). Kolom & lebar mengikuti CSS board (HP 1 kolom).
 	 */

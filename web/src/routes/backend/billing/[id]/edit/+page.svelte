@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Revisi Dokumen Tagihan (board kanvas billing-new, mode ubah)
+	 * KONTRAK LAYOUT - Revisi Dokumen Tagihan (board kanvas billing-new, mode ubah)
 	 * Header: kembali ke dokumen, "Revisi NOMOR", "jenis, pelanggan". Banner catatan revisi (bila ada) → kartu: jenis &
 	 *   pelanggan (hanya baca), lini, jatuh tempo, baris item, kurir (SPH), catatan → total → Simpan Revisi & Ajukan Ulang.
 	 */

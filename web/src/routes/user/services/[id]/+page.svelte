@@ -1,6 +1,6 @@
 <script lang="ts">
 	/*
-	 * KONTRAK LAYOUT — Detail Layanan pelanggan (board kanvas c-service)
+	 * KONTRAK LAYOUT - Detail Layanan pelanggan (board kanvas c-service)
 	 * Header: kembali, kode SVC + lencana status & lini, subjudul "nama, Rp / periode" (HP: "Detail Layanan").
 	 * Desktop (≥1024): g.gmain dua kolom: kiri (Rincian kv, Dokumen), kanan (Faktur Terakhir, Bantuan).
 	 * Tablet/HP: satu kolom berurutan. Nilai kv rata kanan; nomor dokumen (code) truncate; tombol Bantuan rata kanan, membungkus di HP.
