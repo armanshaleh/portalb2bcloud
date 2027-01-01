@@ -1819,7 +1819,7 @@ async fn build_doc_pdf(state: &AppState, doc: &ServiceDoc, lang: &str) -> AppRes
         .await?;
         for (label, v) in [
             (t("Place / Date of Birth"), x.0),
-            (t("Position, Mobile, Email"), x.1),
+            (t("Position, Mobile No., Email"), x.1),
             (t("Website"), x.2),
             (t("Deed of Establishment"), x.3),
             (t("Amendment Deed"), x.4),

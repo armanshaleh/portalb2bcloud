@@ -104,7 +104,7 @@
 						<label class="wz-field"><span class="wz-label">{t('Company / Full Name')}</span><input placeholder="PT Contoh Jaya" class="wz-input" bind:value={f.name} minlength="2" maxlength="200" required /></label>
 						<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={f.email} maxlength="255" required /></label>
 						<label class="wz-field"><span class="wz-label">{t('PIC Name')}</span><input class="wz-input" bind:value={f.pic_name} maxlength="120" required={f.customer_type === 'ENT'} placeholder="John Doe" /></label>
-						<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
+						<label class="wz-field"><span class="wz-label">{t('Mobile No.')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required /></label>
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="3" maxlength="2000" bind:value={f.notes}></textarea></label>
 						<div class="row-end"><button class="wz-btn wz-btn--primary" type="submit" disabled={busy}><Icon name="check" class="wz-icon" />{t('Save')}</button></div>
 					</form>
@@ -118,7 +118,7 @@
 						<dt>{t('Type')}</dt><dd>{t(d.p.customer_type === 'ENT' ? 'Enterprise (company)' : 'Personal')}</dd>
 						<dt>{t('Email')}</dt><dd>{d.p.email}</dd>
 						{#if d.p.pic_name}<dt>{t('PIC Name')}</dt><dd>{d.p.pic_name}</dd>{/if}
-						<dt>{t('Phone')}</dt><dd>{d.p.phone}</dd>
+						<dt>{t('Mobile No.')}</dt><dd>{d.p.phone}</dd>
 						{#if d.p.notes}<dt>{t('Notes')}</dt><dd style="white-space: pre-line">{d.p.notes}</dd>{/if}
 					</dl>
 				{/if}

@@ -464,7 +464,7 @@ pub async fn build(
             .collect();
         if !levels.is_empty() {
             s.bar("Escalation levels");
-            s.table(&[("Level", 18.0), ("Person in charge", 80.0), ("Mobile number", 45.0), ("Escalate after", 30.0)], levels);
+            s.table(&[("Level", 18.0), ("Person in charge", 80.0), ("Mobile No.", 45.0), ("Escalate after", 30.0)], levels);
         }
         s.bar("How to report");
         let code = if svc_code.is_empty() { String::new() } else { format!(" ({svc_code})") };

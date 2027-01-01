@@ -161,7 +161,7 @@
 							<label class="set-f"><span class="wz-label">{t('24-Hour Fault Phone')}</span><input class="wz-input" maxlength="60" placeholder="0800-000-000" bind:value={f.noc_phone} /></label>
 							<label class="set-f"><span class="wz-label">{t('Fault Email')}</span><input class="wz-input" type="email" maxlength="120" placeholder="noc@example.com" bind:value={f.noc_email} /></label>
 						</div>
-						<label class="set-f"><span class="wz-label">{t('Escalation Levels')}</span><textarea class="wz-input" rows="4" maxlength="800" placeholder={t('One level per line: Person in charge | Mobile number | Escalate after')} bind:value={f.escalation}></textarea><p class="cap">{t('Max 6 levels, e.g. NOC helpdesk | 0812-0000-0000 | 15 minutes.')}</p></label>
+						<label class="set-f"><span class="wz-label">{t('Escalation Levels')}</span><textarea class="wz-input" rows="4" maxlength="800" placeholder={t('One level per line: Person in charge | Mobile No. | Escalate after')} bind:value={f.escalation}></textarea><p class="cap">{t('Max 6 levels, e.g. NOC helpdesk | +62 812-0000-0000 | 15 minutes.')}</p></label>
 					</div>
 					<div class="of-wrap">
 						<div><p class="wz-label">{t('Office Addresses')}</p><p class="cap">{t('Max 3 offices. Every address is printed in the footer of each document exactly as typed (up to 4 lines per address). Office names can be changed; leave an address empty to hide that office.')}</p></div>

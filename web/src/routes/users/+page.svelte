@@ -317,7 +317,7 @@
 	{/if}
 	<div class="f2">
 		<label class="wz-field"><span class="wz-label">{t('Employee ID (Optional)')}</span><input placeholder="ATT-0012" class="wz-input" maxlength="30" bind:value={fieldData.employee_code} /></label>
-		<label class="wz-field"><span class="wz-label">{t('Phone (Optional)')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={fieldData.phone} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Mobile No. (Optional)')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={fieldData.phone} /></label>
 	</div>
 	<p class="wz-hint">{t('Printed on work orders.')}</p>
 </WzDialog>
@@ -331,7 +331,7 @@
 	<label class="wz-field"><span class="wz-label">{t('Email')}</span><input placeholder="john.doe@example.com" class="wz-input" type="email" bind:value={form.email} required /></label>
 	<div class="f2">
 		<label class="wz-field"><span class="wz-label">{t('Employee ID (Optional)')}</span><input placeholder="ATT-0012" class="wz-input" maxlength="30" bind:value={form.employee_code} /></label>
-		<label class="wz-field"><span class="wz-label">{t('Phone (Optional)')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={form.phone} /></label>
+		<label class="wz-field"><span class="wz-label">{t('Mobile No. (Optional)')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={form.phone} /></label>
 	</div>
 	<label class="wz-field"><span class="wz-label">{t('Level')}</span><select class="wz-input" bind:value={form.level} required><option value="" disabled>{t('Choose a level…')}</option>{#each levelOptions as l (l.code)}<option value={l.code}>{l.label}</option>{/each}</select></label>
 	{#if needsDivisions(form.level)}<p class="wz-label">{t('Divisions')}</p><div class="f2">{#each data?.divisions ?? [] as dv (dv.code)}<label class="check"><input type="checkbox" value={dv.code} bind:group={form.divisions} /> {dv.label}</label>{/each}</div>{/if}

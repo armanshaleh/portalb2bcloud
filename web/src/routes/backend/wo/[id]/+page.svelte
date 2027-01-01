@@ -110,7 +110,7 @@
 					<dt>{t('Address')}</dt><dd style="white-space: pre-line">{wo.site_address || '-'}</dd>
 					{#if d.coords}<dt>{t('Coordinates')}</dt><dd><a href="https://www.google.com/maps?q={d.coords.replace(/\s/g, '')}" target="_blank" rel="noopener">{d.coords}, {t('Open in Maps')}</a></dd>{/if}
 					<dt>{t('Site Contact')}</dt><dd>{wo.site_pic || '-'}</dd>
-					<dt>{t('Phone')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}-{/if}</dd>
+					<dt>{t('Mobile No.')}</dt><dd>{#if wo.site_phone}<a href="tel:{wo.site_phone}">{wo.site_phone}</a>{:else}-{/if}</dd>
 				</dl>
 			</section>
 			{/if}

@@ -687,3 +687,4 @@ Menggantikan bagian lama bila bertentangan.
 - Log Audit: Detail tiap baris bisa dibuka bersamaan; membuka satu tidak menutup yang lain (31 Des 2026).
 - Kolom tanggal/jam tidak boleh terpotong (Safari): di bar saringan lebarnya minimal 168px di tablet/desktop.
 - Nomor telepon genggam selalu disebut "No. HP" (bukan Seluler), di layar, formulir dan dokumen.
+- Label nomor HP orang: Indonesia "No. HP", Inggris "Mobile No." (bukan Mobile, Mobile Phone, Mobile number, atau Phone). Nomor kantor/perusahaan tetap "Telepon" / "Phone".

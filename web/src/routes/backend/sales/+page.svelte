@@ -97,7 +97,7 @@
 						<div class="f2">
 							<label class="wz-field"><span class="wz-label">{t('Email')}</span><input class="wz-input" type="email" bind:value={f.email} maxlength="255" required placeholder="nama@perusahaan.co.id" /></label>
 							<label class="wz-field"><span class="wz-label">{t('PIC Name')}</span><input class="wz-input" bind:value={f.pic_name} maxlength="120" required={f.customer_type === 'ENT'} placeholder="John Doe" /></label>
-							<label class="wz-field"><span class="wz-label">{t('Phone')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required placeholder="+62 812-0000-0000" /></label>
+							<label class="wz-field"><span class="wz-label">{t('Mobile No.')}</span><input class="wz-input" type="tel" bind:value={f.phone} maxlength="32" required placeholder="+62 812-0000-0000" /></label>
 						</div>
 						{#if d.can_assign}<label class="wz-field"><span class="wz-label">{t('Account Manager')}</span><select class="wz-input" bind:value={f.account_manager}><option value="">{t('Myself')}</option>{#each d.managers as m (m.id)}<option value={m.id}>{m.name}</option>{/each}</select></label>{/if}
 						<label class="wz-field"><span class="wz-label">{t('Notes (Optional)')}</span><textarea placeholder={t('Example: short note for the team')} class="wz-input" rows="2" maxlength="2000" bind:value={f.notes}></textarea></label>

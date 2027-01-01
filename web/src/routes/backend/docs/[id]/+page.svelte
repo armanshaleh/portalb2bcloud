@@ -227,7 +227,7 @@
 							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '-'}</dd>
 							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}{/if}
 							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '-'}</dd>
-							{#if v('site_phone')}<dt>{t('Phone')}</dt><dd>{v('site_phone')}</dd>{/if}
+							{#if v('site_phone')}<dt>{t('Mobile No.')}</dt><dd>{v('site_phone')}</dd>{/if}
 						</dl>
 					</section>
 				{:else if draft}
@@ -243,7 +243,7 @@
 							<dt>{t('Address')}</dt><dd style="white-space: pre-line">{v('install_address') || '-'}</dd>
 							{#if v('site_coords')}<dt>{t('Coordinates')}</dt><dd><span class="code">{v('site_coords')}</span><br /><a class="wz-btn wz-btn--link wz-btn--sm" style="padding: 0; min-height: 0" href="https://www.google.com/maps?q={v('site_coords').replace(/ /g, '')}" target="_blank" rel="noopener">{t('Open in Maps')}</a></dd>{/if}
 							<dt>{t('Site Contact')}</dt><dd>{v('site_pic') || '-'}</dd>
-							<dt>{t('Phone')}</dt><dd>{v('site_phone') || '-'}</dd>
+							<dt>{t('Mobile No.')}</dt><dd>{v('site_phone') || '-'}</dd>
 							{#if v('install_date')}<dt>{t('Schedule')}</dt><dd>{date(v('install_date'))}{v('install_time') ? `, ${v('install_time')} WIB` : ''}</dd>{/if}
 							{#if otc > 0 && (doc.service_line === 'NETWORK' || v('flow') === 'PROJECT')}<dt>{t('Installation Fee Payment')}</dt><dd>{termsText(v('otc_terms'))}</dd>{/if}
 						</dl>

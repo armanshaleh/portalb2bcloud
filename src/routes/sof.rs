@@ -202,7 +202,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
         }
         right.push(pair("Jabatan", "Position", bi("Pemilik", "Owner")));
     }
-    right.push(pair("No. HP", "Mobile", dash(crate::util::intl_phone(&mobile))));
+    right.push(pair("No. HP", "Mobile No.", dash(crate::util::intl_phone(&mobile))));
     right.push(("Email".into(), dash(email)));
     b.push(SofBlock::Cols(left, right));
 
@@ -257,7 +257,7 @@ pub async fn content(state: &AppState, doc: &ServiceDoc, items: &[BillingItem], 
             rows.push(pair("Jabatan", "Position", dash(c.and_then(|c| c.4.clone()).unwrap_or_default())));
         }
         rows.extend([
-            pair("No. HP", "Mobile", dash(crate::util::intl_phone(&c.and_then(|c| c.3.clone()).unwrap_or_default()))),
+            pair("No. HP", "Mobile No.", dash(crate::util::intl_phone(&c.and_then(|c| c.3.clone()).unwrap_or_default()))),
             ("Email".into(), dash(c.map(|c| c.2.clone()).unwrap_or_default())),
         ]);
         rows

@@ -36,7 +36,7 @@
 		{/if}
 		<div class="f2">
 			<label class="wz-field"><span class="wz-label">{t(doc.service_line !== 'CLOUD' ? 'Site Contact (Name)' : colo ? 'Person Bringing the Device (Name)' : 'Technical Contact (Name)')}</span><input placeholder="John Doe" class="wz-input" maxlength="120" bind:value={f.site_pic} /></label>
-			<label class="wz-field"><span class="wz-label">{t(doc.service_line !== 'CLOUD' ? 'Site Contact Phone' : 'Phone')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={f.site_phone} /></label>
+			<label class="wz-field"><span class="wz-label">{t(doc.service_line !== 'CLOUD' ? 'Site Contact Mobile No.' : 'Mobile No.')}</span><input placeholder="+62 812-0000-0000" class="wz-input" type="tel" maxlength="32" bind:value={f.site_phone} /></label>
 		</div>
 		<div class="f2">
 			<label class="wz-field"><span class="wz-label">{doc.service_line !== 'CLOUD' ? t('Requested Installation Date') : colo ? t('Device Drop-off Date') : t('Preferred Activation Date')}</span><input data-empty={f.install_date ? undefined : ''} class="wz-input" type="date" bind:value={f.install_date} /></label>

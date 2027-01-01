@@ -165,7 +165,7 @@ pub async fn save_contacts(State(state): State<AppState>, Client(user): Client, 
     }
     for (t, name, _, phone, pos) in rows.iter().chain(optional.iter().filter(|r| !r.1.trim().is_empty())) {
         let who = crate::i18n::tr(match *t { "BILLING" => "Billing", "TECHNICAL" => "Technical", "ADMIN" => "Administration", _ => "Legal" });
-        for (label, key, value) in [("Name", "billing_name", name), ("Position", "billing_position", pos), ("Mobile", "billing_phone", phone)] {
+        for (label, key, value) in [("Name", "billing_name", name), ("Position", "billing_position", pos), ("Mobile No.", "billing_phone", phone)] {
             crate::util::check_field(label, key, value).map_err(|m| AppError::flash(back, format!("{who}, {m}")))?;
         }
     }
