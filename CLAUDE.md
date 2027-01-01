@@ -403,7 +403,7 @@ Pendaftaran memeriksa isi tiap kolom saat klik Lanjut, dan server memeriksa ulan
 - Nama perusahaan, grup, jenis usaha, jabatan: harus berisi huruf.
 - Alamat: minimal 10 karakter, 2 kata.
 - NIK: 16 digit, atau nomor paspor 6–9 karakter huruf dan angka. NPWP: 15 atau 16 digit. NIB: 13 digit.
-- Seluler: diawali 8, 9–12 digit; nomor luar negeri diawali +. Kode pos: 5 digit. Website: http(s)://domain.
+- No. HP: diawali 8, 9–12 digit; nomor luar negeri diawali +. Kode pos: 5 digit. Website: http(s)://domain.
 - Tanggal lahir: minimal 17 tahun. Tanggal akta dan SK: tidak boleh di masa depan.
 - File: KTP/NPWP foto maks 2 MB; dokumen lain PDF maks 10 MB.
 
@@ -579,8 +579,8 @@ Menggantikan bagian lama bila bertentangan.
 - Satu ukuran: garis 25 mm di bawah keterangan, lebar 58 mm, gambar maksimal 46 × 15 mm (`SIGN_LINE`, `SIGN_IMG_W`, `SIGN_IMG_H`).
 
 ### Undangan akun perorangan (`/register`)
-- Semua wajib: kata sandi, nama sesuai KTP, nama merek (`customers.brand_name`, migrasi 0053), NIK, seluler, tempat dan tanggal lahir (minimal 17 tahun), alamat sesuai KTP, foto KTP.
-- Empat kontak (Keuangan, Administrasi, Legal, Teknis) diisi (nama, seluler, email; tanpa jabatan) atau dicentang "Sama dengan penanggung jawab". Penanggung jawab otomatis "Owner"/Pemilik.
+- Semua wajib: kata sandi, nama sesuai KTP, nama merek (`customers.brand_name`, migrasi 0053), NIK, HP, tempat dan tanggal lahir (minimal 17 tahun), alamat sesuai KTP, foto KTP.
+- Empat kontak (Keuangan, Administrasi, Legal, Teknis) diisi (nama, HP, email; tanpa jabatan) atau dicentang "Sama dengan penanggung jawab". Penanggung jawab otomatis "Owner"/Pemilik.
 - Wizard 5 langkah segaya perusahaan (tanpa langkah Perusahaan): Akun → Data Diri → Kontak → Dokumen (KTP) → Konfirmasi (ringkasan + dua pernyataan).
 
 ### Permintaan layanan
@@ -686,3 +686,4 @@ Menggantikan bagian lama bila bertentangan.
 
 - Log Audit: Detail tiap baris bisa dibuka bersamaan; membuka satu tidak menutup yang lain (31 Des 2026).
 - Kolom tanggal/jam tidak boleh terpotong (Safari): di bar saringan lebarnya minimal 168px di tablet/desktop.
+- Nomor telepon genggam selalu disebut "No. HP" (bukan Seluler), di layar, formulir dan dokumen.
