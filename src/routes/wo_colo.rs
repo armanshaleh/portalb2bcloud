@@ -2,7 +2,7 @@
 //! PDF "Terbit" dibekukan saat teknisi mulai; setelah selesai PDF berstatus "Selesai" dengan lampiran datek dan foto.
 //! Password tidak pernah dicetak; disimpan terenkripsi dan setiap pembukaan dicatat di log audit.
 
-use super::billing_pdf::{bi, FormDoc, FormTable, SofBlock};
+use super::billing_pdf::{bi, FormDoc, Grid, SofBlock, SUBHEAD};
 use crate::auth::{CurrentUser, Staff};
 use crate::error::{AppError, AppResult};
 use crate::flash::redirect_ok;
@@ -28,24 +28,30 @@ pub const JOB_TYPES: [(&str, &str); 8] = [
     ("Berhenti layanan", "Service termination"),
 ];
 
-pub const CHECKLIST: [&str; 9] = [
-    "Terima dan cek kondisi perangkat",
-    "Pasang di posisi U sesuai data",
-    "Sambung daya ke PDU",
-    "Sambung port akses dan BMC",
-    "Atur IP P2P dan BMC",
-    "Cetak dan tempel label",
-    "Uji ping dan kecepatan",
-    "Rapikan kabel",
-    "Foto perangkat dan label terpasang",
-];
+/// Daftar periksa WO Colocation mengikuti jenis pekerjaan dan jenis akses.
+pub fn checklist(job: &str, access: &str) -> Vec<String> {
+    let ip = if access == "VROUTER" { "Atur IP akses dan BMC" } else { "Atur IP P2P dan BMC" };
+    let items: Vec<&str> = match job {
+        "Pencabutan perangkat" | "Berhenti layanan" => vec!["Cocokkan perangkat dengan data", "Matikan dan cabut daya", "Lepas kabel akses dan BMC", "Keluarkan dari rak", "Rapikan kabel", "Serah terima perangkat"],
+        "Relokasi" => vec!["Cocokkan perangkat dengan data", "Cabut dari posisi lama", "Pasang di posisi baru", "Sambung daya dan port", "Uji ping dan kecepatan", "Rapikan kabel"],
+        "Upgrade" | "Downgrade" => vec!["Cek perangkat", "Ubah konfigurasi atau bandwidth", "Uji ping dan kecepatan"],
+        "Gangguan / perbaikan" => vec!["Cek kondisi dan indikator", "Perbaiki atau ganti komponen", "Uji ping dan kecepatan", "Rapikan kabel"],
+        _ => vec!["Terima dan cek kondisi perangkat", "Pasang di posisi U sesuai data", "Sambung daya ke PDU", "Sambung port akses dan BMC", ip, "Cetak dan tempel label", "Uji ping dan kecepatan", "Rapikan kabel"],
+    };
+    items.into_iter().map(String::from).collect()
+}
+
+/// Butir yang sudah punya foto bukti.
+async fn with_photo(state: &AppState, id: Uuid) -> AppResult<Vec<String>> {
+    Ok(sqlx::query_scalar("SELECT DISTINCT item FROM work_order_files WHERE work_order_id = $1 AND kind = 'PHOTO' AND item IS NOT NULL").bind(id).fetch_all(&state.db).await?)
+}
 
 /// Isian tingkat WO yang boleh diubah dari layar (selain login).
-const WO_KEYS: [&str; 18] = [
-    "location", "room_row", "rack", "rack_side", "pdu", "power", "access_type", "vrouter_os", "vr_license", "sw_access", "sw_bmc", "bmc_vlan", "bmc_gateway", "ipv6", "dns", "bandwidth", "vr_ip", "usage",
+const WO_KEYS: [&str; 20] = [
+    "location", "room_row", "rack", "rack_side", "pdu", "power", "access_type", "vrouter_os", "vr_license", "sw_access", "sw_bmc", "bmc_vlan", "bmc_gateway", "dns", "bandwidth", "vr_ip", "pub_vlan", "pub_gateway", "lan_vlan", "usage",
 ];
 
-const DEVICE_KEYS: [&str; 14] = ["kind", "kind_other", "name", "brand", "serial", "u_pos", "power", "pdu_outlet", "port", "vlan", "ip", "gateway", "bmc_port", "bmc_ip"];
+const DEVICE_KEYS: [&str; 17] = ["sw_access", "sw_bmc", "kind", "kind_other", "name", "brand", "serial", "u_pos", "power", "pdu_outlet", "port", "vlan", "ip", "ipv6", "gateway", "bmc_port", "bmc_ip"];
 
 fn clip(s: &str, n: usize) -> String {
     s.trim().chars().take(n).collect()
@@ -116,20 +122,20 @@ pub async fn devices(state: &AppState, wo: Uuid) -> AppResult<Vec<Device>> {
 }
 
 /// (nama, ID karyawan, No. HP, peran): penanggung jawab lebih dulu; vendor memakai isian NOC.
-async fn team(state: &AppState, id: Uuid, w: &Row) -> AppResult<Vec<[String; 4]>> {
+async fn team(state: &AppState, id: Uuid, w: &Row) -> AppResult<Vec<[String; 5]>> {
     if w.executor == "VENDOR" {
         let name = [w.vendor_pic.clone().unwrap_or_default(), w.vendor_name.clone().unwrap_or_default()].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-        return Ok(vec![[name, "Vendor".into(), crate::util::pretty_phone(w.vendor_phone.as_deref().unwrap_or_default()), "Penanggung jawab".into()]]);
+        return Ok(vec![[name, "Vendor".into(), crate::util::pretty_phone(w.vendor_phone.as_deref().unwrap_or_default()), "Penanggung Jawab".into(), String::new()]]);
     }
-    let rows: Vec<(Uuid, String, String, String)> = sqlx::query_as(
-        "SELECT u.id, COALESCE(NULLIF(u.full_name, ''), u.email), COALESCE(u.employee_code, ''), COALESCE(u.phone, '')
+    let rows: Vec<(Uuid, String, String, String, String)> = sqlx::query_as(
+        "SELECT u.id, COALESCE(NULLIF(u.full_name, ''), u.email), COALESCE(u.employee_code, ''), COALESCE(u.phone, ''), u.email::text
          FROM work_order_assignees a JOIN users u ON u.id = a.user_id WHERE a.work_order_id = $1 ORDER BY (u.id = $2) DESC NULLS LAST, u.full_name, u.email",
     )
     .bind(id)
     .bind(w.lead_id)
     .fetch_all(&state.db)
     .await?;
-    Ok(rows.into_iter().enumerate().map(|(i, r)| [r.1, r.2, crate::util::pretty_phone(&r.3), if i == 0 { "Penanggung jawab".into() } else { "Pendamping".into() }]).collect())
+    Ok(rows.into_iter().enumerate().map(|(i, r)| [r.1, r.2, crate::util::pretty_phone(&r.3), if i == 0 { "Penanggung Jawab".into() } else { "Pendamping".into() }, r.4]).collect())
 }
 
 /// Data layar WO Colocation; password tidak pernah ikut, hanya tanda sudah terisi.
@@ -144,6 +150,11 @@ pub async fn view_data(state: &AppState, user: &CurrentUser, id: Uuid) -> AppRes
         .into_iter()
         .map(|d| {
             let mut m = d.data.as_object().cloned().unwrap_or_default();
+            for k in ["sw_access", "sw_bmc"] {
+                if !m.contains_key(k) {
+                    m.insert(k.into(), json!(text(&w.colo, k)));
+                }
+            }
             m.insert("id".into(), json!(d.id));
             m.insert("no".into(), json!(d.no));
             m.insert("has_temp".into(), json!(d.bmc_temp_enc.is_some()));
@@ -197,8 +208,17 @@ pub async fn save_info(State(state): State<AppState>, Staff(user): Staff, Path(i
             secrets.insert("vr_pass".into(), json!(seal_secret(&state.cfg.app_secret, &clip(v, 200))));
         }
     }
-    let job = f.get("job_type").filter(|j| JOB_TYPES.iter().any(|x| x.0 == j.as_str())).cloned().or(w.job_type);
-    sqlx::query("UPDATE work_orders SET colo = $2, secrets = $3, job_type = $4 WHERE id = $1").bind(id).bind(Value::Object(colo)).bind(Value::Object(secrets)).bind(job).execute(&state.db).await?;
+    let job = f.get("job_type").filter(|j| JOB_TYPES.iter().any(|x| x.0 == j.as_str())).cloned().or(w.job_type.clone());
+    // Jenis pekerjaan atau akses berubah: daftar periksa disusun ulang, centang dan foto butir yang sama tetap.
+    let access = |c: &Value| text(c, "access_type");
+    let old = (w.job_type.clone(), access(&w.colo));
+    let colo = Value::Object(colo);
+    let items = (old != (job.clone(), access(&colo))).then(|| checklist(job.as_deref().unwrap_or_default(), &access(&colo)));
+    if items.as_ref().is_some_and(|i| i.iter().any(|x| x == "Atur IP akses dan BMC" || x == "Atur IP P2P dan BMC")) {
+        let new = if access(&colo) == "VROUTER" { "Atur IP akses dan BMC" } else { "Atur IP P2P dan BMC" };
+        sqlx::query("UPDATE work_order_files SET item = $2 WHERE work_order_id = $1 AND item IN ('Atur IP akses dan BMC', 'Atur IP P2P dan BMC')").bind(id).bind(new).execute(&state.db).await?;
+    }
+    sqlx::query("UPDATE work_orders SET colo = $2, secrets = $3, job_type = $4, checklist = COALESCE($5, checklist) WHERE id = $1").bind(id).bind(colo).bind(Value::Object(secrets)).bind(job).bind(items).execute(&state.db).await?;
     audit(&state.db, Some(user.id), Some(&user.email), "spk.colo_info", "work_order", Some(id), None).await?;
     Ok(redirect_ok(&back, "Saved."))
 }
@@ -215,9 +235,14 @@ pub async fn add_device(State(state): State<AppState>, Staff(user): Staff, Path(
 }
 
 pub async fn insert_device(state: &AppState, wo: Uuid) -> AppResult<()> {
+    // Switch disalin dari perangkat sebelumnya; teknisi tinggal mengganti bila beda.
     sqlx::query(
-        "WITH n AS (UPDATE work_orders SET device_seq = device_seq + 1 WHERE id = $1 RETURNING device_seq)
-         INSERT INTO wo_devices (work_order_id, no, data) SELECT $1, device_seq, '{\"kind\":\"Server\"}'::jsonb FROM n",
+        "WITH n AS (UPDATE work_orders SET device_seq = device_seq + 1 WHERE id = $1 RETURNING device_seq, colo),
+              p AS (SELECT data FROM wo_devices WHERE work_order_id = $1 ORDER BY no DESC LIMIT 1)
+         INSERT INTO wo_devices (work_order_id, no, data)
+         SELECT $1, n.device_seq, jsonb_strip_nulls(jsonb_build_object('kind', 'Server',
+                'sw_access', COALESCE((SELECT data->>'sw_access' FROM p), n.colo->>'sw_access'),
+                'sw_bmc', COALESCE((SELECT data->>'sw_bmc' FROM p), n.colo->>'sw_bmc'))) FROM n",
     )
     .bind(wo)
     .execute(&state.db)
@@ -265,7 +290,9 @@ pub async fn delete_device(State(state): State<AppState>, Staff(user): Staff, Pa
 
 pub async fn check(State(state): State<AppState>, Staff(user): Staff, Path(id): Path<Uuid>, axum_extra::extract::Form(f): axum_extra::extract::Form<CheckForm>) -> AppResult<Response> {
     let (w, back) = editable(&state, &user, id).await?;
-    let checked: Vec<String> = w.checklist.iter().filter(|c| f.items.contains(c)).cloned().collect();
+    // Butir hanya bisa dicentang bila sudah ada fotonya.
+    let shot = with_photo(&state, id).await?;
+    let checked: Vec<String> = w.checklist.iter().filter(|c| f.items.contains(c) && shot.contains(c)).cloned().collect();
     sqlx::query("UPDATE work_orders SET checked = $2 WHERE id = $1").bind(id).bind(checked).execute(&state.db).await?;
     Ok(redirect_ok(&back, "Saved."))
 }
@@ -368,9 +395,13 @@ pub async fn blocker(state: &AppState, id: Uuid) -> AppResult<Option<&'static st
     if w.checklist.iter().any(|c| !w.checked.contains(c)) {
         return Ok(Some("Tick every item on the checklist first."));
     }
+    let shot = with_photo(state, id).await?;
+    if w.checklist.iter().any(|c| !shot.contains(c)) {
+        return Ok(Some("Add a photo to every checklist item first."));
+    }
     let devs = devices(state, id).await?;
-    if devs.is_empty() || devs.iter().any(|d| ["name", "brand", "serial", "u_pos"].iter().any(|k| text(&d.data, k).is_empty())) {
-        return Ok(Some("Fill in the name, brand, serial number and U position of every device first."));
+    if devs.is_empty() || devs.iter().any(|d| ["brand", "serial", "u_pos"].iter().any(|k| text(&d.data, k).is_empty())) {
+        return Ok(Some("Fill in the brand, serial number and U position of every device first."));
     }
     Ok(None)
 }
@@ -381,7 +412,7 @@ pub async fn summary_sn_ip(state: &AppState, id: Uuid) -> AppResult<Option<(Stri
     if devs.is_empty() {
         return Ok(None);
     }
-    let join = |k: &str| clip(&devs.iter().filter(|d| !text(&d.data, k).is_empty()).map(|d| format!("{} {}", text(&d.data, "name"), text(&d.data, k))).collect::<Vec<_>>().join(", "), 200);
+    let join = |k: &str| clip(&devs.iter().filter(|d| !text(&d.data, k).is_empty()).map(|d| format!("{} {}", d.no, text(&d.data, k))).collect::<Vec<_>>().join(", "), 200);
     Ok(Some((join("serial"), join("ip"))))
 }
 
@@ -393,7 +424,7 @@ pub async fn sac_fields(state: &AppState, ba_id: Uuid) -> AppResult<Vec<(&'stati
     let lines: Vec<String> = devs
         .iter()
         .map(|d| {
-            let name = [format!("{} - {}", d.no, or_dash(text(&d.data, "name"))), kind_of(&d.data), text(&d.data, "brand")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
+            let name = [[d.no.to_string(), text(&d.data, "name")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" - "), kind_of(&d.data), text(&d.data, "brand")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
             format!("{} | {} | {}", name.replace('|', "/"), text(&d.data, "u_pos"), text(&d.data, "serial").replace('|', "/"))
         })
         .collect();
@@ -420,21 +451,6 @@ fn or_dash(v: String) -> String {
     if v.is_empty() { "-".into() } else { v }
 }
 
-fn table(cols: &[(&str, f32)], rows: Vec<Vec<String>>) -> SofBlock {
-    let en = |c: &str| match c {
-        "Nama" => "Name",
-        "Jenis, merek, model" => "Type, brand, model",
-        "Jenis" => "Type",
-        "Merek / model" => "Brand / model",
-        "Daya (A)" => "Power (A)",
-        "Jaringan" => "Network",
-        "BMC (internal)" => "BMC (internal)",
-        other => return other.to_string(),
-    }
-    .to_string();
-    SofBlock::Table(FormTable { title: Some(String::new()), cols: cols.iter().map(|(c, w)| (bi(c, &en(c)), *w, false)).collect(), rows })
-}
-
 fn bar(n: &mut usize, title: &str) -> SofBlock {
     *n += 1;
     SofBlock::Bar(format!("{n}. {title}"), None)
@@ -446,9 +462,11 @@ fn kind_of(d: &Value) -> String {
 }
 
 pub struct PdfContext {
+    pub pic_phone: String,
+    /// Pemberi tugas: nama, jabatan, ID karyawan, email.
+    pub manager: [String; 4],
     pub customer: String,
     pub pic: String,
-    pub quote_no: String,
     pub sof_no: String,
     pub service: String,
     pub schedule: String,
@@ -464,125 +482,165 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     let devs = devices(state, id).await?;
     let team = team(state, id, &w).await?;
     let info = |k: &str| text(&w.colo, k);
-    let code = w.customer_code.replace('-', "");
     let job = w.job_type.clone().unwrap_or_default();
     let vrouter = info("access_type") == "VROUTER";
     let location = [info("location"), info("room_row")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-    let rack = [info("rack"), info("rack_side"), info("pdu")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-    let access = if vrouter { "Akses vRouter".to_string() } else { "Akses P2P".to_string() };
     // Tiap teknisi satu kolom yang dibaca ke bawah; dua orang berdampingan.
-    let person = |m: Option<&[String; 4]>| -> Vec<(String, String)> {
-        m.map(|m| vec![(m[3].clone(), or_dash(m[0].clone())), (t("ID karyawan", "Employee ID"), or_dash(m[1].clone())), (t("No. HP", "Phone"), or_dash(m[2].clone()))])
+    let person = |m: Option<&[String; 5]>| -> Vec<(String, String)> {
+        m.map(|m| vec![(m[3].clone(), or_dash(m[0].clone())), (t("ID Karyawan", "Employee ID"), or_dash(m[1].clone())), (t("No. HP", "Mobile No."), or_dash(m[2].clone())), ("Email".to_string(), or_dash(m[4].clone()))])
             .unwrap_or_default()
     };
     let team_blocks: Vec<SofBlock> = team.chunks(2).map(|pair| SofBlock::Cols(person(pair.first()), person(pair.get(1)))).collect();
-    let port_cols: [(&str, f32); 5] = [("No", 10.0), ("Port", 30.0), ("VLAN", 22.0), ("IP", 50.0), ("Gateway", 0.0)];
-    let net_rows: Vec<Vec<String>> = devs.iter().map(|d| vec![d.no.to_string(), or_dash(text(&d.data, "port")), or_dash(text(&d.data, "vlan")), or_dash(text(&d.data, "ip")), or_dash(text(&d.data, "gateway"))]).collect();
-    let bmc: Vec<&Device> = devs.iter().filter(|d| !text(&d.data, "bmc_port").is_empty() || !text(&d.data, "bmc_ip").is_empty()).collect();
-    let bmc_title = [info("sw_bmc"), Some(info("bmc_vlan")).filter(|v| !v.is_empty()).map(|v| format!("VLAN {v}")).unwrap_or_default(), Some(info("bmc_gateway")).filter(|v| !v.is_empty()).map(|v| format!("gateway {v}")).unwrap_or_default()]
-        .into_iter()
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let access_title = if info("sw_access").is_empty() { access.clone() } else { format!("{access} ({})", info("sw_access")) };
-    let with = |base: &str, extra: &str| if extra.is_empty() { base.to_string() } else { format!("{base} ({extra})") };
-    let vr_rows = |rows: &mut Vec<(String, String)>| {
-        if vrouter {
-            rows.push((t("vRouter", "vRouter"), [info("vrouter_os"), info("vr_ip")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")));
-            if info("vrouter_os") == "CHR" {
-                rows.push((t("Lisensi", "License"), info("vr_license")));
-            }
-            let (ip, ok) = private_ip(&w.colo);
-            let ip = if ip.is_empty() { ip } else { format!("{ip}{}", if ok { " (dikonfirmasi)" } else { "" }) };
-            rows.push((t("Akses Privat", "Private access"), ip));
-        }
-    };
+    let pairs_of = |rows: Vec<(String, String)>| -> Vec<(String, String)> { rows.into_iter().map(|(k, v)| (k, or_dash(v))).collect() };
+    // Terbit dan Selesai memakai susunan yang sama; Selesai hanya menambah hasil kerja dan foto.
+    let status = if done { t("Selesai", "Completed") } else { t("Terbit", "Issued") };
+    doc.summary = Some((
+        vec![(t("ID Pelanggan", "Customer ID"), w.customer_code.clone()), (t("Jenis Pekerjaan", "Type of work"), or_dash(job)), (t("Jadwal", "Schedule"), c.schedule.clone()), ("Status".to_string(), status)],
+        (String::new(), String::new()),
+    ));
     let mut n = 0;
     let mut b: Vec<SofBlock> = Vec::new();
-    let filled = |rows: Vec<(String, String)>| rows.into_iter().map(|(k, v)| (k, or_dash(v))).collect::<Vec<_>>();
-    let status = if done { t("Selesai", "Completed") } else { t("Terbit", "Issued") };
-    let summary_head = vec![(t("ID Pelanggan", "Customer ID"), w.customer_code.clone()), (t("Jenis Pekerjaan", "Type of work"), or_dash(job)), (t("Jadwal", "Schedule"), c.schedule.clone()), ("Status".to_string(), status)];
-    if !done {
-        doc.summary = Some((summary_head, (String::new(), String::new())));
-        b.push(bar(&mut n, &t("Lokasi", "Location")));
-        let rows = vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("Lokasi", "Location"), location), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Rack / PDU", "Rack / PDU"), rack)];
-        b.push(SofBlock::Kv(filled(rows)));
-        b.push(bar(&mut n, &t("Teknisi", "Technicians")));
-        b.extend(team_blocks);
-        b.push(bar(&mut n, &t("Perangkat", "Devices")));
-        b.push(table(
-            &[("No", 10.0), ("Nama", 28.0), ("Jenis, merek, model", 0.0), ("SN", 34.0), ("U", 14.0)],
-            devs.iter().map(|d| vec![d.no.to_string(), or_dash(text(&d.data, "name")), [kind_of(&d.data), text(&d.data, "brand")].into_iter().filter(|s| !s.is_empty() && s != "-").collect::<Vec<_>>().join(", "), or_dash(text(&d.data, "serial")), or_dash(text(&d.data, "u_pos"))]).collect(),
-        ));
-        b.push(bar(&mut n, &access_title));
-        b.push(table(&port_cols, net_rows));
-        let mut rows = Vec::new();
-        vr_rows(&mut rows);
-        if !rows.is_empty() {
-            b.push(SofBlock::Kv(filled(rows)));
-        }
-        if !bmc.is_empty() {
-            b.push(bar(&mut n, &with("BMC", &bmc_title)));
-            b.push(table(&[("No", 10.0), ("Port", 30.0), ("IP", 0.0)], bmc.iter().map(|d| vec![d.no.to_string(), or_dash(text(&d.data, "bmc_port")), or_dash(text(&d.data, "bmc_ip"))]).collect()));
-        }
-        let label = format!("{code} - No - Nama");
-        let mut note = vec![format!("Pasang {} perangkat di rack {}, tempel label {label}. Checklist, hasil dan foto diisi di aplikasi.", devs.len(), or_dash(info("rack")))];
-        if !c.instructions.is_empty() {
-            note.push(c.instructions.clone());
-        }
-        b.push(SofBlock::Note(format!("{}: {}", t("Instruksi", "Instructions"), note.join(" ")), true));
-        b.push(SofBlock::Signatures);
-    } else {
-        doc.summary = Some((summary_head, (String::new(), String::new())));
-        b.push(bar(&mut n, &t("Data pelanggan", "Customer data")));
-        b.push(SofBlock::Kv(filled(vec![(t("Pelanggan", "Customer"), c.customer.clone()), (t("PIC Lokasi", "Site contact"), c.pic.clone()), (t("Penawaran", "Quotation"), c.quote_no.clone()), (t("Formulir Berlangganan", "Subscription form"), c.sof_no.clone())])));
-        b.push(bar(&mut n, &t("Teknisi", "Technicians")));
-        b.extend(team_blocks);
-        b.push(bar(&mut n, &t("Rincian layanan", "Service details")));
-        let mut rows = vec![
-            (t("Layanan", "Service"), c.service.clone()), (t("No. rack", "Rack"), info("rack")), (t("Lokasi", "Location"), info("location")), (t("Sisi rack", "Rack side"), info("rack_side")),
-            (t("Ruang / baris", "Room / row"), info("room_row")), (t("PDU / outlet", "PDU / outlet"), info("pdu")), (t("Daya", "Power"), info("power")), (t("Akses", "Access"), access.clone()),
-            (t("IPv6", "IPv6"), info("ipv6")), (t("Bandwidth", "Bandwidth"), info("bandwidth")), (t("DNS", "DNS"), info("dns")), (t("Pemakaian daya", "Power usage"), info("usage")),
+
+    // Teknisi kita paling atas, supaya petugas data center tidak mengiranya teknisi pelanggan.
+    // `company`: nama PT untuk pelanggan perusahaan, nama lini layanan untuk perorangan.
+    // Kalimatnya dipakai untuk perorangan maupun perusahaan, tanpa nama lini atau PT. Vendor disebut namanya.
+    let team_title = match w.vendor_name.as_deref().filter(|v| w.executor == "VENDOR" && !v.is_empty()) {
+        Some(vendor) => format!("{} {vendor}", t("teknisi vendor", "the vendor technicians of")),
+        None => t("teknisi kami", "our technicians"),
+    };
+    // Format surat perintah: Manager yang bertanda tangan menugaskan teknisi.
+    b.push(bar(&mut n, &t("Penugasan", "Assignment")));
+    let [m_name, m_role, m_code, m_email] = c.manager.clone();
+    b.push(SofBlock::Note(t("Yang bertanda tangan di bawah ini:", "The undersigned:"), false));
+    b.push(SofBlock::Cols(
+        pairs_of(vec![(t("Nama", "Name"), m_name), (t("Jabatan", "Position"), m_role)]),
+        pairs_of(vec![(t("ID Karyawan", "Employee ID"), m_code), ("Email".to_string(), m_email)]),
+    ));
+    b.push(SofBlock::Note(format!("{} {team_title}:", t("Dengan ini menugaskan", "Hereby assigns")), false));
+    b.extend(team_blocks);
+    b.push(SofBlock::Note(
+        t(
+            "Data teknisi di atas adalah benar dan yang bersangkutan ditugaskan melaksanakan pekerjaan di bawah ini. Mohon diberikan akses sesuai jadwal.",
+            "The technician details above are correct and they are assigned to carry out the work below. Please grant access as scheduled.",
+        ),
+        false,
+    ));
+
+    // Data pelanggan dan layanan digabung supaya padat satu halaman.
+    b.push(bar(&mut n, &t("Pelanggan dan Layanan", "Customer and service")));
+    b.push(SofBlock::Cols(
+        {
+            let mut left = pairs_of(vec![(t("Pelanggan", "Customer"), c.customer.clone())]);
+            let pic = pairs_of(vec![(t("Nama", "Name"), c.pic.clone()), (t("No. HP", "Mobile No."), c.pic_phone.clone())]);
+            if !pic.is_empty() {
+                left.push((t("PIC Lokasi", "Site Contact"), SUBHEAD.to_string()));
+                left.extend(pic);
+            }
+            left
+        },
+        pairs_of(vec![
+            (t("Formulir", "Form"), c.sof_no.clone()),
+            (t("Layanan", "Service"), c.service.clone()),
+            (t("Lokasi", "Location"), location),
+            (t("Rack", "Rack"), [info("rack"), info("rack_side")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
+        ]),
+    ));
+
+    // Perangkat dikenali dari nomor, merek, dan posisi U. Catatan diisi teknisi di lokasi.
+    let u_pos = |d: &Device| Some(text(&d.data, "u_pos")).filter(|u| !u.is_empty()).map(|u| format!("U{}", u.trim_start_matches(['U', 'u']))).unwrap_or_default();
+    let label = |d: &Device| or_dash([text(&d.data, "brand"), u_pos(d)].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" "));
+    // Seluruh data jaringan dan akses ada di bagian ini, tidak di rincian layanan.
+    // Switch diisi per perangkat; isian lama di tingkat WO dipakai bila perangkat belum punya.
+    let col = |l: &str, w: f32| (l.to_string(), w);
+    b.push(bar(&mut n, &t("Perangkat", "Devices")));
+    let mut cols = vec![col("No", 7.0), (t("Jenis", "Type"), 18.0), (t("Merek / Model", "Brand / model"), 0.0), col("SN", 34.0), (t("Posisi", "Position"), 14.0)];
+    let mut rows: Vec<Vec<String>> = devs.iter().map(|d| vec![d.no.to_string(), kind_of(&d.data), or_dash(text(&d.data, "brand")), or_dash(text(&d.data, "serial")), or_dash(u_pos(d))]).collect();
+    // Kolom Catatan selalu ada: kosong di WO Terbit untuk ditulis teknisi, terisi di WO Selesai.
+    cols.push((t("Catatan", "Notes"), 55.0));
+    for (row, d) in rows.iter_mut().zip(&devs) {
+        row.push(if done { clip(&or_dash(text(&d.data, "name")), 40) } else { " ".to_string() });
+    }
+    b.push(SofBlock::Grid(Grid { groups: Vec::new(), cols, rows }));
+    b.push(bar(&mut n, &t("Data Teknis", "Technical data")));
+    let head = |s: String| (s, SUBHEAD.to_string());
+    let row = |k: String, v: String| (k, or_dash(v));
+    let public = t("Akses Publik", "Public access");
+    let private = t("Akses Tertutup", "Private access");
+    let bmc = vec![
+        head("BMC".into()),
+        row(t("VLAN BMC", "BMC VLAN"), info("bmc_vlan")),
+        row(t("Gateway BMC", "BMC gateway"), info("bmc_gateway")),
+        row("DNS".into(), info("dns")),
+    ];
+    let (left, right) = if vrouter {
+        let license = if info("vrouter_os") == "CHR" { info("vr_license") } else { String::new() };
+        let (ip, ok) = private_ip(&w.colo);
+        let ip = if ip.is_empty() { ip } else { format!("{ip}{}", if ok { t(" (dikonfirmasi)", " (confirmed)") } else { String::new() }) };
+        let left = vec![
+            head("vRouter".into()),
+            row(t("Tipe", "Type"), [info("vrouter_os"), license].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),
+            row("Bandwidth".into(), info("bandwidth")),
+            row("DNS".into(), info("dns")),
+            head(public.clone()),
+            row("VLAN".into(), info("pub_vlan")),
+            row("IP".into(), info("vr_ip")),
+            row("Gateway".into(), info("pub_gateway")),
         ];
-        if vrouter {
-            rows.retain(|r| r.0 != t("Akses", "Access"));
-        }
-        vr_rows(&mut rows);
-        b.push(SofBlock::Kv(filled(rows)));
-        b.push(bar(&mut n, &t("Perangkat pelanggan", "Customer devices")));
-        b.push(table(
-            &[("No", 10.0), ("Jenis", 22.0), ("Nama", 24.0), ("Merek / model", 0.0), ("SN", 34.0), ("U", 12.0), ("Daya (A)", 18.0)],
-            devs.iter().map(|d| vec![d.no.to_string(), kind_of(&d.data), or_dash(text(&d.data, "name")), or_dash(text(&d.data, "brand")), or_dash(text(&d.data, "serial")), or_dash(text(&d.data, "u_pos")), or_dash(text(&d.data, "power"))]).collect(),
-        ));
-        b.push(bar(&mut n, &t("Checklist dan hasil", "Checklist and results")));
-        b.push(SofBlock::Checks(w.checklist.iter().map(|i| (i.clone(), w.checked.contains(i))).collect()));
-        b.push(SofBlock::Kv(filled(vec![(t("Jam mulai", "Start"), c.started.clone()), (t("Jam selesai", "Finish"), c.finished.clone())])));
-        b.push(SofBlock::Wide(vec![(t("Laporan", "Report"), or_dash(c.report.clone()))]));
-        b.push(SofBlock::Signatures);
+        // Baris kosong supaya BMC sejajar dengan Akses publik di kolom kiri.
+        let mut right = vec![head(private.clone()), row("VLAN".into(), info("lan_vlan")), row("IP".into(), ip), (String::new(), String::new())];
+        right.extend(bmc);
+        (left, right)
+    } else {
+        (vec![head(public.clone()), row("Bandwidth".into(), info("bandwidth")), row("DNS".into(), info("dns"))], bmc)
+    };
+    b.push(SofBlock::Cols(left, right));
+    let cell = |d: &Device, k: &str| or_dash(text(&d.data, k));
+    // Perangkat tanpa BMC tidak ditulisi switch BMC.
+    let switch = |d: &Device, k: &str| or_dash(Some(text(&d.data, k)).filter(|v| !v.is_empty()).unwrap_or_else(|| info(k)));
+    let bmc_cells = |d: &Device| {
+        let sw = if text(&d.data, "bmc_port").is_empty() { "-".to_string() } else { switch(d, "sw_bmc") };
+        [sw, cell(d, "bmc_port"), cell(d, "bmc_ip")]
+    };
+    // Dengan vRouter, perangkat pelanggan hanya dicatat sambungan switch dan portnya;
+    // dengan P2P tiap perangkat punya VLAN, IP, IPv6, dan gateway sendiri.
+    let (span, access_cols) = if vrouter {
+        (2, vec![col("Switch", 28.0), col("Port", 22.0)])
+    } else {
+        (5, vec![col("Switch", 16.0), col("Port", 12.5), col("VLAN", 8.5), col("IP / IPv6", 27.0), col("Gateway", 19.0)])
+    };
+    let mut cols = vec![col("No", 7.0), (t("Merek / Model", "Brand / model"), 0.0)];
+    cols.extend(access_cols);
+    cols.extend(if vrouter { [col("Switch", 24.0), col("Port", 18.0), col("IP", 30.0)] } else { [col("Switch", 16.0), col("Port", 12.5), col("IP", 24.0)] });
+    let rows = devs
+        .iter()
+        .map(|d| {
+            let mut r = vec![d.no.to_string(), label(d), switch(d, "sw_access"), cell(d, "port")];
+            if !vrouter {
+                let ip = [text(&d.data, "ip"), text(&d.data, "ipv6")].into_iter().filter(|v| !v.is_empty()).collect::<Vec<_>>().join("\n");
+                r.extend([cell(d, "vlan"), or_dash(ip), cell(d, "gateway")]);
+            }
+            r.extend(bmc_cells(d));
+            r
+        })
+        .collect();
+    b.push(SofBlock::Grid(Grid { groups: vec![(String::new(), 1), (String::new(), 1), (if vrouter { private } else { public }, span), ("BMC".to_string(), 3)], cols, rows }));
+
+    b.push(bar(&mut n, &t("Daftar Periksa dan Hasil", "Checklist and results")));
+    b.push(SofBlock::CheckCols(w.checklist.iter().map(|i| (i.clone(), done && w.checked.contains(i))).collect()));
+    let result = |v: &str| if done { or_dash(v.to_string()) } else { "-".to_string() };
+    b.push(SofBlock::Cols(
+        vec![(t("Jam Mulai", "Start time"), result(&c.started)), (t("Jam Selesai", "Finish time"), result(&c.finished))],
+        vec![(t("Pemakaian Daya", "Power usage"), result(&info("usage"))), (t("Laporan", "Report"), result(&c.report))],
+    ));
+    if !c.instructions.is_empty() {
+        b.push(SofBlock::Note(format!("{}: {}", t("Instruksi", "Instructions"), c.instructions), true));
+    }
+    b.push(SofBlock::Signatures);
+
+    if done && !photos.is_empty() {
         b.push(SofBlock::PageBreak);
-        for d in &devs {
-            let has_bmc = bmc.iter().any(|x| x.id == d.id);
-            let cell = |k: &str| or_dash(text(&d.data, k));
-            let other = |v: String| if has_bmc { or_dash(v) } else { "-".into() };
-            let title = [format!("{} - {}", d.no, or_dash(text(&d.data, "name"))), kind_of(&d.data), text(&d.data, "brand")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
-            b.push(SofBlock::Bar(title, None));
-            b.push(table(
-                &[("Jaringan", 40.0), (access.as_str(), 70.0), ("BMC (internal)", 0.0)],
-                vec![
-                    vec!["Switch / port".into(), [info("sw_access"), text(&d.data, "port")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "), other([info("sw_bmc"), text(&d.data, "bmc_port")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", "))],
-                    vec!["VLAN ID".into(), cell("vlan"), other(info("bmc_vlan"))],
-                    vec!["IP".into(), cell("ip"), other(text(&d.data, "bmc_ip"))],
-                    vec!["Gateway".into(), cell("gateway"), other(info("bmc_gateway"))],
-                    vec!["Username".into(), "-".into(), other(text(&d.data, "bmc_user"))],
-                    vec!["Password".into(), "-".into(), other(if d.bmc_temp_enc.is_some() || d.bmc_pass_enc.is_some() { "Tidak dicetak".into() } else { String::new() })],
-                ],
-            ));
-        }
-        if !photos.is_empty() {
-            b.push(SofBlock::PageBreak);
-            b.push(SofBlock::Bar(t("Foto pekerjaan", "Work photos"), None));
-            b.push(SofBlock::Photos(photos));
-        }
+        b.push(SofBlock::Bar(t("Foto Pekerjaan", "Work photos"), None));
+        b.push(SofBlock::Photos(photos));
     }
     doc.blocks = b;
     Ok(())

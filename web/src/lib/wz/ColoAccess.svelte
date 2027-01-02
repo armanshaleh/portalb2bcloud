@@ -33,7 +33,7 @@
 {#if a?.vrouter}
 	<section class="wz-card">
 		<CardHead title={t('Server Access')} sub="vRouter {a.os}" />
-		<dl class="kv"><dt>{t('Management IP')}</dt><dd>{a.vr_ip || '-'}</dd><dt>Username</dt><dd>{a.vr_user || '-'}</dd></dl>
+		<dl class="kv"><dt>{t('Public IP')}</dt><dd>{a.vr_ip || '-'}</dd><dt>Username</dt><dd>{a.vr_user || '-'}</dd></dl>
 		{#if a.has_password}<div class="row"><code>{pass || '••••••••'}</code><button class="wz-btn wz-btn--link wz-btn--sm" type="button" onclick={show}>{t('Show')}</button></div>{/if}
 		{#if a.confirmed}
 			<dl class="kv"><dt>{t('Private access IP')}</dt><dd>{a.private_ip}</dd></dl>

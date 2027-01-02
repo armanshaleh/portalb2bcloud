@@ -61,7 +61,7 @@ pub struct WorkOrder {
 }
 
 const WO_SQL: &str = "SELECT w.id, w.wo_number, w.ba_id, s.doc_number AS ba_number, w.customer_id, c.customer_code,
-        COALESCE(c.company_name, c.full_name, c.customer_code) AS customer_name, w.executor, w.vendor_name, w.vendor_pic, w.vendor_phone,
+        CASE WHEN c.customer_type::text <> 'ENT' AND NULLIF(c.brand_name, '') IS NOT NULL THEN c.brand_name ELSE COALESCE(c.company_name, c.full_name, c.customer_code) END AS customer_name, w.executor, w.vendor_name, w.vendor_pic, w.vendor_phone,
         w.scheduled_at, w.site_address, w.site_pic, w.site_phone, w.instructions, w.status, w.report_notes, w.device_sn, w.device_ip,
         w.started_at, w.arrived_at, w.completed_at, w.created_at,
         (SELECT string_agg(NULLIF(u.full_name, ''), ', ' ORDER BY u.full_name) FROM work_order_assignees a JOIN users u ON u.id = a.user_id WHERE a.work_order_id = w.id) AS assignees,
@@ -76,6 +76,7 @@ pub struct WoFile {
     pub original_name: String,
     pub created_at: DateTime<Utc>,
     pub uploaded_by_name: Option<String>,
+    pub item: Option<String>,
 }
 
 async fn load(state: &AppState, id: Uuid) -> AppResult<WorkOrder> {
@@ -180,7 +181,7 @@ pub async fn list(State(state): State<AppState>, headers: HeaderMap, Staff(user)
 pub async fn view(State(state): State<AppState>, headers: HeaderMap, Staff(user): Staff, Path(id): Path<Uuid>) -> AppResult<Response> {
     let (wo, assigned) = load_for(&state, &user, id).await?;
     let files: Vec<WoFile> = sqlx::query_as(
-        "SELECT f.id, f.kind, f.mime, f.original_name, f.created_at, NULLIF(u.full_name, '') AS uploaded_by_name
+        "SELECT f.id, f.kind, f.mime, f.original_name, f.created_at, f.item, NULLIF(u.full_name, '') AS uploaded_by_name
          FROM work_order_files f LEFT JOIN users u ON u.id = f.uploaded_by WHERE f.work_order_id = $1 ORDER BY f.created_at",
     )
     .bind(id)
@@ -330,7 +331,7 @@ pub async fn create(State(state): State<AppState>, Staff(user): Staff, axum_extr
     let vendor = f.executor == "VENDOR";
     // Colocation: checklist baku, data bawaan produk, dan satu baris perangkat per unit yang dipesan.
     let colo = super::wo_colo::product_defaults(&state, f.ba_id).await?;
-    let checklist = if colo.is_some() { super::wo_colo::CHECKLIST.iter().map(|c| c.to_string()).collect() } else { checklist };
+    let checklist = if colo.is_some() { super::wo_colo::checklist(super::wo_colo::JOB_TYPES.iter().map(|j| j.0).find(|j| *j == f.job_type).unwrap_or("Aktivasi baru"), &f.access_type) } else { checklist };
     let job = colo.as_ref().map(|_| super::wo_colo::JOB_TYPES.iter().map(|j| j.0).find(|j| *j == f.job_type).unwrap_or("Aktivasi baru"));
     let lead = f.lead.as_deref().and_then(|l| Uuid::parse_str(l).ok()).filter(|l| techs.contains(l)).or_else(|| techs.first().copied());
     let info = colo.as_ref().map(|(_, location, power)| {
@@ -401,7 +402,8 @@ pub async fn advance(State(state): State<AppState>, Staff(user): Staff, Path(id)
         "start" if !vendor => (&["ASSIGNED"], "UPDATE work_orders SET status = 'ON_THE_WAY', started_at = now() WHERE id = $1 AND status = ANY($2)", "On the way."),
         "arrive" if !vendor => (&["ON_THE_WAY"], "UPDATE work_orders SET status = 'ON_SITE', arrived_at = now() WHERE id = $1 AND status = ANY($2)", "Arrived on site."),
         "done" => {
-            if wo.photo_count < MIN_PHOTOS {
+            // WO Colocation memakai foto per butir daftar periksa (lihat blocker).
+            if wo.photo_count < MIN_PHOTOS && !sqlx::query_scalar::<_, bool>("SELECT is_colo FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await? {
                 return Err(AppError::flash(back, "Upload at least 3 photos of the work first."));
             }
             if let Some(m) = super::wo_colo::blocker(&state, id).await? {
@@ -490,6 +492,14 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
     if wo.photo_count + photos.len() as i64 > MAX_PHOTOS {
         return Err(AppError::flash(back, "A work order holds at most 30 photos."));
     }
+    // Foto dari tombol di baris checklist membawa nama butirnya.
+    let item = f.fields.get("item").filter(|s| !s.is_empty()).cloned();
+    if let Some(i) = &item {
+        let known: bool = sqlx::query_scalar("SELECT $2 = ANY(checklist) FROM work_orders WHERE id = $1").bind(id).bind(i).fetch_one(&state.db).await?;
+        if !known {
+            return Err(AppError::flash(back, "That checklist item is not on this work order."));
+        }
+    }
     let mut saved: Vec<(String, SavedFile)> = Vec::new();
     for (kind, list) in [("PHOTO", &photos), ("REPORT", &reports)] {
         for u in list.iter() {
@@ -514,7 +524,7 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
     }
     let mut tx = state.db.begin().await?;
     for (path, (kind, mime, name, size)) in &saved {
-        sqlx::query("INSERT INTO work_order_files (work_order_id, kind, path, mime, original_name, size, uploaded_by) VALUES ($1, $2, $3, $4, $5, $6, $7)")
+        sqlx::query("INSERT INTO work_order_files (work_order_id, kind, path, mime, original_name, size, uploaded_by, item) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)")
             .bind(id)
             .bind(kind)
             .bind(path)
@@ -522,6 +532,7 @@ pub async fn upload(State(state): State<AppState>, Staff(user): Staff, Path(id):
             .bind(name)
             .bind(size)
             .bind(user.id)
+            .bind(item.as_deref().filter(|_| *kind == "PHOTO"))
             .execute(&mut *tx)
             .await?;
     }
@@ -623,8 +634,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
     .bind(id)
     .fetch_one(&state.db)
     .await?;
-    let services: Option<String> = sqlx::query_scalar("SELECT string_agg(description, ', ' ORDER BY sort_order) FROM billing_items WHERE document_id = $1").bind(qid).fetch_one(&state.db).await?;
-    let quo_text = quo_no.clone().unwrap_or_default();
+    let services: Option<String> = sqlx::query_scalar("SELECT string_agg(description, ', ' ORDER BY sort_order) FROM billing_items WHERE document_id = $1 AND line_kind <> 'OTC'").bind(qid).fetch_one(&state.db).await?;
     let sof_text = sof_no.clone().unwrap_or_default();
     let services_text = services.clone().unwrap_or_default();
     let vendor = wo.executor == "VENDOR";
@@ -679,7 +689,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
     } else {
         checklist
     };
-    b.push(SofBlock::Checks(checklist.into_iter().map(|c| (c, done)).collect()));
+    b.push(SofBlock::CheckCols(checklist.into_iter().map(|c| (c, done)).collect()));
     // Belum selesai: isian kosong untuk ditulis teknisi di lokasi.
     let blank = "........................................".to_string();
     let filled = |v: Option<String>| v.filter(|s| !s.is_empty()).unwrap_or_else(|| blank.clone());
@@ -692,13 +702,28 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
     b.push(SofBlock::Signatures);
     let manager = cert_docs::account_manager(state, "work_orders", wo.id).await?;
     // Pemberi perintah = manager yang membuat WO.
-    let issuer: Option<(String, String)> = sqlx::query_as("SELECT COALESCE(u.full_name, ''), u.staff_level::text FROM work_orders w JOIN users u ON u.id = w.created_by WHERE w.id = $1 AND u.staff_level <> 'STAFF'")
-        .bind(id)
-        .fetch_optional(&state.db)
-        .await?;
-    let (issuer_name, issuer_role) = match issuer {
-        Some((name, level)) => (name, match level.as_str() { "ADMINISTRATOR" => bi("Direktur", "Director"), "C_LEVEL" => "C Level".to_string(), _ => "Manager".to_string() }),
-        None => (String::new(), "Manager".to_string()),
+    // Pemberi tugas adalah Manager: pembuat WO bila ia Manager, kalau bukan Manager NOC. Tanpa Manager aktif, pembuat WO.
+    let issuer: Option<(String, String, String, String, Vec<String>)> = sqlx::query_as(
+        "SELECT COALESCE(NULLIF(u.full_name, ''), u.email), u.staff_level::text, COALESCE(u.employee_code, ''), u.email::text, u.divisions::text[]
+         FROM users u, work_orders w
+         WHERE w.id = $1 AND u.disabled_at IS NULL
+           AND ((u.staff_level = 'MANAGER' AND (u.id = w.created_by OR 'NOC' = ANY(u.divisions::text[]))) OR (u.id = w.created_by AND u.staff_level <> 'STAFF'))
+         ORDER BY (u.staff_level = 'MANAGER') DESC, (u.id = w.created_by) DESC, u.full_name LIMIT 1",
+    )
+    .bind(id)
+    .fetch_optional(&state.db)
+    .await?;
+    let (issuer_name, issuer_role, issuer_code, issuer_email) = match issuer {
+        Some((name, level, code, email, divisions)) => {
+            let role = match level.as_str() {
+                "ADMINISTRATOR" => bi("Direktur", "Director"),
+                "C_LEVEL" => "C Level".to_string(),
+                _ if divisions.iter().any(|d| d == "NOC") => "Manager NOC".to_string(),
+                _ => "Manager".to_string(),
+            };
+            (name, role, code, email)
+        }
+        None => (String::new(), "Manager".to_string(), String::new(), String::new()),
     };
     let mut fdoc = FormDoc {
         bilingual: true,
@@ -710,7 +735,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
         summary: cert_docs::summary(&customer_code, line_name, (t("Schedule"), when.replace(" WIB", "").replacen(' ', ", ", 1)), manager),
         blocks: b,
         signers: vec![
-            Signer { caption: t("Issued by,"), org: company.seller_name(ent), name: issuer_name, role: issuer_role, stamp: false, note: None, image: None },
+            Signer { caption: t("Issued by,"), org: company.seller_name(ent), name: issuer_name.clone(), role: issuer_role.clone(), stamp: false, note: None, image: None },
             Signer { caption: t("Received by,"), org: executor_org, name: executor_name, role: executor_role, stamp: false, note: None, image: None },
         ],
         ..Default::default()
@@ -718,9 +743,10 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
     let is_colo: bool = sqlx::query_scalar("SELECT is_colo FROM work_orders WHERE id = $1").bind(id).fetch_one(&state.db).await?;
     if is_colo {
         let ctx = super::wo_colo::PdfContext {
+            manager: [issuer_name, issuer_role, issuer_code, issuer_email],
             customer: wo.customer_name.clone(),
-            pic: pic.clone(),
-            quote_no: quo_text,
+            pic: wo.site_pic.clone(),
+            pic_phone: crate::util::pretty_phone(&wo.site_phone),
             sof_no: sof_text,
             service: services_text,
             schedule: schedule_text,
@@ -742,7 +768,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
 /// Foto SPK untuk lampiran halaman Selesai, diperkecil agar PDF tetap ringan.
 async fn photos(state: &AppState, id: Uuid) -> AppResult<Vec<(String, crate::signature::SigImage)>> {
     let files: Vec<(String, String, DateTime<Utc>)> =
-        sqlx::query_as("SELECT path, original_name, created_at FROM work_order_files WHERE work_order_id = $1 AND kind = 'PHOTO' ORDER BY created_at LIMIT 30").bind(id).fetch_all(&state.db).await?;
+        sqlx::query_as("SELECT path, COALESCE(item, original_name), created_at FROM work_order_files WHERE work_order_id = $1 AND kind = 'PHOTO' ORDER BY created_at LIMIT 30").bind(id).fetch_all(&state.db).await?;
     let mut out = Vec::new();
     for (path, name, at) in files {
         let Ok(bytes) = state.storage.read(&path).await else { continue };

@@ -1561,6 +1561,8 @@ pub struct FormDoc {
     /// Letterhead email (defaults to the billing address).
     pub email: Option<String>,
     pub issue_date: chrono::NaiveDate,
+    /// Baris status di bawah tanggal (Work Order).
+    pub status: Option<String>,
     pub sections: Vec<(String, Vec<(String, String)>)>,
     /// (line kind, description, quantity, unit price, amount)
     pub items: Vec<(String, String, String, i64, i64)>,
@@ -1611,6 +1613,9 @@ pub struct PoSheet {
 }
 
 /// Blok isi Formulir Berlangganan (kanvas p-sof, p-sofn, p-sofnt, p-sofm).
+/// Nilai penanda: baris `Cols` ini subjudul tebal tanpa nilai.
+pub const SUBHEAD: &str = "\u{1}";
+
 pub enum SofBlock {
     /// Bilah navy: judul bernomor + keterangan kecil.
     Bar(String, Option<String>),
@@ -1624,6 +1629,8 @@ pub enum SofBlock {
     Sub2(String, String),
     /// Daftar kotak centang (label, ada).
     Checks(Vec<(String, bool)>),
+    /// Daftar periksa dua kolom, dibaca ke bawah.
+    CheckCols(Vec<(String, bool)>),
     /// Rincian biaya per layanan: nama + harga tebal, "SKU, qty × harga", lalu "Rincian:" berpoin.
     Items(Vec<SofItem>),
     /// Dua kolom label–nilai yang berdiri sendiri, dengan garis tipis antar baris.
@@ -1634,6 +1641,8 @@ pub enum SofBlock {
     Steps(Vec<(String, String)>),
     /// Paragraf kecil; awalan sebelum ':' ditebalkan bila `true`.
     Note(String, bool),
+    /// Tabel kotak bergaris, isi rata tengah, menempel di bawah bilahnya (Work Order).
+    Grid(Grid),
     /// Tabel bebas.
     #[allow(dead_code)]
     Table(FormTable),
@@ -1661,6 +1670,14 @@ pub struct BillBox {
     pub hint: String,
     pub rows: Vec<(String, i64)>,
     pub total: i64,
+}
+
+pub struct Grid {
+    /// Judul kelompok (teks, jumlah kolom); teks kosong = kepala kolom itu setinggi dua baris. Kosong semua = satu baris.
+    pub groups: Vec<(String, usize)>,
+    /// (judul kolom, lebar mm; 0 = sisa lebar)
+    pub cols: Vec<(String, f32)>,
+    pub rows: Vec<Vec<String>>,
 }
 
 pub struct FormTable {
@@ -2014,6 +2031,25 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 6.0;
             }
+            SofBlock::CheckCols(items) => {
+                let half = (right - left - 6.0) / 2.0;
+                let rows = items.len().div_ceil(2);
+                room!(rows as f32 * 5.0);
+                for (i, (label, ok)) in items.iter().enumerate() {
+                    let (x, ry) = (left + (i / rows) as f32 * (half + 6.0), y - (i % rows) as f32 * 5.0);
+                    pen.frame(x, ry - 0.5, 2.6, 2.6, 0.45);
+                    if *ok {
+                        pen.line(x + 0.5, ry + 0.9, x + 1.1, ry + 0.1, 0.06, 0.45);
+                        pen.line(x + 1.1, ry + 0.1, x + 2.2, ry + 1.8, 0.06, 0.45);
+                    }
+                    pen.color(INK);
+                    pen.text(label, 6.8, x + 4.6, ry, false);
+                    if i % rows + 1 < rows && i + 1 < items.len() {
+                        pen.line(x, ry - 2.5, x + half, ry - 2.5, 0.90, 0.3);
+                    }
+                }
+                y -= rows as f32 * 5.0 + 1.8;
+            }
             SofBlock::Items(rows) => {
                 for (i, it) in rows.iter().enumerate() {
                     let bullets: Vec<Vec<String>> = it.bullets.iter().map(|x| wrap_mm(x, 6.8, right - left - 8.0)).collect();
@@ -2047,15 +2083,84 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 }
                 y -= 1.5;
             }
+            SofBlock::Grid(g) => {
+                const GRAY: f32 = 0.84;
+                let fixed: f32 = g.cols.iter().map(|c| c.1).sum();
+                let flex = (right - left - fixed).max(16.0);
+                let mut xs = Vec::new();
+                let mut x = left;
+                for c in &g.cols {
+                    let w = if c.1 == 0.0 { flex } else { c.1 };
+                    xs.push((x, w));
+                    x += w;
+                }
+                let center = |pen: &Pen, s: &str, size: f32, x: f32, w: f32, y: f32, bold: bool| pen.text(s, size, x + ((w - width_mm(&ascii(s), size, bold)) / 2.0).max(0.8), y, bold);
+                let cell = |pen: &Pen, x: f32, w: f32, top: f32, h: f32, lines: &[String], head: bool| {
+                    if head {
+                        pen.fill(x, top - h, w, h, (0.93, 0.94, 0.96));
+                    }
+                    pen.frame(x, top - h, w, h, GRAY);
+                    pen.color(if head { NAVY } else { INK });
+                    let first = top - h / 2.0 - 0.8 + (lines.len() as f32 - 1.0) * 1.5;
+                    for (j, l) in lines.iter().enumerate() {
+                        center(pen, l, 6.3, x, w, first - j as f32 * 3.0, head);
+                    }
+                };
+                // Bagian atas tabel menempel pada bilah judulnya; setelah isian teks diberi jarak.
+                let under_bar = index.checked_sub(1).is_some_and(|i| matches!(doc.blocks[i], SofBlock::Bar(..)));
+                let mut top = if under_bar { y + 5.6 } else { y + 3.6 };
+                let two = !g.groups.is_empty();
+                let head = |pen: &Pen, top: f32| -> f32 {
+                    let mut i = 0;
+                    for (title, span) in &g.groups {
+                        let Some(&(x0, _)) = xs.get(i) else { break };
+                        let w: f32 = xs[i..(i + span).min(xs.len())].iter().map(|c| c.1).sum();
+                        if title.is_empty() {
+                            cell(pen, x0, w, top, 10.0, &[g.cols[i].0.clone()], true);
+                        } else {
+                            cell(pen, x0, w, top, 5.0, std::slice::from_ref(title), true);
+                            for k in i..(i + span).min(xs.len()) {
+                                cell(pen, xs[k].0, xs[k].1, top - 5.0, 5.0, &[g.cols[k].0.clone()], true);
+                            }
+                        }
+                        i += span;
+                    }
+                    if !two {
+                        for (k, &(x0, w)) in xs.iter().enumerate() {
+                            cell(pen, x0, w, top, 5.0, &[g.cols[k].0.clone()], true);
+                        }
+                    }
+                    top - if two { 10.0 } else { 5.0 }
+                };
+                room!(16.0);
+                top = top.min(y + 5.6);
+                top = head(&pen, top);
+                for row in &g.rows {
+                    let cells: Vec<Vec<String>> = row.iter().enumerate().map(|(i, v)| (if v.is_empty() { "-" } else { v }).split('\n').flat_map(|l| wrap_mm(l, 6.3, xs.get(i).map(|c| c.1 - 1.6).unwrap_or(20.0))).collect::<Vec<_>>()).collect();
+                    let h = 1.35 + 3.0 * cells.iter().map(|c| c.len()).max().unwrap_or(1) as f32;
+                    if top - h < bottom {
+                        y = -1.0;
+                        room!(16.0);
+                        top = head(&pen, y + 5.6);
+                    }
+                    for (i, lines) in cells.iter().enumerate() {
+                        let Some(&(x0, w)) = xs.get(i) else { continue };
+                        cell(&pen, x0, w, top, h, lines, false);
+                    }
+                    top -= h;
+                }
+                y = top - 5.6;
+            }
             SofBlock::Cols(a, c) => {
                 let half = (right - left - 6.0) / 2.0;
                 let label_w = 27.0_f32;
-                let wrap = |rows: &[(String, String)]| -> Vec<(Vec<(String, bool)>, Vec<(String, bool)>, f32)> {
+                let wrap = |rows: &[(String, String)]| -> Vec<(Vec<(String, bool)>, Vec<(String, bool)>, f32, bool)> {
                     rows.iter()
                         .map(|(k, v)| {
-                            let (k, v) = (runs(k, 6.8, label_w - 1.0), runs(v, 6.8, half - label_w));
-                            let h = k.len().max(v.len()) as f32 * 3.2 + 1.8;
-                            (k, v, h)
+                            let head = v == SUBHEAD;
+                            let (k, v) = (runs(k, 6.8, if head { half } else { label_w - 1.0 }), runs(if head { "" } else { v }, 6.8, half - label_w));
+                            let h = k.len().max(v.len()).max(1) as f32 * 3.2 + 1.8;
+                            (k, v, h, head)
                         })
                         .collect()
                 };
@@ -2065,11 +2170,13 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                 for (col, rows) in cols.iter().enumerate() {
                     let x = left + col as f32 * (half + 6.0);
                     let mut ry = y;
-                    for (i, (k, v, h)) in rows.iter().enumerate() {
-                        pen.runs(k, 6.8, x, ry, 3.2, MUTED, false);
+                    for (i, (k, v, h, head)) in rows.iter().enumerate() {
+                        pen.runs(k, 6.8, x, ry, 3.2, if *head { INK } else { MUTED }, *head);
                         pen.runs(v, 6.8, x + label_w, ry, 3.2, INK, false);
                         ry -= h;
-                        if i + 1 < rows.len() {
+                        // Garis tipis hanya di antara dua isian, tidak di sekitar subjudul atau baris kosong.
+                        let pair = |r: &(Vec<(String, bool)>, Vec<(String, bool)>, f32, bool)| !r.3 && r.0.iter().any(|(s, _)| !s.trim().is_empty());
+                        if i + 1 < rows.len() && pair(&rows[i]) && pair(&rows[i + 1]) {
                             pen.line(x, ry + 2.5, x + half, ry + 2.5, 0.90, 0.3);
                         }
                     }
@@ -2570,6 +2677,9 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
         pg.right(&format!("No. {}", doc.number), 6.9, right, 258.2 - shift, false);
         let date = if n > 1 { format!("{} {}, {} {} {} {}", t("Date"), fmt(doc.issue_date), t("Page"), i + 1, t("of"), n) } else { format!("{} {}", t("Date"), fmt(doc.issue_date)) };
         pg.right(&date, 6.9, right, 253.9 - shift, false);
+        if let Some(status) = &doc.status {
+            pg.right(status, 6.9, right, 250.3 - shift, true);
+        }
         draw_footer_opts(&pg, head, doc.paraf);
     }
     pdf.save_to_bytes()

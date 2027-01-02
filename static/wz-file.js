@@ -37,6 +37,7 @@
   // Capture: berjalan sebelum penangan halaman, jadi file yang ditolak tidak pernah diproses.
   document.addEventListener("change", function (e) {
     var input = e.target; if (!input || input.type !== "file") return;
+    if (input.hasAttribute("data-shrink")) return; // halaman memperkecil sendiri sebelum mengirim
     var error = "";
     [].some.call(input.files || [], function (f) { return (error = problem(input, f)); });
     if (error) { input.value = ""; e.stopImmediatePropagation(); }
