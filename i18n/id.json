@@ -3523,5 +3523,11 @@
   "Tick every item on the checklist first.": "Centang semua daftar periksa terlebih dahulu.",
   "Fill in the brand, serial number and U position of every device first.": "Lengkapi merek, serial number dan posisi U semua perangkat terlebih dahulu.",
   "Check the employee ID and phone number.": "Periksa ID karyawan dan nomor HP.",
-  "Complete": "lengkap"
+  "Complete": "lengkap",
+  "Scan to verify the technician": "Scan untuk verifikasi teknisi",
+  "Official domain": "Domain resmi",
+  "Technician photos are uploaded by the NOC.": "Foto teknisi diunggah oleh NOC.",
+  "Photo saved.": "Foto disimpan.",
+  "Upload Photo": "Unggah Foto",
+  "Change Photo": "Ganti Foto"
 }

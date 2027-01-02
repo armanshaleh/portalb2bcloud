@@ -1604,6 +1604,8 @@ pub struct FormDoc {
     pub blocks: Vec<SofBlock>,
     /// Anak judul (nama Inggris) di bawah judul, SAC/SHC.
     pub subtitle: Option<String>,
+    /// Link verifikasi yang dicetak sebagai QR di antara kedua tanda tangan (WO Colocation).
+    pub qr: Option<String>,
 }
 
 pub struct PoSheet {
@@ -1654,8 +1656,6 @@ pub enum SofBlock {
     Photos(Vec<(String, crate::signature::SigImage)>),
     /// Kotak tanda tangan di posisi ini; lampiran boleh mengikuti di halaman berikutnya.
     Signatures,
-    /// Lanjut di halaman baru (lampiran).
-    PageBreak,
 }
 
 pub struct SofItem {
@@ -1700,6 +1700,25 @@ pub struct Signer {
     pub image: Option<crate::signature::SigImage>,
 }
 
+/// QR verifikasi teknisi, terpusat di `cx` dengan sisi atas di `top`, berikut domain resminya.
+fn draw_qr(pen: &Pen, url: &str, cx: f32, top: f32, lang: &str) {
+    const SIDE: f32 = 23.0;
+    let Ok(code) = qrcode::QrCode::new(url.as_bytes()) else { return };
+    let n = code.width();
+    let m = SIDE / n as f32;
+    for (i, c) in code.to_colors().into_iter().enumerate() {
+        if c == qrcode::Color::Dark {
+            pen.fill(cx - SIDE / 2.0 + (i % n) as f32 * m, top - (i / n + 1) as f32 * m, m, m, (0.0, 0.0, 0.0));
+        }
+    }
+    let host = url.split("://").nth(1).unwrap_or(url).split('/').next().unwrap_or_default();
+    let lines = [(i18n::tr_in(lang, "Scan to verify the technician"), true), (format!("{}: {host}", i18n::tr_in(lang, "Official domain")), false)];
+    for (i, (t, bold)) in lines.iter().enumerate() {
+        pen.color(if *bold { NAVY } else { MUTED });
+        pen.text(t, 6.4, cx - width_mm(&ascii(t), 6.4, *bold) / 2.0, top - SIDE - 3.4 - i as f32 * 3.0, *bold);
+    }
+}
+
 /// Blok tanda tangan (maksimal tiga pihak) dengan garis atas di `sy`.
 /// Ukuran tanda tangan, sama di semua dokumen (mm): jarak garis dari keterangan dan batas gambar.
 /// Garis 25 mm di bawah keterangan: cukup untuk meterai tempel.
@@ -1710,6 +1729,9 @@ const SIGN_IMG_H: f32 = 15.0;
 fn draw_signers(pen: &Pen, doc: &FormDoc, sy: f32, _columns: bool, lang: &str) {
     let two = doc.bilingual;
     let (left, right) = (18.0_f32, 191.0_f32);
+        if let Some(url) = &doc.qr {
+            draw_qr(pen, url, (left + right) / 2.0, sy + 1.0, lang);
+        }
         let n = doc.signers.len().min(3) as f32;
         let col = (right - left) / n;
         for (i, s) in doc.signers.iter().take(3).enumerate() {
@@ -2319,9 +2341,6 @@ pub fn render_form(doc: &FormDoc, head: &Letterhead, lang: &str) -> Result<Vec<u
                     }
                     y -= 36.0;
                 }
-            }
-            SofBlock::PageBreak => {
-                room!(1000.0);
             }
             SofBlock::Signatures => {
                 room!(38.0);

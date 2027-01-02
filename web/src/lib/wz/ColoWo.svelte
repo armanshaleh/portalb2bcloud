@@ -14,7 +14,7 @@
 
 	type Dev = Record<string, any> & { id: string; no: number };
 	type Colo = {
-		job_type: string | null; info: Record<string, any>; devices: Dev[]; team: { name: string; code: string; phone: string; role: string }[];
+		job_type: string | null; info: Record<string, any>; devices: Dev[]; team: { name: string; code: string; phone: string; role: string; key: string | null; has_photo: boolean }[];
 		checked: string[]; checklist: string[]; customer_code: string; private_ip: string; private_confirmed: boolean;
 		vr_user: string; has_vr_pass: boolean; noc: boolean; job_types: string[];
 	};
@@ -65,6 +65,21 @@
 		c.height = Math.round(img.height * k);
 		c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
 		return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('encode'))), 'image/jpeg', 0.85));
+	}
+	// Foto wajah teknisi untuk halaman verifikasi QR; hanya NOC.
+	let stamp = $state(0);
+	async function addFace(who: string, input: HTMLInputElement) {
+		const file = input.files?.[0];
+		input.value = '';
+		if (!file) return;
+		busy = true;
+		const body = new FormData();
+		const small = await shrink(file).catch(() => file);
+		body.append('photo', small, small === file ? file.name : file.name.replace(/\.\w+$/, '') + '.jpg');
+		const res = await postMultipart(`/backend/wo/${id}/tech/${who}`, body);
+		busy = false;
+		toast(res.message ?? '', res.ok ? 'success' : 'error');
+		if (res.ok) { stamp++; onsaved(); }
 	}
 	async function addPhoto(item: string, input: HTMLInputElement) {
 		const file = input.files?.[0];
@@ -121,7 +136,23 @@
 
 <section class="wz-card">
 	<CardHead title={t('Technicians')} />
-	<ul class="wz-list">{#each colo.team as m (m.name)}<li><div class="wz-lrow"><div style="min-width: 0"><p class="wz-lrow__title">{m.name}</p><p class="wz-lrow__meta">{[m.code, m.phone].filter(Boolean).join(', ') || t('Employee ID and phone not filled in yet')}</p></div><div class="wz-lrow__end"><Badge text={t(m.role)} /></div></div></li>{/each}</ul>
+	<ul class="wz-list">
+		{#each colo.team as m (m.key ?? m.name)}
+			<li>
+				<div class="colo-person">
+					{#if m.has_photo}<img class="colo-face" src={`/files/spk/${id}/tech/${m.key}?v=${stamp}`} alt={m.name} />{/if}
+					<div style="min-width: 0; flex: 1">
+						<p class="wz-lrow__title" style="white-space: normal">{m.name}</p>
+						<Badge text={t(m.role)} />
+						<p class="wz-lrow__meta">{[m.code, m.phone].filter(Boolean).join(', ') || t('Employee ID and phone not filled in yet')}</p>
+						{#if colo.noc && m.key}
+							<label class="colo-face__pick"><Icon name="camera" class="wz-icon" />{m.has_photo ? t('Change Photo') : t('Upload Photo')}<input type="file" accept="image/jpeg,image/png" data-shrink hidden disabled={busy} onchange={(e) => addFace(m.key!, e.currentTarget)} /></label>
+						{/if}
+					</div>
+				</div>
+			</li>
+		{/each}
+	</ul>
 </section>
 
 <Tabs bind:value={tab} onchange={() => (edit = '')} items={[{ key: 'devices', label: t('Devices'), count: colo.devices.length }, { key: 'net', label: t('Technical data') }, { key: 'check', label: t('Checklist') }]} />
@@ -266,6 +297,9 @@
 <WzDialog bind:open={removeOpen} onclose={() => (removing = null)} danger title={t('Remove this device?')} desc={removing ? `${removing.no} - ${removing.brand || kind(removing)}. ${t('Its number is not used again.')}` : ''} yes={t('Remove')} busy={busy} onconfirm={async () => { const d = removing; if (d) { await send(`/device/${d.id}/delete`, {}); removeOpen = false; } }} />
 
 <style>
+	.colo-person { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; text-align: left; }
+	.colo-face { width: 48px; height: 60px; flex: none; border-radius: 8px; object-fit: cover; }
+	.colo-face__pick { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; color: var(--brand, #1769e0); font-size: 13px; font-weight: 600; cursor: pointer; }
 	.colo-f { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
 	.colo-rows { margin: 0; padding: 0; list-style: none; }
 	.colo-rows li { display: flex; flex-direction: column; gap: 6px; border-top: 1px solid var(--line); padding: 10px 0; }

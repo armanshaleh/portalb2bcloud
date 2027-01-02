@@ -757,6 +757,7 @@ async fn render_pdf(state: &AppState, user: &CurrentUser, id: Uuid) -> AppResult
         };
         let shots = if done { photos(state, id).await? } else { Vec::new() };
         super::wo_colo::fill_pdf(state, id, done, ctx, shots, &mut fdoc).await?;
+        fdoc.qr = Some(super::wo_verify::url(state, id).await?);
     }
     let head = Letterhead::load(&state.db, &state.cfg).await?;
     let lang2 = lang.clone();

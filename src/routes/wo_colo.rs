@@ -162,7 +162,11 @@ pub async fn view_data(state: &AppState, user: &CurrentUser, id: Uuid) -> AppRes
             Value::Object(m)
         })
         .collect();
-    let team: Vec<Value> = team(state, id, &w).await?.into_iter().map(|t| json!({ "name": t[0], "code": t[1], "phone": t[2], "role": t[3] })).collect();
+    let people = super::wo_verify::people(state, id).await?;
+    let team: Vec<Value> = team(state, id, &w).await?.into_iter().enumerate().map(|(i, t)| {
+        let p = people.get(i);
+        json!({ "name": t[0], "code": t[1], "phone": t[2], "role": t[3], "key": p.map(|p| p.key.clone()), "has_photo": p.is_some_and(|p| p.photo.is_some()) })
+    }).collect();
     let private: (String, bool) = private_ip(&w.colo);
     Ok(json!({
         "job_type": w.job_type, "info": w.colo, "devices": devs, "team": team, "checked": w.checked, "checklist": w.checklist,
@@ -487,6 +491,11 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     let location = [info("location"), info("room_row")].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ");
     // Tiap teknisi satu kolom yang dibaca ke bawah; dua orang berdampingan.
     let person = |m: Option<&[String; 5]>| -> Vec<(String, String)> {
+        if w.executor == "VENDOR" {
+            // Teknisi vendor tidak punya ID karyawan dan email kita.
+            let phone = crate::util::pretty_phone(w.vendor_phone.as_deref().unwrap_or_default());
+            return m.map(|m| vec![(m[3].clone(), or_dash(w.vendor_pic.clone().unwrap_or_default())), (t("Perusahaan", "Company"), or_dash(w.vendor_name.clone().unwrap_or_default())), (t("No. HP", "Mobile No."), or_dash(phone))]).unwrap_or_default();
+        }
         m.map(|m| vec![(m[3].clone(), or_dash(m[0].clone())), (t("ID Karyawan", "Employee ID"), or_dash(m[1].clone())), (t("No. HP", "Mobile No."), or_dash(m[2].clone())), ("Email".to_string(), or_dash(m[4].clone()))])
             .unwrap_or_default()
     };
@@ -638,7 +647,7 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     b.push(SofBlock::Signatures);
 
     if done && !photos.is_empty() {
-        b.push(SofBlock::PageBreak);
+        // Foto langsung menyambung di bawah tanda tangan supaya halaman tidak kosong.
         b.push(SofBlock::Bar(t("Foto Pekerjaan", "Work photos"), None));
         b.push(SofBlock::Photos(photos));
     }

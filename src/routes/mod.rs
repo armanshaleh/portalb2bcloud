@@ -21,6 +21,7 @@ pub mod settings_page;
 pub mod shared;
 pub mod spk;
 pub mod wo_colo;
+pub mod wo_verify;
 pub mod staff;
 
 use axum::extract::FromRequestParts;
@@ -303,6 +304,11 @@ pub fn router(state: AppState) -> Router {
         .route("/user/docs/{id}/access/password", get(wo_colo::customer_password))
         .route("/user/docs/{id}/private-ip", post(wo_colo::customer_private_ip))
         .route("/files/spk/{id}/pdf", get(spk::pdf))
+        .route("/files/spk/{id}/tech/{who}", get(wo_verify::staff_photo))
+        .merge(Router::new().route("/backend/wo/{id}/tech/{who}", post(wo_verify::upload_photo)).layer(DefaultBodyLimit::max(12 * MB)))
+        .route("/v/{token}", get(wo_verify::page))
+        .route("/v/{token}/logo", get(wo_verify::logo))
+        .route("/v/{token}/photo/{n}", get(wo_verify::public_photo))
         .route("/files/spk/{id}/f/{fid}", get(spk::file))
         .route("/backend/docs", get(docs::staff_list))
         .route("/backend/docs/{id}", get(docs::staff_view).post(docs::staff_save))

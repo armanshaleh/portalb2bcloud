@@ -683,7 +683,7 @@ Menggantikan bagian lama bila bertentangan.
 - Daftar periksa mengikuti jenis pekerjaan (aktivasi/penambahan, pencabutan/berhenti, relokasi, upgrade/downgrade, gangguan) dan jenis akses (`wo_colo::checklist`). Disusun ulang bila jenisnya diubah. Di PDF dua kolom, dibaca ke bawah. Di bawahnya: Jam Mulai dan Jam Selesai baris terpisah (kiri), Pemakaian Daya dan Laporan (kanan). Jam Mulai = waktu tombol "Sudah di Lokasi" (atau berangkat), Jam Selesai = waktu "Tandai Selesai".
 - Nomor HP/telepon di WO selalu berformat +62 812-0000-0000 (`util::pretty_phone`), termasuk data lama yang diawali 0.
 - Status dicetak sebagai kolom keempat di kotak ringkasan (ID Pelanggan, Jenis Pekerjaan, Jadwal, Status), bukan di bawah tanggal.
-- PDF satu nomor, dua status: **Terbit** (1 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.
+- PDF satu nomor, dua status: **Terbit** (2 halaman, dibekukan saat teknisi mulai, `?v=issued`) dan **Selesai** (ringkasan, lampiran datek per perangkat, foto). SAC mengambil rak dan daftar perangkat dari WO.
 
 - Log Audit: Detail tiap baris bisa dibuka bersamaan; membuka satu tidak menutup yang lain (31 Des 2026).
 - Kolom tanggal/jam tidak boleh terpotong (Safari): di bar saringan lebarnya minimal 168px di tablet/desktop.
@@ -704,3 +704,11 @@ Menggantikan bagian lama bila bertentangan.
 - Kartu "Foto & File" di WO Colocation hanya untuk WO vendor. Teknisi sendiri mengunggah foto lewat butir Daftar Periksa saja. WO selain Colocation tidak berubah.
 - Layar WO Colocation: kartu Teknisi di bawah kartu Referensi, di atas tab. Baris perangkat ringkas hanya merek/model, jenis dan posisi U. Setelah baris diketuk, baris jenis dan posisi U di bawah judul disembunyikan (tidak dobel), lalu detail berupa baris label dan isian: Jenis, SN, Posisi U, Daya, Outlet PDU, Catatan (catatan tidak jadi judul). Tombol pilih perangkat di Data Teknis: nomor - merek/model. Label cetak tetap ID pelanggan - nomor - catatan.
 - Layar WO Colocation di HP: daftar perangkat satu baris ringkas (nomor, nama, merek dan U); jenis, SN, daya dan tombol baru muncul saat baris ditekan, lencana hanya bila belum lengkap. Kartu atas tidak mengulang judul dan nomor WO.
+
+## Verifikasi teknisi lewat QR (2 Jan 2027)
+
+- PDF WO Colocation (Terbit dan Selesai) mencetak QR di antara kedua tanda tangan, dengan tulisan "Scan untuk verifikasi teknisi" dan domain resmi (`APP_URL`). Link `/v/{token}`, token acak per WO (migrasi 0063), tanpa login.
+- Selama WO berjalan (belum selesai atau dibatalkan): "WO VALID", nomor WO, jadwal, lokasi, foto, nama, ID karyawan (vendor: nama perusahaan) dan peran teknisi. Setelah selesai atau dibatalkan: "TIDAK BERLAKU" tanpa data teknisi. Token salah: "TIDAK DIKENAL". Selalu tampil nomor NOC.
+- Foto wajah teknisi hanya diunggah NOC dari kartu Teknisi di layar WO. Foto teknisi menempel ke akun staf (dipakai lagi di WO berikutnya), foto teknisi vendor menempel ke WO. Kode: `src/routes/wo_verify.rs`.
+- WO vendor di PDF: teknisi ditulis Penanggung Jawab, Perusahaan, No. HP (tanpa ID karyawan dan email).
+- Foto Pekerjaan di PDF Selesai mengalir di bawah tanda tangan, tidak dipaksa ke halaman baru.
