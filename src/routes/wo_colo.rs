@@ -584,7 +584,8 @@ pub async fn fill_pdf(state: &AppState, id: Uuid, done: bool, c: PdfContext, pho
     let (left, right) = if vrouter {
         let license = if info("vrouter_os") == "CHR" { info("vr_license") } else { String::new() };
         let (ip, ok) = private_ip(&w.colo);
-        let ip = if ip.is_empty() { ip } else { format!("{ip}{}", if ok { t(" (dikonfirmasi)", " (confirmed)") } else { String::new() }) };
+        // Isian pelanggan belum tentu benar: di WO Terbit dikosongkan untuk ditulis teknisi setelah konfirmasi.
+        let ip = if !done { ".".repeat(30) } else if ip.is_empty() { ip } else { format!("{ip}{}", if ok { t(" (dikonfirmasi)", " (confirmed)") } else { String::new() }) };
         let left = vec![
             head("vRouter".into()),
             row(t("Tipe", "Type"), [info("vrouter_os"), license].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(", ")),

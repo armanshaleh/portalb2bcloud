@@ -712,3 +712,4 @@ Menggantikan bagian lama bila bertentangan.
 - Foto wajah teknisi hanya diunggah NOC dari kartu Teknisi di layar WO. Foto teknisi menempel ke akun staf (dipakai lagi di WO berikutnya), foto teknisi vendor menempel ke WO. Kode: `src/routes/wo_verify.rs`.
 - WO vendor di PDF: teknisi ditulis Penanggung Jawab, Perusahaan, No. HP (tanpa ID karyawan dan email).
 - Foto Pekerjaan di PDF Selesai mengalir di bawah tanda tangan, tidak dipaksa ke halaman baru.
+- IP akses tertutup (isian pelanggan) tidak dicetak di PDF Terbit: berupa titik-titik untuk ditulis teknisi setelah konfirmasi. Baru tercetak di PDF Selesai, dengan "(dikonfirmasi)" bila sudah ditekan Konfirmasi.
